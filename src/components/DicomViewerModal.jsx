@@ -22,7 +22,9 @@ async function getCornerstone() {
         ]);
         // init una sola vez global (flag en window para sobrevivir a HMR)
         if (!window.__dicomLoaderInitialized) {
-            loader.init({ maxWebWorkers: 2 });
+            await loader.init({ maxWebWorkers: 2 });
+            // El RenderingEngine exige el core inicializado antes de instanciarlo
+            await core.init();
             window.__dicomLoaderInitialized = true;
         }
         cornerstoneCache = { core, loader };

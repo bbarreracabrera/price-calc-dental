@@ -81,9 +81,9 @@ const PESTANAS = [
 ];
 
 const ESPECIALIDADES = [
-  { clave: 'ortodoncia',    tabla: 'orthodontics_records', tab: 'orthodontics', label: 'Ortodoncia' },
-  { clave: 'implantologia', tabla: 'implantology_records', tab: 'implantology', label: 'Implantología' },
-  { clave: 'endodoncia',    tabla: 'endodontics_records',  tab: 'endodontics',  label: 'Endodoncia' },
+  { clave: 'ortodoncia',    tabla: 'orthodontics_tracking', tab: 'orthodontics', label: 'Ortodoncia' },
+  { clave: 'implantologia', tabla: 'implantology_tracking', tab: 'implantology', label: 'Implantología' },
+  { clave: 'endodoncia',    tabla: 'endodontics_tracking',  tab: 'endodontics',  label: 'Endodoncia' },
 ];
 
 export default function PatientWorkspace({
