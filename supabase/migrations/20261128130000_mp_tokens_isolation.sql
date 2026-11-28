@@ -205,7 +205,25 @@ END $$;
 -- definición explícita vuelve a cerrar el contrato sin depender del
 -- estado de la instalación: mp_user_id es dato interno y no tiene
 -- razón para llegar a la landing pública.
-DROP VIEW IF EXISTS public.public_clinic_info;
+-- CASCADE: la vista sostiene la política de insert anónimo de
+-- patients (public_insert_patients_v2), que este hardening elimina.
+-- El CASCADE la dropea junto con la vista; la migración de booking
+-- (20261128120000) además deja negaciones explícitas para anon.
+DROP VIEW IF EXISTS public.public_clinic_info CASCADE;
+
+-- Blindaje tras el CASCADE: recrear la vista necesita que ninguna
+-- política dependa de ella; si existiera otra, avisarlo (no fallar)
+DO $cleanup$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_policy pol
+        WHERE pol.polqual::text LIKE '%public_clinic_info%'
+           OR pol.polwithcheck::text LIKE '%public_clinic_info%'
+    ) THEN
+        RAISE NOTICE 'Quedan políticas que dependen de public_clinic_info; revisarlas a mano';
+    END IF;
+END
+$cleanup$;
 CREATE VIEW public.public_clinic_info WITH (security_invoker = false) AS
 SELECT
     s.admin_email,
