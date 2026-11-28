@@ -15,7 +15,9 @@ serve(async (req) => {
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-    const MP_ACCESS_TOKEN = Deno.env.get("MP_ACCESS_TOKEN");
+    // Fallback legado: token global de la plataforma (preferencias
+    // creadas antes de la migración a OAuth por clínica).
+    const LEGACY_MP_ACCESS_TOKEN = Deno.env.get("MP_ACCESS_TOKEN");
 
     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
@@ -42,6 +44,29 @@ serve(async (req) => {
         }
 
         const paymentId = data?.id;
+
+        // Resolver el token de la clínica dueña del pago:
+        // 1) Preferencias nuevas: create-payment / mp-proxy generan la
+        //    notification_url con ?clinic=<admin_email>, así el webhook
+        //    sabe de qué clínica leer el token.
+        // 2) Preferencias legadas (sin query param): fallback al token
+        //    global de la plataforma (MP_ACCESS_TOKEN) si existe.
+        const url = new URL(req.url);
+        const clinicEmail = url.searchParams.get("clinic");
+
+        let MP_ACCESS_TOKEN: string | undefined = LEGACY_MP_ACCESS_TOKEN;
+        if (clinicEmail) {
+            const { data: secureRow } = await supabase
+                .from("secure_settings")
+                .select("data")
+                .eq("id", "general")
+                .eq("admin_email", clinicEmail)
+                .maybeSingle();
+            if (secureRow?.data?.mp_access_token) {
+                MP_ACCESS_TOKEN = secureRow.data.mp_access_token;
+            }
+        }
+
         if (!paymentId || !MP_ACCESS_TOKEN) {
             return new Response(JSON.stringify({ error: "Missing payment_id or MP token" }), {
                 status: 400,

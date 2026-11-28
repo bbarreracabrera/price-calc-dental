@@ -34,7 +34,7 @@ export default function MPOAuthCallback() {
             try {
                 const { data, error: invokeError } = await supabase.functions.invoke(
                     'mp-oauth-exchange',
-                    { body: { code, user_email: session.user.email } }
+                    { body: { code } }
                 );
 
                 if (invokeError || data?.error) {

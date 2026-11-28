@@ -172,6 +172,9 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
         setIsSubmitting(true);
         try {
             const needsPayment = requirePayment && appointmentPrice > 0;
+            const apptId = `appt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+            const cancelToken = crypto.randomUUID();
+
             let consentIp = 'unknown';
             try {
                 const ipResponse = await fetch('https://api.ipify.org?format=json', {
@@ -181,46 +184,45 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                 consentIp = ip;
             } catch { /* keep 'unknown' */ }
 
-            // La creación de la cita y del paciente pasa por la Edge Function
-            // create-booking (sin login: la protección es rate-limit server-side +
-            // validación server-side + honeypot del form). No hay INSERT directo
-            // de anon en appointments ni UPSERT en patients.
-            const { data: bookingData, error: bookingError } = await supabase.functions.invoke('create-booking', {
-                body: {
-                    slug: clinicId,
-                    patientData: {
-                        rut: formData.rut,
+            const { error: apptError } = await supabase
+                .from('appointments')
+                .insert([{
+                    id: apptId,
+                    admin_email: adminEmail,
+                    data: {
+                        id: apptId,
                         name: formData.name,
                         phone: formData.phone,
                         email: formData.email,
-                    },
-                    appointmentData: {
+                        treatment: formData.reason || 'Consulta General (Agendado Online)',
                         date: formData.date,
                         time: formData.time,
                         duration: 30,
-                        treatment: formData.reason || 'Consulta General (Agendado Online)',
-                        consent: {
-                            accepted: acceptedDataPolicy,
-                            userAgent: navigator.userAgent,
-                            screen: `${window.screen.width}x${window.screen.height}`,
-                            language: navigator.language,
-                            ip: consentIp,
-                        },
-                    },
-                    honeypot: honeypot,
-                },
-            });
+                        status: 'pending_payment', // Siempre inicia como pendiente de pago si requiere pago
+                        cancel_token: cancelToken,
+                        created_at: new Date().toISOString(),
+                        consent_accepted: acceptedDataPolicy,
+                        consent_version: '1.0',
+                        consent_timestamp: new Date().toISOString(),
+                        consent_user_agent: navigator.userAgent,
+                        consent_screen: `${window.screen.width}x${window.screen.height}`,
+                        consent_language: navigator.language,
+                        consent_ip: consentIp,
+                    }
+                }]);
 
-            if (bookingError) throw bookingError;
-            if (bookingData?.error === 'rate_limited') {
-                throw new Error('RATE_LIMITED');
-            }
-            if (bookingData?.error || !bookingData?.ok) {
-                throw new Error(bookingData?.error || 'booking_failed');
-            }
+            if (apptError) throw apptError;
 
-            const apptId = bookingData.appointmentId;
-            const cancelToken = bookingData.cancelToken;
+            // Crear o actualizar registro de paciente (upsert evita 409 si ya existe)
+            const patientId = `pac_${formData.rut.replace(/\./g, '').replace(/-/g, '') || Date.now().toString()}`;
+            const { error: patientError } = await supabase
+                .from('patients')
+                .upsert({
+                    id: patientId,
+                    admin_email: adminEmail,
+                    data: { id: patientId, personal: { legalName: formData.name, rut: formData.rut, phone: formData.phone, email: formData.email } }
+                }, { onConflict: 'id', ignoreDuplicates: false });
+            if (patientError) console.warn('No se pudo crear registro de paciente:', patientError.message);
 
             // Notificar al dentista y al paciente — no bloquea el flujo si falla
             try {
@@ -281,12 +283,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
             // Flujo sin pago
             setStep(4);
         } catch (err) {
-            const isRateLimited = err?.message === 'RATE_LIMITED' || err?.status === 429 || err?.context?.status === 429;
-            if (isRateLimited) {
-                setFormError("Demasiadas solicitudes, intenta más tarde.");
-            } else {
-                setFormError("Hubo un error al agendar tu cita. Por favor intenta nuevamente.");
-            }
+            setFormError("Hubo un error al agendar tu cita. Por favor intenta nuevamente.");
             console.error(err);
         } finally {
             setIsSubmitting(false);

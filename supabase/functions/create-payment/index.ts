@@ -15,7 +15,6 @@ serve(async (req) => {
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
-    const MP_ACCESS_TOKEN = Deno.env.get("MP_ACCESS_TOKEN");
 
     // Cliente con el JWT del llamador para autenticar la petición
     const authHeader = req.headers.get("Authorization");
@@ -50,8 +49,24 @@ serve(async (req) => {
             );
         }
 
+        // Token OAuth de la clínica: ya NO viene de la env var global
+        // (MP_ACCESS_TOKEN) ni de settings.data (visible para todo el
+        // team): se lee de secure_settings, cuya RLS solo le permite
+        // al admin dueño de la conexión (admin_email = auth.email()).
+        const { data: secureRow } = await supabase
+            .from("secure_settings")
+            .select("data")
+            .eq("id", user.email)
+            .eq("admin_email", user.email)
+            .maybeSingle();
+
+        const MP_ACCESS_TOKEN = secureRow?.data?.mp_access_token;
+
         if (!MP_ACCESS_TOKEN) {
-            throw new Error("MercadoPago access token not configured.");
+            return new Response(
+                JSON.stringify({ error: "MercadoPago no está conectado para esta clínica" }),
+                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
         }
 
         // IDOR: verificar que la cita existe y pertenece a la clínica del JWT
@@ -74,7 +89,7 @@ serve(async (req) => {
         const { data: settings, error: settingsError } = await supabase
             .from("settings")
             .select("data")
-            .eq("id", "general")
+            .eq("id", user.email)
             .eq("admin_email", user.email)
             .maybeSingle();
 
@@ -114,7 +129,7 @@ serve(async (req) => {
                     failure: "https://shiningclouddental.vercel.app/payment-failure", // URL de fallo
                 },
                 auto_return: "approved",
-                notification_url: `${SUPABASE_URL}/functions/v1/mercadopago-webhook`, // URL de tu webhook
+                notification_url: `${SUPABASE_URL}/functions/v1/mercadopago-webhook?clinic=${encodeURIComponent(user.email)}`, // URL del webhook; clinic permite al webhook resolver el token de la clínica
             }),
         });
 

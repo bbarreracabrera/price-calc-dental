@@ -16,12 +16,72 @@ export default function SettingsView({
 
     const [newLab, setNewLab] = useState({ name: '', email: '', phone: '' });
     const [colorPickerOpenFor, setColorPickerOpenFor] = useState(null);
+    const [mpConnected, setMpConnected] = useState(false);
 
     const TEAM_COLORS = ['#46523C', '#8A7F74', '#D3A9A0', '#D9A86C', '#7A8B7F', '#B89B85', '#9B7E7A', '#6B7B6E'];
 
     const updateConfig = (updates) => {
         const newConfig = { ...config, ...updates };
         setConfigLocal(newConfig);
+    };
+
+    useEffect(() => {
+        let mounted = true;
+        const loadMPConnection = async () => {
+            if (userRole !== 'admin' || !session?.user?.email) {
+                setMpConnected(false);
+                return;
+            }
+            const { data, error } = await supabase
+                .from('secure_settings')
+                .select('data')
+                .eq('id', session.user.email)
+                .eq('admin_email', session.user.email)
+                .maybeSingle();
+            if (!mounted) return;
+            if (error) {
+                console.error('Error cargando conexión de MercadoPago:', error);
+                setMpConnected(false);
+                return;
+            }
+            setMpConnected(Boolean(data?.data?.mp_access_token));
+        };
+        loadMPConnection();
+        return () => { mounted = false; };
+    }, [userRole, session?.user?.email]);
+
+    const disconnectMP = async () => {
+        const email = session?.user?.email;
+        if (!email) return;
+        const { data: row, error: readError } = await supabase
+            .from('secure_settings')
+            .select('data')
+            .eq('id', email)
+            .eq('admin_email', email)
+            .maybeSingle();
+        if (readError || !row) {
+            notify('No se pudo cargar la conexión de MercadoPago.');
+            return;
+        }
+        const { error } = await supabase
+            .from('secure_settings')
+            .update({
+                data: {
+                    ...(row.data || {}),
+                    mp_access_token: null,
+                    mp_refresh_token: null,
+                    mp_user_id: null,
+                },
+            })
+            .eq('id', email)
+            .eq('admin_email', email);
+        if (error) {
+            console.error('Error desconectando MercadoPago:', error);
+            notify('No se pudo desconectar MercadoPago.');
+            return;
+        }
+        setMpConnected(false);
+        notify('MercadoPago desconectado.');
     };
 
     useEffect(() => {
@@ -125,12 +185,6 @@ export default function SettingsView({
 
     const handleAddLab = async () => {
         if (!newLab.name) return notify("El nombre del laboratorio es obligatorio");
-        // Bug 10: validar el email ANTES de persistir config/team; antes se
-        // guardaba el laboratorio con un email inválido y luego se avisaba.
-        if (newLab.email && !validateEmail(newLab.email)) {
-            notify("El email del laboratorio no es válido");
-            return;
-        }
 
         const labId = Date.now().toString();
         const now = new Date().toISOString();
@@ -154,6 +208,10 @@ export default function SettingsView({
         await saveToSupabase('clinic_config', session?.user?.email || 'general', updatedConfig);
         
         if (newLab.email) {
+            if (!validateEmail(newLab.email)) {
+                notify("El email del laboratorio no es válido");
+                return;
+            }
             const u = {
                 id: labId,
                 name: newLab.name,
@@ -732,7 +790,7 @@ export default function SettingsView({
                                 <h3 className="font-black text-xl text-[#241F1B] tracking-tight">Cobros con MercadoPago</h3>
                             </div>
 
-                            {!config?.mp_access_token ? (
+                            {!mpConnected ? (
                                 <div className="space-y-4">
                                     <p className="text-sm font-bold text-[#5E554E] leading-relaxed">
                                         Conecta tu cuenta de MercadoPago para cobrar a pacientes al momento de agendar su hora.
@@ -781,7 +839,7 @@ export default function SettingsView({
                                     )}
 
                                     <button
-                                        onClick={() => updateConfig({ mp_access_token: null, require_payment_at_booking: false })}
+                                        onClick={async () => { await disconnectMP(); updateConfig({ require_payment_at_booking: false }); }}
                                         className="text-[11px] font-black uppercase tracking-widest text-[#D3A9A0] hover:text-red-500 transition-colors"
                                     >
                                         Desconectar cuenta
