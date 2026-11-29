@@ -10,8 +10,9 @@ export default function LabSubscriptionBanner({ supabase, labEmail }) {
     const [loading, setLoading] = useState(true);
 
     // URL del plan Lab Pro en MercadoPago (Preapproval Plan)
-    // Reemplazar con el ID real del plan creado en MP Dashboard
-    const MP_LAB_PRO_URL = "https://www.mercadopago.cl/subscriptions/checkout?preapproval_plan_id=LAB_PRO_PLAN_ID";
+    // Configurable vía VITE_MP_LAB_PLAN_URL; si no, placeholder a reemplazar
+    // con el preapproval_plan_id real creado en el dashboard de MercadoPago.
+    const MP_LAB_PRO_URL = import.meta.env.VITE_MP_LAB_PLAN_URL || 'https://www.mercadopago.cl/subscriptions/checkout?preapproval_plan_id=LAB_PRO_PLAN_ID';
 
     useEffect(() => {
         if (!labEmail) return;

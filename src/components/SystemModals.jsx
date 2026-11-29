@@ -4,13 +4,9 @@ import { supabase } from '../supabase';
 import { THEMES } from '../constants';
 import { InputField, Button, Card } from './UIComponents';
 import LegalText from './LegalText';
-import DicomViewerModal from './DicomViewerModal';
-import StlViewerModal from './StlViewerModal';
 
 // --- COMPONENTE DE SEGURIDAD: URLS FIRMADAS PARA BUCKET PRIVADO ---
 export const PrivateImage = ({ img, onClick, className }) => {
-    const [dicomOpen, setDicomOpen] = useState(false);
-    const [stlOpen, setStlOpen] = useState(false);
     const [signedUrl, setSignedUrl] = useState(null);
 
     useEffect(() => {
@@ -63,27 +59,11 @@ export const PrivateImage = ({ img, onClick, className }) => {
         };
 
         return (
-            <div className="w-full h-full flex flex-col items-center justify-center cursor-pointer bg-[#FBFAF8] hover:bg-white border border-[#D9D2C7]/40 transition-colors rounded-xl p-4 text-center" onClick={() => (isDicom ? setDicomOpen(true) : isStl ? setStlOpen(true) : window.open(signedUrl, '_blank'))}>
+            <div className="w-full h-full flex flex-col items-center justify-center cursor-pointer bg-[#FBFAF8] hover:bg-white border border-[#D9D2C7]/40 transition-colors rounded-xl p-4 text-center" onClick={() => window.open(signedUrl, '_blank')}>
                 {getIcon()}
                 <span className="text-[11px] font-black mt-2 text-[#241F1B] uppercase tracking-widest">{getLabel()}</span>
                 <span className="text-[11px] font-bold mt-1 text-[#5E554E] uppercase tracking-tighter opacity-60">Click para descargar/ver</span>
-            {dicomOpen && (
-                <DicomViewerModal
-                    signedUrl={signedUrl}
-                    storagePath={img.path || img.url}
-                    fileName={(img.path || img.url || '').split('/').pop()}
-                    onClose={() => setDicomOpen(false)}
-                />
-            )}
-            {stlOpen && (
-                <StlViewerModal
-                    signedUrl={signedUrl}
-                    storagePath={img.path || img.url}
-                    fileName={(img.path || img.url || '').split('/').pop()}
-                    onClose={() => setStlOpen(false)}
-                />
-            )}
-        </div>
+            </div>
         );
     }
 
@@ -157,16 +137,12 @@ export const PatientSelect = ({ theme, patients, onSelect, placeholder = "Buscar
                     .from('patients')
                     .select('id, data');
                 if (adminEmail) q = q.eq('admin_email', adminEmail);
-                // Bug 7: filtrar filas no eliminadas y escapar el término para
-                // que el usuario no pueda inyectar sintaxis del filtro 'or'.
-                q = q.is('deleted_at', null);
-                const safeQuery = query.replace(/[,()]/g, ' ').trim();
                 const { data, error } = await q
                     .or([
-                        `data->personal->>legalName.ilike.%${safeQuery}%`,
-                        `data->personal->>rut.ilike.%${safeQuery}%`,
-                        `data->personal->>phone.ilike.%${safeQuery}%`,
-                        `data->personal->>email.ilike.%${safeQuery}%`,
+                        `data->personal->>legalName.ilike.%${query}%`,
+                        `data->personal->>rut.ilike.%${query}%`,
+                        `data->personal->>phone.ilike.%${query}%`,
+                        `data->personal->>email.ilike.%${query}%`,
                     ].join(','))
                     .limit(10);
 
@@ -252,17 +228,23 @@ export const PatientSelect = ({ theme, patients, onSelect, placeholder = "Buscar
 
 // --- PANTALLA DE AUTENTICACIÓN (DISEÑO PREMIUM + TU LÓGICA) ---
 export const AuthScreen = () => {
-    const [email, setEmail] = useState(''); 
+    const [email, setEmail] = useState(emailParam); 
     const [password, setPassword] = useState(''); 
     const [loading, setLoading] = useState(false); 
     const [msg, setMsg] = useState('');
     const [acceptedTerms, setAcceptedTerms] = useState(false);
     const [showTerms, setShowTerms] = useState(false);
    
-    const MP_SUBSCRIPTION_LINK = "https://www.mercadopago.cl/subscriptions/checkout?preapproval_plan_id=f46b2675174844d09cb9f59000fadd5d";
     const urlParams = new URLSearchParams(window.location.search);
     const vieneDePago = urlParams.get('pago') === 'exitoso';
+    const vieneDePagoFallido = urlParams.get('pago') === 'fallido';
+    const emailParam = urlParams.get('email') || '';
     const [isSignUp, setIsSignUp] = useState(vieneDePago);
+    const [showSubscribeModal, setShowSubscribeModal] = useState(false);
+    const [subscribeEmail, setSubscribeEmail] = useState('');
+    const [subscribeHoneypot, setSubscribeHoneypot] = useState('');
+    const [subscribing, setSubscribing] = useState(false);
+    const [subscribeMsg, setSubscribeMsg] = useState('');
   
     const handleAuth = async (e) => { 
         e.preventDefault(); 
@@ -304,6 +286,25 @@ export const AuthScreen = () => {
         } 
     };
   
+    // Suscripción SaaS de clínicas vía MercadoPago (edge function saas-subscribe)
+    const handleSubscribe = async (e) => {
+        e.preventDefault();
+        if (subscribeHoneypot) return; // honeypot: bots no pasan
+        setSubscribing(true);
+        setSubscribeMsg('');
+        try {
+            const { data, error } = await supabase.functions.invoke('saas-subscribe', {
+                body: { email: subscribeEmail.trim(), website: subscribeHoneypot || undefined },
+            });
+            if (error) throw error;
+            if (!data?.init_point) throw new Error('No se pudo iniciar la suscripción. Intenta más tarde.');
+            window.location.href = data.init_point;
+        } catch (error) {
+            setSubscribeMsg(error.message || 'No se pudo iniciar la suscripción. Intenta más tarde.');
+            setSubscribing(false);
+        }
+    };
+
     const handleResetPassword = async (e) => {
         e.preventDefault();
         if (!email) {
@@ -390,6 +391,15 @@ export const AuthScreen = () => {
                             </>
                         )}
                     </div>
+
+                    {vieneDePagoFallido && (
+                        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-3">
+                            <AlertCircle size={18} className="text-red-500 shrink-0 mt-0.5"/>
+                            <p className="text-xs font-bold text-red-600 leading-relaxed">
+                                El pago no se completó. Puedes intentar suscribirte nuevamente.
+                            </p>
+                        </div>
+                    )}
 
                     {vieneDePago && (
                         <div className="mb-6 p-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl flex items-start gap-3 shadow-sm">
@@ -496,10 +506,10 @@ export const AuthScreen = () => {
                                 ¿Aún no tienes tu clínica en la nube?
                             </p>
                             <button 
-                                onClick={(e) => { e.preventDefault(); window.location.href = MP_SUBSCRIPTION_LINK; }} 
+                                onClick={(e) => { e.preventDefault(); setSubscribeMsg(''); setSubscribeEmail(''); setShowSubscribeModal(true); }} 
                                 className="w-full px-6 py-3.5 rounded-2xl border border-[#D9D2C7] text-[#5E554E] hover:bg-white hover:text-[#46523C] hover:border-[#46523C]/50 transition-all text-xs font-black uppercase tracking-widest shadow-sm bg-[#FBFAF8]"
                             >
-                                Probar 30 días gratis
+                                Suscribirse
                             </button>
                             
                             <p className="text-xs font-bold text-[#5E554E] mt-6">
@@ -512,6 +522,72 @@ export const AuthScreen = () => {
 
                 </div>
             </div>
+
+            {/* --- MINI-MODAL DE SUSCRIPCIÓN (SaaS clínicas) --- */}
+            {showSubscribeModal && (
+                <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => !subscribing && setShowSubscribeModal(false)}>
+                    <div className="bg-white rounded-[2rem] shadow-2xl max-w-md w-full p-6 md:p-8 relative" onClick={e => e.stopPropagation()}>
+                        <button onClick={() => !subscribing && setShowSubscribeModal(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-xl transition-colors">
+                            <X size={20} />
+                        </button>
+                        <div className="flex items-center gap-3 mb-2">
+                            <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-xl flex items-center justify-center">
+                                <Cloud size={20} strokeWidth={2.5} />
+                            </div>
+                            <h2 className="text-xl font-black text-[#241F1B] tracking-tight">Suscríbete a ShiningCloud</h2>
+                        </div>
+                        <p className="text-xs font-medium text-[#5E554E] mb-6 leading-relaxed">
+                            Ingresa el correo con el que administrarás tu clínica. Te llevaremos a MercadoPago para completar el pago de tu suscripción.
+                        </p>
+                        <form onSubmit={handleSubscribe} className="space-y-4">
+                            {/* Honeypot anti-bots: campo oculto para humanos */}
+                            <input
+                                type="text"
+                                name="website"
+                                tabIndex={-1}
+                                autoComplete="off"
+                                value={subscribeHoneypot}
+                                onChange={(e) => setSubscribeHoneypot(e.target.value)}
+                                className="hidden"
+                                aria-hidden="true"
+                            />
+                            <div className="space-y-1.5">
+                                <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Correo Electrónico</label>
+                                <div className="relative group">
+                                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                                        <Mail size={18} className="text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors"/>
+                                    </div>
+                                    <input
+                                        type="email"
+                                        required
+                                        value={subscribeEmail}
+                                        onChange={(e) => setSubscribeEmail(e.target.value)}
+                                        placeholder="doctor@clinica.cl"
+                                        disabled={subscribing}
+                                        className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-2 focus:ring-[#46523C]/30 focus:border-[#46523C] transition-all shadow-sm"
+                                    />
+                                </div>
+                            </div>
+                            {subscribeMsg && (
+                                <div className="p-3 rounded-xl text-xs font-bold text-center border bg-red-50 text-red-600 border-red-200">
+                                    {subscribeMsg}
+                                </div>
+                            )}
+                            <button 
+                                type="submit" 
+                                disabled={subscribing}
+                                className="w-full py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#241F1B]/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                                {subscribing ? (
+                                    <span className="animate-pulse flex items-center gap-2"><Loader size={16} className="animate-spin"/> Conectando con MercadoPago...</span>
+                                ) : (
+                                    <>Continuar al pago <ArrowRight size={16}/></>
+                                )}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {/* --- MODAL DE TÉRMINOS Y CONDICIONES --- */}
             {showTerms && (
