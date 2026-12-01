@@ -101,7 +101,7 @@ export default function PRATab({ patient, savePatientData, notify }) {
                 </div>
                 <button
                     onClick={() => setShowPreflight(true)}
-                    className="px-4 py-2 bg-[#241F1B] text-white rounded-xl font-bold text-sm hover:opacity-90 transition-opacity"
+                    className="px-4 py-2 bg-[#241F1B] text-white rounded-md font-bold text-sm hover:opacity-90 transition-opacity"
                 >
                     + Nueva evaluación
                 </button>
@@ -114,7 +114,7 @@ export default function PRATab({ patient, savePatientData, notify }) {
                     onConfirm={() => { setShowPreflight(false); setShowCalculator(true); }}
                 />
             ) : history.length === 0 ? (
-                <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-3xl p-10 text-center">
+                <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-md p-10 text-center">
                     <Clock size={32} className="text-[#8A7F74] mx-auto mb-3" />
                     <h3 className="font-black text-[#241F1B] mb-1">Sin evaluaciones previas</h3>
                     <p className="text-sm text-[#5E554E] mb-4">
@@ -122,7 +122,7 @@ export default function PRATab({ patient, savePatientData, notify }) {
                     </p>
                     <button
                         onClick={() => setShowPreflight(true)}
-                        className="px-4 py-2 bg-[#46523C] text-white rounded-xl font-bold text-sm hover:opacity-90 transition-opacity"
+                        className="px-4 py-2 bg-[#46523C] text-white rounded-md font-bold text-sm hover:opacity-90 transition-opacity"
                     >
                         Iniciar primera evaluación
                     </button>
@@ -132,7 +132,7 @@ export default function PRATab({ patient, savePatientData, notify }) {
                     {[...history].reverse().map((a, i) => {
                         const isExpanded = expandedId === a.date;
                         return (
-                            <div key={i} className="bg-white border border-[#D9D2C7] rounded-2xl overflow-hidden">
+                            <div key={i} className="bg-white border border-[#D9D2C7] rounded-md overflow-hidden">
                                 <div
                                     className="p-4 flex items-center justify-between cursor-pointer hover:bg-[#FBFAF8]"
                                     onClick={() => setExpandedId(isExpanded ? null : a.date)}
@@ -149,7 +149,7 @@ export default function PRATab({ patient, savePatientData, notify }) {
                                     </div>
                                     <div className="flex items-center gap-2">
                                         <div
-                                            className="px-3 py-1 rounded-full text-xs font-bold"
+                                            className="px-3 py-1 rounded-[3px] text-xs font-bold"
                                             style={{
                                                 backgroundColor: `${RISK_COLORS[a.computed?.risk]}20`,
                                                 color: RISK_COLORS[a.computed?.risk],
@@ -177,7 +177,7 @@ export default function PRATab({ patient, savePatientData, notify }) {
                                                 { label: 'BL/Edad', val: a.computed?.blRatio?.toFixed(2) ?? '—' },
                                                 { label: 'Tabaquismo', val: ['–','No/Ex>5a','Ex<5a','10-19','≥20'][a.inputs?.tabaquismo] ?? '—' },
                                             ].map(({ label, val }) => (
-                                                <div key={label} className="bg-white rounded-xl p-2 border border-[#D9D2C7] text-center">
+                                                <div key={label} className="bg-white rounded-md p-2 border border-[#D9D2C7] text-center">
                                                     <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">{label}</p>
                                                     <p className="text-sm font-bold text-[#241F1B]">{val}</p>
                                                 </div>
@@ -196,7 +196,7 @@ export default function PRATab({ patient, savePatientData, notify }) {
 
 function PreflightPRA({ data, onCancel, onConfirm }) {
     return (
-        <div className="bg-white rounded-3xl border border-[#D9D2C7] p-6">
+        <div className="bg-white rounded-md border border-[#D9D2C7] p-6">
             <h3 className="text-lg font-black text-[#241F1B] mb-2">Datos precargados desde la ficha</h3>
             <p className="text-sm text-[#5E554E] mb-4">
                 Confirma los datos antes de iniciar la evaluación. Podrás ajustarlos en el siguiente paso.
@@ -219,13 +219,13 @@ function PreflightPRA({ data, onCancel, onConfirm }) {
             <div className="flex gap-3">
                 <button
                     onClick={onCancel}
-                    className="flex-1 py-2.5 border border-[#D9D2C7] text-[#241F1B] font-bold rounded-xl hover:bg-[#FBFAF8] transition-colors"
+                    className="flex-1 py-2.5 border border-[#D9D2C7] text-[#241F1B] font-bold rounded-md hover:bg-[#FBFAF8] transition-colors"
                 >
                     Cancelar
                 </button>
                 <button
                     onClick={onConfirm}
-                    className="flex-1 py-2.5 bg-[#241F1B] text-white font-bold rounded-xl hover:opacity-90 transition-opacity"
+                    className="flex-1 py-2.5 bg-[#241F1B] text-white font-bold rounded-md hover:opacity-90 transition-opacity"
                 >
                     Continuar
                 </button>
@@ -236,7 +236,7 @@ function PreflightPRA({ data, onCancel, onConfirm }) {
 
 function DataPreview({ label, value, unit }) {
     return (
-        <div className="bg-[#FBFAF8] rounded-xl p-3 border border-[#D9D2C7]">
+        <div className="bg-[#FBFAF8] rounded-md p-3 border border-[#D9D2C7]">
             <p className="text-[11px] uppercase tracking-widest text-[#5E554E] font-bold">{label}</p>
             <p className="text-lg font-black text-[#241F1B]">
                 {value || '—'}

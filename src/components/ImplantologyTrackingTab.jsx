@@ -116,54 +116,54 @@ export default function ImplantologyTrackingTab({
                 <h3 className="text-xl font-black text-[#241F1B]">Seguimiento de Implantología</h3>
                 <button
                     onClick={handleAddRecord}
-                    className="flex items-center gap-2 px-4 py-2 bg-[#46523C] text-white rounded-xl text-sm font-bold hover:bg-[#36402F] transition-colors"
+                    className="flex items-center gap-2 px-4 py-2 bg-[#46523C] text-white rounded-md text-sm font-bold hover:bg-[#36402F] transition-colors"
                 >
                     <Plus size={16} /> Nuevo Registro
                 </button>
             </div>
 
             {newRecord && (
-                <div className="bg-[#FBFAF8] p-4 rounded-2xl border border-[#D9D2C7]/60 shadow-sm space-y-4">
+                <div className="bg-[#FBFAF8] p-4 rounded-md border border-[#D9D2C7]/60 shadow-sm space-y-4">
                     <h4 className="font-bold text-[#241F1B]">Nuevo Registro</h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Marca del Implante</label>
-                            <input type="text" value={newRecord.implant_brand} onChange={(e) => handleChange(e, newRecord, 'implant_brand')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" placeholder="Ej: Nobel Biocare" />
+                            <input type="text" value={newRecord.implant_brand} onChange={(e) => handleChange(e, newRecord, 'implant_brand')} className="w-full p-2 border border-[#D9D2C7] rounded-md" placeholder="Ej: Nobel Biocare" />
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Modelo del Implante</label>
-                            <input type="text" value={newRecord.implant_model} onChange={(e) => handleChange(e, newRecord, 'implant_model')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" placeholder="Ej: Conical Connection" />
+                            <input type="text" value={newRecord.implant_model} onChange={(e) => handleChange(e, newRecord, 'implant_model')} className="w-full p-2 border border-[#D9D2C7] rounded-md" placeholder="Ej: Conical Connection" />
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Diámetro (mm)</label>
-                            <input type="text" value={newRecord.diameter} onChange={(e) => handleChange(e, newRecord, 'diameter')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" placeholder="Ej: 3.5" />
+                            <input type="text" value={newRecord.diameter} onChange={(e) => handleChange(e, newRecord, 'diameter')} className="w-full p-2 border border-[#D9D2C7] rounded-md" placeholder="Ej: 3.5" />
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Longitud (mm)</label>
-                            <input type="text" value={newRecord.length} onChange={(e) => handleChange(e, newRecord, 'length')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" placeholder="Ej: 11.5" />
+                            <input type="text" value={newRecord.length} onChange={(e) => handleChange(e, newRecord, 'length')} className="w-full p-2 border border-[#D9D2C7] rounded-md" placeholder="Ej: 11.5" />
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Torque de Inserción (Ncm)</label>
-                            <input type="text" value={newRecord.insertion_torque} onChange={(e) => handleChange(e, newRecord, 'insertion_torque')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" placeholder="Ej: 35" />
+                            <input type="text" value={newRecord.insertion_torque} onChange={(e) => handleChange(e, newRecord, 'insertion_torque')} className="w-full p-2 border border-[#D9D2C7] rounded-md" placeholder="Ej: 35" />
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Fecha de Colocación</label>
-                            <input type="date" value={newRecord.placement_date} onChange={(e) => handleChange(e, newRecord, 'placement_date')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" />
+                            <input type="date" value={newRecord.placement_date} onChange={(e) => handleChange(e, newRecord, 'placement_date')} className="w-full p-2 border border-[#D9D2C7] rounded-md" />
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Etapa</label>
-                            <select value={newRecord.stage} onChange={(e) => handleChange(e, newRecord, 'stage')} className="w-full p-2 border border-[#D9D2C7] rounded-lg">
+                            <select value={newRecord.stage} onChange={(e) => handleChange(e, newRecord, 'stage')} className="w-full p-2 border border-[#D9D2C7] rounded-md">
                                 <option value="osteointegracion">Osteointegración</option>
                                 <option value="rehabilitacion">Rehabilitación</option>
                             </select>
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Tipo de Abutment</label>
-                            <input type="text" value={newRecord.abutment_type} onChange={(e) => handleChange(e, newRecord, 'abutment_type')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" placeholder="Ej: Pilar transepitelial" />
+                            <input type="text" value={newRecord.abutment_type} onChange={(e) => handleChange(e, newRecord, 'abutment_type')} className="w-full p-2 border border-[#D9D2C7] rounded-md" placeholder="Ej: Pilar transepitelial" />
                         </div>
                         <div>
                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Tipo de Corona</label>
-                            <input type="text" value={newRecord.crown_type} onChange={(e) => handleChange(e, newRecord, 'crown_type')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" placeholder="Ej: Zirconia" />
+                            <input type="text" value={newRecord.crown_type} onChange={(e) => handleChange(e, newRecord, 'crown_type')} className="w-full p-2 border border-[#D9D2C7] rounded-md" placeholder="Ej: Zirconia" />
                         </div>
                         <div className="flex items-center gap-2">
                             <input type="checkbox" checked={newRecord.bone_graft} onChange={(e) => setNewRecord({ ...newRecord, bone_graft: e.target.checked })} className="form-checkbox" />
@@ -172,15 +172,15 @@ export default function ImplantologyTrackingTab({
                         {newRecord.bone_graft && (
                             <div className="md:col-span-2">
                                 <label className="block text-xs font-bold text-[#5E554E] mb-1">Notas Injerto Óseo</label>
-                                <textarea value={newRecord.bone_graft_notes} onChange={(e) => handleChange(e, newRecord, 'bone_graft_notes')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" rows="2" placeholder="Tipo de injerto, membrana, etc."></textarea>
+                                <textarea value={newRecord.bone_graft_notes} onChange={(e) => handleChange(e, newRecord, 'bone_graft_notes')} className="w-full p-2 border border-[#D9D2C7] rounded-md" rows="2" placeholder="Tipo de injerto, membrana, etc."></textarea>
                             </div>
                         )}
                     </div>
                     <div className="flex justify-end gap-2">
-                        <button onClick={() => setNewRecord(null)} className="px-4 py-2 text-[#241F1B] rounded-xl text-sm font-bold hover:bg-[#F5EFE8] transition-colors">
+                        <button onClick={() => setNewRecord(null)} className="px-4 py-2 text-[#241F1B] rounded-md text-sm font-bold hover:bg-[#F5EFE8] transition-colors">
                             <X size={16} className="inline-block mr-1" /> Cancelar
                         </button>
-                        <button onClick={() => handleSaveRecord(newRecord)} className="px-4 py-2 bg-[#46523C] text-white rounded-xl text-sm font-bold hover:bg-[#36402F] transition-colors">
+                        <button onClick={() => handleSaveRecord(newRecord)} className="px-4 py-2 bg-[#46523C] text-white rounded-md text-sm font-bold hover:bg-[#36402F] transition-colors">
                             <Save size={16} className="inline-block mr-1" /> Guardar
                         </button>
                     </div>
@@ -188,54 +188,54 @@ export default function ImplantologyTrackingTab({
             )}
 
             {implantRecords.length === 0 && !newRecord ? (
-                <div className="text-center py-10 text-[#5E554E] border border-dashed border-[#D9D2C7] rounded-2xl bg-[#FBFAF8]/50">
+                <div className="text-center py-10 text-[#5E554E] border border-dashed border-[#D9D2C7] rounded-md bg-[#FBFAF8]/50">
                     <p>No hay registros de implantología para este paciente.</p>
                 </div>
             ) : (
                 <div className="space-y-4">
                     {implantRecords.map(record => (
-                        <div key={record.id} className="bg-white p-4 rounded-2xl border border-[#D9D2C7]/60 shadow-sm">
+                        <div key={record.id} className="bg-white p-4 rounded-md border border-[#D9D2C7]/60 shadow-sm">
                             {editingRecordId === record.id ? (
                                 <div className="space-y-4">
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div>
                                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Marca del Implante</label>
-                                            <input type="text" value={record.implant_brand} onChange={(e) => handleChange(e, record, 'implant_brand')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" />
+                                            <input type="text" value={record.implant_brand} onChange={(e) => handleChange(e, record, 'implant_brand')} className="w-full p-2 border border-[#D9D2C7] rounded-md" />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Modelo del Implante</label>
-                                            <input type="text" value={record.implant_model} onChange={(e) => handleChange(e, record, 'implant_model')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" />
+                                            <input type="text" value={record.implant_model} onChange={(e) => handleChange(e, record, 'implant_model')} className="w-full p-2 border border-[#D9D2C7] rounded-md" />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Diámetro (mm)</label>
-                                            <input type="text" value={record.diameter} onChange={(e) => handleChange(e, record, 'diameter')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" />
+                                            <input type="text" value={record.diameter} onChange={(e) => handleChange(e, record, 'diameter')} className="w-full p-2 border border-[#D9D2C7] rounded-md" />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Longitud (mm)</label>
-                                            <input type="text" value={record.length} onChange={(e) => handleChange(e, record, 'length')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" />
+                                            <input type="text" value={record.length} onChange={(e) => handleChange(e, record, 'length')} className="w-full p-2 border border-[#D9D2C7] rounded-md" />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Torque de Inserción (Ncm)</label>
-                                            <input type="text" value={record.insertion_torque} onChange={(e) => handleChange(e, record, 'insertion_torque')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" />
+                                            <input type="text" value={record.insertion_torque} onChange={(e) => handleChange(e, record, 'insertion_torque')} className="w-full p-2 border border-[#D9D2C7] rounded-md" />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Fecha de Colocación</label>
-                                            <input type="date" value={record.placement_date} onChange={(e) => handleChange(e, record, 'placement_date')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" />
+                                            <input type="date" value={record.placement_date} onChange={(e) => handleChange(e, record, 'placement_date')} className="w-full p-2 border border-[#D9D2C7] rounded-md" />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Etapa</label>
-                                            <select value={record.stage} onChange={(e) => handleChange(e, record, 'stage')} className="w-full p-2 border border-[#D9D2C7] rounded-lg">
+                                            <select value={record.stage} onChange={(e) => handleChange(e, record, 'stage')} className="w-full p-2 border border-[#D9D2C7] rounded-md">
                                                 <option value="osteointegracion">Osteointegración</option>
                                                 <option value="rehabilitacion">Rehabilitación</option>
                                             </select>
                                         </div>
                                         <div>
                                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Tipo de Abutment</label>
-                                            <input type="text" value={record.abutment_type} onChange={(e) => handleChange(e, record, 'abutment_type')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" />
+                                            <input type="text" value={record.abutment_type} onChange={(e) => handleChange(e, record, 'abutment_type')} className="w-full p-2 border border-[#D9D2C7] rounded-md" />
                                         </div>
                                         <div>
                                             <label className="block text-xs font-bold text-[#5E554E] mb-1">Tipo de Corona</label>
-                                            <input type="text" value={record.crown_type} onChange={(e) => handleChange(e, record, 'crown_type')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" />
+                                            <input type="text" value={record.crown_type} onChange={(e) => handleChange(e, record, 'crown_type')} className="w-full p-2 border border-[#D9D2C7] rounded-md" />
                                         </div>
                                         <div className="flex items-center gap-2">
                                             <input type="checkbox" checked={record.bone_graft} onChange={(e) => handleChange(e, record, 'bone_graft')} className="form-checkbox" />
@@ -244,15 +244,15 @@ export default function ImplantologyTrackingTab({
                                         {record.bone_graft && (
                                             <div className="md:col-span-2">
                                                 <label className="block text-xs font-bold text-[#5E554E] mb-1">Notas Injerto Óseo</label>
-                                                <textarea value={record.bone_graft_notes} onChange={(e) => handleChange(e, record, 'bone_graft_notes')} className="w-full p-2 border border-[#D9D2C7] rounded-lg" rows="2"></textarea>
+                                                <textarea value={record.bone_graft_notes} onChange={(e) => handleChange(e, record, 'bone_graft_notes')} className="w-full p-2 border border-[#D9D2C7] rounded-md" rows="2"></textarea>
                                             </div>
                                         )}
                                     </div>
                                     <div className="flex justify-end gap-2">
-                                        <button onClick={() => setEditingRecordId(null)} className="px-4 py-2 text-[#241F1B] rounded-xl text-sm font-bold hover:bg-[#F5EFE8] transition-colors">
+                                        <button onClick={() => setEditingRecordId(null)} className="px-4 py-2 text-[#241F1B] rounded-md text-sm font-bold hover:bg-[#F5EFE8] transition-colors">
                                             <X size={16} className="inline-block mr-1" /> Cancelar
                                         </button>
-                                        <button onClick={() => handleSaveRecord(record)} className="px-4 py-2 bg-[#46523C] text-white rounded-xl text-sm font-bold hover:bg-[#36402F] transition-colors">
+                                        <button onClick={() => handleSaveRecord(record)} className="px-4 py-2 bg-[#46523C] text-white rounded-md text-sm font-bold hover:bg-[#36402F] transition-colors">
                                             <Save size={16} className="inline-block mr-1" /> Guardar
                                         </button>
                                     </div>
@@ -268,10 +268,10 @@ export default function ImplantologyTrackingTab({
                                         <p className="text-xs text-[#5E554E] mt-1">Registrado por: {record.created_by} el {new Date(record.created_at).toLocaleDateString()}</p>
                                     </div>
                                     <div className="flex gap-2 mt-3 md:mt-0">
-                                        <button onClick={() => setEditingRecordId(record.id)} className="p-2 text-[#46523C] hover:bg-[#F5EFE8] rounded-lg transition-colors">
+                                        <button onClick={() => setEditingRecordId(record.id)} className="p-2 text-[#46523C] hover:bg-[#F5EFE8] rounded-md transition-colors">
                                             <Edit3 size={16} />
                                         </button>
-                                        <button onClick={() => handleDeleteRecord(record.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-lg transition-colors">
+                                        <button onClick={() => handleDeleteRecord(record.id)} className="p-2 text-red-500 hover:bg-red-50 rounded-md transition-colors">
                                             <Trash2 size={16} />
                                         </button>
                                     </div>

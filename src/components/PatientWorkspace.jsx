@@ -216,12 +216,12 @@ export default function PatientWorkspace({
     return (
       <div className="flex h-[calc(100vh-100px)] animate-in flex-col gap-4 fade-in lg:flex-row lg:gap-6">
         <div className="w-full shrink-0 space-y-3 lg:w-52">
-          <div className="h-32 animate-pulse rounded-panel bg-raised" />
+          <div className="h-32 animate-pulse rounded-[3px] bg-raised" />
           {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="h-9 animate-pulse rounded-xl bg-raised/60" />
+            <div key={i} className="h-9 animate-pulse rounded-[3px] bg-raised/60" />
           ))}
         </div>
-        <div className="flex-1 overflow-hidden rounded-panel border border-line bg-surface p-4 shadow-card lg:p-8">
+        <div className="flex-1 overflow-hidden rounded-[3px] border border-line bg-surface p-4 shadow-card lg:p-8">
           <PatientCardSkeleton />
           <div className="mt-8"><FormSkeleton /></div>
         </div>
@@ -385,17 +385,18 @@ export default function PatientWorkspace({
           <button
             onClick={() => setMenuAbierto(!menuAbierto)}
             aria-label="Abrir navegación de la ficha"
-            className="rounded-lg p-2 transition-colors hover:bg-raised lg:hidden"
+            className="rounded-[3px] border border-[#D9D2C7] bg-white p-2 transition-colors hover:bg-[#FBFAF8] lg:hidden"
           >
             {menuAbierto ? <X size={20} /> : <Menu size={20} />}
           </button>
         </div>
 
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-accent/15 bg-accent-soft text-lg font-extrabold text-accent">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-lg font-extrabold text-[#241F1B]">
             {nombre.charAt(0).toUpperCase()}
           </div>
           <div className="min-w-0">
+            <p className="text-2xs font-black uppercase tracking-widest text-muted">Ficha clínica</p>
             <h2 className="truncate text-xl font-extrabold leading-tight tracking-tight text-ink lg:text-2xl">
               {nombre}
             </h2>
@@ -419,7 +420,7 @@ export default function PatientWorkspace({
               key={a.id}
               onClick={a.accion}
               title={a.atajo ? `${a.label} — tecla ${a.atajo}` : a.label}
-              className={`flex shrink-0 items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-2xs font-extrabold transition-all hover:-translate-y-0.5 ${a.clase}`}
+              className={`flex shrink-0 items-center gap-1.5 rounded-[3px] px-4 py-2.5 text-2xs font-extrabold transition-colors ${a.clase}`}
             >
               <a.icono size={12} />
               <span className="hidden sm:inline">{a.label}</span>
@@ -448,13 +449,15 @@ export default function PatientWorkspace({
                 <button
                   onClick={() => abrirSeccion(s.id)}
                   aria-current={activa ? 'page' : undefined}
-                  className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-colors
-                    ${activa ? 'bg-ink text-white' : 'text-ink hover:bg-raised'}`}
+                  className={`flex w-full items-center gap-3 rounded-[3px] border px-4 py-3 text-left transition-colors
+                    ${activa
+                      ? 'border-transparent bg-[#241F1B] text-white'
+                      : 'border-[#D9D2C7]/60 bg-white text-[#241F1B] hover:border-[#8A7F74] hover:bg-[#FBFAF8]'}`}
                 >
                   <s.icono size={15} className={activa ? 'text-white' : 'text-muted'} />
                   <span className="text-xs font-extrabold tracking-tight">{s.label}</span>
                   {pendientes > 0 && (
-                    <span className={`ml-auto rounded-md px-1.5 py-0.5 text-2xs font-extrabold ${activa ? 'bg-white/20' : 'bg-accent-soft text-accent'}`}>
+                    <span className={`ml-auto rounded-[3px] px-1.5 py-0.5 text-2xs font-extrabold ${activa ? 'bg-white/20' : 'bg-accent-soft text-accent'}`}>
                       {pendientes}
                     </span>
                   )}
@@ -471,7 +474,7 @@ export default function PatientWorkspace({
                         <button
                           key={id}
                           onClick={() => irA(id)}
-                          className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left transition-colors
+                          className={`flex w-full items-center gap-2 rounded-[3px] px-2.5 py-1.5 text-left transition-colors
                             ${sel ? 'bg-accent-soft text-accent' : 'text-muted hover:bg-raised hover:text-ink'}`}
                         >
                           <t.icono size={12} className="shrink-0" />
@@ -487,13 +490,13 @@ export default function PatientWorkspace({
                       <div className="relative">
                         <button
                           onClick={() => setMenuEspecialidad(!menuEspecialidad)}
-                          className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-muted transition-colors hover:bg-raised hover:text-accent"
+                          className="flex w-full items-center gap-2 rounded-[3px] px-2.5 py-1.5 text-left text-muted transition-colors hover:bg-raised hover:text-accent"
                         >
                           <Plus size={12} className="shrink-0" />
                           <span className="text-2xs font-bold">Agregar seguimiento</span>
                         </button>
                         {menuEspecialidad && (
-                          <div className="mt-0.5 space-y-0.5 rounded-lg border border-line bg-surface p-1 shadow-card">
+                          <div className="mt-0.5 space-y-0.5 rounded-[3px] border border-line bg-surface p-1 shadow-sm">
                             {especialidadesDisponibles.map(e => (
                               <button
                                 key={e.clave}
@@ -502,7 +505,7 @@ export default function PatientWorkspace({
                                   setMenuEspecialidad(false);
                                   irA(e.tab);
                                 }}
-                                className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-2xs font-bold text-ink hover:bg-accent-soft"
+                                className="flex w-full items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-2xs font-bold text-ink hover:bg-accent-soft"
                               >
                                 <ChevronRight size={10} /> {e.label}
                               </button>
@@ -517,11 +520,11 @@ export default function PatientWorkspace({
             );
           })}
 
-          <div className={`mt-auto rounded-panel border transition-colors ${
+          <div className={`mt-auto rounded-[3px] border transition-colors ${
             isListening ? 'border-danger/40 bg-danger-soft' : 'border-accent/20 bg-accent-soft/50'
           }`}>
             <button onClick={toggleVoice} className="flex w-full flex-col items-center gap-2 p-3">
-              <span className={`flex h-9 w-9 items-center justify-center rounded-2xl transition-colors ${
+              <span className={`flex h-9 w-9 items-center justify-center rounded-[3px] transition-colors ${
                 isListening ? 'animate-pulse bg-danger text-white' : 'bg-accent text-white'
               }`}>
                 <Mic size={16} />
@@ -539,7 +542,7 @@ export default function PatientWorkspace({
               <button
                 onClick={toggleVoiceConfirmation}
                 title="Lee en voz alta lo que se guardó en cada dictado"
-                className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-2xs font-bold transition-colors ${
+                className={`flex w-full items-center justify-between rounded-[3px] border px-2.5 py-1.5 text-2xs font-bold transition-colors ${
                   voiceConfirmationEnabled ? 'border-accent/30 bg-accent-soft text-accent' : 'border-line bg-surface text-muted'
                 }`}
               >
@@ -563,7 +566,7 @@ export default function PatientWorkspace({
 
         <main
           ref={contenidoRef}
-          className="min-w-0 flex-1 overflow-y-auto rounded-panel border border-line bg-surface p-4 shadow-card custom-scrollbar lg:p-6"
+          className="min-w-0 flex-1 overflow-y-auto rounded-[3px] border border-line bg-surface p-4 shadow-card custom-scrollbar lg:p-6"
         >
           {subPestanas.length > 1 && (
             <div className="-mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-line px-4 pb-2 lg:hidden">
@@ -574,7 +577,7 @@ export default function PatientWorkspace({
                   <button
                     key={id}
                     onClick={() => irA(id)}
-                    className={`shrink-0 rounded-lg px-3 py-1.5 text-2xs font-extrabold transition-colors ${
+                    className={`shrink-0 rounded-[3px] border border-[#D9D2C7] px-4 py-2.5 text-2xs font-extrabold transition-colors ${
                       sel ? 'bg-accent-soft text-accent' : 'text-muted'
                     }`}
                   >
@@ -607,7 +610,7 @@ export default function PatientWorkspace({
               <button
                 onClick={() => setPanelEvolucion(false)}
                 aria-label="Cerrar panel de evolución"
-                className="ml-auto rounded-lg p-1.5 text-muted transition-colors hover:bg-raised hover:text-ink"
+                className="ml-auto rounded-[3px] p-1.5 text-muted transition-colors hover:bg-raised hover:text-ink"
               >
                 <X size={18} />
               </button>

@@ -28,7 +28,7 @@ function Tarjeta({ titulo, icono: Icono, accion, onAccion, children, tono = 'neu
   }[tono];
 
   return (
-    <section className={`rounded-card border ${fondo} p-4`}>
+    <section className={`rounded-[3px] border ${fondo} p-4`}>
       <header className="mb-3 flex items-center gap-2">
         <Icono size={14} className="shrink-0 text-muted" />
         <h3 className="text-2xs font-extrabold uppercase tracking-wider text-muted">{titulo}</h3>
@@ -164,7 +164,7 @@ export default function PatientSummaryTab({ p, irA, citas = [], onNuevaEvolucion
         )}
         <button
           onClick={onNuevaEvolucion}
-          className="mt-3 w-full rounded-xl bg-accent px-4 py-2.5 text-2xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-accent-hover"
+          className="mt-3 w-full rounded-md bg-accent px-4 py-2.5 text-2xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-accent-hover"
         >
           Registrar atención de hoy
         </button>

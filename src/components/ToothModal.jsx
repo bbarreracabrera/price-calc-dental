@@ -32,16 +32,16 @@ export default function ToothModal({
         <div className="fixed inset-0 z-[100] flex justify-end">
             <div className="absolute inset-0 bg-[#241F1B]/40 backdrop-blur-sm" onClick={() => setModal(null)} />
 
-            <Card className="w-full max-w-md h-full relative z-10 shadow-2xl border-l border-[#D9D2C7]/50 flex flex-col animate-in slide-in-from-right duration-300 rounded-none bg-white">
+            <Card className="w-full max-w-md h-full relative z-10  shadow-sm border-l border-[#D9D2C7]/50 flex flex-col animate-in slide-in-from-right duration-300 rounded-none bg-white">
                 
                 {/* --- ENCABEZADO Y NAVEGACIÓN --- */}
                 <div className="p-6 border-b border-[#D9D2C7]/40 flex justify-between items-center bg-[#FBFAF8] shrink-0">
                     <div className="flex items-center gap-3">
-                        <button onClick={() => goToAdjacentTooth(-1)} className="p-2 bg-white hover:bg-[#D9D2C7]/30 border border-[#D9D2C7]/50 text-[#5E554E] rounded-xl transition-all"><ChevronLeft size={20} /></button>
+                        <button onClick={() => goToAdjacentTooth(-1)} className="p-2 bg-white hover:bg-[#D9D2C7]/30 border border-[#D9D2C7]/50 text-[#5E554E] rounded-md transition-all"><ChevronLeft size={20} /></button>
                         <h3 className="text-3xl font-black tracking-tighter w-20 text-center text-[#241F1B]">{toothModalData.id}</h3>
-                        <button onClick={() => goToAdjacentTooth(1)} className="p-2 bg-white hover:bg-[#D9D2C7]/30 border border-[#D9D2C7]/50 text-[#5E554E] rounded-xl transition-all"><ChevronRight size={20} /></button>
+                        <button onClick={() => goToAdjacentTooth(1)} className="p-2 bg-white hover:bg-[#D9D2C7]/30 border border-[#D9D2C7]/50 text-[#5E554E] rounded-md transition-all"><ChevronRight size={20} /></button>
                     </div>
-                    <button onClick={() => setModal(null)} className="p-2 text-[#5E554E] hover:bg-[#D9D2C7]/30 hover:text-[#241F1B] rounded-xl transition-all border border-transparent hover:border-[#D9D2C7]/50"><X size={24} /></button>
+                    <button onClick={() => setModal(null)} className="p-2 text-[#5E554E] hover:bg-[#D9D2C7]/30 hover:text-[#241F1B] rounded-md transition-all border border-transparent hover:border-[#D9D2C7]/50"><X size={24} /></button>
                 </div>
 
                 {/* --- CARRUSEL DE RADIOGRAFÍAS --- */}
@@ -62,7 +62,7 @@ export default function ToothModal({
                                 return (
                                     <div 
                                         key={img.id} 
-                                        className="relative shrink-0 w-24 h-24 rounded-2xl overflow-hidden border border-[#D9D2C7] bg-[#FBFAF8] shadow-sm group cursor-pointer hover:border-[#D3A9A0] transition-colors"
+                                        className="relative shrink-0 w-24 h-24 rounded-md overflow-hidden border border-[#D9D2C7] bg-[#FBFAF8] shadow-sm group cursor-pointer hover:border-[#D3A9A0] transition-colors"
                                     >
                                         <div className="w-full h-full object-cover">
                                             <PrivateImage img={img} onClick={setLocalZoomImg} />
@@ -82,17 +82,17 @@ export default function ToothModal({
                     
                     {/* --- PERIODONTOGRAMA --- */}
                     {toothModalData.mode === 'perio' && (
-                        <div className="p-5 border border-[#D9D2C7]/50 rounded-[2rem] bg-[#FBFAF8] shadow-inner animate-in fade-in">
+                        <div className="p-5 border border-[#D9D2C7]/50 rounded-[3px] bg-[#FBFAF8] shadow-inner animate-in fade-in">
                             <h3 className="text-xs font-black text-[#46523C] uppercase tracking-widest mb-4 border-b border-[#D9D2C7]/50 pb-2 flex items-center justify-between">
                                 <span>📏 Sondaje Periodontal</span>
-                                <button onClick={() => toggleVoice()} className={`p-2 rounded-lg transition-all ${isListening ? 'bg-red-500 text-white animate-pulse shadow-md shadow-red-500/30' : 'bg-white text-[#5E554E] border border-[#D9D2C7]'}`} title="Dictado por Voz">
+                                <button onClick={() => toggleVoice()} className={`p-2 rounded-md transition-all ${isListening ? 'bg-red-500 text-white animate-pulse  shadow-sm' : 'bg-white text-[#5E554E] border border-[#D9D2C7]'}`} title="Dictado por Voz">
                                     {isListening ? <MicOff size={14} /> : <Mic size={14} />}
                                 </button>
                             </h3>
 
                             {['v', 'l'].map(face => (
-                                <div key={face} className="mb-6 bg-white p-4 rounded-2xl border border-[#D9D2C7]/50 relative mt-5 shadow-sm">
-                                    <h4 className="text-[11px] font-bold text-[#5E554E] uppercase tracking-wider mb-2 text-center absolute -top-3 left-1/2 -translate-x-1/2 bg-[#FBFAF8] px-4 py-1 rounded-full border border-[#D9D2C7]/50">
+                                <div key={face} className="mb-6 bg-white p-4 rounded-md border border-[#D9D2C7]/50 relative mt-5 shadow-sm">
+                                    <h4 className="text-[11px] font-bold text-[#5E554E] uppercase tracking-wider mb-2 text-center absolute -top-3 left-1/2 -translate-x-1/2 bg-[#FBFAF8] px-4 py-1 rounded-[3px] border border-[#D9D2C7]/50">
                                         {face === 'v' ? 'Vestibular' : (parseInt(toothModalData.id) > 30 ? 'Lingual' : 'Palatino')}
                                     </h4>
                                     
@@ -125,14 +125,14 @@ export default function ToothModal({
                                         <div className="grid grid-cols-4 gap-1 items-center">
                                             <span className="text-[11px] font-bold text-right pr-2 text-[#5E554E]">Prof.</span>
                                             {[0, 1, 2].map(idx => (
-                                                <input key={`pd-${face}-${idx}`} type="text" value={toothModalData.perio?.[`pd_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'pd', idx, e.target.value)} className={`w-full h-9 text-center text-sm font-black rounded-xl border outline-none transition-colors ${toothModalData.perio?.[`pd_${face}`]?.[idx] >= 4 ? 'border-red-400 text-red-600 bg-red-50' : 'border-[#D9D2C7] bg-[#FBFAF8] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-[#241F1B]'}`} />
+                                                <input key={`pd-${face}-${idx}`} type="text" value={toothModalData.perio?.[`pd_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'pd', idx, e.target.value)} className={`w-full h-9 text-center text-sm font-black rounded-md border outline-none transition-colors ${toothModalData.perio?.[`pd_${face}`]?.[idx] >= 4 ? 'border-red-400 text-red-600 bg-red-50' : 'border-[#D9D2C7] bg-[#FBFAF8] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-[#241F1B]'}`} />
                                             ))}
                                         </div>
 
                                         <div className="grid grid-cols-4 gap-1 items-center">
                                             <span className="text-[11px] font-bold text-right pr-2 text-[#5E554E]">Margen</span>
                                             {[0, 1, 2].map(idx => (
-                                                <input key={`mg-${face}-${idx}`} type="text" value={toothModalData.perio?.[`mg_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'mg', idx, e.target.value)} className="w-full h-9 text-center text-sm font-black rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none text-[#46523C]" />
+                                                <input key={`mg-${face}-${idx}`} type="text" value={toothModalData.perio?.[`mg_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'mg', idx, e.target.value)} className="w-full h-9 text-center text-sm font-black rounded-md bg-[#FBFAF8] border border-[#D9D2C7] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none text-[#46523C]" />
                                             ))}
                                         </div>
 
@@ -141,7 +141,7 @@ export default function ToothModal({
                                             {[0, 1, 2].map(idx => {
                                                 const nic = calcNIC(toothModalData.perio?.[`pd_${face}`]?.[idx], toothModalData.perio?.[`mg_${face}`]?.[idx]);
                                                 return (
-                                                    <div key={`nic-${face}-${idx}`} className={`w-full h-8 flex items-center justify-center text-sm font-black rounded-xl ${nic >= 4 || nic === '-' ? 'bg-[#D3A9A0]/20 text-[#D3A9A0]' : 'bg-[#46523C]/10 text-[#46523C]'}`}>{nic}</div>
+                                                    <div key={`nic-${face}-${idx}`} className={`w-full h-8 flex items-center justify-center text-sm font-black rounded-md ${nic >= 4 || nic === '-' ? 'bg-[#D3A9A0]/20 text-[#D3A9A0]' : 'bg-[#46523C]/10 text-[#46523C]'}`}>{nic}</div>
                                                 );
                                             })}
                                         </div>
@@ -152,11 +152,11 @@ export default function ToothModal({
                             <div className="grid grid-cols-2 gap-3 mt-4">
                                 <div className="space-y-1">
                                     <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Movilidad</label>
-                                    <select className="w-full p-3 rounded-xl bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.mobility || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, mobility: parseInt(e.target.value) } }))}><option value={0}>Grado 0</option><option value={1}>Grado I</option><option value={2}>Grado II</option><option value={3}>Grado III</option></select>
+                                    <select className="w-full p-3 rounded-md bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.mobility || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, mobility: parseInt(e.target.value) } }))}><option value={0}>Grado 0</option><option value={1}>Grado I</option><option value={2}>Grado II</option><option value={3}>Grado III</option></select>
                                 </div>
                                 <div className="space-y-1">
                                     <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Furca</label>
-                                    <select className="w-full p-3 rounded-xl bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.furcation || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, furcation: parseInt(e.target.value) } }))}><option value={0}>Grado 0</option><option value={1}>Grado I</option><option value={2}>Grado II</option><option value={3}>Grado III</option></select>
+                                    <select className="w-full p-3 rounded-md bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.furcation || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, furcation: parseInt(e.target.value) } }))}><option value={0}>Grado 0</option><option value={1}>Grado I</option><option value={2}>Grado II</option><option value={3}>Grado III</option></select>
                                 </div>
                             </div>
                         </div>
@@ -165,16 +165,16 @@ export default function ToothModal({
                     {/* --- ODONTOGRAMA Y DETALLE CLINICO --- */}
                     {toothModalData.mode !== 'perio' && (
                         <>
-                            <div className="flex bg-[#FBFAF8] p-1.5 rounded-2xl border border-[#D9D2C7]/50 shadow-sm">
-                                <button onClick={() => setToothModalData({...toothModalData, mode: 'hallazgos'})} className={`flex-1 py-2.5 text-[11px] font-black uppercase tracking-widest rounded-xl transition-all ${toothModalData.mode === 'hallazgos' ? 'bg-[#46523C] text-white shadow-md' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>Diagnóstico</button>
-                                <button onClick={() => setToothModalData({...toothModalData, mode: 'tratamientos'})} className={`flex-1 py-2.5 text-[11px] font-black uppercase tracking-widest rounded-xl transition-all ${toothModalData.mode === 'tratamientos' ? 'bg-[#D3A9A0] text-white shadow-md' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>Planificación</button>
+                            <div className="flex bg-[#FBFAF8] p-1.5 rounded-md border border-[#D9D2C7]/50 shadow-sm">
+                                <button onClick={() => setToothModalData({...toothModalData, mode: 'hallazgos'})} className={`flex-1 py-2.5 text-[11px] font-black uppercase tracking-widest rounded-md transition-all ${toothModalData.mode === 'hallazgos' ? 'bg-[#46523C] text-white  shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>Diagnóstico</button>
+                                <button onClick={() => setToothModalData({...toothModalData, mode: 'tratamientos'})} className={`flex-1 py-2.5 text-[11px] font-black uppercase tracking-widest rounded-md transition-all ${toothModalData.mode === 'tratamientos' ? 'bg-[#D3A9A0] text-white  shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>Planificación</button>
                             </div>
 
                             {toothModalData.mode === 'hallazgos' ? (
                                 <div className="space-y-6 animate-in fade-in">
-                                    <div className={`flex flex-col items-center py-8 rounded-[2rem] border border-[#D9D2C7]/50 bg-[#FBFAF8] shadow-sm`}>
+                                    <div className={`flex flex-col items-center py-8 rounded-[3px] border border-[#D9D2C7]/50 bg-[#FBFAF8] shadow-sm`}>
                                         <ToothSVG number={toothModalData.id} faces={toothModalData.faces} status={toothModalData.status} size={140} interactive={true} activeFace={toothModalData.activeFace || 'o'} onFaceClick={(face) => setToothModalData({...toothModalData, activeFace: face})} showNumber={false} />
-                                        <div className="mt-6 bg-white px-6 py-2 rounded-full border border-[#D9D2C7] shadow-sm">
+                                        <div className="mt-6 bg-white px-6 py-2 rounded-[3px] border border-[#D9D2C7] shadow-sm">
                                             <p className="text-[11px] font-black text-[#5E554E] uppercase tracking-[0.2em]">Cara: <span className="text-[#46523C] ml-2">{toothModalData.activeFace === 'v' ? 'Vestibular' : toothModalData.activeFace === 'l' ? 'Lingual/Palatino' : toothModalData.activeFace === 'm' ? 'Mesial' : toothModalData.activeFace === 'd' ? 'Distal' : 'Oclusal'}</span></p>
                                         </div>
                                     </div>
@@ -183,39 +183,39 @@ export default function ToothModal({
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-2.5">
                                             <span className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest ml-1 border-b border-[#D9D2C7]/50 pb-1 block">En Cara</span>
-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'caries'}})} className="w-full p-2.5 bg-red-50 text-red-600 hover:bg-red-500 hover:text-white border border-red-200 rounded-xl text-[11px] font-black transition-all shadow-sm">🔴 CARIES</button>
-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'filled'}})} className="w-full p-2.5 bg-blue-50 text-blue-600 hover:bg-blue-500 hover:text-white border border-blue-200 rounded-xl text-[11px] font-black transition-all shadow-sm">🔵 RESINA</button>
-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'sealant'}})} className="w-full p-2.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white border border-emerald-200 rounded-xl text-[11px] font-black transition-all shadow-sm">SELLANTE</button>
-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'veneer'}})} className="w-full p-2.5 bg-yellow-50 text-yellow-600 hover:bg-yellow-400 hover:text-white border border-yellow-200 rounded-xl text-[11px] font-black transition-all shadow-sm">CARILLA</button>
-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: null}})} className="w-full p-2.5 bg-[#FBFAF8] text-[#5E554E] hover:bg-white hover:text-[#241F1B] border border-[#D9D2C7] rounded-xl text-[11px] font-black transition-all shadow-sm">⚪ LIMPIAR CARA</button>
+                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'caries'}})} className="w-full p-2.5 bg-red-50 text-red-600 hover:bg-red-500 hover:text-white border border-red-200 rounded-md text-[11px] font-black transition-all shadow-sm">🔴 CARIES</button>
+                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'filled'}})} className="w-full p-2.5 bg-blue-50 text-blue-600 hover:bg-blue-500 hover:text-white border border-blue-200 rounded-md text-[11px] font-black transition-all shadow-sm">🔵 RESINA</button>
+                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'sealant'}})} className="w-full p-2.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white border border-emerald-200 rounded-md text-[11px] font-black transition-all shadow-sm">SELLANTE</button>
+                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'veneer'}})} className="w-full p-2.5 bg-yellow-50 text-yellow-600 hover:bg-yellow-400 hover:text-white border border-yellow-200 rounded-md text-[11px] font-black transition-all shadow-sm">CARILLA</button>
+                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: null}})} className="w-full p-2.5 bg-[#FBFAF8] text-[#5E554E] hover:bg-white hover:text-[#241F1B] border border-[#D9D2C7] rounded-md text-[11px] font-black transition-all shadow-sm">⚪ LIMPIAR CARA</button>
                                         </div>
                                         <div className="space-y-2.5">
                                             <span className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest ml-1 border-b border-[#D9D2C7]/50 pb-1 block">En Pieza Entera</span>
-                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('endo') ? prev.status.filter(s=>s!=='endo') : [...(prev.status||[]), 'endo']}))} className="w-full p-2.5 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white border border-rose-200 rounded-xl text-[11px] font-black transition-all shadow-sm">ENDODONCIA</button>
-                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('implant') ? prev.status.filter(s=>s!=='implant') : [...(prev.status||[]), 'implant']}))} className="w-full p-2.5 bg-slate-100 text-slate-600 hover:bg-slate-500 hover:text-white border border-slate-300 rounded-xl text-[11px] font-black transition-all shadow-sm">🔩 IMPLANTE</button>
-                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('crown') ? prev.status.filter(s=>s!=='crown') : [...(prev.status||[]), 'crown']}))} className="w-full p-2.5 bg-amber-50 text-amber-600 hover:bg-amber-400 hover:text-white border border-amber-200 rounded-xl text-[11px] font-black transition-all shadow-sm">🟡 CORONA</button>
-                                            <button onClick={() => setToothModalData({...toothModalData, status: ['extract'], faces: {}})} className="w-full p-2.5 bg-red-50 text-red-500 hover:bg-red-500 hover:text-white border border-red-200 rounded-xl text-[11px] font-black transition-all shadow-sm">✂️ EXT. INDICADA</button>
-                                            <button onClick={() => setToothModalData({...toothModalData, status: ['missing'], faces: {}})} className="w-full p-2.5 bg-[#FBFAF8] text-[#5E554E] hover:bg-[#5E554E] hover:text-white border border-[#D9D2C7] rounded-xl text-[11px] font-black transition-all shadow-sm">❌ AUSENTE</button>
-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {v:null,l:null,m:null,d:null,o:null}, status: []})} className="w-full p-2.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white border border-emerald-200 rounded-xl text-[11px] font-black transition-all shadow-sm">✅ SANO / LIMPIAR</button>
+                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('endo') ? prev.status.filter(s=>s!=='endo') : [...(prev.status||[]), 'endo']}))} className="w-full p-2.5 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white border border-rose-200 rounded-md text-[11px] font-black transition-all shadow-sm">ENDODONCIA</button>
+                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('implant') ? prev.status.filter(s=>s!=='implant') : [...(prev.status||[]), 'implant']}))} className="w-full p-2.5 bg-slate-100 text-slate-600 hover:bg-slate-500 hover:text-white border border-slate-300 rounded-md text-[11px] font-black transition-all shadow-sm">🔩 IMPLANTE</button>
+                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('crown') ? prev.status.filter(s=>s!=='crown') : [...(prev.status||[]), 'crown']}))} className="w-full p-2.5 bg-amber-50 text-amber-600 hover:bg-amber-400 hover:text-white border border-amber-200 rounded-md text-[11px] font-black transition-all shadow-sm">🟡 CORONA</button>
+                                            <button onClick={() => setToothModalData({...toothModalData, status: ['extract'], faces: {}})} className="w-full p-2.5 bg-red-50 text-red-500 hover:bg-red-500 hover:text-white border border-red-200 rounded-md text-[11px] font-black transition-all shadow-sm">✂️ EXT. INDICADA</button>
+                                            <button onClick={() => setToothModalData({...toothModalData, status: ['missing'], faces: {}})} className="w-full p-2.5 bg-[#FBFAF8] text-[#5E554E] hover:bg-[#5E554E] hover:text-white border border-[#D9D2C7] rounded-md text-[11px] font-black transition-all shadow-sm">❌ AUSENTE</button>
+                                            <button onClick={() => setToothModalData({...toothModalData, faces: {v:null,l:null,m:null,d:null,o:null}, status: []})} className="w-full p-2.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white border border-emerald-200 rounded-md text-[11px] font-black transition-all shadow-sm">✅ SANO / LIMPIAR</button>
                                         </div>
                                     </div>
                                     <div className="pt-2">
                                         <label className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest mb-2 block border-b border-[#D9D2C7]/50 pb-1">Observaciones</label>
-                                        <textarea rows="3" className={`w-full p-5 rounded-[1.5rem] border border-[#D9D2C7]/70 bg-[#FBFAF8] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 font-medium text-sm resize-none`} value={toothModalData.notes || ''} onChange={e => setToothModalData({...toothModalData, notes: e.target.value})} />
+                                        <textarea rows="3" className={`w-full p-5 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 font-medium text-sm resize-none`} value={toothModalData.notes || ''} onChange={e => setToothModalData({...toothModalData, notes: e.target.value})} />
                                     </div>
                                 </div>
                             ) : (
                                 <div className="space-y-6 animate-in fade-in">
-                                    <div className="w-full bg-[#FBFAF8] p-5 rounded-[2rem] border border-[#D9D2C7]/50">
+                                    <div className="w-full bg-[#FBFAF8] p-5 rounded-[3px] border border-[#D9D2C7]/50">
                                         <label className="text-[11px] font-black uppercase tracking-widest mb-2 block ml-1 text-[#5E554E]">Tratamiento Planificado</label>
-                                        <input list="catalog-tooth-options" className={`w-full outline-none font-bold text-[#241F1B] text-sm p-4 rounded-xl border border-[#D9D2C7] bg-white focus:border-[#D3A9A0] transition-all`} placeholder="Busca en tu arancel..." value={toothModalData.treatment?.name || ''} onChange={e => setToothModalData({...toothModalData, treatment: {...(toothModalData.treatment || {}), name: e.target.value, status: toothModalData.treatment?.status || 'planned'}})} />
+                                        <input list="catalog-tooth-options" className={`w-full outline-none font-bold text-[#241F1B] text-sm p-4 rounded-md border border-[#D9D2C7] bg-white focus:border-[#D3A9A0] transition-all`} placeholder="Busca en tu arancel..." value={toothModalData.treatment?.name || ''} onChange={e => setToothModalData({...toothModalData, treatment: {...(toothModalData.treatment || {}), name: e.target.value, status: toothModalData.treatment?.status || 'planned'}})} />
                                         <datalist id="catalog-tooth-options">{catalog.map(c => <option key={c.id} value={c.name} />)}</datalist>
                                         <div className="grid grid-cols-2 gap-3 mt-4">
-                                            <button onClick={() => setToothModalData({...toothModalData, treatment: {...toothModalData.treatment, status: 'planned'}})} className={`p-3.5 rounded-xl border text-[11px] font-black uppercase tracking-widest transition-all ${toothModalData.treatment?.status === 'planned' ? 'bg-[#D3A9A0] border-[#D3A9A0] text-white shadow-md' : 'bg-white text-[#5E554E] border-[#D9D2C7]'}`}>Pendiente</button>
-                                            <button onClick={() => setToothModalData({...toothModalData, treatment: {...toothModalData.treatment, status: 'completed'}})} className={`p-3.5 rounded-xl border text-[11px] font-black uppercase tracking-widest transition-all ${toothModalData.treatment?.status === 'completed' ? 'bg-[#46523C] border-[#46523C] text-white shadow-md' : 'bg-white text-[#5E554E] border-[#D9D2C7]'}`}>Realizado</button>
+                                            <button onClick={() => setToothModalData({...toothModalData, treatment: {...toothModalData.treatment, status: 'planned'}})} className={`p-3.5 rounded-md border text-[11px] font-black uppercase tracking-widest transition-all ${toothModalData.treatment?.status === 'planned' ? 'bg-[#D3A9A0] border-[#D3A9A0] text-white  shadow-sm' : 'bg-white text-[#5E554E] border-[#D9D2C7]'}`}>Pendiente</button>
+                                            <button onClick={() => setToothModalData({...toothModalData, treatment: {...toothModalData.treatment, status: 'completed'}})} className={`p-3.5 rounded-md border text-[11px] font-black uppercase tracking-widest transition-all ${toothModalData.treatment?.status === 'completed' ? 'bg-[#46523C] border-[#46523C] text-white  shadow-sm' : 'bg-white text-[#5E554E] border-[#D9D2C7]'}`}>Realizado</button>
                                         </div>
                                     </div>
-                                    <button onClick={() => setToothModalData({...toothModalData, treatment: null})} className="w-full p-3 bg-red-50 text-red-500 rounded-xl text-[11px] font-bold uppercase tracking-widest border border-red-100 hover:bg-red-500 hover:text-white transition-all shadow-sm">Eliminar Tratamiento</button>
+                                    <button onClick={() => setToothModalData({...toothModalData, treatment: null})} className="w-full p-3 bg-red-50 text-red-500 rounded-md text-[11px] font-bold uppercase tracking-widest border border-red-100 hover:bg-red-500 hover:text-white transition-all shadow-sm">Eliminar Tratamiento</button>
                                 </div>
                             )}
                         </>
@@ -253,7 +253,7 @@ export default function ToothModal({
                             setModal(null); 
                             notify("Datos clínicos guardados con éxito");
                         }}
-                        className="w-full py-4 bg-[#241F1B] text-white font-black uppercase tracking-[0.2em] rounded-2xl hover:bg-[#1a1512] transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2"
+                        className="w-full py-4 bg-[#241F1B] text-white font-black uppercase tracking-[0.2em] rounded-md hover:bg-[#1a1512] transition-all  shadow-sm active:scale-95 flex items-center justify-center gap-2"
                     >
                         Guardar Clínica
                     </button>
@@ -263,8 +263,8 @@ export default function ToothModal({
             {/* --- VISOR ZOOM DE RADIOGRAFÍAS --- */}
             {localZoomImg && (
                 <div className="fixed inset-0 z-[200] bg-[#2A2421]/95 backdrop-blur-md flex flex-col items-center justify-center p-4 cursor-pointer animate-in fade-in" onClick={()=>setLocalZoomImg(null)}>
-                    <img src={localZoomImg} className="max-w-full max-h-[85%] rounded-2xl shadow-2xl border border-white/10 animate-in zoom-in-95" alt="Radiografía Ampliada" />
-                    <span className="mt-6 px-6 py-2 rounded-full bg-white/10 text-white font-bold text-xs uppercase tracking-widest backdrop-blur-sm border border-white/20">
+                    <img src={localZoomImg} className="max-w-full max-h-[85%] rounded-md  shadow-sm border border-white/10 animate-in zoom-in-95" alt="Radiografía Ampliada" />
+                    <span className="mt-6 px-6 py-2 rounded-[3px] bg-white/10 text-white font-bold text-xs uppercase tracking-widest backdrop-blur-sm border border-white/20">
                         Cerrar Radiografía
                     </span>
                 </div>

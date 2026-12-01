@@ -181,19 +181,19 @@ export default function OdontogramTab({
             
             {/* CONTROLES SUPERIORES */}
             <div className="flex flex-col md:flex-row justify-between items-center gap-4 relative z-10">
-                <div className="flex bg-[#FBFAF8] p-1.5 rounded-2xl border border-[#D9D2C7] shadow-sm w-full md:w-auto">
-                    <button onClick={() => {setOdontogramMode('hallazgos'); setViewingSnapshotId(null);}} className={`flex-1 flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${odontogramMode === 'hallazgos' ? 'bg-[#46523C] text-white shadow-md' : 'text-[#5E554E] hover:text-[#46523C]'}`}>
+                <div className="flex bg-[#FBFAF8] p-1.5 rounded-md border border-[#D9D2C7] shadow-sm w-full md:w-auto">
+                    <button onClick={() => {setOdontogramMode('hallazgos'); setViewingSnapshotId(null);}} className={`flex-1 flex items-center justify-center gap-2 px-6 py-2.5 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${odontogramMode === 'hallazgos' ? 'bg-[#46523C] text-white  shadow-sm' : 'text-[#5E554E] hover:text-[#46523C]'}`}>
                         <Search size={14}/> Diagnóstico
                     </button>
-                    <button onClick={() => {setOdontogramMode('tratamientos'); setViewingSnapshotId(null);}} className={`flex-1 flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${odontogramMode === 'tratamientos' ? 'bg-[#D3A9A0] text-white shadow-md' : 'text-[#5E554E] hover:text-[#D3A9A0]'}`}>
+                    <button onClick={() => {setOdontogramMode('tratamientos'); setViewingSnapshotId(null);}} className={`flex-1 flex items-center justify-center gap-2 px-6 py-2.5 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${odontogramMode === 'tratamientos' ? 'bg-[#D3A9A0] text-white  shadow-sm' : 'text-[#5E554E] hover:text-[#D3A9A0]'}`}>
                         <PenTool size={14}/> Plan
                     </button>
                 </div>
 
                 <div className="flex items-center gap-3">
-                    <div className="flex bg-white p-1.5 rounded-2xl border border-[#D9D2C7]/60 shadow-sm w-full md:w-auto">
+                    <div className="flex bg-white p-1.5 rounded-md border border-[#D9D2C7]/60 shadow-sm w-full md:w-auto">
                         {['adulto', 'pediatrico', 'mixto'].map((type) => (
-                            <button key={type} disabled={!!viewingSnapshotId} onClick={() => setOdontogramType(type)} className={`flex-1 px-4 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${odontogramType === type ? 'bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'} ${viewingSnapshotId ? 'opacity-50 cursor-not-allowed' : ''}`}>
+                            <button key={type} disabled={!!viewingSnapshotId} onClick={() => setOdontogramType(type)} className={`flex-1 px-4 py-2.5 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${odontogramType === type ? 'bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'} ${viewingSnapshotId ? 'opacity-50 cursor-not-allowed' : ''}`}>
                                 {type}
                             </button>
                         ))}
@@ -203,7 +203,7 @@ export default function OdontogramTab({
 
             {/* ALERTA DE MODO HISTÓRICO (SÓLO SI ESTAMOS VIENDO EL PASADO) */}
             {viewingSnapshotId && (
-                <div className="w-full bg-amber-50 border border-amber-200 p-4 rounded-2xl flex items-center justify-between shadow-sm animate-in slide-in-from-top">
+                <div className="w-full bg-amber-50 border border-amber-200 p-4 rounded-md flex items-center justify-between shadow-sm animate-in slide-in-from-top">
                     <div className="flex items-center gap-3 text-amber-700">
                         <History className="animate-spin-slow" size={20}/>
                         <div>
@@ -213,7 +213,7 @@ export default function OdontogramTab({
                     </div>
                     <button 
                         onClick={() => setViewingSnapshotId(null)} 
-                        className="px-4 py-2 bg-amber-500 text-white text-[11px] font-black uppercase tracking-widest rounded-xl shadow-sm hover:bg-amber-600 transition-all"
+                        className="px-4 py-2 bg-amber-500 text-white text-[11px] font-black uppercase tracking-widest rounded-md shadow-sm hover:bg-amber-600 transition-all"
                     >
                         Volver al Presente
                     </button>
@@ -221,16 +221,16 @@ export default function OdontogramTab({
             )}
 
             {/* TOOLBAR SUPERIOR HORIZONTAL (Deshabilitado en modo historia) */}
-            <div className={`w-full bg-white p-3 rounded-[1.5rem] border border-[#D9D2C7]/60 shadow-sm flex flex-wrap items-center justify-center gap-2 relative z-10 transition-opacity ${viewingSnapshotId ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
+            <div className={`w-full bg-white p-3 rounded-[3px] border border-[#D9D2C7]/60 shadow-sm flex flex-wrap items-center justify-center gap-2 relative z-10 transition-opacity ${viewingSnapshotId ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
                 <span className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest mr-2 hidden xl:block">Herramientas:</span>
                 
                 {tools.map(tool => (
                     <button 
                         key={tool.id}
                         onClick={() => setActiveTool(tool.id)}
-                        className={`flex items-center gap-2 px-3 py-2 rounded-xl transition-all whitespace-nowrap ${
+                        className={`flex items-center gap-2 px-3 py-2 rounded-md transition-all whitespace-nowrap ${
                             activeTool === tool.id 
-                            ? 'bg-[#46523C] text-white shadow-md transform scale-105' 
+                            ? 'bg-[#46523C] text-white  shadow-sm transform scale-105' 
                             : 'bg-[#FBFAF8] text-[#5E554E] hover:bg-white border border-[#D9D2C7]/50 hover:border-[#D9D2C7] hover:shadow-sm'
                         }`}
                     >
@@ -261,18 +261,18 @@ export default function OdontogramTab({
                     
                     {/* Superior Pediátrico */}
                     {(odontogramType === 'pediatrico' || odontogramType === 'mixto') && (
-                        <div className="flex gap-2 flex-nowrap justify-center bg-[#D3A9A0]/5 p-6 rounded-[2.5rem] border border-[#D3A9A0]/20 w-max mx-auto">
+                        <div className="flex gap-2 flex-nowrap justify-center bg-[#D3A9A0]/5 p-6 rounded-[3px] border border-[#D3A9A0]/20 w-max mx-auto">
                             {TEETH_UPPER_PED.map(n => (
                                 <OdontogramCell key={n} n={n} edgeLabelTop="V" edgeLabelBottom="P" />
                             ))}
                         </div>
                     )}
 
-                    <div className="w-full h-px bg-gradient-to-r from-transparent via-[#D9D2C7] to-transparent my-2"></div>
+                    <div className="w-full h-px bg-[#D9D2C7] my-2"></div>
 
                     {/* Inferior Pediátrico */}
                     {(odontogramType === 'pediatrico' || odontogramType === 'mixto') && (
-                        <div className="flex gap-2 flex-nowrap justify-center bg-[#D3A9A0]/5 p-6 rounded-[2.5rem] border border-[#D3A9A0]/20 w-max mx-auto">
+                        <div className="flex gap-2 flex-nowrap justify-center bg-[#D3A9A0]/5 p-6 rounded-[3px] border border-[#D3A9A0]/20 w-max mx-auto">
                             {TEETH_LOWER_PED.map(n => (
                                 <OdontogramCell key={n} n={n} edgeLabelTop="L" edgeLabelBottom="V" />
                             ))}
@@ -291,7 +291,7 @@ export default function OdontogramTab({
             </Card>
 
             {/* --- PANEL DE HISTORIAL EVOLUTIVO (LA MÁQUINA DEL TIEMPO) --- */}
-            <div className="w-full bg-[#FBFAF8] p-5 rounded-[2rem] border border-[#D9D2C7]/60 shadow-inner flex flex-col md:flex-row gap-6">
+            <div className="w-full bg-[#FBFAF8] p-5 rounded-[3px] border border-[#D9D2C7]/60 shadow-inner flex flex-col md:flex-row gap-6">
                 
                 <div className="flex flex-col items-start gap-3 w-full md:w-1/3">
                     <div>
@@ -305,7 +305,7 @@ export default function OdontogramTab({
                     <button 
                         onClick={handleTakeSnapshot}
                         disabled={!!viewingSnapshotId}
-                        className={`w-full py-3 flex items-center justify-center gap-2 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${viewingSnapshotId ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-[#D3A9A0] text-white hover:bg-[#b09088] shadow-md shadow-[#D3A9A0]/20 hover:-translate-y-0.5'}`}
+                        className={`w-full py-3 flex items-center justify-center gap-2 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${viewingSnapshotId ? 'bg-gray-200 text-gray-400 cursor-not-allowed' : 'bg-[#D3A9A0] text-white hover:bg-[#b09088]  shadow-sm '}`}
                     >
                         <Camera size={16}/> Guardar Foto Actual
                     </button>
@@ -319,9 +319,9 @@ export default function OdontogramTab({
                             <div 
                                 key={snap.id} 
                                 onClick={() => setViewingSnapshotId(snap.id === viewingSnapshotId ? null : snap.id)}
-                                className={`shrink-0 w-48 p-4 rounded-2xl border cursor-pointer transition-all ${
+                                className={`shrink-0 w-48 p-4 rounded-md border cursor-pointer transition-all ${
                                     viewingSnapshotId === snap.id 
-                                    ? 'bg-amber-50 border-amber-300 shadow-md transform scale-105' 
+                                    ? 'bg-amber-50 border-amber-300  shadow-sm transform scale-105' 
                                     : 'bg-white border-[#D9D2C7]/50 hover:border-[#D3A9A0] hover:shadow-sm'
                                 }`}
                             >
@@ -338,8 +338,9 @@ export default function OdontogramTab({
             <div className="w-full mt-2 space-y-4">
                 <div className="flex justify-between items-end border-b border-[#D9D2C7] pb-4">
                     <div>
-                        <h3 className="text-xl font-black text-[#241F1B] tracking-tight">Registro de Hallazgos {viewingSnapshotId ? '(Histórico)' : ''}</h3>
-                        <p className="text-[11px] font-bold text-[#5E554E] mt-1 uppercase tracking-widest">Resumen detallado de la pieza dental</p>
+                        <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Clínica</p>
+                        <h3 className="text-xl font-black text-[#241F1B] tracking-tight mt-1">Registro de hallazgos {viewingSnapshotId ? '(histórico)' : ''}</h3>
+                        <p className="text-[11px] font-bold text-[#8A7F74] mt-1 uppercase tracking-widest">Resumen detallado de la pieza dental</p>
                     </div>
                     {/* El botón de cotizar desaparece si estamos viendo el pasado */}
                     {(userRole === 'admin' || userRole === 'dentist') && !viewingSnapshotId && (
@@ -385,7 +386,7 @@ export default function OdontogramTab({
                                 setActiveTab('quote');
                                 setSessionData({...sessionData, patientName: patient.personal?.legalName || patient.name, patientId: selectedPatientId});
                             }} 
-                            className="flex items-center gap-2 px-6 py-3 bg-[#46523C] text-white text-[11px] font-black uppercase tracking-[0.15em] rounded-2xl shadow-lg shadow-[#46523C]/20 hover:-translate-y-0.5 transition-all"
+                            className="flex items-center gap-2 px-6 py-3 bg-[#46523C] text-white text-[11px] font-black uppercase tracking-[0.15em] rounded-md  shadow-sm transition-all"
                         >
                             <LayoutGrid size={16}/> Generar Presupuesto
                         </button>
@@ -428,8 +429,8 @@ export default function OdontogramTab({
                         if (hasContent) {
                             return (
                                 <div key={n} onClick={() => { if(!viewingSnapshotId) { setToothModalData({ id: n, mode: odontogramMode, ...toothData, faces: toothData.faces || { v: null, l: null, m: null, d: null, o: null }, treatment: toothData.treatment || { name: '', status: 'planned' } }); setModal('tooth'); } }} 
-                                     className={`group flex gap-4 p-4 bg-white rounded-2xl border border-[#D9D2C7]/60 transition-all shadow-sm ${!viewingSnapshotId ? 'cursor-pointer hover:border-[#46523C] hover:shadow-md' : 'opacity-80'}`}>
-                                    <div className={`w-12 h-12 shrink-0 rounded-xl flex items-center justify-center font-black text-lg transition-colors ${n > 50 ? 'bg-[#D3A9A0]/20 text-[#D3A9A0]' : 'bg-[#46523C]/10 text-[#46523C] group-hover:bg-[#46523C] group-hover:text-white'}`}>
+                                     className={`group flex gap-4 p-4 bg-white rounded-md border border-[#D9D2C7]/60 transition-all shadow-sm ${!viewingSnapshotId ? 'cursor-pointer hover:border-[#46523C] hover:shadow-sm' : 'opacity-80'}`}>
+                                    <div className={`w-12 h-12 shrink-0 rounded-md flex items-center justify-center font-black text-lg transition-colors ${n > 50 ? 'bg-[#D3A9A0]/20 text-[#D3A9A0]' : 'bg-[#46523C]/10 text-[#46523C] group-hover:bg-[#46523C] group-hover:text-white'}`}>
                                         {n}
                                     </div>
                                     <div className="flex-1 space-y-2">

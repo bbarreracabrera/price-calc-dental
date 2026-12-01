@@ -185,7 +185,7 @@ export default function PatientPersonalTab({
                                     // 4. Enviamos a la función constructora de la URL
                                     sendWhatsApp(localData.phone, message);
                                 }} 
-                                className="h-[52px] px-5 bg-[#46523C]/10 text-[#46523C] border border-[#46523C]/20 rounded-2xl hover:bg-[#46523C] hover:text-white transition-all flex items-center justify-center shadow-sm group"
+                                className="h-[52px] px-5 bg-[#46523C]/10 text-[#46523C] border border-[#46523C]/20 rounded-md hover:bg-[#46523C] hover:text-white transition-all flex items-center justify-center shadow-sm group"
                                 title="Contactar por WhatsApp"
                             >
                                 <MessageCircle size={22} className="group-hover:scale-110 transition-transform"/>

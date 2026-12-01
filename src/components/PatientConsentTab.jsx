@@ -72,16 +72,10 @@ export default function PatientConsentTab({
         <div className="space-y-8 animate-in fade-in max-w-4xl mx-auto pb-10">
 
             {/* --- ENCABEZADO --- */}
-            <div className="border-b border-[#D9D2C7]/50 pb-4">
-                <h2 className="text-2xl font-black text-[#241F1B] tracking-tight flex items-center gap-3">
-                    <div className="p-2.5 bg-[#46523C]/10 text-[#46523C] rounded-xl">
-                        <FileSignature size={22} />
-                    </div>
-                    Consentimientos Informados
-                </h2>
-                <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest mt-2 ml-1">
-                    Documentación Legal y Firmas — Ley 19.799
-                </p>
+            <div className="border-b border-[#D9D2C7]/50 pb-6">
+                <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Documentos</p>
+                <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter mt-1">Consentimientos informados</h2>
+                <p className="text-xs font-bold text-[#8A7F74] mt-2">Documentación legal y firmas, Ley 19.799.</p>
             </div>
 
             {/* --- ÁREA PRINCIPAL --- */}
@@ -89,13 +83,13 @@ export default function PatientConsentTab({
                 <div className="space-y-6 animate-in slide-in-from-bottom-2">
                     <div className="flex justify-between items-center">
                         <h3 className="font-black text-xl text-[#241F1B]">{CONSENT_TEMPLATES[consentTemplate]?.title}</h3>
-                        <button onClick={() => setModal(null)} className="px-4 py-2 bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] border border-[#D9D2C7]/50 rounded-xl text-[11px] font-bold uppercase tracking-widest transition-colors">
+                        <button onClick={() => setModal(null)} className="px-4 py-2 bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] border border-[#D9D2C7]/50 rounded-md text-[11px] font-bold uppercase tracking-widest transition-colors">
                             Cancelar
                         </button>
                     </div>
 
                     {/* Texto del Consentimiento */}
-                    <div className="bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-3xl p-6 shadow-inner focus-within:border-[#46523C]/30 transition-colors">
+                    <div className="bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-md p-6 shadow-inner focus-within:border-[#46523C]/30 transition-colors">
                         <textarea
                             className="w-full h-64 bg-transparent text-sm leading-relaxed outline-none resize-none text-[#241F1B] font-medium custom-scrollbar pr-4"
                             value={consentText}
@@ -105,7 +99,7 @@ export default function PatientConsentTab({
                     </div>
 
                     {/* Pad de Firma */}
-                    <div className="bg-white border border-[#D9D2C7]/60 rounded-3xl p-6 shadow-sm">
+                    <div className="bg-white border border-[#D9D2C7]/60 rounded-md p-6 shadow-sm">
                         <div className="mb-4">
                             <h4 className="text-[11px] font-black uppercase tracking-widest text-[#46523C] flex items-center gap-2">
                                 <PenTool size={14}/> Firma del Paciente / Apoderado
@@ -119,7 +113,7 @@ export default function PatientConsentTab({
                             <button
                                 onClick={handleSignConsent}
                                 disabled={isSigning || !hasSignature}
-                                className="flex-1 py-3.5 bg-[#46523C] hover:bg-[#36402F] text-white font-black text-sm rounded-2xl transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm flex items-center justify-center gap-2"
+                                className="flex-1 py-3.5 bg-[#46523C] hover:bg-[#36402F] text-white font-black text-sm rounded-md transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm flex items-center justify-center gap-2"
                             >
                                 {isSigning ? (
                                     <><span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />Guardando firma...</>
@@ -127,7 +121,7 @@ export default function PatientConsentTab({
                             </button>
                             <button
                                 onClick={() => setModal(null)}
-                                className="px-6 py-3.5 bg-[#FBFAF8] border border-[#D9D2C7] text-[#241F1B] font-black text-sm rounded-2xl hover:bg-[#D9D2C7]/30 transition-colors"
+                                className="px-6 py-3.5 bg-[#FBFAF8] border border-[#D9D2C7] text-[#241F1B] font-black text-sm rounded-md hover:bg-[#D9D2C7]/30 transition-colors"
                             >
                                 Cancelar
                             </button>
@@ -145,9 +139,9 @@ export default function PatientConsentTab({
                             <button
                                 key={key}
                                 onClick={() => { setConsentTemplate(key); setConsentText(tpl.text); setModal('sign'); }}
-                                className="group flex flex-col items-center justify-center p-8 bg-white border border-[#D9D2C7]/60 hover:border-[#46523C] rounded-3xl transition-all shadow-sm hover:shadow-md text-center"
+                                className="group flex flex-col items-center justify-center p-8 bg-white border border-[#D9D2C7]/60 hover:border-[#46523C] rounded-md transition-all shadow-sm hover:shadow-sm text-center"
                             >
-                                <div className="w-14 h-14 bg-[#FBFAF8] rounded-2xl flex items-center justify-center group-hover:bg-[#46523C]/10 group-hover:scale-110 transition-all duration-300 border border-[#D9D2C7]/50 mb-4">
+                                <div className="w-14 h-14 bg-[#FBFAF8] rounded-md flex items-center justify-center group-hover:bg-[#46523C]/10 group-hover:scale-110 transition-all duration-300 border border-[#D9D2C7]/50 mb-4">
                                     <FileText className="text-[#5E554E] group-hover:text-[#46523C] transition-colors" size={24}/>
                                 </div>
                                 <span className="font-black text-sm text-[#241F1B] group-hover:text-[#46523C] transition-colors line-clamp-2">
@@ -168,17 +162,19 @@ export default function PatientConsentTab({
                     </h3>
 
                     {signedConsents.length === 0 ? (
-                        <div className="text-center py-12 bg-[#FBFAF8] border-2 border-dashed border-[#D9D2C7] rounded-3xl">
-                            <FileX className="mx-auto text-[#D9D2C7] mb-3" size={32}/>
-                            <p className="text-sm font-bold text-[#5E554E]">No hay consentimientos firmados para este paciente.</p>
+                        <div className="text-center py-16 border border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] flex flex-col items-center gap-4">
+                            <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center border border-[#D9D2C7]/50 text-[#8A7F74]">
+                                <FileX size={28} strokeWidth={1.5}/>
+                            </div>
+                            <p className="text-sm font-black text-[#241F1B]">No hay consentimientos firmados para este paciente.</p>
                         </div>
                     ) : (
                         <div className="space-y-4">
                             {signedConsents.map((c, i) => (
-                                <div key={c.id || i} className="bg-white border border-[#D9D2C7]/60 rounded-3xl p-5 shadow-sm">
+                                <div key={c.id || i} className="bg-white border border-[#D9D2C7]/60 rounded-md p-5 shadow-sm">
                                     <div className="flex justify-between items-start mb-3">
                                         <div className="flex items-start gap-4">
-                                            <div className="p-2.5 bg-[#FBFAF8] rounded-xl text-[#5E554E] shrink-0">
+                                            <div className="p-2.5 bg-[#FBFAF8] rounded-md text-[#5E554E] shrink-0">
                                                 <FileSignature size={20}/>
                                             </div>
                                             <div>
@@ -191,27 +187,27 @@ export default function PatientConsentTab({
                                             </div>
                                         </div>
                                         {c.hash && (
-                                            <div className="flex items-center gap-1.5 text-[#46523C] text-[11px] font-black bg-[#46523C]/10 px-2.5 py-1 rounded-full border border-[#46523C]/20 shrink-0">
+                                            <div className="flex items-center gap-1.5 text-[#46523C] text-[11px] font-black bg-[#46523C]/10 px-2.5 py-1 rounded-[3px] border border-[#46523C]/20 shrink-0">
                                                 <ShieldCheck size={11}/> Verificado
                                             </div>
                                         )}
                                     </div>
 
                                     {c.hash && (
-                                        <p className="text-[11px] font-mono text-[#8A7F74] mb-3 bg-[#FBFAF8] px-3 py-1.5 rounded-xl border border-[#D9D2C7]/50 break-all">
+                                        <p className="text-[11px] font-mono text-[#8A7F74] mb-3 bg-[#FBFAF8] px-3 py-1.5 rounded-md border border-[#D9D2C7]/50 break-all">
                                             Hash: {c.hash}
                                         </p>
                                     )}
 
                                     <div className="flex items-center justify-between">
                                         {c.signature && (
-                                            <div className="bg-[#FBFAF8] p-1.5 rounded-xl border border-[#D9D2C7]/50 h-10 w-20 flex items-center justify-center">
+                                            <div className="bg-[#FBFAF8] p-1.5 rounded-md border border-[#D9D2C7]/50 h-10 w-20 flex items-center justify-center">
                                                 <img src={c.signature} className="max-h-full max-w-full object-contain opacity-80 mix-blend-multiply" alt="Firma"/>
                                             </div>
                                         )}
                                         <button
                                             onClick={() => generatePDF('consent', c)}
-                                            className="ml-auto flex items-center gap-2 px-4 py-2 bg-[#241F1B] hover:bg-[#1a1512] text-white rounded-xl text-xs font-bold transition-colors"
+                                            className="ml-auto flex items-center gap-2 px-4 py-2 bg-[#241F1B] hover:bg-[#1a1512] text-white rounded-md text-xs font-bold transition-colors"
                                         >
                                             <Printer size={13}/> Descargar PDF
                                         </button>

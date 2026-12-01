@@ -216,9 +216,9 @@ export default function DSDTab({
                     <button
                         onClick={openDSD}
                         disabled={!currentImageId}
-                        className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest transition ${
+                        className={`px-4 py-2 rounded-md text-[11px] font-black uppercase tracking-widest transition ${
                             currentImageId
-                                ? 'bg-purple-600 text-white hover:bg-purple-700 shadow-lg'
+                                ? 'bg-purple-600 text-white hover:bg-purple-700  shadow-sm'
                                 : 'bg-gray-200 text-gray-400 cursor-not-allowed'
                         }`}
                     >
@@ -226,7 +226,7 @@ export default function DSDTab({
                     </button>
                     <button
                         onClick={() => setShowLabelEditor(!showLabelEditor)}
-                        className="px-3 py-2 bg-[#FBFAF8] border border-[#D9D2C7] rounded-xl text-[11px] font-black text-[#5E554E] hover:text-[#46523C] transition"
+                        className="px-3 py-2 bg-[#FBFAF8] border border-[#D9D2C7] rounded-md text-[11px] font-black text-[#5E554E] hover:text-[#46523C] transition"
                     >
                         <Tag size={14} className="inline mr-1" /> Etiquetas
                     </button>
@@ -235,26 +235,26 @@ export default function DSDTab({
 
             {/* Editor de etiquetas */}
             {showLabelEditor && (
-                <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl p-4 space-y-3">
+                <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-md p-4 space-y-3">
                     <div className="flex items-center gap-2">
                         <input
                             type="text"
                             value={newLabel}
                             onChange={(e) => setNewLabel(e.target.value)}
                             placeholder="Nueva etiqueta..."
-                            className="flex-1 p-2 rounded-xl border border-[#D9D2C7] bg-white text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                            className="flex-1 p-2 rounded-md border border-[#D9D2C7] bg-white text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                             onKeyDown={(e) => e.key === 'Enter' && handleAddLabel()}
                         />
                         <button
                             onClick={handleAddLabel}
-                            className="p-2 bg-[#46523C] text-white rounded-xl hover:bg-[#36402F] transition"
+                            className="p-2 bg-[#46523C] text-white rounded-md hover:bg-[#36402F] transition"
                         >
                             <Plus size={16} />
                         </button>
                     </div>
                     <div className="flex flex-wrap gap-2">
                         {labels.map(label => (
-                            <span key={label} className="flex items-center gap-1 bg-white border border-[#D9D2C7] rounded-full px-3 py-1 text-[11px] font-bold text-[#46523C]">
+                            <span key={label} className="flex items-center gap-1 bg-white border border-[#D9D2C7] rounded-[3px] px-3 py-1 text-[11px] font-bold text-[#46523C]">
                                 {label}
                                 <button onClick={() => handleRemoveLabel(label)} className="text-[#5E554E] hover:text-red-500 transition">
                                     <X size={12} />
@@ -273,12 +273,12 @@ export default function DSDTab({
                         const inProject = projectImages.some(pi => pi.id === img.id);
                         return (
                             <div key={img.id} className="relative group">
-                                <div className="aspect-square bg-[#0a0a0a] rounded-xl overflow-hidden border border-[#D9D2C7]/30">
+                                <div className="aspect-square bg-[#0a0a0a] rounded-md overflow-hidden border border-[#D9D2C7]/30">
                                     <PrivateImage img={img} className="w-full h-full object-cover" />
                                 </div>
                                 <button
                                     onClick={() => inProject ? handleRemoveFromProject(img.id) : handleAddToProject(img)}
-                                    className={`absolute top-1 right-1 p-1.5 rounded-lg transition ${
+                                    className={`absolute top-1 right-1 p-1.5 rounded-md transition ${
                                         inProject
                                             ? 'bg-purple-600 text-white'
                                             : 'bg-black/50 text-white hover:bg-purple-600'
@@ -290,7 +290,7 @@ export default function DSDTab({
                             </div>
                         );
                     })}
-                    <div className="relative aspect-square border-2 border-dashed border-[#D9D2C7] hover:border-purple-400 bg-[#FBFAF8] hover:bg-purple-50/30 rounded-xl flex flex-col items-center justify-center transition-all cursor-pointer">
+                    <div className="relative aspect-square border-2 border-dashed border-[#D9D2C7] hover:border-purple-400 bg-[#FBFAF8] hover:bg-purple-50/30 rounded-md flex flex-col items-center justify-center transition-all cursor-pointer">
                         <input
                             type="file"
                             className="absolute inset-0 opacity-0 cursor-pointer z-10"
@@ -319,8 +319,8 @@ export default function DSDTab({
                             <div
                                 key={img.id}
                                 onClick={() => handleSelectImage(img.id)}
-                                className={`group relative w-32 rounded-2xl border-2 overflow-hidden cursor-pointer transition ${
-                                    currentImageId === img.id ? 'border-purple-600 shadow-lg shadow-purple-200' : 'border-[#D9D2C7] hover:border-purple-400'
+                                className={`group relative w-32 rounded-md border-2 overflow-hidden cursor-pointer transition ${
+                                    currentImageId === img.id ? 'border-purple-600  shadow-sm' : 'border-[#D9D2C7] hover:border-purple-400'
                                 }`}
                             >
                                 <div className="aspect-square bg-[#0a0a0a]">
@@ -340,7 +340,7 @@ export default function DSDTab({
                                 </div>
                                 <button
                                     onClick={(e) => { e.stopPropagation(); handleRemoveFromProject(img.id); }}
-                                    className="absolute top-1 right-1 p-1 bg-black/50 rounded-lg text-white hover:bg-red-500 transition"
+                                    className="absolute top-1 right-1 p-1 bg-black/50 rounded-md text-white hover:bg-red-500 transition"
                                 >
                                     <X size={12} />
                                 </button>

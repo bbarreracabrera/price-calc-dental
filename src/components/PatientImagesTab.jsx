@@ -294,9 +294,9 @@ export default function PatientImagesTab({
             <div 
                 key={img.id} 
                 onContextMenu={(e) => { e.preventDefault(); setCatMenu({ img, x: e.clientX, y: e.clientY }); }}
-                className={`group relative bg-white rounded-3xl border overflow-hidden shadow-sm transition-all
-                    ${compareMode ? 'cursor-pointer hover:shadow-xl hover:scale-[1.02]' : ''}
-                    ${isSelected ? 'border-emerald-500 shadow-emerald-200 shadow-lg ring-2 ring-emerald-400' : 'border-[#D9D2C7]/60 hover:shadow-xl'}
+                className={`group relative bg-white rounded-md border overflow-hidden shadow-sm transition-all
+                    ${compareMode ? 'cursor-pointer hover:shadow-sm hover:scale-[1.02]' : ''}
+                    ${isSelected ? 'border-emerald-500 shadow-emerald-200  shadow-sm ring-2 ring-emerald-400' : 'border-[#D9D2C7]/60 hover:shadow-sm'}
                 `}
             >
                     <div className="aspect-square bg-[#0a0a0a] flex items-center justify-center overflow-hidden relative">
@@ -308,7 +308,7 @@ export default function PatientImagesTab({
                     
                     {/* Badge de sincronización */}
                     {img.is_sync && (
-                        <div className="absolute top-2 left-2 bg-emerald-500 text-white px-2 py-1 rounded-lg text-[11px] font-black uppercase tracking-widest flex items-center gap-1 shadow-lg">
+                        <div className="absolute top-2 left-2 bg-emerald-500 text-white px-2 py-1 rounded-md text-[11px] font-black uppercase tracking-widest flex items-center gap-1  shadow-sm">
                             <RefreshCcw size={10}/> Sincronizado
                         </div>
                     )}
@@ -316,7 +316,7 @@ export default function PatientImagesTab({
                     {/* Overlay de comparación */}
                     {compareMode && isSelected && compareLabel && (
                         <div className={`absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[1px]`}>
-                            <span className={`px-4 py-2 rounded-xl text-white font-black text-sm uppercase tracking-widest shadow-xl
+                            <span className={`px-4 py-2 rounded-md text-white font-black text-sm uppercase tracking-widest  shadow-sm
                                 ${compareLabel === 'ANTES' ? 'bg-blue-600' : 'bg-emerald-600'}
                             `}>
                                 <CheckCircle2 size={14} className="inline mr-1 mb-0.5"/> {compareLabel}
@@ -325,7 +325,7 @@ export default function PatientImagesTab({
                     )}
                     {compareMode && !isSelected && (
                         <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/30">
-                            <span className="text-white font-black text-[11px] uppercase tracking-widest bg-black/50 px-3 py-1.5 rounded-lg">
+                            <span className="text-white font-black text-[11px] uppercase tracking-widest bg-black/50 px-3 py-1.5 rounded-md">
                                 {compareStep === 0 ? 'Seleccionar como ANTES' : 'Seleccionar como DESPUÉS'}
                             </span>
                         </div>
@@ -338,7 +338,7 @@ export default function PatientImagesTab({
                             value={img.tooth || ''} 
                             onChange={(e) => { e.stopPropagation(); handleToothChange(img.id, e.target.value); }}
                             onClick={(e) => e.stopPropagation()}
-                            className="text-[11px] font-black bg-[#FBFAF8] border border-[#D9D2C7]/40 rounded-lg px-2 py-1 outline-none text-[#46523C]"
+                            className="text-[11px] font-black bg-[#FBFAF8] border border-[#D9D2C7]/40 rounded-md px-2 py-1 outline-none text-[#46523C]"
                         >
                             <option value="">Pieza...</option>
                             {adultTeeth.map(n => <option key={n} value={n}>{n}</option>)}
@@ -381,12 +381,12 @@ export default function PatientImagesTab({
             {/* --- VISOR RADIOLÓGICO MODAL --- */}
             {viewerImg && viewerImg.width && !compareImages[0] && !compareImages[1] && (
                 <div className="fixed inset-0 z-[200] bg-black/95 flex flex-col md:flex-row animate-in fade-in duration-200">
-                    <div className="w-full md:w-72 bg-[#1a1a1a] border-b md:border-b-0 md:border-r border-white/10 p-6 flex flex-col gap-6 shadow-2xl z-10 shrink-0 overflow-y-auto">
+                    <div className="w-full md:w-72 bg-[#1a1a1a] border-b md:border-b-0 md:border-r border-white/10 p-6 flex flex-col gap-6  shadow-sm z-10 shrink-0 overflow-y-auto">
                         <div className="flex justify-between items-center">
                             <h3 className="text-white font-black tracking-widest uppercase text-[11px] flex items-center gap-2">
                                 <Settings2 size={14} className="text-emerald-500"/> Centro Radiológico
                             </h3>
-                            <button onClick={() => { setViewerImg(null); resetViewer(); }} className="text-white/50 hover:text-red-500 transition-colors p-2 bg-white/5 rounded-xl"><X size={18}/></button>
+                            <button onClick={() => { setViewerImg(null); resetViewer(); }} className="text-white/50 hover:text-red-500 transition-colors p-2 bg-white/5 rounded-md"><X size={18}/></button>
                         </div>
                         <div className="space-y-5">
                             <div>
@@ -397,27 +397,27 @@ export default function PatientImagesTab({
                                 <label className="text-white/70 text-[11px] font-black uppercase tracking-widest flex items-center gap-2 mb-3"><Contrast size={12}/> Contraste ({contrast}%)</label>
                                 <input type="range" min="0" max="300" value={contrast} onChange={(e) => setContrast(e.target.value)} className="w-full accent-emerald-500" />
                             </div>
-                            <button onClick={() => setInvert(!invert)} className={`w-full py-3 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all ${invert ? 'bg-emerald-500 text-white border-emerald-500 shadow-lg shadow-emerald-500/20' : 'bg-transparent text-white/70 border-white/20 hover:bg-white/10'}`}>
+                            <button onClick={() => setInvert(!invert)} className={`w-full py-3 rounded-md text-[11px] font-black uppercase tracking-widest border transition-all ${invert ? 'bg-emerald-500 text-white border-emerald-500  shadow-sm' : 'bg-transparent text-white/70 border-white/20 hover:bg-white/10'}`}>
                                 Invertir (Negativo)
                             </button>
                         </div>
                         <div className="h-px w-full bg-white/10"></div>
                         <div className="grid grid-cols-2 gap-2">
-                            <button onClick={() => setRotation(r => r - 90)} className="py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-white border border-white/10 flex justify-center"><RotateCw size={16} className="-scale-x-100"/></button>
-                            <button onClick={() => setRotation(r => r + 90)} className="py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-white border border-white/10 flex justify-center"><RotateCw size={16}/></button>
-                            <button onClick={() => setScale(s => Math.min(s + 0.2, 3))} className="py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-white border border-white/10 flex justify-center"><ZoomIn size={16}/></button>
-                            <button onClick={() => setScale(s => Math.max(s - 0.2, 0.5))} className="py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-white border border-white/10 flex justify-center"><ZoomOut size={16}/></button>
+                            <button onClick={() => setRotation(r => r - 90)} className="py-2.5 bg-white/5 hover:bg-white/10 rounded-md text-white border border-white/10 flex justify-center"><RotateCw size={16} className="-scale-x-100"/></button>
+                            <button onClick={() => setRotation(r => r + 90)} className="py-2.5 bg-white/5 hover:bg-white/10 rounded-md text-white border border-white/10 flex justify-center"><RotateCw size={16}/></button>
+                            <button onClick={() => setScale(s => Math.min(s + 0.2, 3))} className="py-2.5 bg-white/5 hover:bg-white/10 rounded-md text-white border border-white/10 flex justify-center"><ZoomIn size={16}/></button>
+                            <button onClick={() => setScale(s => Math.max(s - 0.2, 0.5))} className="py-2.5 bg-white/5 hover:bg-white/10 rounded-md text-white border border-white/10 flex justify-center"><ZoomOut size={16}/></button>
                         </div>
                         <div className="h-px w-full bg-white/10"></div>
                         <div className="space-y-3">
-                            <button onClick={() => { setDsdImage(viewerImg); setDsdStudioOpen(true); }} className="w-full py-3 rounded-xl text-[11px] font-black uppercase tracking-widest flex items-center justify-center gap-2 border bg-transparent text-white/70 border-white/20 hover:bg-purple-500/20 hover:border-purple-500/50 hover:text-purple-300 transition-all">
+                            <button onClick={() => { setDsdImage(viewerImg); setDsdStudioOpen(true); }} className="w-full py-3 rounded-md text-[11px] font-black uppercase tracking-widest flex items-center justify-center gap-2 border bg-transparent text-white/70 border-white/20 hover:bg-purple-500/20 hover:border-purple-500/50 hover:text-purple-300 transition-all">
                                 <Palette size={16}/> DSD Digital Studio
                             </button>
-                            <button onClick={() => { setIsMeasuring(!isMeasuring); setMeasurePoints([]); }} className={`w-full py-3 rounded-xl text-[11px] font-black uppercase tracking-widest flex items-center justify-center gap-2 border transition-all ${isMeasuring ? 'bg-amber-500 text-white border-amber-500 shadow-lg shadow-amber-500/20' : 'bg-transparent text-white/70 border-white/20 hover:bg-white/10'}`}>
+                            <button onClick={() => { setIsMeasuring(!isMeasuring); setMeasurePoints([]); }} className={`w-full py-3 rounded-md text-[11px] font-black uppercase tracking-widest flex items-center justify-center gap-2 border transition-all ${isMeasuring ? 'bg-amber-500 text-white border-amber-500  shadow-sm' : 'bg-transparent text-white/70 border-white/20 hover:bg-white/10'}`}>
                                 <Ruler size={16}/> {isMeasuring ? 'Cerrar Regla' : 'Medir en mm'}
                             </button>
                             {!isMeasuring && autoCalibrationStatus === 'active' && (
-                                <div className="bg-emerald-500/10 border border-emerald-500/20 p-3 rounded-xl text-center">
+                                <div className="bg-emerald-500/10 border border-emerald-500/20 p-3 rounded-md text-center">
                                     <div className="flex items-center justify-center gap-1.5 mb-1">
                                         <CheckCircle size={12} className="text-emerald-400"/>
                                         <p className="text-[11px] font-bold text-emerald-600 uppercase tracking-widest">Calibración Automática Activa</p>
@@ -426,7 +426,7 @@ export default function PatientImagesTab({
                                 </div>
                             )}
                             {isMeasuring && (
-                                <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-xl text-center animate-in zoom-in-95">
+                                <div className="bg-amber-500/10 border border-amber-500/20 p-4 rounded-md text-center animate-in zoom-in-95">
                                     <div className="flex items-center justify-center gap-1.5 mb-2">
                                         {autoCalibrationStatus === 'active' ? (
                                             <CheckCircle size={12} className="text-emerald-400"/>
@@ -444,14 +444,14 @@ export default function PatientImagesTab({
                                 </div>
                             )}
                         </div>
-                        <button onClick={resetViewer} className="mt-auto py-3 bg-white/5 hover:bg-white/10 text-white/40 text-[11px] font-black uppercase tracking-widest rounded-xl transition-colors">
+                        <button onClick={resetViewer} className="mt-auto py-3 bg-white/5 hover:bg-white/10 text-white/40 text-[11px] font-black uppercase tracking-widest rounded-md transition-colors">
                             Restaurar Original
                         </button>
                     </div>
                     <div className="flex-1 relative flex items-center justify-center overflow-hidden bg-[#0a0a0a]">
                         <div ref={imageContainerRef} className={`relative transition-transform duration-200 ${isMeasuring ? 'cursor-crosshair' : 'cursor-grab active:cursor-grabbing'}`} style={{ transform: `scale(${scale}) rotate(${rotation}deg)` }} onClick={handleImageClick}>
                             <div style={{ filter: `brightness(${brightness}%) contrast(${contrast}%) ${invert ? 'invert(100%)' : ''}` }} className="transition-all duration-300">
-                                <PrivateImage img={viewerImg} className="max-w-full max-h-[85vh] object-contain shadow-2xl" />
+                                <PrivateImage img={viewerImg} className="max-w-full max-h-[85vh] object-contain  shadow-sm" />
                             </div>
                             {isMeasuring && measurePoints.length > 0 && (
                                 <svg className="absolute inset-0 w-full h-full pointer-events-none overflow-visible">
@@ -485,7 +485,7 @@ export default function PatientImagesTab({
                                 {' → '}
                                 {compareImages[1].date ? new Date(compareImages[1].date).toLocaleDateString('es-CL') : 'Sin fecha'}
                             </span>
-                            <button onClick={resetCompare} className="text-white/50 hover:text-red-500 transition-colors p-2 bg-white/5 rounded-xl">
+                            <button onClick={resetCompare} className="text-white/50 hover:text-red-500 transition-colors p-2 bg-white/5 rounded-md">
                                 <X size={18}/>
                             </button>
                         </div>
@@ -493,7 +493,7 @@ export default function PatientImagesTab({
                     <div className="flex-1 grid grid-cols-2 gap-0.5 bg-black/50 overflow-hidden">
                         {/* Panel ANTES */}
                         <div className="relative flex flex-col bg-[#0a0a0a]">
-                            <div className="absolute top-4 left-4 z-10 bg-blue-600 text-white px-4 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-widest shadow-lg">
+                            <div className="absolute top-4 left-4 z-10 bg-blue-600 text-white px-4 py-1.5 rounded-md text-[11px] font-black uppercase tracking-widest  shadow-sm">
                                 ANTES
                             </div>
                             <div className="absolute top-4 right-4 z-10 text-white/40 text-[11px] font-bold">
@@ -508,7 +508,7 @@ export default function PatientImagesTab({
                         </div>
                         {/* Panel DESPUÉS */}
                         <div className="relative flex flex-col bg-[#0a0a0a]">
-                            <div className="absolute top-4 left-4 z-10 bg-emerald-600 text-white px-4 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-widest shadow-lg">
+                            <div className="absolute top-4 left-4 z-10 bg-emerald-600 text-white px-4 py-1.5 rounded-md text-[11px] font-black uppercase tracking-widest  shadow-sm">
                                 DESPUÉS
                             </div>
                             <div className="absolute top-4 right-4 z-10 text-white/40 text-[11px] font-bold">
@@ -524,7 +524,7 @@ export default function PatientImagesTab({
                     </div>
                     {/* Línea divisoria central */}
                     <div className="absolute inset-y-[60px] left-1/2 w-0.5 bg-white/20 pointer-events-none"></div>
-                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white/10 backdrop-blur-md rounded-full p-2 pointer-events-none">
+                    <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white/10 backdrop-blur-md rounded-[3px] p-2 pointer-events-none">
                         <ArrowLeftRight size={16} className="text-white/60"/>
                     </div>
                 </div>
@@ -534,7 +534,7 @@ export default function PatientImagesTab({
             <div className="flex flex-col md:flex-row justify-between md:items-end gap-6 border-b border-[#D9D2C7]/50 pb-6">
                 <div>
                     <h2 className="text-3xl font-black text-[#241F1B] tracking-tight flex items-center gap-3">
-                        <div className="p-2.5 bg-[#5E554E]/10 text-[#5E554E] rounded-xl"><ImageIcon size={22} /></div>
+                        <div className="p-2.5 bg-[#5E554E]/10 text-[#5E554E] rounded-md"><ImageIcon size={22} /></div>
                         Galería Clínica
                     </h2>
                     <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest mt-2 ml-1">Historial Radiográfico y Fotográfico</p>
@@ -542,16 +542,16 @@ export default function PatientImagesTab({
                 
                 <div className="flex items-center gap-3 flex-wrap">
                     {/* Toggle Vista Grilla / Línea de Tiempo */}
-                    <div className="flex bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-2xl p-1 gap-1">
+                    <div className="flex bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-md p-1 gap-1">
                         <button
                             onClick={() => { setViewMode('grid'); resetCompare(); }}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${viewMode === 'grid' ? 'bg-[#46523C] text-white shadow-md' : 'text-[#5E554E] hover:text-[#46523C]'}`}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${viewMode === 'grid' ? 'bg-[#46523C] text-white  shadow-sm' : 'text-[#5E554E] hover:text-[#46523C]'}`}
                         >
                             <ImageIcon size={14}/> Grilla
                         </button>
                         <button
                             onClick={() => { setViewMode('timeline'); resetCompare(); }}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${viewMode === 'timeline' ? 'bg-[#46523C] text-white shadow-md' : 'text-[#5E554E] hover:text-[#46523C]'}`}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${viewMode === 'timeline' ? 'bg-[#46523C] text-white  shadow-sm' : 'text-[#5E554E] hover:text-[#46523C]'}`}
                         >
                             <Clock size={14}/> Línea de Tiempo
                         </button>
@@ -560,7 +560,7 @@ export default function PatientImagesTab({
                     {/* Botón Comparar */}
                     <button
                         onClick={() => { compareMode ? resetCompare() : setCompareMode(true); setViewMode('grid'); }}
-                        className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all shadow-md border
+                        className={`flex items-center gap-2 px-5 py-3 rounded-md text-[11px] font-black uppercase tracking-widest transition-all  shadow-sm border
                             ${compareMode ? 'bg-blue-600 text-white border-blue-600 shadow-blue-200' : 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7]/60 hover:bg-white hover:text-[#46523C]'}`}
                     >
                         <ArrowLeftRight size={16}/>
@@ -572,7 +572,7 @@ export default function PatientImagesTab({
                     <button 
                         onClick={handleSyncRadiology}
                         disabled={isSyncing}
-                        className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all shadow-md ${isSyncing ? 'bg-[#D9D2C7] text-[#5E554E]' : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200'}`}
+                        className={`flex items-center gap-2 px-5 py-3 rounded-md text-[11px] font-black uppercase tracking-widest transition-all  shadow-sm ${isSyncing ? 'bg-[#D9D2C7] text-[#5E554E]' : 'bg-emerald-600 text-white hover:bg-emerald-700 shadow-emerald-200'}`}
                     >
                         {isSyncing ? <Loader size={16} className="animate-spin"/> : <RefreshCcw size={16}/>}
                         {isSyncing ? 'Sincronizando...' : 'Sincronizar RX'}
@@ -582,7 +582,7 @@ export default function PatientImagesTab({
 
             {/* Banner de instrucción de comparación */}
             {compareMode && (
-                <div className="bg-blue-50 border border-blue-200 rounded-2xl px-5 py-3 flex items-center gap-3 animate-in slide-in-from-top-2">
+                <div className="bg-blue-50 border border-blue-200 rounded-md px-5 py-3 flex items-center gap-3 animate-in slide-in-from-top-2">
                     <ArrowLeftRight size={18} className="text-blue-600 shrink-0"/>
                     <div>
                         <p className="text-blue-800 font-black text-[11px] uppercase tracking-widest">
@@ -604,7 +604,7 @@ export default function PatientImagesTab({
                     placeholder="Buscar archivo por nombre..." 
                     value={imageSearch} 
                     onChange={e=>setImageSearch(e.target.value)} 
-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                    className="w-full p-4 pl-14 rounded-md bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                 />
                 {imageSearch && (
                     <button onClick={() => setImageSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
@@ -614,7 +614,7 @@ export default function PatientImagesTab({
             <div className="flex flex-wrap gap-2 shrink-0">
                 <button 
                     onClick={() => setCategoryFilter('all')}
-                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${categoryFilter === 'all' ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
+                    className={`px-4 py-2 rounded-md text-xs font-black uppercase tracking-widest transition-all ${categoryFilter === 'all' ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
                 >
                     Todos ({folderImages.length})
                 </button>
@@ -625,7 +625,7 @@ export default function PatientImagesTab({
                         <button 
                             key={cat}
                             onClick={() => setCategoryFilter(cat)}
-                            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${categoryFilter === cat ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
+                            className={`px-4 py-2 rounded-md text-xs font-black uppercase tracking-widest transition-all ${categoryFilter === cat ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
                         >
                             {cat} ({count})
                         </button>
@@ -641,7 +641,7 @@ export default function PatientImagesTab({
                     return (
                         <button 
                             key={folder.id} onClick={() => setActiveFolder(folder.id)}
-                            className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all border shadow-sm ${isActive ? 'bg-[#46523C] text-white border-[#46523C] shadow-md' : 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7]/60 hover:bg-white hover:text-[#46523C]'}`}
+                            className={`flex items-center gap-2 px-5 py-3 rounded-md text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all border shadow-sm ${isActive ? 'bg-[#46523C] text-white border-[#46523C]  shadow-sm' : 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7]/60 hover:bg-white hover:text-[#46523C]'}`}
                         >
                             <folder.icon size={16} className={isActive ? 'text-[#D9D2C7]' : 'opacity-60'}/>
                             {folder.id}
@@ -656,7 +656,7 @@ export default function PatientImagesTab({
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 flex-1">
                     {/* --- ÁREA DE CARGA --- */}
                     <div className="lg:col-span-1">
-                        <div className="relative group w-full h-48 lg:h-64 border-2 border-dashed border-[#D9D2C7] hover:border-[#46523C] bg-[#FBFAF8] hover:bg-[#46523C]/5 rounded-[2rem] flex flex-col items-center justify-center transition-all cursor-pointer">
+                        <div className="relative group w-full h-48 lg:h-64 border-2 border-dashed border-[#D9D2C7] hover:border-[#46523C] bg-[#FBFAF8] hover:bg-[#46523C]/5 rounded-[3px] flex flex-col items-center justify-center transition-all cursor-pointer">
                             <input 
                                 type="file" className="absolute inset-0 opacity-0 cursor-pointer z-10 w-full h-full" 
                                 onChange={(e) => { if (e.target.files[0]) handleImageUpload(e.target.files[0]); e.target.value = ''; }} 
@@ -668,7 +668,7 @@ export default function PatientImagesTab({
                                 </div>
                             ) : (
                                 <>
-                                    <div className="p-4 bg-white rounded-2xl shadow-sm border border-[#D9D2C7]/40 group-hover:scale-110 transition-transform">
+                                    <div className="p-4 bg-white rounded-md shadow-sm border border-[#D9D2C7]/40 group-hover:scale-110 transition-transform">
                                         <Upload size={24} className="text-[#5E554E] group-hover:text-[#46523C]" />
                                     </div>
                                     <p className="text-[11px] font-black text-[#241F1B] uppercase tracking-widest mt-4">Subir Archivo</p>
@@ -678,7 +678,7 @@ export default function PatientImagesTab({
                         </div>
                         
                         {/* Atajo de Sincronización Automática (Tip) */}
-                        <div className="mt-4 p-4 bg-emerald-50 border border-emerald-100 rounded-2xl">
+                        <div className="mt-4 p-4 bg-emerald-50 border border-emerald-100 rounded-md">
                             <div className="flex items-center gap-2 mb-2">
                                 <Zap size={14} className="text-emerald-600"/>
                                 <p className="text-[11px] font-black uppercase tracking-widest text-emerald-800">Tip de Flujo</p>
@@ -692,7 +692,7 @@ export default function PatientImagesTab({
                     {/* --- GRILLA DE IMÁGENES --- */}
                     <div className="lg:col-span-3 grid grid-cols-2 md:grid-cols-3 gap-4">
                         {currentImages.length === 0 ? (
-                            <div className="col-span-full h-64 flex flex-col items-center justify-center text-[#5E554E] bg-[#FBFAF8]/50 rounded-[2rem] border border-[#D9D2C7]/40">
+                            <div className="col-span-full h-64 flex flex-col items-center justify-center text-[#5E554E] bg-[#FBFAF8]/50 rounded-[3px] border border-[#D9D2C7]/40">
                                 <ImageIcon size={48} className="opacity-10 mb-4" />
                                 <p className="text-xs font-bold uppercase tracking-widest opacity-40">No hay archivos en esta carpeta</p>
                             </div>
@@ -707,7 +707,7 @@ export default function PatientImagesTab({
             {viewMode === 'timeline' && (
                 <div className="flex-1 flex flex-col gap-0" ref={timelineRef}>
                     {currentImages.length === 0 ? (
-                        <div className="h-64 flex flex-col items-center justify-center text-[#5E554E] bg-[#FBFAF8]/50 rounded-[2rem] border border-[#D9D2C7]/40">
+                        <div className="h-64 flex flex-col items-center justify-center text-[#5E554E] bg-[#FBFAF8]/50 rounded-[3px] border border-[#D9D2C7]/40">
                             <Clock size={48} className="opacity-10 mb-4" />
                             <p className="text-xs font-bold uppercase tracking-widest opacity-40">No hay archivos para mostrar en la línea de tiempo</p>
                         </div>
@@ -721,7 +721,7 @@ export default function PatientImagesTab({
                                     <div key={group.key} className="relative">
                                         {/* Nodo del mes en la línea de tiempo */}
                                         <div className="flex items-center gap-5 mb-5">
-                                            <div className="relative z-10 w-14 h-14 rounded-2xl bg-[#46523C] text-white flex flex-col items-center justify-center shadow-lg shadow-[#46523C]/20 shrink-0">
+                                            <div className="relative z-10 w-14 h-14 rounded-md bg-[#46523C] text-white flex flex-col items-center justify-center  shadow-sm shrink-0">
                                                 <CalendarDays size={16} className="text-[#D9D2C7] mb-0.5"/>
                                                 <span className="text-[11px] font-black uppercase tracking-widest leading-none text-center px-1">
                                                     {group.label.split(' ')[0].substring(0, 3)}
@@ -767,7 +767,7 @@ export default function PatientImagesTab({
 
                             {/* Fin de la línea de tiempo */}
                             <div className="flex items-center gap-4 mt-10 ml-0">
-                                <div className="relative z-10 w-14 h-14 rounded-2xl bg-[#D9D2C7]/30 border-2 border-dashed border-[#D9D2C7] flex items-center justify-center shrink-0">
+                                <div className="relative z-10 w-14 h-14 rounded-md bg-[#D9D2C7]/30 border-2 border-dashed border-[#D9D2C7] flex items-center justify-center shrink-0">
                                     <GitBranch size={18} className="text-[#5E554E]/50"/>
                                 </div>
                                 <div>
@@ -806,7 +806,7 @@ export default function PatientImagesTab({
                 <>
                     <div className="fixed inset-0 z-[190]" onClick={() => setCatMenu(null)} />
                     <div 
-                        className="fixed z-[200] bg-white rounded-2xl border border-[#D9D2C7] shadow-2xl p-1.5 min-w-[200px] animate-in zoom-in-95 fade-in duration-100"
+                        className="fixed z-[200] bg-white rounded-md border border-[#D9D2C7]  shadow-sm p-1.5 min-w-[200px] animate-in zoom-in-95 fade-in duration-100"
                         style={{ left: Math.min(catMenu.x, window.innerWidth - 220), top: Math.min(catMenu.y, window.innerHeight - 240) }}
                         onClick={() => {}}
                     >
@@ -815,7 +815,7 @@ export default function PatientImagesTab({
                             <button
                                 key={cat}
                                 onClick={(e) => { e.stopPropagation(); handleReassignCategory(catMenu.img.id, cat); }}
-                                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-black flex items-center justify-between gap-2 transition-colors ${getCategory(catMenu.img) === cat ? 'bg-[#46523C]/10 text-[#46523C]' : 'text-[#5E554E] hover:bg-[#FBFAF8]'}`}
+                                className={`w-full text-left px-3 py-2 rounded-md text-xs font-black flex items-center justify-between gap-2 transition-colors ${getCategory(catMenu.img) === cat ? 'bg-[#46523C]/10 text-[#46523C]' : 'text-[#5E554E] hover:bg-[#FBFAF8]'}`}
                             >
                                 {cat}
                                 {getCategory(catMenu.img) === cat && <CheckCircle2 size={13} className="text-[#46523C]"/>}

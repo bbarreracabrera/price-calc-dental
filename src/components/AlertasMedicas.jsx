@@ -51,7 +51,7 @@ export default function AlertasMedicas({ p, variante = 'barra', onEditar, classN
   if (!alertas.length) {
     if (variante === 'barra') {
       return (
-        <div className={`flex items-center gap-2 rounded-card border border-line bg-canvas px-3 py-2 ${className}`}>
+        <div className={`flex items-center gap-2 rounded-[3px] border border-line bg-canvas px-3 py-2 ${className}`}>
           <Info size={14} className="text-faint shrink-0" />
           <span className="text-2xs font-semibold text-muted">
             Sin antecedentes médicos declarados
@@ -103,7 +103,7 @@ export default function AlertasMedicas({ p, variante = 'barra', onEditar, classN
 
   // --- Barra completa, la que acompaña a la ficha en todas sus secciones ---
   return (
-    <div className={`rounded-card border border-line bg-surface overflow-hidden ${className}`}>
+    <div className={`rounded-[3px] border border-line bg-surface overflow-hidden ${className}`}>
       <div className="flex flex-wrap items-stretch gap-px bg-line">
         {alertas.map(a => {
           const activa = abierta === a.id;

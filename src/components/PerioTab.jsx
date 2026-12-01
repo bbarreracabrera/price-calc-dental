@@ -132,24 +132,24 @@ export default function PerioTab({
     return (
         <div className="space-y-6 animate-in fade-in pb-10">
             {/* --- CABECERA Y SELECTORES --- */}
-            <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-[#FBFAF8] p-5 rounded-[2rem] border border-[#D9D2C7]/50 shadow-sm relative z-10">
+            <div className="flex flex-col md:flex-row justify-between items-center gap-4 bg-[#FBFAF8] p-5 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm relative z-10">
                 <div>
                     <h2 className="text-2xl font-black text-[#241F1B] tracking-tight">Periodontograma Clínico</h2>
                     <p className="text-[11px] text-[#5E554E] uppercase tracking-widest font-bold mt-1">Control de Tejidos Blandos</p>
                 </div>
                 <div className="flex flex-col sm:flex-row gap-4 items-center w-full md:w-auto">
-                    <div className="flex bg-white p-1.5 rounded-2xl border border-[#D9D2C7]/60 shadow-sm">
+                    <div className="flex bg-white p-1.5 rounded-md border border-[#D9D2C7]/60 shadow-sm">
                         {['adulto', 'pediatrico', 'mixto'].map((type) => (
-                            <button key={type} onClick={() => setPerioDentition(type)} className={`flex-1 px-5 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${perioDentition === type ? 'bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>{type}</button>
+                            <button key={type} onClick={() => setPerioDentition(type)} className={`flex-1 px-5 py-2.5 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${perioDentition === type ? 'bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>{type}</button>
                         ))}
                     </div>
-                    <button onClick={savePerioSnapshot} className="px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl shadow-lg shadow-[#46523C]/20 flex items-center gap-2 hover:-translate-y-0.5 transition-all">
+                    <button onClick={savePerioSnapshot} className="px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-md  shadow-sm flex items-center gap-2 transition-all">
                         <Save size={16} /> Guardar Ficha
                     </button>
                     <button
                         onClick={handleDescargarPDF}
                         disabled={exportando}
-                        className="px-6 py-3.5 bg-white text-[#241F1B] font-black text-[11px] uppercase tracking-widest rounded-2xl border border-[#D9D2C7] shadow-sm flex items-center gap-2 hover:-translate-y-0.5 transition-all disabled:opacity-60 disabled:pointer-events-none"
+                        className="px-6 py-3.5 bg-white text-[#241F1B] font-black text-[11px] uppercase tracking-widest rounded-md border border-[#D9D2C7] shadow-sm flex items-center gap-2 transition-all disabled:opacity-60 disabled:pointer-events-none"
                     >
                         {exportando ? <Loader2 size={16} className="animate-spin" /> : <Download size={16} />}
                         {exportando ? 'Generando…' : 'Descargar PDF'}
@@ -201,7 +201,7 @@ export default function PerioTab({
                         </div>
                     )}
                     {(perioDentition === 'pediatrico' || perioDentition === 'mixto') && (
-                        <div ref={(el) => (archRefs.current.superiorPed = el)} className="bg-[#D3A9A0]/5 p-6 rounded-[2rem] border border-[#D3A9A0]/20 shadow-inner">
+                        <div ref={(el) => (archRefs.current.superiorPed = el)} className="bg-[#D3A9A0]/5 p-6 rounded-[3px] border border-[#D3A9A0]/20 shadow-inner">
                             <p className="text-center text-[11px] font-black text-[#D3A9A0] uppercase tracking-[0.2em] mb-3">Superior (temporal)</p>
                             <PerioArchGrid
                                 teeth={TEETH_UPPER_PED} patient={p} onToothClick={openToothModal} savePatientData={savePatientData} selectedPatientId={selectedPatientId}
@@ -214,7 +214,7 @@ export default function PerioTab({
                     <div className="w-full h-px bg-gradient-to-r from-transparent via-[#D9D2C7] to-transparent" />
 
                     {(perioDentition === 'pediatrico' || perioDentition === 'mixto') && (
-                        <div ref={(el) => (archRefs.current.inferiorPed = el)} className="bg-[#D3A9A0]/5 p-6 rounded-[2rem] border border-[#D3A9A0]/20 shadow-inner">
+                        <div ref={(el) => (archRefs.current.inferiorPed = el)} className="bg-[#D3A9A0]/5 p-6 rounded-[3px] border border-[#D3A9A0]/20 shadow-inner">
                             <p className="text-center text-[11px] font-black text-[#D3A9A0] uppercase tracking-[0.2em] mb-3">Inferior (temporal)</p>
                             <PerioArchGrid
                                 teeth={TEETH_LOWER_PED} patient={p} onToothClick={openToothModal} savePatientData={savePatientData} selectedPatientId={selectedPatientId}
@@ -243,21 +243,21 @@ export default function PerioTab({
                         <h3 className="font-black text-2xl text-[#241F1B] tracking-tight">Índice de Placa (O'Leary)</h3>
                         <p className="text-[11px] text-[#5E554E] font-bold uppercase tracking-widest mt-1">Control de Higiene</p>
                     </div>
-                    <div className="flex gap-4 text-[11px] font-bold uppercase tracking-widest bg-[#FBFAF8] px-5 py-2.5 rounded-xl border border-[#D9D2C7]/50 shadow-sm">
+                    <div className="flex gap-4 text-[11px] font-bold uppercase tracking-widest bg-[#FBFAF8] px-5 py-2.5 rounded-md border border-[#D9D2C7]/50 shadow-sm">
                         <span className="flex items-center gap-2"><div className="w-3 h-3 bg-red-500 rounded-md animate-pulse shadow-sm" /> Placa</span>
                         <span className="flex items-center gap-2"><div className="w-3 h-3 bg-white border border-[#D9D2C7] rounded-md" /> Limpio</span>
                     </div>
                 </div>
 
                 <div className="flex flex-col gap-8 w-max mx-auto mt-8">
-                    <div className="w-full bg-[#FBFAF8] p-6 rounded-[2rem] border border-[#D9D2C7]/50 shadow-inner flex flex-col items-center">
+                    <div className="w-full bg-[#FBFAF8] p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-inner flex flex-col items-center">
                         <span className="block text-[11px] font-black text-[#5E554E] uppercase tracking-widest mb-4">Maxilar Superior</span>
                         <div className="w-full flex flex-col items-center">
                             {(perioDentition === 'adulto' || perioDentition === 'mixto') && <div className="flex justify-center w-full">{renderHygieneRow(TEETH_UPPER)}</div>}
                             {(perioDentition === 'pediatrico' || perioDentition === 'mixto') && <div className="mt-4 flex justify-center w-full">{renderHygieneRow(TEETH_UPPER_PED)}</div>}
                         </div>
                     </div>
-                    <div className="w-full bg-[#FBFAF8] p-6 rounded-[2rem] border border-[#D9D2C7]/50 shadow-inner flex flex-col items-center">
+                    <div className="w-full bg-[#FBFAF8] p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-inner flex flex-col items-center">
                         <span className="block text-[11px] font-black text-[#5E554E] uppercase tracking-widest mb-4">Maxilar Inferior</span>
                         <div className="w-full flex flex-col items-center">
                             {(perioDentition === 'pediatrico' || perioDentition === 'mixto') && <div className="mb-4 flex justify-center w-full">{renderHygieneRow(TEETH_LOWER_PED)}</div>}
@@ -278,7 +278,7 @@ export default function PerioTab({
                 </div>
 
                 {(!p.clinical?.perioHistory || p.clinical.perioHistory.length === 0) ? (
-                    <div className="text-center py-12 bg-[#FBFAF8] rounded-[2rem] border border-[#D9D2C7]/40">
+                    <div className="text-center py-12 bg-[#FBFAF8] rounded-[3px] border border-[#D9D2C7]/40">
                         <p className="text-[#5E554E] font-bold text-xs uppercase tracking-widest">No hay registros históricos previos</p>
                     </div>
                 ) : (
@@ -287,7 +287,7 @@ export default function PerioTab({
                             <Card key={idx} className="p-5 hover:border-[#46523C] transition-all cursor-pointer group" onClick={() => restoreSnapshot(snap)}>
                                 <div className="flex justify-between items-start mb-3">
                                     <div className="flex items-center gap-2">
-                                        <div className="w-8 h-8 bg-[#FBFAF8] rounded-lg flex items-center justify-center border border-[#D9D2C7]/50 text-[#46523C]">
+                                        <div className="w-8 h-8 bg-[#FBFAF8] rounded-md flex items-center justify-center border border-[#D9D2C7]/50 text-[#46523C]">
                                             <History size={16} />
                                         </div>
                                         <span className="text-[11px] font-black text-[#241F1B] uppercase tracking-widest">{snap.date}</span>
