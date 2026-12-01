@@ -10,7 +10,6 @@ export default function AgendaView({ patientRecords = {}, appointments, onOpenMo
     const [viewMode, setViewMode] = useState('week');
     const [selectedDay, setSelectedDay] = useState(new Date());
     const [agendaSearch, setAgendaSearch] = useState('');
-    const [statusFilter, setStatusFilter] = useState('all');
 
     if (isLoading) {
         return (
@@ -58,7 +57,6 @@ export default function AgendaView({ patientRecords = {}, appointments, onOpenMo
 
     const filteredAppts = appointments.filter(a => {
         if (selectedDentistFilter !== 'all' && a.dentist_email !== selectedDentistFilter) return false;
-        if (statusFilter !== 'all' && (a.status || 'agendado') !== statusFilter) return false;
         if (agendaSearch.trim()) {
             const q = agendaSearch.trim().toLowerCase();
             const name = (a.name || '').toLowerCase();
@@ -194,17 +192,6 @@ export default function AgendaView({ patientRecords = {}, appointments, onOpenMo
                 {agendaSearch && (
                     <button onClick={() => setAgendaSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
                 )}
-            </div>
-            <div className="flex flex-wrap gap-2 shrink-0 mb-2">
-                {[['all','Todas'],['agendado','Agendado'],['confirmado','Confirmado'],['espera','Espera'],['atendiendo','En Box'],['no_asistio','No Asistió']].map(([key, label]) => (
-                    <button 
-                        key={key}
-                        onClick={() => setStatusFilter(key)}
-                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${statusFilter === key ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
-                    >
-                        {label}
-                    </button>
-                ))}
             </div>
 
             {/* --- VISTA SEMANA --- */}

@@ -4,9 +4,13 @@ import { supabase } from '../supabase';
 import { THEMES } from '../constants';
 import { InputField, Button, Card } from './UIComponents';
 import LegalText from './LegalText';
+import DicomViewerModal from './DicomViewerModal';
+import StlViewerModal from './StlViewerModal';
 
 // --- COMPONENTE DE SEGURIDAD: URLS FIRMADAS PARA BUCKET PRIVADO ---
 export const PrivateImage = ({ img, onClick, className }) => {
+    const [dicomOpen, setDicomOpen] = useState(false);
+    const [stlOpen, setStlOpen] = useState(false);
     const [signedUrl, setSignedUrl] = useState(null);
 
     useEffect(() => {
@@ -59,11 +63,27 @@ export const PrivateImage = ({ img, onClick, className }) => {
         };
 
         return (
-            <div className="w-full h-full flex flex-col items-center justify-center cursor-pointer bg-[#FBFAF8] hover:bg-white border border-[#D9D2C7]/40 transition-colors rounded-xl p-4 text-center" onClick={() => window.open(signedUrl, '_blank')}>
+            <div className="w-full h-full flex flex-col items-center justify-center cursor-pointer bg-[#FBFAF8] hover:bg-white border border-[#D9D2C7]/40 transition-colors rounded-xl p-4 text-center" onClick={() => (isDicom ? setDicomOpen(true) : isStl ? setStlOpen(true) : window.open(signedUrl, '_blank'))}>
                 {getIcon()}
                 <span className="text-[11px] font-black mt-2 text-[#241F1B] uppercase tracking-widest">{getLabel()}</span>
                 <span className="text-[11px] font-bold mt-1 text-[#5E554E] uppercase tracking-tighter opacity-60">Click para descargar/ver</span>
-            </div>
+            {dicomOpen && (
+                <DicomViewerModal
+                    signedUrl={signedUrl}
+                    storagePath={img.path || img.url}
+                    fileName={(img.path || img.url || '').split('/').pop()}
+                    onClose={() => setDicomOpen(false)}
+                />
+            )}
+            {stlOpen && (
+                <StlViewerModal
+                    signedUrl={signedUrl}
+                    storagePath={img.path || img.url}
+                    fileName={(img.path || img.url || '').split('/').pop()}
+                    onClose={() => setStlOpen(false)}
+                />
+            )}
+        </div>
         );
     }
 
@@ -138,7 +158,8 @@ export const PatientSelect = ({ theme, patients, onSelect, placeholder = "Buscar
                     .select('id, data');
                 if (adminEmail) q = q.eq('admin_email', adminEmail);
                 const { data, error } = await q
-                    .or([
+                    .is('deleted_at', null)
+.or([
                         `data->personal->>legalName.ilike.%${query}%`,
                         `data->personal->>rut.ilike.%${query}%`,
                         `data->personal->>phone.ilike.%${query}%`,
@@ -228,23 +249,22 @@ export const PatientSelect = ({ theme, patients, onSelect, placeholder = "Buscar
 
 // --- PANTALLA DE AUTENTICACIÓN (DISEÑO PREMIUM + TU LÓGICA) ---
 export const AuthScreen = () => {
-    const [email, setEmail] = useState(emailParam); 
+    const [email, setEmail] = useState(''); 
     const [password, setPassword] = useState(''); 
     const [loading, setLoading] = useState(false); 
     const [msg, setMsg] = useState('');
-    const [acceptedTerms, setAcceptedTerms] = useState(false);
-    const [showTerms, setShowTerms] = useState(false);
-   
-    const urlParams = new URLSearchParams(window.location.search);
-    const vieneDePago = urlParams.get('pago') === 'exitoso';
-    const vieneDePagoFallido = urlParams.get('pago') === 'fallido';
-    const emailParam = urlParams.get('email') || '';
-    const [isSignUp, setIsSignUp] = useState(vieneDePago);
     const [showSubscribeModal, setShowSubscribeModal] = useState(false);
     const [subscribeEmail, setSubscribeEmail] = useState('');
     const [subscribeHoneypot, setSubscribeHoneypot] = useState('');
     const [subscribing, setSubscribing] = useState(false);
     const [subscribeMsg, setSubscribeMsg] = useState('');
+    const [acceptedTerms, setAcceptedTerms] = useState(false);
+    const [showTerms, setShowTerms] = useState(false);
+   
+    const MP_SUBSCRIPTION_LINK = "https://www.mercadopago.cl/subscriptions/checkout?preapproval_plan_id=f46b2675174844d09cb9f59000fadd5d";
+    const urlParams = new URLSearchParams(window.location.search);
+    const vieneDePago = urlParams.get('pago') === 'exitoso';
+    const [isSignUp, setIsSignUp] = useState(vieneDePago);
   
     const handleAuth = async (e) => { 
         e.preventDefault(); 
@@ -392,15 +412,6 @@ export const AuthScreen = () => {
                         )}
                     </div>
 
-                    {vieneDePagoFallido && (
-                        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-3">
-                            <AlertCircle size={18} className="text-red-500 shrink-0 mt-0.5"/>
-                            <p className="text-xs font-bold text-red-600 leading-relaxed">
-                                El pago no se completó. Puedes intentar suscribirte nuevamente.
-                            </p>
-                        </div>
-                    )}
-
                     {vieneDePago && (
                         <div className="mb-6 p-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl flex items-start gap-3 shadow-sm">
                             <AlertCircle size={18} className="text-[#46523C] shrink-0 mt-0.5"/>
@@ -523,6 +534,24 @@ export const AuthScreen = () => {
                 </div>
             </div>
 
+            {/* --- MODAL DE TÉRMINOS Y CONDICIONES --- */}
+            {showTerms && (
+                <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowTerms(false)}>
+                    <div className="bg-white rounded-[2rem] shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 md:p-8 relative custom-scrollbar" onClick={e => e.stopPropagation()}>
+                        <button onClick={() => setShowTerms(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-xl transition-colors">
+                            <X size={20} />
+                        </button>
+                        <h2 className="text-xl font-black text-[#241F1B] tracking-tight mb-6 pr-8">Términos y Condiciones</h2>
+                        <LegalText />
+                        <button
+                            onClick={() => { setAcceptedTerms(true); setShowTerms(false); }}
+                            className="w-full mt-8 py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all"
+                        >
+                            Entendido, acepto los términos
+                        </button>
+                    </div>
+                </div>
+            )}
             {/* --- MINI-MODAL DE SUSCRIPCIÓN (SaaS clínicas) --- */}
             {showSubscribeModal && (
                 <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => !subscribing && setShowSubscribeModal(false)}>
@@ -585,25 +614,6 @@ export const AuthScreen = () => {
                                 )}
                             </button>
                         </form>
-                    </div>
-                </div>
-            )}
-
-            {/* --- MODAL DE TÉRMINOS Y CONDICIONES --- */}
-            {showTerms && (
-                <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowTerms(false)}>
-                    <div className="bg-white rounded-[2rem] shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 md:p-8 relative custom-scrollbar" onClick={e => e.stopPropagation()}>
-                        <button onClick={() => setShowTerms(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-xl transition-colors">
-                            <X size={20} />
-                        </button>
-                        <h2 className="text-xl font-black text-[#241F1B] tracking-tight mb-6 pr-8">Términos y Condiciones</h2>
-                        <LegalText />
-                        <button
-                            onClick={() => { setAcceptedTerms(true); setShowTerms(false); }}
-                            className="w-full mt-8 py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all"
-                        >
-                            Entendido, acepto los términos
-                        </button>
                     </div>
                 </div>
             )}
