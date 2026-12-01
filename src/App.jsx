@@ -14,14 +14,25 @@ import {
 
 // --- COMPONENTS & VIEWS ---
 import { AuthScreen, TermsScreen } from './components/SystemModals';
-import LandingPage from "./components/LandingPage";
 import { useRealtimeNotifications } from './hooks/useRealtimeNotifications';
 import Sidebar from './components/Sidebar';
-import PublicBooking from './components/PublicBooking';
 import NetworkMonitor from './components/NetworkMonitor';
 import LoadingScreen from './components/LoadingScreen';
 import MainViewManager from './components/MainViewManager';
 const LabDashboard     = lazy(() => import('./components/LabDashboard'));
+// --- CARGA DIFERIDA (code splitting) ---
+// Rutas públicas y modales condicionales van lazy para no pesar en el bundle inicial.
+const LandingPage = lazy(() => import('./components/LandingPage'));
+const PublicBooking = lazy(() => import('./components/PublicBooking'));
+const LandingPRA = lazy(() => import('./components/public/LandingPRA'));
+const LandingCariogram = lazy(() => import('./components/public/LandingCariogram'));
+const LandingLaboratorios = lazy(() => import('./components/LandingLaboratorios'));
+const PrivacyPolicy = lazy(() => import('./components/PrivacyPolicy'));
+const WelcomeTour = lazy(() => import('./components/WelcomeTour'));
+const ImportPatientsModal = lazy(() => import('./components/ImportPatientsModal'));
+const AddItemModal = lazy(() => import('./components/AddItemModal'));
+const LoadPackModal = lazy(() => import('./components/LoadPackModal'));
+const OnboardingModal = lazy(() => import('./components/OnboardingModal'));
 
 // --- MODALS ---
 import ToothModal from './components/ToothModal';
@@ -29,22 +40,12 @@ import ApptModal from './components/ApptModal';
 import AbonoModal from './components/AbonoModal';
 import CatalogModal from './components/CatalogModal';
 import LabWorkModal from './components/LabWorkModal';
-import AddItemModal from './components/AddItemModal';
-import LoadPackModal from './components/LoadPackModal';
-import OnboardingModal from './components/OnboardingModal';
 import { useDialog } from './components/DialogProvider';
 import MPOAuthCallback from './components/MPOAuthCallback';
 import CancelBooking from './components/CancelBooking';
 import ResetPasswordPage from './components/ResetPasswordPage';
-import WelcomeTour from './components/WelcomeTour';
-import PrivacyPolicy from './components/PrivacyPolicy';
-import LandingPRA from './components/public/LandingPRA';
-import LandingLaboratorios from './components/LandingLaboratorios';
-import LandingCariogram from './components/public/LandingCariogram';
-import ImportPatientsModal from './components/ImportPatientsModal';
 
 // --- UTILS & HOOKS ---
-import { generatePDF } from './utils/pdfGenerator';
 import { uploadLogo, uploadPatientImage } from './utils/uploadHandlers';
 import { useVoiceAssistant } from './hooks/useVoiceAssistant';
 import { useClinicData } from './hooks/useClinicData';
@@ -582,7 +583,11 @@ const saveToOfflineVault = async (table, id, data) => {
   const handleImageUploadWrapper = useCallback((file) => {
       uploadPatientImage(file, { selectedPatientId, setUploading, getPatient, activeFolder, savePatientData, notify, logAction });
   }, [selectedPatientId, getPatient, activeFolder, savePatientData, logAction]);
-  const handleGeneratePDF = useCallback((type, data = null) => generatePDF(type, data, { themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, notify, logAction, session }), [themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, logAction, session]);
+  // generatePDF va por import dinámico: jsPDF y html2canvas salen del bundle inicial.
+  const handleGeneratePDF = useCallback(async (type, data = null) => {
+      const { generatePDF } = await import('./utils/pdfGenerator');
+      return generatePDF(type, data, { themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, notify, logAction, session });
+  }, [themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, notify, logAction, session]);
   const saveToSupabaseWrapper = useCallback((t, id, d) => saveToSupabase(t, id, d), [clinicOwner, session]);
 
   const handleOnboardingSave = async (form) => {
@@ -787,7 +792,9 @@ const saveToOfflineVault = async (table, id, data) => {
       return (
           <div className="min-h-screen bg-[#FBFAF8] text-[#241F1B] font-sans selection:bg-[#D3A9A0] selection:text-white flex flex-col">
               <Toaster position="bottom-center" />
-              <PublicBooking clinicId={publicClinicId} supabase={supabase} notify={notify} />
+              <Suspense fallback={null}>
+                  <PublicBooking clinicId={publicClinicId} supabase={supabase} notify={notify} />
+              </Suspense>
           </div>
       );
   }
@@ -809,19 +816,19 @@ const saveToOfflineVault = async (table, id, data) => {
   }
 
   if (window.location.pathname === '/calculadora-periodontal') {
-    return <LandingPRA />;
+    return <Suspense fallback={null}><LandingPRA /></Suspense>;
   }
 
   if (window.location.pathname === '/calculadora-caries') {
-    return <LandingCariogram />;
+    return <Suspense fallback={null}><LandingCariogram /></Suspense>;
   }
 
   if (window.location.pathname === '/privacidad') {
-    return <PrivacyPolicy />;
+    return <Suspense fallback={null}><PrivacyPolicy /></Suspense>;
   }
 
   if (window.location.pathname === '/laboratorios') {
-    return <LandingLaboratorios onLoginClick={() => setShowLogin(true)} />;
+    return <Suspense fallback={null}><LandingLaboratorios onLoginClick={() => setShowLogin(true)} /></Suspense>;
   }
 
   if (!session && linkError) {
@@ -857,7 +864,7 @@ const saveToOfflineVault = async (table, id, data) => {
   }
 
   if (!session) {
-      if (!showLogin) return <LandingPage onLoginClick={() => setShowLogin(true)} />;
+      if (!showLogin) return <Suspense fallback={null}><LandingPage onLoginClick={() => setShowLogin(true)} /></Suspense>;
       return (
           <div className="min-h-screen flex bg-[#FBFAF8] text-[#2A2421] transition-all duration-500 font-sans">
               <button onClick={() => setShowLogin(false)} className="absolute top-6 left-6 z-50 text-[#5C544D] hover:text-[#2A2421] flex items-center gap-2 font-bold text-sm transition-colors bg-white px-4 py-2 rounded-xl shadow-sm border border-stone-200">
@@ -952,8 +959,8 @@ const saveToOfflineVault = async (table, id, data) => {
       {modal === 'abono' && selectedFinancialRecord && <AbonoModal themeMode={themeMode} selectedFinancialRecord={selectedFinancialRecord} setModal={setModal} paymentInput={paymentInput} setPaymentInput={setPaymentInput} financialRecords={financialRecords} setFinancialRecords={setFinancialRecords} saveToSupabase={saveToSupabase} notify={notify} session={session} team={team} />}      
       {modal === 'catalogItem' && <CatalogModal themeMode={themeMode} newCatalogItem={newCatalogItem} setNewCatalogItem={setNewCatalogItem} catalog={catalog} setCatalog={setCatalog} setModal={setModal} clinicOwner={clinicOwner} notify={notify} saveToSupabase={saveToSupabase} />}
       {modal === 'labWork' && (<LabWorkModal themeMode={themeMode} newLabWork={newLabWork} setNewLabWork={setNewLabWork} patientRecords={patientRecords} setModal={setModal} clinicOwner={clinicOwner} labWorks={labWorks} setLabWorks={setLabWorks} supabase={supabase} notify={notify} catalog={catalog} financialRecords={financialRecords} setFinancialRecords={setFinancialRecords} session={session} laboratories={config.laboratories || []} />)}
-      {modal === 'addItem' && <AddItemModal themeMode={themeMode} newItem={newItem} setNewItem={setNewItem} setModal={setModal} inventory={inventory} setInventory={setInventory} saveToSupabase={saveToSupabaseWrapper} supabase={supabase} notify={notify} session={session} />}       
-      {modal === 'loadPack' && <LoadPackModal themeMode={themeMode} setModal={setModal} protocols={protocols} setProtocols={setProtocols} sessionData={sessionData} setSessionData={setSessionData} supabase={supabase} notify={notify} />}
+      {modal === 'addItem' && <Suspense fallback={null}><AddItemModal themeMode={themeMode} newItem={newItem} setNewItem={setNewItem} setModal={setModal} inventory={inventory} setInventory={setInventory} saveToSupabase={saveToSupabaseWrapper} supabase={supabase} notify={notify} session={session} /></Suspense>}       
+      {modal === 'loadPack' && <Suspense fallback={null}><LoadPackModal themeMode={themeMode} setModal={setModal} protocols={protocols} setProtocols={setProtocols} sessionData={sessionData} setSessionData={setSessionData} supabase={supabase} notify={notify} /></Suspense>}
       
       {selectedImg && (
           <div className="fixed inset-0 z-[200] bg-[#2A2421]/90 backdrop-blur-md flex flex-col items-center justify-center p-4 cursor-pointer" onClick={()=>setSelectedImg(null)}>
@@ -963,23 +970,25 @@ const saveToOfflineVault = async (table, id, data) => {
       )}
 
       {clinicOwner && config.name === 'Profesional' && (
-          <OnboardingModal onSave={handleOnboardingSave} />
+          <Suspense fallback={null}><OnboardingModal onSave={handleOnboardingSave} /></Suspense>
       )}
 
-      <ImportPatientsModal
-          isOpen={showImportModal}
-          onClose={() => setShowImportModal(false)}
-          session={session}
-          clinicOwner={clinicOwner}
-          onSuccess={() => window.location.reload()}
-      />
+      <Suspense fallback={null}>
+          <ImportPatientsModal
+              isOpen={showImportModal}
+              onClose={() => setShowImportModal(false)}
+              session={session}
+              clinicOwner={clinicOwner}
+              onSuccess={() => window.location.reload()}
+          />
 
-      <WelcomeTour
-          run={runTour}
-          onComplete={handleTourComplete}
-          setActiveTab={setActiveTab}
-          setMobileMenuOpen={setMobileMenuOpen}
-      />
+          <WelcomeTour
+              run={runTour}
+              onComplete={handleTourComplete}
+              setActiveTab={setActiveTab}
+              setMobileMenuOpen={setMobileMenuOpen}
+          />
+      </Suspense>
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { visualizer } from 'rollup-plugin-visualizer'
 
 export default defineConfig({
   // Cornerstone dicom-image-loader crea su worker con { type: 'module' };
@@ -30,6 +31,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    process.env.ANALYZE === '1' && visualizer({ filename: 'dist/stats.html', gzipSize: true, brotliSize: true, template: 'sunburst' }),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',

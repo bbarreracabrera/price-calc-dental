@@ -290,7 +290,9 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
         }
     };
 
-    if (loading) return <div className="h-screen flex items-center justify-center"><p className="animate-pulse font-bold text-[#8A7F74] uppercase tracking-widest">Conectando con la Clínica...</p></div>;
+    // FIX #310: este useEffect debe declararse ANTES del early return `if (loading)`.
+    // Declararlo después hacía que el orden de hooks cambiara entre renders
+    // (error "Rendered more hooks than during the previous render").
     useEffect(() => {
         const checkPaymentStatus = async () => {
             const pendingApptId = localStorage.getItem('pending_appointment_id');
@@ -320,6 +322,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
         checkPaymentStatus();
     }, [supabase, notify]);
 
+    if (loading) return <div className="h-screen flex items-center justify-center"><p className="animate-pulse font-bold text-[#8A7F74] uppercase tracking-widest">Conectando con la Clínica...</p></div>;
     if (!clinicConfig || !adminEmail) return <div className="h-screen flex flex-col items-center justify-center p-6 text-center"><h1 className="text-2xl font-black text-[#241F1B] mb-4">Clínica no encontrada</h1><p className="text-[#5E554E]">Asegúrate de que el enlace sea correcto.</p></div>;
 
     return (

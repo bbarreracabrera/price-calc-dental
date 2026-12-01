@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import {
   ArrowLeft, User, FileQuestion, Activity, FileBarChart, FileText, FileSignature,
   ImageIcon, Mic, Calculator, Heart, Stethoscope, FolderOpen, Plus, MessageCircle,
@@ -9,23 +9,28 @@ import {
 import { supabase as supabaseClient } from '../supabase';
 import { formatRUT } from '../constants';
 
-import PatientPersonalTab from './PatientPersonalTab';
-import PatientAnamnesisTab from './PatientAnamnesisTab';
-import OdontogramTab from './OdontogramTab';
-import PerioTab from './PerioTab';
-import PatientEvolutionTab from './PatientEvolutionTab';
-import PatientConsentTab from './PatientConsentTab';
-import PatientImagesTab from './PatientImagesTab';
-import ActiveQuotesTab from './ActiveQuotesTab';
-import PRATab from './PRATab';
-import CariogramTab from './CariogramTab';
-import OrthodonticsTrackingTab from './OrthodonticsTrackingTab';
-import ImplantologyTrackingTab from './ImplantologyTrackingTab';
-import EndodonticsTrackingTab from './EndodonticsTrackingTab';
-import DSDTab from './DSDTab';
-import PatientSummaryTab from './PatientSummaryTab';
-import AlertasMedicas from './AlertasMedicas';
 import { PatientCardSkeleton, FormSkeleton } from './SkeletonLoaders';
+
+// --- PESTAÑAS CON CARGA DIFERIDA ---
+// Cada pestaña de la ficha se code-splittea: el bundle inicial no arrastra
+// odontograma, periodontograma, DSD ni el resto. Un solo Suspense compartido
+// envuelve el contenedor de contenido.
+const PatientPersonalTab = lazy(() => import('./PatientPersonalTab'));
+const PatientAnamnesisTab = lazy(() => import('./PatientAnamnesisTab'));
+const OdontogramTab = lazy(() => import('./OdontogramTab'));
+const PerioTab = lazy(() => import('./PerioTab'));
+const PatientEvolutionTab = lazy(() => import('./PatientEvolutionTab'));
+const PatientConsentTab = lazy(() => import('./PatientConsentTab'));
+const PatientImagesTab = lazy(() => import('./PatientImagesTab'));
+const ActiveQuotesTab = lazy(() => import('./ActiveQuotesTab'));
+const PRATab = lazy(() => import('./PRATab'));
+const CariogramTab = lazy(() => import('./CariogramTab'));
+const OrthodonticsTrackingTab = lazy(() => import('./OrthodonticsTrackingTab'));
+const ImplantologyTrackingTab = lazy(() => import('./ImplantologyTrackingTab'));
+const EndodonticsTrackingTab = lazy(() => import('./EndodonticsTrackingTab'));
+const DSDTab = lazy(() => import('./DSDTab'));
+const PatientSummaryTab = lazy(() => import('./PatientSummaryTab'));
+const AlertasMedicas = lazy(() => import('./AlertasMedicas'));
 
 // ============================================================================
 // FICHA DEL PACIENTE
@@ -403,7 +408,7 @@ export default function PatientWorkspace({
 
         {/* Las alertas viven aquí arriba, fuera del área de contenido: se ven
             desde las cinco secciones y no solo desde una. */}
-        <AlertasMedicas p={p} onEditar={() => irA('anamnesis')} />
+        <Suspense fallback={null}><AlertasMedicas p={p} onEditar={() => irA('anamnesis')} /></Suspense>
 
         <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0 lg:pb-0">
           <span className="flex shrink-0 items-center gap-1 pr-1 text-2xs font-extrabold uppercase tracking-wider text-muted">
@@ -581,7 +586,9 @@ export default function PatientWorkspace({
           )}
 
           <div key={patientTab} className="animate-in fade-in duration-150">
-            {contenido[patientTab] || contenido.resumen}
+            <Suspense fallback={<FormSkeleton />}>
+              {contenido[patientTab] || contenido.resumen}
+            </Suspense>
           </div>
         </main>
       </div>
@@ -606,7 +613,7 @@ export default function PatientWorkspace({
               </button>
             </header>
             <div className="flex-1 overflow-y-auto p-5 custom-scrollbar">
-              <PatientEvolutionTab {...propsBase} newEvolution={newEvolution} setNewEvolution={setNewEvolution} />
+              <Suspense fallback={null}><PatientEvolutionTab {...propsBase} newEvolution={newEvolution} setNewEvolution={setNewEvolution} /></Suspense>
             </div>
           </aside>
         </>
