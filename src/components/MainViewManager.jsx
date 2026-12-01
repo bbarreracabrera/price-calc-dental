@@ -54,8 +54,8 @@ export default function MainViewManager(props) {
 
     return (
         <main className={`flex-1 flex flex-col p-3 sm:p-4 md:p-6 lg:p-8 min-h-0 overflow-y-auto transition-all duration-300 ${isWorkspaceActive ? 'md:ml-20' : 'md:ml-20 lg:ml-64'}`}>
-            <div className="md:hidden flex items-center justify-between mb-6 bg-white p-4 rounded-2xl shadow-sm border border-stone-100">
-                <button onClick={() => setMobileMenuOpen(true)} className={`p-2 rounded-xl bg-[#FBFAF8] text-[#5C544D]`}><Menu /></button>
+            <div className="md:hidden flex items-center justify-between mb-6 bg-white p-4 rounded-[3px] shadow-sm border border-stone-100">
+                <button onClick={() => setMobileMenuOpen(true)} className={`p-2 rounded-[3px] bg-[#FBFAF8] text-[#5C544D]`}><Menu /></button>
                 <span className="font-black text-lg tracking-tight">ShiningCloud <span className="text-[#8A7F74]">Dental</span></span>
                 <div className="w-8"></div>
             </div>
@@ -69,7 +69,7 @@ export default function MainViewManager(props) {
                             <Shield size={48} className="text-[#8A7F74] mb-4 opacity-60" />
                             <h2 className="text-xl font-black text-[#241F1B] mb-2">Acceso restringido</h2>
                             <p className="text-sm text-[#5E554E] mb-6 max-w-xs">Este panel está reservado para administradores del sistema.</p>
-                            <button onClick={() => setActiveTab('dashboard')} className="px-5 py-2.5 bg-[#241F1B] text-white rounded-2xl font-bold text-sm hover:bg-black transition-colors">
+                            <button onClick={() => setActiveTab('dashboard')} className="px-5 py-2.5 bg-[#241F1B] text-white rounded-[3px] font-bold text-sm hover:bg-black transition-colors">
                                 Volver al inicio
                             </button>
                         </div>
@@ -95,7 +95,7 @@ export default function MainViewManager(props) {
                         <div className="flex gap-2">
                             <button
                                 onClick={() => setShowImportModal(true)}
-                                className="shrink-0 flex items-center gap-2 px-4 py-3 bg-accent-soft border border-accent/25 rounded-2xl text-xs font-extrabold text-accent hover:bg-accent hover:text-white transition-colors whitespace-nowrap"
+                                className="shrink-0 flex items-center gap-2 px-4 py-3 bg-accent-soft border border-accent/25 rounded-[3px] text-xs font-extrabold text-accent hover:bg-accent hover:text-white transition-colors whitespace-nowrap"
                                 title="Traer pacientes desde Dentalink, Reservo, AgendaPro, Excel o fichas en papel"
                             >
                                 <Upload size={14} /> Traer pacientes
@@ -140,7 +140,7 @@ export default function MainViewManager(props) {
                                 </Card>
                             ))}
                             {filteredPatientKeys.length === 0 && patientSearchQuery.length >= 2 && (
-                                <div className="text-center py-10 bg-[#FBFAF8] border border-dashed border-[#D9D2C7] rounded-3xl">
+                                <div className="text-center py-10 bg-[#FBFAF8] border border-dashed border-[#D9D2C7] rounded-[3px]">
                                     <p className="text-sm font-bold text-[#5E554E]">No se encontraron pacientes con "{patientSearchQuery}"</p>
                                 </div>
                             )}
@@ -149,7 +149,7 @@ export default function MainViewManager(props) {
                             <button
                                 onClick={loadMorePatients}
                                 disabled={patientsLoading}
-                                className="w-full py-3 bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl text-sm font-black text-[#241F1B] hover:bg-[#D9D2C7]/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="w-full py-3 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] text-sm font-black text-[#241F1B] hover:bg-[#D9D2C7]/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {patientsLoading ? 'Cargando...' : `Cargar más (${totalPatients - Object.keys(patientRecords).length} restantes)`}
                             </button>

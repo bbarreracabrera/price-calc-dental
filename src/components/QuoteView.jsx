@@ -166,28 +166,28 @@ export default function QuoteView({
                 </div>
                 <button
                     onClick={handleClearPlan}
-                    className="px-5 py-3 rounded-xl border border-[#D9D2C7] bg-white text-[#5E554E] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:text-[#241F1B] transition-all shadow-sm"
+                    className="px-5 py-3 rounded-[3px] border border-[#D9D2C7] bg-white text-[#5E554E] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:text-[#241F1B] transition-all shadow-sm"
                 >
                     Limpiar Plan
                 </button>
             </div>
 
             {!sessionData.patientId && quoteItems.length > 0 && (
-                <div className="flex items-center gap-3 px-5 py-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-800 animate-in fade-in">
+                <div className="flex items-center gap-3 px-5 py-4 bg-amber-50 border border-amber-200 rounded-[3px] text-amber-800 animate-in fade-in">
                     <span className="text-lg shrink-0">⚠️</span>
                     <p className="text-sm font-bold">Selecciona un paciente antes de guardar el plan de tratamiento.</p>
                 </div>
             )}
 
             {savedSuccess && (
-                <div className="bg-[#46523C]/10 border border-[#46523C]/30 rounded-2xl p-4 flex items-center justify-between animate-in fade-in">
+                <div className="bg-[#46523C]/10 border border-[#46523C]/30 rounded-[3px] p-4 flex items-center justify-between animate-in fade-in">
                     <div className="flex items-center gap-2">
                         <Check size={20} className="text-[#46523C]" />
                         <p className="text-sm font-bold text-[#241F1B]">Plan guardado correctamente</p>
                     </div>
                     <button
                         onClick={() => { setSavedSuccess(false); setActiveTab('history'); }}
-                        className="px-4 py-2 bg-[#46523C] text-white text-xs font-bold rounded-xl hover:bg-[#36402F] transition-colors"
+                        className="px-4 py-2 bg-[#46523C] text-white text-xs font-bold rounded-[3px] hover:bg-[#36402F] transition-colors"
                     >
                         Ver en Caja →
                     </button>
@@ -197,7 +197,7 @@ export default function QuoteView({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
 
                 {/* PANEL IZQUIERDO */}
-                <Card className="lg:col-span-7 space-y-6 rounded-3xl border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
+                <Card className="lg:col-span-7 space-y-6 rounded-[3px] border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
 
                     <div>
                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">1. Seleccionar Paciente</label>
@@ -225,7 +225,7 @@ export default function QuoteView({
                             <div className="relative group">
                                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A7F74]"><Layers size={18}/></div>
                                 <select
-                                    className="w-full outline-none font-black text-sm py-4 pl-12 pr-4 rounded-2xl border border-[#D9D2C7] bg-[#D3A9A0]/10 text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all cursor-pointer appearance-none"
+                                    className="w-full outline-none font-black text-sm py-4 pl-12 pr-4 rounded-[3px] border border-[#D9D2C7] bg-[#D3A9A0]/10 text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all cursor-pointer appearance-none"
                                     value={currentPhase}
                                     onChange={e => setNewQuoteItem({...newQuoteItem, phase: e.target.value})}
                                 >
@@ -240,7 +240,7 @@ export default function QuoteView({
                                 <div className="md:col-span-3 relative" ref={dropdownRef}>
                                     <input
                                         ref={searchInputRef} // <--- REF AGREGADO
-                                        className="w-full outline-none font-bold text-sm p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                        className="w-full outline-none font-bold text-sm p-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
                                         placeholder="Busca en tu arancel..."
                                         value={newQuoteItem.name}
                                         autoComplete="off"
@@ -254,7 +254,7 @@ export default function QuoteView({
                                     />
 
                                     {dropdownOpen && (
-                                        <div className="absolute z-50 top-full mt-1 w-full bg-white border border-[#D9D2C7] rounded-2xl shadow-xl overflow-hidden">
+                                        <div className="absolute z-50 top-full mt-1 w-full bg-white border border-[#D9D2C7] rounded-[3px] shadow-pop overflow-hidden">
                                             {/* Indicador de categoría activa */}
                                             {activeCategory && (
                                                 <div className="px-4 py-2.5 flex items-center justify-between bg-[#46523C]/10 border-b border-[#46523C]/20">
@@ -320,7 +320,7 @@ export default function QuoteView({
                                 <div className="md:col-span-1">
                                     <input
                                         type="number"
-                                        className="w-full outline-none font-black text-sm p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                        className="w-full outline-none font-black text-sm p-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
                                         placeholder="$"
                                         value={newQuoteItem.price}
                                         onChange={e => setNewQuoteItem({...newQuoteItem, price: e.target.value})}
@@ -334,7 +334,7 @@ export default function QuoteView({
                                 </div>
                                 <button
                                     onClick={handleAddItem} // <--- REUTILIZA LA MISMA FUNCIÓN
-                                    className="md:col-span-1 bg-[#241F1B] text-white rounded-2xl p-4 hover:bg-[#46523C] transition-all shadow-lg flex items-center justify-center"
+                                    className="md:col-span-1 bg-[#241F1B] text-white rounded-[3px] p-4 hover:bg-[#46523C] transition-all shadow-lg flex items-center justify-center"
                                 >
                                     <Plus size={20} />
                                 </button>
@@ -344,10 +344,10 @@ export default function QuoteView({
 
                 {/* PANEL DERECHO: VISTA PREVIA DEL PLAN */}
                 <div className="lg:col-span-5 flex flex-col gap-6">
-                    <Card className="rounded-3xl border border-[#D9D2C7]/60 bg-[#FBFAF8] p-8 shadow-inner flex-1">
+                    <Card className="rounded-[3px] border border-[#D9D2C7]/60 bg-[#FBFAF8] p-8 shadow-inner flex-1">
                         <div className="flex items-center justify-between mb-8">
                             <h3 className="text-xl font-black text-[#241F1B] tracking-tight">Vista Previa</h3>
-                            <div className="bg-white px-4 py-2 rounded-xl border border-[#D9D2C7] shadow-sm">
+                            <div className="bg-white px-4 py-2 rounded-[3px] border border-[#D9D2C7] shadow-sm">
                                 <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-0.5 text-center">Inversión Total</p>
                                 <p className="text-xl font-black text-[#46523C] leading-none">
                                     ${quoteItems.reduce((acc, item) => acc + Number(item.price || 0), 0).toLocaleString()}
@@ -356,7 +356,7 @@ export default function QuoteView({
                         </div>
 
                         {quoteItems.length === 0 ? (
-                            <div className="h-64 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center justify-center gap-3">
+                            <div className="h-64 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center justify-center gap-3">
                                 <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><Calculator size={30} className="text-[#D3A9A0]"/></div>
                                 <div>
                                     <h4 className="font-black text-[#241F1B] text-lg">Tu plan está vacío</h4>
@@ -370,7 +370,7 @@ export default function QuoteView({
                                         <h4 className="text-[11px] font-black uppercase tracking-[0.2em] text-[#D3A9A0] border-b border-[#D3A9A0]/30 pb-1">{phase}</h4>
                                         <div className="space-y-2">
                                             {items.map(item => (
-                                                <div key={item.id} className="flex items-center justify-between bg-white p-4 rounded-2xl border border-[#D9D2C7]/40 group hover:border-[#D3A9A0] transition-all">
+                                                <div key={item.id} className="flex items-center justify-between bg-white p-4 rounded-[3px] border border-[#D9D2C7]/40 group hover:border-[#D3A9A0] transition-all">
                                                     <div className="flex-1 min-w-0 pr-4">
                                                         <p className="text-sm font-bold text-[#241F1B] truncate">{item.name}</p>
                                                         {item.tooth && <span className="text-[11px] font-black text-[#5E554E] uppercase">Pieza: {item.tooth}</span>}
@@ -401,7 +401,7 @@ export default function QuoteView({
                                     patientName: sessionData.patientName || 'Paciente',
                                     total: quoteItems.reduce((acc, item) => acc + Number(item.price || 0), 0)
                                 })}
-                                className="flex items-center justify-center gap-2 py-4 bg-white border border-[#D9D2C7] text-[#241F1B] rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-[#FBFAF8] transition-all shadow-sm"
+                                className="flex items-center justify-center gap-2 py-4 bg-white border border-[#D9D2C7] text-[#241F1B] rounded-[3px] font-black text-[11px] uppercase tracking-widest hover:bg-[#FBFAF8] transition-all shadow-sm"
                             >
                                 <Printer size={18} /> Imprimir
                             </button>
@@ -433,7 +433,7 @@ export default function QuoteView({
                                         setIsSavingPlan(false);
                                     }
                                 }}
-                                className="flex items-center justify-center gap-2 py-4 bg-[#46523C] text-white rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-[#36402F] transition-all shadow-lg shadow-[#46523C]/20"
+                                className="flex items-center justify-center gap-2 py-4 bg-[#46523C] text-white rounded-[3px] font-black text-[11px] uppercase tracking-widest hover:bg-[#36402F] transition-all shadow-lg shadow-[#46523C]/20"
                             >
                                 <CheckCircle size={18} /> Guardar Plan
                             </button>
@@ -445,10 +445,10 @@ export default function QuoteView({
             {/* Modal Nuevo Paciente */}
             {newPatModal.open && (
                 <div className="fixed inset-0 bg-black/40 backdrop-blur-md z-[200] flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md border border-[#D9D2C7]/60 animate-in fade-in zoom-in-95">
+                    <div className="bg-white rounded-[3px] shadow-pop w-full max-w-md border border-[#D9D2C7]/60 animate-in fade-in zoom-in-95">
                         <div className="p-8 space-y-6">
                             <div className="flex items-center gap-3">
-                                <div className="p-3 bg-[#46523C]/10 text-[#46523C] rounded-2xl"><User size={24}/></div>
+                                <div className="p-3 bg-[#46523C]/10 text-[#46523C] rounded-[3px]"><User size={24}/></div>
                                 <div>
                                     <h3 className="text-xl font-black text-[#241F1B]">Nuevo Paciente</h3>
                                     <p className="text-xs font-bold text-[#5E554E] uppercase tracking-widest">Creación Rápida</p>
@@ -460,7 +460,7 @@ export default function QuoteView({
                                     <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2">Nombre Completo</label>
                                     <input
                                         type="text"
-                                        className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                        className="w-full p-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
                                         value={newPatModal.name}
                                         onChange={e => setNewPatModal({...newPatModal, name: e.target.value})}
                                     />
@@ -470,7 +470,7 @@ export default function QuoteView({
                                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2">RUT (Opcional)</label>
                                         <input
                                             type="text"
-                                            className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                            className="w-full p-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
                                             value={newPatModal.rut}
                                             onChange={e => setNewPatModal({...newPatModal, rut: formatRUT(e.target.value)})}
                                         />
@@ -479,7 +479,7 @@ export default function QuoteView({
                                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2">Teléfono</label>
                                         <input
                                             type="text"
-                                            className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                            className="w-full p-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
                                             value={newPatModal.phone}
                                             onChange={e => setNewPatModal({...newPatModal, phone: e.target.value})}
                                         />
@@ -490,13 +490,13 @@ export default function QuoteView({
                             <div className="flex gap-3 pt-2">
                                 <button
                                     onClick={() => setNewPatModal({ open: false, name: '', rut: '', phone: '' })}
-                                    className="flex-1 py-4 text-[#5E554E] font-black text-[11px] uppercase tracking-widest hover:bg-[#FBFAF8] rounded-2xl transition-all"
+                                    className="flex-1 py-4 text-[#5E554E] font-black text-[11px] uppercase tracking-widest hover:bg-[#FBFAF8] rounded-[3px] transition-all"
                                 >
                                     Cancelar
                                 </button>
                                 <button
                                     onClick={handleCreateNewPatient}
-                                    className="flex-1 py-4 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#46523C] transition-all shadow-lg"
+                                    className="flex-1 py-4 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#46523C] transition-all shadow-lg"
                                 >
                                     Crear Paciente
                                 </button>

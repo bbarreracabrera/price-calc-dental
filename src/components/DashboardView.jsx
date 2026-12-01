@@ -16,11 +16,11 @@ export default function DashboardView({
     if (isLoading) {
         return (
             <div className="space-y-8 animate-in fade-in custom-scrollbar pb-10">
-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-3xl p-2">
-                    <div className="h-16 w-64 bg-[#D9D2C7]/20 animate-pulse rounded-2xl"></div>
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-[3px] p-2">
+                    <div className="h-16 w-64 bg-[#D9D2C7]/20 animate-pulse rounded-[3px]"></div>
                     <div className="flex gap-3">
-                        <div className="h-12 w-32 bg-[#D9D2C7]/20 animate-pulse rounded-xl"></div>
-                        <div className="h-12 w-40 bg-[#D9D2C7]/20 animate-pulse rounded-xl"></div>
+                        <div className="h-12 w-32 bg-[#D9D2C7]/20 animate-pulse rounded-[3px]"></div>
+                        <div className="h-12 w-40 bg-[#D9D2C7]/20 animate-pulse rounded-[3px]"></div>
                     </div>
                 </div>
                 <DashboardSkeleton />
@@ -49,7 +49,7 @@ export default function DashboardView({
         <div className="space-y-8 animate-in fade-in custom-scrollbar pb-10">
             
             {/* --- ENCABEZADO BOUTIQUE --- */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-3xl p-2">
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-[3px] p-2">
                 <div>
                     <div className="flex items-center gap-2 mb-2">
                         <Calendar size={14} className="text-[#8A7F74]"/>
@@ -58,10 +58,10 @@ export default function DashboardView({
                     <h1 className="text-4xl font-black text-[#241F1B] tracking-tighter">Hola, {config.name.split(' ')[0]}</h1>
                 </div>
                 <div className="flex gap-3">
-                    <button onClick={() => openApptModal ? openApptModal() : setModal('appt')} className="px-5 py-3 rounded-xl border border-[#D9D2C7] bg-white text-[#46523C] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:border-[#46523C]/50 transition-all flex items-center gap-2 shadow-sm" title="Agendar cita (A)">
+                    <button onClick={() => openApptModal ? openApptModal() : setModal('appt')} className="px-5 py-3 rounded-[3px] border border-[#D9D2C7] bg-white text-[#46523C] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:border-[#46523C]/50 transition-all flex items-center gap-2 shadow-sm" title="Agendar cita (A)">
                         <CalendarClock size={16}/> Agendar
                     </button>
-                    <button onClick={()=>{setActiveTab('ficha'); setSelectedPatientId(null);}} className="px-5 py-3 rounded-xl bg-[#241F1B] text-white text-[11px] font-black uppercase tracking-widest hover:bg-[#1a1512] transition-all flex items-center gap-2 shadow-lg shadow-[#241F1B]/20 hover:-translate-y-0.5" title="Nuevo paciente (N)">
+                    <button onClick={()=>{setActiveTab('ficha'); setSelectedPatientId(null);}} className="px-5 py-3 rounded-[3px] bg-[#241F1B] text-white text-[11px] font-black uppercase tracking-widest hover:bg-[#1a1512] transition-all flex items-center gap-2 shadow-none " title="Nuevo paciente (N)">
                         <Plus size={16}/> Nuevo Paciente
                     </button>
                 </div>
@@ -71,9 +71,9 @@ export default function DashboardView({
             {userRole === 'admin' && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
                     {/* Tarjeta Recaudado */}
-                    <Card className="rounded-[2rem] border border-[#D9D2C7]/50 bg-white shadow-sm hover:shadow-md transition-shadow p-6">
+                    <Card className="rounded-[3px] border border-[#D9D2C7]/50 bg-white shadow-sm hover:shadow-md transition-shadow p-6">
                         <div className="flex justify-between mb-6 items-start">
-                            <div className="p-3 bg-[#46523C]/10 rounded-2xl text-[#46523C]"><DollarSign size={24} strokeWidth={2.5}/></div>
+                            <div className="p-3 bg-[#46523C]/10 rounded-[3px] text-[#46523C]"><DollarSign size={24} strokeWidth={2.5}/></div>
                             <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-3 py-1 rounded-full border border-[#D9D2C7]/50">Ingresos</span>
                         </div>
                         <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">${totalCollected.toLocaleString()}</h2>
@@ -81,9 +81,9 @@ export default function DashboardView({
                     </Card>
                     
                     {/* Tarjeta Gastos */}
-                    <Card className="rounded-[2rem] border border-[#D9D2C7]/50 bg-white shadow-sm hover:shadow-md transition-shadow p-6">
+                    <Card className="rounded-[3px] border border-[#D9D2C7]/50 bg-white shadow-sm hover:shadow-md transition-shadow p-6">
                         <div className="flex justify-between mb-6 items-start">
-                            <div className="p-3 bg-[#D3A9A0]/20 rounded-2xl text-[#D3A9A0]"><TrendingDown size={24} strokeWidth={2.5}/></div>
+                            <div className="p-3 bg-[#D3A9A0]/20 rounded-[3px] text-[#D3A9A0]"><TrendingDown size={24} strokeWidth={2.5}/></div>
                             <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-3 py-1 rounded-full border border-[#D9D2C7]/50">Egresos</span>
                         </div>
                         <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">${totalExpenses.toLocaleString()}</h2>
@@ -91,7 +91,7 @@ export default function DashboardView({
                     </Card>
                     
                     {/* Tarjeta Utilidad (Con Brillo) */}
-                    <div className={`col-span-1 md:col-span-2 relative overflow-hidden text-white shadow-2xl rounded-[2rem] p-8 group transition-colors duration-500 ${netProfit >= 0 ? 'bg-[#241F1B] shadow-[#241F1B]/20' : 'bg-red-600 shadow-red-600/20'}`}>
+                    <div className={`col-span-1 md:col-span-2 relative overflow-hidden text-white shadow-pop rounded-[3px] p-8 group transition-colors duration-500 ${netProfit >= 0 ? 'bg-[#241F1B] shadow-[#241F1B]/20' : 'bg-red-600 shadow-red-600/20'}`}>
                         <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, #D9D2C7 1px, transparent 0)', backgroundSize: '24px 24px' }}></div>
                         <div className="absolute -right-10 -bottom-10 opacity-5 text-[#D9D2C7] transform group-hover:scale-110 group-hover:rotate-12 transition-transform duration-700">
                             <DollarSign size={200} strokeWidth={1}/>
@@ -113,10 +113,10 @@ export default function DashboardView({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 md:gap-6">
                 
                 {/* Panel de Alertas Clínicas e Inventario */}
-                <Card className="p-6 rounded-[2rem] border border-[#D9D2C7]/50 shadow-sm bg-white">
+                <Card className="p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
                     <div className="flex justify-between items-end mb-6 border-b border-[#D9D2C7]/50 pb-4">
                         <div className="flex items-center gap-4">
-                            <div className={`p-3 rounded-2xl shadow-sm border ${hasExpired ? 'bg-red-50 text-red-600 border-red-200' : hasNearExpiry ? 'bg-amber-50 text-amber-500 border-amber-200' : 'bg-[#FBFAF8] text-[#D3A9A0] border-[#D9D2C7]'}`}>
+                            <div className={`p-3 rounded-[3px] shadow-sm border ${hasExpired ? 'bg-red-50 text-red-600 border-red-200' : hasNearExpiry ? 'bg-amber-50 text-amber-500 border-amber-200' : 'bg-[#FBFAF8] text-[#D3A9A0] border-[#D9D2C7]'}`}>
                                 <AlertTriangle size={24} className={hasExpired ? "animate-pulse" : ""}/>
                             </div>
                             <div>
@@ -128,7 +128,7 @@ export default function DashboardView({
                     
                     <div className="space-y-3 max-h-[300px] overflow-y-auto custom-scrollbar pr-2">
                         {noAlerts ? (
-                            <div className="p-4 bg-[#FBFAF8] rounded-xl border border-[#D9D2C7]/50 text-center flex flex-col items-center gap-2">
+                            <div className="p-4 bg-[#FBFAF8] rounded-[3px] border border-[#D9D2C7]/50 text-center flex flex-col items-center gap-2">
                                 <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-[#46523C] shadow-sm"><Box size={18}/></div>
                                 <p className="text-xs font-bold text-[#46523C]">Stock saludable. Sin vencimientos.</p>
                             </div>
@@ -136,13 +136,13 @@ export default function DashboardView({
                             <>
                                 {/* 1. Vencidos (Rojo) */}
                                 {expirationAlerts?.expired?.map((item, idx) => (
-                                    <div key={`exp-${idx}`} className="flex justify-between items-center p-3 rounded-xl bg-red-50 border border-red-200">
+                                    <div key={`exp-${idx}`} className="flex justify-between items-center p-3 rounded-[3px] bg-red-50 border border-red-200">
                                         <span className="text-sm font-bold text-red-800 flex items-center gap-2">
                                             <AlertCircle size={14} className="text-red-500"/>
                                             {item.name}
                                         </span>
                                         <div className="text-right">
-                                            <span className="text-[11px] font-black text-white bg-red-500 px-2 py-0.5 rounded-md uppercase tracking-widest shadow-sm">
+                                            <span className="text-[11px] font-black text-white bg-red-500 px-2 py-0.5 rounded-[3px] uppercase tracking-widest shadow-sm">
                                                 VENCIDO
                                             </span>
                                             <p className="text-[11px] font-bold text-red-400 uppercase tracking-widest mt-1">
@@ -154,7 +154,7 @@ export default function DashboardView({
 
                                 {/* 2. Por Vencer (Amarillo) */}
                                 {expirationAlerts?.near?.map((item, idx) => (
-                                    <div key={`near-${idx}`} className="flex justify-between items-center p-3 rounded-xl bg-amber-50 border border-amber-200">
+                                    <div key={`near-${idx}`} className="flex justify-between items-center p-3 rounded-[3px] bg-amber-50 border border-amber-200">
                                         <span className="text-sm font-bold text-amber-800 flex items-center gap-2">
                                             <Clock size={14} className="text-amber-500"/>
                                             {item.name}
@@ -172,7 +172,7 @@ export default function DashboardView({
 
                                 {/* 3. Stock Bajo (Naranjo) */}
                                 {lowStockItems?.map((item, idx) => (
-                                    <div key={`low-${idx}`} className="flex justify-between items-center p-3 rounded-xl bg-[#FBFAF8] border border-[#D9D2C7]/80">
+                                    <div key={`low-${idx}`} className="flex justify-between items-center p-3 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7]/80">
                                         <span className="text-sm font-bold text-[#5E554E] flex items-center gap-2">
                                             <Box size={14} className="text-[#8A7F74]"/>
                                             {item.name}
@@ -190,16 +190,16 @@ export default function DashboardView({
                             </>
                         )}
                     </div>
-                    <button onClick={() => setActiveTab('inventory')} className="mt-4 w-full py-3 bg-white border border-[#D9D2C7] rounded-xl text-[11px] font-black uppercase tracking-widest text-[#241F1B] hover:bg-[#FBFAF8] transition-all flex items-center justify-center gap-2">
+                    <button onClick={() => setActiveTab('inventory')} className="mt-4 w-full py-3 bg-white border border-[#D9D2C7] rounded-[3px] text-[11px] font-black uppercase tracking-widest text-[#241F1B] hover:bg-[#FBFAF8] transition-all flex items-center justify-center gap-2">
                         Ir al Inventario <ArrowRight size={14}/>
                     </button>
                 </Card>
 
                 {/* Panel de Resumen de Laboratorio */}
-                <Card className="p-6 rounded-[2rem] border border-[#D9D2C7]/50 shadow-sm bg-white">
+                <Card className="p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
                     <div className="flex justify-between items-end mb-6 border-b border-[#D9D2C7]/50 pb-4">
                         <div className="flex items-center gap-4">
-                            <div className="p-3 bg-[#FBFAF8] text-[#46523C] rounded-2xl border border-[#D9D2C7] shadow-sm"><FlaskConical size={24}/></div>
+                            <div className="p-3 bg-[#FBFAF8] text-[#46523C] rounded-[3px] border border-[#D9D2C7] shadow-sm"><FlaskConical size={24}/></div>
                             <div>
                                 <h3 className="font-black text-[#241F1B] text-xl tracking-tight">Laboratorio</h3>
                                 <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Próximas Entregas</p>
@@ -209,18 +209,18 @@ export default function DashboardView({
                     
                     <div className="space-y-3">
                         {pendingLabWorks.length === 0 ? (
-                            <div className="p-4 bg-[#FBFAF8] rounded-xl border border-[#D9D2C7]/50 text-center">
+                            <div className="p-4 bg-[#FBFAF8] rounded-[3px] border border-[#D9D2C7]/50 text-center">
                                 <p className="text-xs font-bold text-[#5E554E]">No hay trabajos pendientes.</p>
                             </div>
                         ) : (
                             pendingLabWorks.map((work, idx) => (
-                                <div key={idx} className="flex justify-between items-center p-3 rounded-xl bg-white border border-[#D9D2C7]/50 hover:border-[#46523C] transition-colors">
+                                <div key={idx} className="flex justify-between items-center p-3 rounded-[3px] bg-white border border-[#D9D2C7]/50 hover:border-[#46523C] transition-colors">
                                     <div>
                                         <p className="text-sm font-black text-[#241F1B]">{work.patientName}</p>
                                         <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest mt-1">{work.workType} - {work.labName}</p>
                                     </div>
                                     <div className="text-right flex flex-col items-end">
-                                        <span className="bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-md">
+                                        <span className="bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-[3px]">
                                             {work.status}
                                         </span>
                                         <p className="text-[11px] font-bold text-[#241F1B] mt-1">Llega: {work.expectedDate}</p>
@@ -237,10 +237,10 @@ export default function DashboardView({
             {userRole === 'admin' && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     {/* Gráfico de Líneas */}
-                    <Card className="md:col-span-2 flex flex-col p-6 rounded-[2rem] border border-[#D9D2C7]/50 shadow-sm bg-white">
+                    <Card className="md:col-span-2 flex flex-col p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
                         <div className="flex justify-between items-end mb-8 border-b border-[#D9D2C7]/50 pb-4">
                             <div className="flex items-center gap-4">
-                                <div className="p-3 bg-[#FBFAF8] text-[#8A7F74] rounded-2xl border border-[#D9D2C7] shadow-sm"><BarChart2 size={24}/></div>
+                                <div className="p-3 bg-[#FBFAF8] text-[#8A7F74] rounded-[3px] border border-[#D9D2C7] shadow-sm"><BarChart2 size={24}/></div>
                                 <div>
                                     <h3 className="font-black text-[#241F1B] text-xl tracking-tight">Crecimiento de Ingresos</h3>
                                     <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Últimos 6 meses</p>
@@ -253,7 +253,7 @@ export default function DashboardView({
                     </Card>
 
                     {/* Gráfico de Pie (Mini Resumen Boutique) */}
-                    <Card className="flex flex-col justify-center items-center text-center p-8 bg-[#FBFAF8] border border-[#D9D2C7]/50 rounded-[2rem] shadow-inner">
+                    <Card className="flex flex-col justify-center items-center text-center p-8 bg-[#FBFAF8] border border-[#D9D2C7]/50 rounded-[3px] shadow-inner">
                         <div className="w-24 h-24 bg-white rounded-full shadow-md flex items-center justify-center mb-6 border border-[#D9D2C7]/50 relative">
                             <div className="absolute inset-0 rounded-full border-4 border-t-[#46523C] border-r-[#D3A9A0] border-b-[#D9D2C7] border-l-[#FBFAF8]"></div>
                             <PieChart size={32} className="text-[#241F1B]"/>
@@ -280,7 +280,7 @@ export default function DashboardView({
                             <p className="text-xs text-[#5E554E] mt-4 font-bold">Aún no hay datos suficientes</p>
                         )}
                         
-                        <button onClick={() => { setActiveTab('history'); setFinanceTab('ingresos'); }} className="mt-8 w-full py-3.5 bg-white border border-[#D9D2C7] rounded-xl text-[11px] font-black uppercase tracking-widest text-[#46523C] hover:bg-[#46523C] hover:text-white hover:border-[#46523C] transition-all flex items-center justify-center gap-2 shadow-sm">
+                        <button onClick={() => { setActiveTab('history'); setFinanceTab('ingresos'); }} className="mt-8 w-full py-3.5 bg-white border border-[#D9D2C7] rounded-[3px] text-[11px] font-black uppercase tracking-widest text-[#46523C] hover:bg-[#46523C] hover:text-white hover:border-[#46523C] transition-all flex items-center justify-center gap-2 shadow-sm">
                             Centro Financiero <ArrowRight size={14}/>
                         </button>
                     </Card>
@@ -293,7 +293,7 @@ export default function DashboardView({
                 {/* Agenda */}
                 <div className="lg:col-span-2 space-y-4">
                     <div className="flex items-center gap-3 border-b border-[#D9D2C7]/50 pb-4">
-                        <div className="p-2 bg-[#FBFAF8] rounded-xl border border-[#D9D2C7]/50"><Clock className="text-[#241F1B]" size={20} strokeWidth={2.5}/></div>
+                        <div className="p-2 bg-[#FBFAF8] rounded-[3px] border border-[#D9D2C7]/50"><Clock className="text-[#241F1B]" size={20} strokeWidth={2.5}/></div>
                         <div>
                             <h3 className="font-black text-2xl text-[#241F1B] tracking-tight">Agenda de Hoy</h3>
                             <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Pacientes Programados</p>
@@ -302,20 +302,20 @@ export default function DashboardView({
                     
                     <div className="space-y-3 pt-2">
                         {todaysAppointments.length === 0 ? (
-                            <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5">
+                            <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center gap-5">
                                 <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><CalendarClock className="text-[#D9D2C7]" size={32}/></div>
                                 <div>
                                     <h4 className="font-black text-[#241F1B] text-lg">Tu agenda está libre</h4>
                                     <p className="text-xs text-[#5E554E] mt-2 font-bold">No tienes pacientes agendados para el día de hoy.</p>
                                 </div>
-                                <button onClick={()=>setModal('appt')} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
+                                <button onClick={()=>setModal('appt')} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-[3px] hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
                                     Agendar Primera Cita
                                 </button>
                             </div>
                         ) : (
                             todaysAppointments.map(a => (
-                                <div key={a.id} className="flex items-center gap-5 p-4 rounded-2xl bg-white border border-[#D9D2C7]/50 shadow-sm hover:shadow-md hover:border-[#D3A9A0] transition-all cursor-pointer group">
-                                    <div className="px-5 py-3 rounded-xl font-black text-[#46523C] bg-[#46523C]/5 border border-[#46523C]/10 text-xl tracking-tighter">
+                                <div key={a.id} className="flex items-center gap-5 p-4 rounded-[3px] bg-white border border-[#D9D2C7]/50 shadow-sm hover:shadow-md hover:border-[#D3A9A0] transition-all cursor-pointer group">
+                                    <div className="px-5 py-3 rounded-[3px] font-black text-[#46523C] bg-[#46523C]/5 border border-[#46523C]/10 text-xl tracking-tighter">
                                         {a.time}
                                     </div>
                                     <div className="flex-1">
@@ -339,25 +339,25 @@ export default function DashboardView({
                     </div>
                     
                     <div className="grid grid-cols-2 gap-4 pt-2">
-                        <button onClick={()=>setModal('appt')} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#46523C] text-[#241F1B] hover:text-white rounded-[2rem] border border-[#D9D2C7]/50 transition-all shadow-sm group">
+                        <button onClick={()=>setModal('appt')} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#46523C] text-[#241F1B] hover:text-white rounded-[3px] border border-[#D9D2C7]/50 transition-all shadow-sm group">
                             <div className="w-12 h-12 rounded-full bg-[#FBFAF8] group-hover:bg-white/20 flex items-center justify-center transition-colors"><CalendarClock size={20}/></div>
                             <span className="text-[11px] font-black uppercase tracking-widest">Agendar</span>
                         </button>
                         
-                        <button onClick={()=>{setActiveTab('ficha'); setSelectedPatientId(null);}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#241F1B] text-[#241F1B] hover:text-white rounded-[2rem] border border-[#D9D2C7]/50 transition-all shadow-sm group">
+                        <button onClick={()=>{setActiveTab('ficha'); setSelectedPatientId(null);}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#241F1B] text-[#241F1B] hover:text-white rounded-[3px] border border-[#D9D2C7]/50 transition-all shadow-sm group">
                             <div className="w-12 h-12 rounded-full bg-[#FBFAF8] group-hover:bg-white/20 flex items-center justify-center transition-colors"><User size={20}/></div>
                             <span className="text-[11px] font-black uppercase tracking-widest">Paciente</span>
                         </button>
                         
                         {userRole !== 'dentist' && (
-                            <button onClick={()=>{setActiveTab('quote'); setQuoteMode('calc');}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#D3A9A0] text-[#241F1B] hover:text-white rounded-[2rem] border border-[#D9D2C7]/50 transition-all shadow-sm group">
+                            <button onClick={()=>{setActiveTab('quote'); setQuoteMode('calc');}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#D3A9A0] text-[#241F1B] hover:text-white rounded-[3px] border border-[#D9D2C7]/50 transition-all shadow-sm group">
                                 <div className="w-12 h-12 rounded-full bg-[#FBFAF8] group-hover:bg-white/20 flex items-center justify-center transition-colors"><Calculator size={20}/></div>
                                 <span className="text-[11px] font-black uppercase tracking-widest">Cotizar</span>
                             </button>
                         )}
                         
                         {(userRole === 'admin' || userRole === 'assistant') && (
-                            <button onClick={()=>{setActiveTab('history');}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#5E554E] text-[#241F1B] hover:text-white rounded-[2rem] border border-[#D9D2C7]/50 transition-all shadow-sm group">
+                            <button onClick={()=>{setActiveTab('history');}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#5E554E] text-[#241F1B] hover:text-white rounded-[3px] border border-[#D9D2C7]/50 transition-all shadow-sm group">
                                 <div className="w-12 h-12 rounded-full bg-[#FBFAF8] group-hover:bg-white/20 flex items-center justify-center transition-colors"><Wallet size={20}/></div>
                                 <span className="text-[11px] font-black uppercase tracking-widest">Caja</span>
                             </button>

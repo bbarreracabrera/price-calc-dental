@@ -113,13 +113,13 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
         return (
             <div className="flex flex-col h-full min-h-0 animate-in fade-in pb-4">
                 <div className="flex flex-col md:flex-row justify-between md:items-end gap-6 pb-6 mb-4 border-b border-[#D9D2C7]/50 shrink-0">
-                    <div className="h-20 w-80 bg-[#D9D2C7]/20 animate-pulse rounded-2xl"></div>
-                    <div className="h-12 w-48 bg-[#D9D2C7]/20 animate-pulse rounded-xl"></div>
+                    <div className="h-20 w-80 bg-[#D9D2C7]/20 animate-pulse rounded-[3px]"></div>
+                    <div className="h-12 w-48 bg-[#D9D2C7]/20 animate-pulse rounded-[3px]"></div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-7 gap-4 h-full">
                     {Array.from({ length: 7 }).map((_, i) => (
                         <div key={i} className="space-y-4">
-                            <div className="h-8 bg-[#D9D2C7]/10 animate-pulse rounded-lg"></div>
+                            <div className="h-8 bg-[#D9D2C7]/10 animate-pulse rounded-[3px]"></div>
                             {Array.from({ length: 3 }).map((_, j) => (
                                 <AppointmentCardSkeleton key={j} />
                             ))}
@@ -262,7 +262,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
         if (!actions.length) return null;
         return (
             <div
-                className={`absolute top-1 right-1 z-40 flex flex-wrap justify-end items-center gap-1 rounded-2xl border border-[#D9D2C7] bg-white/95 backdrop-blur-sm p-1 shadow-lg transition-opacity ${
+                className={`absolute top-1 right-1 z-40 flex flex-wrap justify-end items-center gap-1 rounded-[3px] border border-[#D9D2C7] bg-white/95 backdrop-blur-sm p-1 shadow-lg transition-opacity ${
                     open
                         ? 'opacity-100'
                         : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto focus-within:pointer-events-auto'
@@ -271,7 +271,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
             >
                 {actions.map(a => {
                     const Icon = a.icon;
-                    const cls = `h-11 w-11 md:h-8 md:w-8 flex items-center justify-center rounded-xl text-[#5E554E] hover:bg-[#46523C]/10 hover:text-[#46523C] transition-colors shrink-0`;
+                    const cls = `h-11 w-11 md:h-8 md:w-8 flex items-center justify-center rounded-[3px] text-[#5E554E] hover:bg-[#46523C]/10 hover:text-[#46523C] transition-colors shrink-0`;
                     if (a.href) {
                         return (
                             <a
@@ -312,7 +312,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                 e.stopPropagation();
                 setActionBarOpenId(actionBarOpenId === appt.id ? null : appt.id);
             }}
-            className={`h-11 w-11 md:h-8 md:w-8 flex items-center justify-center rounded-xl transition-colors shrink-0 ${
+            className={`h-11 w-11 md:h-8 md:w-8 flex items-center justify-center rounded-[3px] transition-colors shrink-0 ${
                 actionBarOpenId === appt.id ? 'text-[#46523C] bg-[#46523C]/10' : 'text-[#8A7F74] hover:bg-[#46523C]/10'
             }`}
         >
@@ -340,7 +340,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
 
                         {/* El filtro por dentista ahora está disponible en ambas vistas */}
                         {viewMode === 'week' && (
-                        <div className="flex items-center bg-white border border-[#D9D2C7] rounded-xl px-3 py-1 shadow-sm mt-2 md:mt-0 w-fit">
+                        <div className="flex items-center bg-white border border-[#D9D2C7] rounded-[3px] px-3 py-1 shadow-sm mt-2 md:mt-0 w-fit">
                             <Filter size={14} className="text-[#8A7F74] mr-2"/>
                             <select
                                 className="bg-transparent text-[11px] font-bold text-[#241F1B] outline-none cursor-pointer"
@@ -360,7 +360,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                 <div className="flex flex-col items-end gap-4">
                     <div className="flex flex-wrap items-center justify-end gap-4">
 
-                        <div className="hidden lg:flex gap-4 text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-white px-5 py-3 rounded-2xl border border-[#D9D2C7]/50 shadow-sm">
+                        <div className="hidden lg:flex gap-4 text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-white px-5 py-3 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm">
                             <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#D9D2C7]"></div>Agendado</span>
                             <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#46523C]"></div>Confirmado</span>
                             <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-amber-400"></div>Espera</span>
@@ -369,16 +369,16 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                         </div>
 
                         {/* Vista toggle */}
-                        <div className="flex gap-1 bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl p-1">
+                        <div className="flex gap-1 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] p-1">
                             <button
                                 onClick={() => setViewMode('week')}
-                                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all ${viewMode === 'week' ? 'bg-[#241F1B] text-white shadow-sm' : 'text-[#241F1B] hover:bg-[#D9D2C7]/30'}`}
+                                className={`px-3 py-1.5 rounded-[3px] text-[11px] font-black transition-all ${viewMode === 'week' ? 'bg-[#241F1B] text-white shadow-sm' : 'text-[#241F1B] hover:bg-[#D9D2C7]/30'}`}
                             >
                                 Semana
                             </button>
                             <button
                                 onClick={() => { setViewMode('day'); setSelectedDay(new Date()); }}
-                                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all ${viewMode === 'day' ? 'bg-[#241F1B] text-white shadow-sm' : 'text-[#241F1B] hover:bg-[#D9D2C7]/30'}`}
+                                className={`px-3 py-1.5 rounded-[3px] text-[11px] font-black transition-all ${viewMode === 'day' ? 'bg-[#241F1B] text-white shadow-sm' : 'text-[#241F1B] hover:bg-[#D9D2C7]/30'}`}
                             >
                                 Día
                             </button>
@@ -386,26 +386,26 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
 
                         {/* Navegación */}
                         {viewMode === 'week' ? (
-                            <div className="flex items-center p-1.5 bg-white rounded-2xl border border-[#D9D2C7]/60 shadow-sm">
-                                <button onClick={() => { const d = new Date(currentDate); d.setDate(d.getDate() - 7); setCurrentDate(d); }} className="p-2 rounded-xl hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
+                            <div className="flex items-center p-1.5 bg-white rounded-[3px] border border-[#D9D2C7]/60 shadow-sm">
+                                <button onClick={() => { const d = new Date(currentDate); d.setDate(d.getDate() - 7); setCurrentDate(d); }} className="p-2 rounded-[3px] hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
                                     <ChevronLeft size={18}/>
                                 </button>
                                 <button onClick={() => setCurrentDate(new Date())} className="px-5 py-2 text-[11px] font-black uppercase tracking-widest text-[#241F1B] hover:text-[#46523C] transition-all">
                                     Hoy
                                 </button>
-                                <button onClick={() => { const d = new Date(currentDate); d.setDate(d.getDate() + 7); setCurrentDate(d); }} className="p-2 rounded-xl hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
+                                <button onClick={() => { const d = new Date(currentDate); d.setDate(d.getDate() + 7); setCurrentDate(d); }} className="p-2 rounded-[3px] hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
                                     <ChevronRight size={18}/>
                                 </button>
                             </div>
                         ) : (
-                            <div className="flex items-center p-1.5 bg-white rounded-2xl border border-[#D9D2C7]/60 shadow-sm">
-                                <button onClick={() => navigateDay(-1)} className="p-2 rounded-xl hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
+                            <div className="flex items-center p-1.5 bg-white rounded-[3px] border border-[#D9D2C7]/60 shadow-sm">
+                                <button onClick={() => navigateDay(-1)} className="p-2 rounded-[3px] hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
                                     <ChevronLeft size={18}/>
                                 </button>
                                 <button onClick={() => setSelectedDay(new Date())} className="px-5 py-2 text-[11px] font-black uppercase tracking-widest text-[#241F1B] hover:text-[#46523C] transition-all">
                                     Hoy
                                 </button>
-                                <button onClick={() => navigateDay(1)} className="p-2 rounded-xl hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
+                                <button onClick={() => navigateDay(1)} className="p-2 rounded-[3px] hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
                                     <ChevronRight size={18}/>
                                 </button>
                             </div>
@@ -417,7 +417,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                 date: viewMode === 'day' ? selectedDayStr : '',
                                 time: '', duration: 60, status: 'agendado', id: null
                             })}
-                            className="flex items-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#1a1512] transition-all shadow-lg shadow-[#241F1B]/20 hover:-translate-y-0.5"
+                            className="flex items-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-all shadow-none "
                         >
                             <Plus size={16}/> Agendar
                         </button>
@@ -434,7 +434,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                     aria-label="Buscar citas"
                     value={agendaSearch} 
                     onChange={e=>setAgendaSearch(e.target.value)} 
-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                    className="w-full p-4 pl-14 rounded-[3px] bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
                 />
                 {agendaSearch && (
                     <button aria-label="Limpiar búsqueda" onClick={() => setAgendaSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
@@ -443,7 +443,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
 
             {/* --- VISTA SEMANA --- */}
             {viewMode === 'week' && (
-                <div className="flex-1 overflow-hidden rounded-[2rem] border border-[#D9D2C7]/60 bg-white shadow-xl relative" style={{ boxShadow: '0 10px 40px -10px rgba(0,0,0,0.05)' }}>
+                <div className="flex-1 overflow-hidden rounded-[3px] border border-[#D9D2C7]/60 bg-white shadow-pop relative" style={{ boxShadow: '0 10px 40px -10px rgba(0,0,0,0.05)' }}>
 
                     {/* Aviso cuando la búsqueda activa no arroja resultados */}
                     {agendaSearch && filteredAppts.length === 0 && (
@@ -511,7 +511,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                                 return (
                                                     <div
                                                         key={appt.id || index}
-                                                        className={`absolute left-1.5 right-1.5 rounded-xl border-l-[4px] flex flex-col justify-between cursor-pointer transition-all hover:-translate-y-[2px] hover:z-30 p-2 z-10 ${barOpen ? 'z-30' : ''} ${statusColors[appt.status || 'agendado']}`}
+                                                        className={`absolute left-1.5 right-1.5 rounded-[3px] border-l-[4px] flex flex-col justify-between cursor-pointer transition-all hover:-translate-y-[2px] hover:z-30 p-2 z-10 ${barOpen ? 'z-30' : ''} ${statusColors[appt.status || 'agendado']}`}
                                                         onClick={(e) => { e.stopPropagation(); handleCardClick(appt); }}
                                                         style={{
                                                             top: `calc(${topOffset}% + 2px)`,
@@ -575,7 +575,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
 
             {/* --- VISTA DÍA: COLUMNAS POR PROFESIONAL --- */}
             {viewMode === 'day' && (
-                <div className="flex-1 overflow-hidden rounded-[2rem] border border-[#D9D2C7]/60 bg-white shadow-xl" style={{ boxShadow: '0 10px 40px -10px rgba(0,0,0,0.05)' }}>
+                <div className="flex-1 overflow-hidden rounded-[3px] border border-[#D9D2C7]/60 bg-white shadow-pop" style={{ boxShadow: '0 10px 40px -10px rgba(0,0,0,0.05)' }}>
                 <div className="h-full overflow-auto custom-scrollbar">
                     {dentists.length === 0 ? (
                         <div className="flex items-center justify-center h-full text-[#5E554E] font-bold text-sm p-12 text-center">
@@ -638,7 +638,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                                         <div
                                                             key={appt.id || idx}
                                                             onClick={(e) => { e.stopPropagation(); handleCardClick(appt); }}
-                                                            className={`absolute inset-x-1 rounded-xl p-2 cursor-pointer z-10 hover:z-20 transition-all hover:-translate-y-px ${barOpen ? 'z-30' : ''}`}
+                                                            className={`absolute inset-x-1 rounded-[3px] p-2 cursor-pointer z-10 hover:z-20 transition-all  ${barOpen ? 'z-30' : ''}`}
                                                             style={{
                                                                 top: `calc(${topOffset}% + 2px)`,
                                                                 height: `calc(${heightPercent}% - 4px)`,
@@ -698,7 +698,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                             date: selectedDayStr,
                                             time: '09:00', duration: 60, status: 'agendado', id: null
                                         })}
-                                        className="mt-3 px-4 py-2 bg-[#241F1B] text-white text-xs font-bold rounded-xl hover:bg-[#1a1512] transition-colors"
+                                        className="mt-3 px-4 py-2 bg-[#241F1B] text-white text-xs font-bold rounded-[3px] hover:bg-[#1a1512] transition-colors"
                                     >
                                         + Agendar primera cita
                                     </button>
@@ -726,7 +726,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                         onClick={() => setHistoryFor(null)}
                     >
                         <div
-                            className="w-full sm:max-w-md bg-white rounded-t-[2rem] sm:rounded-[2rem] border border-[#D9D2C7]/50 shadow-2xl max-h-[85vh] flex flex-col animate-in slide-in-from-bottom"
+                            className="w-full sm:max-w-md bg-white rounded-t-[2rem] sm:rounded-[3px] border border-[#D9D2C7]/50 shadow-pop max-h-[85vh] flex flex-col animate-in slide-in-from-bottom"
                             onClick={(e) => e.stopPropagation()}
                         >
                             <div className="flex justify-between items-center border-b border-[#D9D2C7]/40 p-5 shrink-0">
@@ -750,9 +750,9 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                     <button
                                         key={a.id}
                                         onClick={() => { setHistoryFor(null); onOpenModal(a); }}
-                                        className="w-full text-left flex items-center gap-3 p-3 rounded-2xl border border-[#D9D2C7]/40 hover:bg-[#FBFAF8] transition-colors"
+                                        className="w-full text-left flex items-center gap-3 p-3 rounded-[3px] border border-[#D9D2C7]/40 hover:bg-[#FBFAF8] transition-colors"
                                     >
-                                        <div className="px-3 py-2 rounded-xl bg-[#46523C]/5 border border-[#46523C]/10 text-[#46523C] font-black text-sm shrink-0">
+                                        <div className="px-3 py-2 rounded-[3px] bg-[#46523C]/5 border border-[#46523C]/10 text-[#46523C] font-black text-sm shrink-0">
                                             {(a.date || '').split('-').reverse().join('/')}
                                         </div>
                                         <div className="min-w-0 flex-1">
