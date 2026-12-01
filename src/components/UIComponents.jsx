@@ -7,8 +7,8 @@ export const Card = ({ children, className = "", theme, onClick, ...props }) => 
         <div 
             {...props} 
             onClick={onClick}
-            // Bordes suaves y sombra tintada en oliva al hacer hover
-            className={`p-6 bg-white rounded-[2rem] border border-[#D9D2C7]/50 transition-all duration-300 relative ${onClick ? 'cursor-pointer hover:shadow-lg hover:border-[#D3A9A0] hover:-translate-y-0.5' : ''} ${className}`}
+            // Boutique clínico: hairline #D9D2C7, esquina cuadrada (3px), sin sombra decorativa.
+            className={`p-6 bg-white rounded-[3px] border border-[#D9D2C7] transition-colors duration-200 relative ${onClick ? 'cursor-pointer hover:border-[#241F1B]/40' : ''} ${className}`}
             style={{ boxShadow: onClick ? '' : '0 10px 25px -5px rgba(91, 102, 81, 0.06)' }}
         >
             {children}
@@ -19,11 +19,11 @@ export const Card = ({ children, className = "", theme, onClick, ...props }) => 
 // --- BOTÓN PRINCIPAL ---
 export const Button = ({ onClick, children, variant = "primary", className = "", theme, disabled }) => { 
     const styles = { 
-        // Botón principal: Verde Oliva Profundo
-        primary: `bg-[#241F1B] hover:bg-[#1a1512] text-white shadow-sm hover:shadow-md`, 
-        // Botón secundario: Fondo Crema, texto Topo, hover Rosa Suave
-        secondary: `bg-[#FBFAF8] text-[#5E554E] hover:bg-[#D3A9A0]/10 hover:text-[#46523C] border border-[#D9D2C7]`,
-        danger: `bg-red-50 text-red-600 hover:bg-red-100 border border-red-100/50`,
+        // Botón principal: tinta sólida plana (el oliva #46523C queda reservado para estados activos)
+        primary: `bg-[#241F1B] hover:bg-[#1a1512] text-white`,
+        // Botón secundario: crema plano, hairline que oscurece al hover
+        secondary: `bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] border border-[#D9D2C7] hover:border-[#241F1B]/40`,
+        danger: `bg-[#B03A2E] hover:bg-[#932E24] text-white`,
         ghost: `bg-transparent text-[#5E554E] hover:bg-[#D9D2C7]/20 hover:text-[#241F1B]`
     }; 
     
@@ -33,7 +33,7 @@ export const Button = ({ onClick, children, variant = "primary", className = "",
         <button 
             disabled={disabled} 
             onClick={onClick} 
-            className={`p-3.5 rounded-2xl font-bold transition-all duration-200 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm ${selectedStyle} ${className}`}
+            className={`px-6 py-3 rounded-[3px] font-bold transition-colors duration-150 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2 text-sm ${selectedStyle} ${className}`}
         >
             {children}
         </button>
@@ -55,14 +55,14 @@ export const InputField = ({ label, icon: Icon, theme, textarea, className="", v
                         onChange={onChange}
                         onBlur={onBlur} // <-- CLAVE: Exponer el evento onBlur para el auto-guardado
                         rows="3" 
-                        className={`w-full p-4 ${Icon ? 'pl-11' : 'pl-4'} rounded-2xl border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-medium text-[#241F1B] resize-none text-sm`}
+                        className={`w-full py-3 px-4 ${Icon ? 'pl-11' : 'pl-4'} rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-colors font-medium text-[#241F1B] resize-none text-sm`}
                     /> : 
                     <input 
                         {...props} 
                         value={value}
                         onChange={onChange}
                         onBlur={onBlur} // <-- CLAVE: Exponer el evento onBlur para el auto-guardado
-                        className={`w-full p-4 ${Icon ? 'pl-11' : 'pl-4'} rounded-2xl border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-medium text-[#241F1B] text-sm`}
+                        className={`w-full py-3 px-4 ${Icon ? 'pl-11' : 'pl-4'} rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-colors font-medium text-[#241F1B] text-sm`}
                     />
                 }
             </div>
@@ -147,7 +147,7 @@ export const SignaturePad = ({ onSignatureChange }) => {
 
     return (
         <div ref={containerRef} className="relative">
-            <div className="border-2 border-dashed border-[#D9D2C7] rounded-2xl bg-white relative overflow-hidden">
+            <div className="border-2 border-dashed border-[#D9D2C7] rounded-[3px] bg-white relative overflow-hidden">
                 {!hasSignature && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                         <p className="text-[#5E554E] text-sm italic">✍️ Firma aquí</p>
@@ -169,7 +169,7 @@ export const SignaturePad = ({ onSignatureChange }) => {
             {hasSignature && (
                 <button
                     onClick={clearSignature}
-                    className="mt-2 px-3 py-1.5 bg-[#FBFAF8] border border-[#D9D2C7] rounded-xl text-xs font-bold text-[#241F1B] hover:bg-[#D9D2C7]/30 flex items-center gap-1 transition-colors"
+                    className="mt-2 px-3 py-1.5 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] text-xs font-bold text-[#241F1B] hover:bg-[#D9D2C7]/30 flex items-center gap-1 transition-colors"
                 >
                     <Trash2 size={12} /> Limpiar firma
                 </button>
@@ -186,7 +186,7 @@ const MiniChart = lazy(() => import('./MiniChart'));
 export const SimpleLineChart = ({ data }) => {
     if (!data || data.length === 0 || data.every(d => !d.ingresos || d.ingresos === 0)) {
         return (
-            <div className="w-full h-[250px] flex flex-col items-center justify-center text-gray-400 border border-gray-100 rounded-3xl bg-gray-50">
+            <div className="w-full h-[250px] flex flex-col items-center justify-center text-gray-400 border border-gray-100 rounded-[3px] bg-gray-50">
                 <BarChart2 size={48} className="mb-4 opacity-20 text-[#9CA3AF]" />
                 <p className="text-xs font-black uppercase tracking-widest text-gray-500">Sin datos financieros</p>
                 <p className="text-[11px] mt-1 font-medium text-gray-400">Registra tratamientos completados para ver la gráfica</p>
@@ -267,9 +267,9 @@ export const SecureFileLink = ({ bucket, filePath, fileName }) => {
 export const ConfirmModal = ({ title, message, onConfirm, onCancel, confirmLabel = 'Confirmar', danger = false }) => {
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" onClick={onCancel}>
-            <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" />
+            <div className="absolute inset-0 z-[200] bg-[#241F1B]/40 backdrop-blur-md" />
             <div
-                className="relative bg-white rounded-[2rem] shadow-2xl border border-[#D9D2C7]/50 p-8 max-w-sm w-full animate-in zoom-in-95 duration-200"
+                className="relative bg-white rounded-[3px] border border-[#D9D2C7] p-8 max-w-sm w-full animate-in zoom-in-95 duration-200"
                 onClick={e => e.stopPropagation()}
             >
                 <h3 className="text-xl font-black text-[#241F1B] tracking-tight mb-3">{title}</h3>
@@ -277,16 +277,16 @@ export const ConfirmModal = ({ title, message, onConfirm, onCancel, confirmLabel
                 <div className="flex gap-3">
                     <button
                         onClick={onCancel}
-                        className="flex-1 py-3 rounded-2xl border border-[#D9D2C7] text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:bg-[#FBFAF8] transition-all"
+                        className="flex-1 py-3 rounded-[3px] border border-[#D9D2C7] text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:bg-[#FBFAF8] hover:border-[#241F1B]/40 transition-colors"
                     >
                         Cancelar
                     </button>
                     <button
                         onClick={onConfirm}
-                        className={`flex-1 py-3 rounded-2xl text-[11px] font-black uppercase tracking-widest transition-all ${
+                        className={`flex-1 py-3 rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-colors ${
                             danger
-                                ? 'bg-red-50 text-red-500 hover:bg-red-100 border border-red-100'
-                                : 'bg-[#46523C] text-white hover:bg-[#36402F]'
+                                ? 'bg-[#B03A2E] text-white hover:bg-[#932E24]'
+                                : 'bg-[#241F1B] text-white hover:bg-[#1a1512]'
                         }`}
                     >
                         {confirmLabel}
@@ -302,9 +302,9 @@ export const ConfirmModal = ({ title, message, onConfirm, onCancel, confirmLabel
 export const PromptModal = ({ message, placeholder = '', value = '', onChange, onSubmit, onCancel, confirmLabel = 'Confirmar' }) => {
     return (
         <div className="fixed inset-0 z-[200] flex items-center justify-center p-4" onClick={onCancel}>
-            <div className="absolute inset-0 bg-black/30 backdrop-blur-sm" />
+            <div className="absolute inset-0 z-[200] bg-[#241F1B]/40 backdrop-blur-md" />
             <div
-                className="relative bg-white rounded-[2rem] shadow-2xl border border-[#D9D2C7]/50 p-8 max-w-sm w-full animate-in zoom-in-95 duration-200"
+                className="relative bg-white rounded-[3px] border border-[#D9D2C7] p-8 max-w-sm w-full animate-in zoom-in-95 duration-200"
                 onClick={e => e.stopPropagation()}
             >
                 <h3 className="text-xl font-black text-[#241F1B] tracking-tight mb-4">{message}</h3>
@@ -314,14 +314,14 @@ export const PromptModal = ({ message, placeholder = '', value = '', onChange, o
                     onChange={e => onChange(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter' && value.trim()) onSubmit(); if (e.key === 'Escape') onCancel(); }}
                     placeholder={placeholder}
-                    className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 focus:ring-4 focus:ring-[#46523C]/20 outline-none transition-all font-medium text-[#241F1B] mb-6"
+                    className="w-full py-3 px-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-colors font-medium text-[#241F1B] mb-6"
                 />
                 <div className="flex gap-3">
-                    <button onClick={onCancel} className="flex-1 py-3 rounded-2xl border border-[#D9D2C7] text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:bg-[#FBFAF8] transition-all">Cancelar</button>
+                    <button onClick={onCancel} className="flex-1 py-3 rounded-[3px] border border-[#D9D2C7] text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:bg-[#FBFAF8] hover:border-[#241F1B]/40 transition-colors">Cancelar</button>
                     <button
                         onClick={onSubmit}
                         disabled={!value.trim()}
-                        className="flex-1 py-3 rounded-2xl bg-[#46523C] text-white text-[11px] font-black uppercase tracking-widest hover:bg-[#36402F] transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                        className="flex-1 py-3 rounded-[3px] bg-[#241F1B] text-white text-[11px] font-black uppercase tracking-widest hover:bg-[#1a1512] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                     >{confirmLabel}</button>
                 </div>
             </div>

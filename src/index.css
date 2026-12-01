@@ -59,7 +59,7 @@ td.num, th.num {
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid theme('colors.accent.DEFAULT');
   outline-offset: 2px;
-  border-radius: 6px;
+  border-radius: 3px;
 }
 
 /* Áreas de toque mínimas de 44px en pantallas táctiles. */

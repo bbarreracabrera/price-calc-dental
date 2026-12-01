@@ -82,7 +82,15 @@ export default {
         danger: { DEFAULT: '#A62B21', soft: '#F7E0DD' },  // 7.03:1
       },
 
+      // Radios del rediseño "boutique clínico": esquinas cuadradas (0–4px).
+      // sm/DEFAULT/md sobreescriben la escala nativa para TODO el sistema;
+      // `rounded-full` NO se toca: sigue existiendo para avatares, dots de
+      // estado y cualquier elemento que DEBE ser circular. Los tokens card/panel
+      // se conservan: solo los consumen las vistas (tanda 2).
       borderRadius: {
+        sm: '2px',
+        DEFAULT: '3px',
+        md: '4px',
         card:  '1.25rem',
         panel: '1.75rem',
       },
