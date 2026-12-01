@@ -20,7 +20,7 @@ export default function CRMView({
                 </div>
 
                 <div className="flex flex-col items-end gap-4">
-                    <div className="flex items-center gap-4 px-6 py-4 bg-white rounded-2xl border border-[#D9D2C7]/60 shadow-sm">
+                    <div className="flex items-center gap-4 px-6 py-4 bg-white rounded-[3px] border border-[#D9D2C7]/60 shadow-sm">
                         <div className="w-10 h-10 rounded-full bg-[#D3A9A0]/20 flex items-center justify-center text-[#D3A9A0] font-black text-lg">
                             {getRecalls.length}
                         </div>
@@ -34,7 +34,7 @@ export default function CRMView({
 
             {/* --- ESTADO VACÍO (Si no hay pacientes a recuperar) --- */}
             {getRecalls.length === 0 ? (
-                <div className="p-16 border border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5">
+                <div className="p-16 border border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center gap-5">
                     <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50 text-[#D3A9A0]">
                         <Star size={40} strokeWidth={1.5}/>
                     </div>
@@ -49,7 +49,7 @@ export default function CRMView({
                 /* --- CUADRÍCULA DE PACIENTES A RECUPERAR --- */
                 <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                     {getRecalls.map(appt => (
-                        <div key={appt.id} className="p-6 rounded-[2rem] bg-white border border-[#D9D2C7]/50 shadow-sm hover:shadow-lg hover:border-[#D3A9A0]/50 transition-all flex flex-col justify-between group">
+                        <div key={appt.id} className="p-6 rounded-[3px] bg-white border border-[#D9D2C7]/50 shadow-sm hover:shadow-lg hover:border-[#D3A9A0]/50 transition-all flex flex-col justify-between group">
                             
                             {/* Información del Paciente */}
                             <div className="flex items-start justify-between mb-6">
@@ -70,7 +70,7 @@ export default function CRMView({
                             </div>
                             
                             {/* Tratamiento Previo */}
-                            <div className="bg-[#FBFAF8] p-4 rounded-2xl border border-[#D9D2C7]/30 mb-6">
+                            <div className="bg-[#FBFAF8] p-4 rounded-[3px] border border-[#D9D2C7]/30 mb-6">
                                 <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-1">Tratamiento Previo</p>
                                 <p className="text-sm font-bold text-[#241F1B]">{appt.treatment || 'Sin registro en agenda'}</p>
                             </div>
@@ -80,7 +80,7 @@ export default function CRMView({
                                 <button onClick={()=>{
                                     setActiveTab('ficha'); 
                                     setSelectedPatientId(Object.keys(patientRecords).find(k => patientRecords[k].personal?.legalName === appt.name));
-                                }} className="flex-1 py-3.5 bg-white border border-[#D9D2C7] hover:bg-[#FBFAF8] text-[#241F1B] rounded-xl text-[11px] font-black uppercase tracking-widest transition-all shadow-sm flex items-center justify-center gap-2">
+                                }} className="flex-1 py-3.5 bg-white border border-[#D9D2C7] hover:bg-[#FBFAF8] text-[#241F1B] rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all shadow-sm flex items-center justify-center gap-2">
                                     Ver Ficha <ArrowRight size={14}/>
                                 </button>
                                 
@@ -90,7 +90,7 @@ export default function CRMView({
                                     const patientId = Object.keys(patientRecords).find(k => patientRecords[k]?.personal?.legalName === appt.name);
                                     sendWhatsApp(getPatientPhone(patientId, appt.name), msg);
                                 }} 
-                                className="flex-[1.5] py-3.5 bg-[#46523C] hover:bg-[#36402F] text-white rounded-xl text-[11px] font-black uppercase tracking-widest transition-all shadow-lg shadow-[#46523C]/20 flex items-center justify-center gap-2 hover:-translate-y-0.5">
+                                className="flex-[1.5] py-3.5 bg-[#46523C] hover:bg-[#36402F] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all shadow-lg shadow-[#46523C]/20 flex items-center justify-center gap-2 hover:-translate-y-0.5">
                                     <MessageCircle size={16}/> Contactar por WhatsApp
                                 </button>
                             </div>

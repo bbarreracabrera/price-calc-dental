@@ -52,19 +52,19 @@ export default function PrescriptionView({
                 <div className="flex items-center gap-3">
                     <button
                         onClick={() => setShowLegalInfo(!showLegalInfo)}
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#46523C]/30 bg-[#46523C]/5 text-[#46523C] text-[11px] font-black uppercase tracking-widest hover:bg-[#46523C]/10 transition-all"
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-[3px] border border-[#46523C]/30 bg-[#46523C]/5 text-[#46523C] text-[11px] font-black uppercase tracking-widest hover:bg-[#46523C]/10 transition-all"
                     >
                         <Shield size={13}/> Marco Legal
                     </button>
                     <button
                         onClick={() => window.open('https://recetaelectronica.minsal.cl/', '_blank')}
-                        className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#241F1B] text-white text-[11px] font-black uppercase tracking-widest hover:bg-[#1a1512] transition-all shadow-md"
+                        className="flex items-center gap-2 px-4 py-2.5 rounded-[3px] bg-[#241F1B] text-white text-[11px] font-black uppercase tracking-widest hover:bg-[#1a1512] transition-all shadow-md"
                     >
                         <ExternalLink size={13}/> Receta Electrónica MINSAL
                     </button>
                     <button 
                         onClick={() => { setPrescription([]); setRxPatient(null); setMedInput({name:'', dosage:''}); }}
-                        className="px-4 py-2.5 rounded-xl border border-[#D9D2C7] bg-white text-[#5E554E] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:text-[#241F1B] transition-all"
+                        className="px-4 py-2.5 rounded-[3px] border border-[#D9D2C7] bg-white text-[#5E554E] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:text-[#241F1B] transition-all"
                     >
                         Limpiar
                     </button>
@@ -73,9 +73,9 @@ export default function PrescriptionView({
 
             {/* --- AVISO LEGAL EXPANDIBLE --- */}
             {showLegalInfo && (
-                <div className="bg-blue-50 border border-blue-200 rounded-3xl p-6 animate-in slide-in-from-top-2 shrink-0">
+                <div className="bg-blue-50 border border-blue-200 rounded-[3px] p-6 animate-in slide-in-from-top-2 shrink-0">
                     <div className="flex items-start gap-3 mb-4">
-                        <div className="p-2 bg-blue-100 rounded-xl shrink-0">
+                        <div className="p-2 bg-blue-100 rounded-[3px] shrink-0">
                             <Shield size={18} className="text-blue-600" />
                         </div>
                         <div>
@@ -87,7 +87,7 @@ export default function PrescriptionView({
                     </div>
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                        <div className="bg-white rounded-2xl p-4 border border-blue-100">
+                        <div className="bg-white rounded-[3px] p-4 border border-blue-100">
                             <div className="flex items-center gap-2 mb-2">
                                 <div className="w-2 h-2 rounded-full bg-amber-400"></div>
                                 <span className="text-[11px] font-black uppercase tracking-widest text-[#241F1B]">Este módulo (Borrador PDF)</span>
@@ -98,7 +98,7 @@ export default function PrescriptionView({
                                 Útil como borrador, copia de respaldo o para tratamientos que no requieren receta retenida.
                             </p>
                         </div>
-                        <div className="bg-white rounded-2xl p-4 border border-green-100">
+                        <div className="bg-white rounded-[3px] p-4 border border-green-100">
                             <div className="flex items-center gap-2 mb-2">
                                 <div className="w-2 h-2 rounded-full bg-green-400"></div>
                                 <span className="text-[11px] font-black uppercase tracking-widest text-[#241F1B]">Receta Electrónica Oficial (MINSAL)</span>
@@ -111,7 +111,7 @@ export default function PrescriptionView({
                         </div>
                     </div>
 
-                    <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-2xl p-3">
+                    <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-[3px] p-3">
                         <Info size={14} className="text-amber-600 shrink-0 mt-0.5" />
                         <p className="text-[11px] font-bold text-amber-800 leading-relaxed">
                             <strong>Recomendación para tus pacientes:</strong> Usa este módulo para preparar y revisar la prescripción, 
@@ -122,7 +122,7 @@ export default function PrescriptionView({
 
                     <button
                         onClick={() => window.open('https://recetaelectronica.minsal.cl/', '_blank')}
-                        className="mt-4 w-full flex items-center justify-center gap-2 py-3 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#36402F] transition-all"
+                        className="mt-4 w-full flex items-center justify-center gap-2 py-3 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#36402F] transition-all"
                     >
                         <ExternalLink size={14}/> Ir al Sistema Oficial de Receta Electrónica MINSAL
                     </button>
@@ -131,14 +131,14 @@ export default function PrescriptionView({
 
             {/* --- AVISO COMPACTO (siempre visible) --- */}
             {!showLegalInfo && (
-                <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 shrink-0">
+                <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-[3px] px-4 py-3 shrink-0">
                     <Info size={14} className="text-amber-600 shrink-0" />
                     <p className="text-xs font-bold text-amber-800 flex-1">
                         Este módulo genera un <strong>borrador PDF para uso interno</strong>. Para recetas válidas en farmacias, usa el sistema oficial gratuito del MINSAL.
                     </p>
                     <button
                         onClick={() => window.open('https://recetaelectronica.minsal.cl/', '_blank')}
-                        className="flex items-center gap-1.5 px-3 py-1.5 bg-[#241F1B] text-white text-[11px] font-black uppercase tracking-widest rounded-xl whitespace-nowrap hover:bg-[#1a1512] transition-all"
+                        className="flex items-center gap-1.5 px-3 py-1.5 bg-[#241F1B] text-white text-[11px] font-black uppercase tracking-widest rounded-[3px] whitespace-nowrap hover:bg-[#1a1512] transition-all"
                     >
                         <ExternalLink size={11}/> MINSAL
                     </button>
@@ -148,7 +148,7 @@ export default function PrescriptionView({
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start flex-1">
                 
                 {/* --- PANEL IZQUIERDO: CONFIGURACIÓN --- */}
-                <Card className="lg:col-span-7 space-y-6 rounded-[2.5rem] border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
+                <Card className="lg:col-span-7 space-y-6 rounded-[3px] border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
                     
                     <div>
                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">1. Paciente a recetar</label>
@@ -175,7 +175,7 @@ export default function PrescriptionView({
                         <div className="animate-in slide-in-from-top-2 pt-4">
                             
                             {/* Tarjeta del Paciente Seleccionado */}
-                            <div className="bg-[#FBFAF8] border border-[#D9D2C7]/50 p-5 rounded-2xl flex items-center justify-between mb-6 shadow-inner">
+                            <div className="bg-[#FBFAF8] border border-[#D9D2C7]/50 p-5 rounded-[3px] flex items-center justify-between mb-6 shadow-inner">
                                 <div className="flex items-center gap-4">
                                     <div className="w-12 h-12 rounded-full bg-[#46523C]/10 text-[#46523C] flex items-center justify-center font-black text-xl border border-[#46523C]/20">
                                         {rxPatient.personal?.legalName?.[0]?.toUpperCase() || '?'}
@@ -190,7 +190,7 @@ export default function PrescriptionView({
 
                             {/* Alertas Médicas */}
                             {medicalAlerts && (
-                                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl flex gap-3 animate-in zoom-in-95 shadow-sm">
+                                <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-[3px] flex gap-3 animate-in zoom-in-95 shadow-sm">
                                     <AlertTriangle className="text-red-500 shrink-0 mt-0.5" size={20}/>
                                     <div>
                                         <h4 className="text-[11px] font-black uppercase tracking-widest text-red-600 mb-1">Alerta Médica Activa</h4>
@@ -205,7 +205,7 @@ export default function PrescriptionView({
                                 <div className="relative">
                                     <Pill className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A7F74]" size={18}/>
                                     <input 
-                                        className="w-full p-4 pl-12 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                                        className="w-full p-4 pl-12 rounded-[3px] bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                                         placeholder="Nombre del fármaco (ej: Amoxicilina 500mg)"
                                         value={medInput.name} 
                                         onChange={e=>setMedInput({...medInput, name:e.target.value})}
@@ -220,7 +220,7 @@ export default function PrescriptionView({
                                 
                                 <div className="relative">
                                     <input 
-                                        className="w-full p-4 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                                        className="w-full p-4 rounded-[3px] bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                                         placeholder="Indicaciones y posología..."
                                         value={medInput.dosage} 
                                         onFocus={() => setShowSuggestions(true)}
@@ -228,7 +228,7 @@ export default function PrescriptionView({
                                         onChange={e=>setMedInput({...medInput, dosage:e.target.value})}
                                     />
                                     {showSuggestions && (
-                                        <div className="absolute z-10 w-full mt-2 bg-white border border-[#D9D2C7] rounded-2xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2">
+                                        <div className="absolute z-10 w-full mt-2 bg-white border border-[#D9D2C7] rounded-[3px] shadow-pop overflow-hidden animate-in fade-in slide-in-from-top-2">
                                             {commonDosages.map((dosis, idx) => (
                                                 <button 
                                                     key={idx} 
@@ -243,7 +243,7 @@ export default function PrescriptionView({
                                 </div>
 
                                 <button 
-                                    className="w-full py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-[#1a1512] shadow-lg shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2"
+                                    className="w-full py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-[#1a1512] shadow-lg shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2"
                                     onClick={()=>{
                                         if(medInput.name) {
                                             setPrescription([...prescription, medInput]); 
@@ -260,7 +260,7 @@ export default function PrescriptionView({
 
                 {/* --- PANEL DERECHO: VISTA PREVIA --- */}
                 <div className="lg:col-span-5 space-y-4">
-                    <Card className="rounded-[2.5rem] border border-[#D9D2C7]/60 bg-[#FBFAF8] p-8 shadow-sm flex flex-col min-h-[400px]">
+                    <Card className="rounded-[3px] border border-[#D9D2C7]/60 bg-[#FBFAF8] p-8 shadow-sm flex flex-col min-h-[400px]">
                         <div className="flex justify-between items-center mb-6 border-b border-[#D9D2C7]/50 pb-4">
                             <h3 className="font-black text-xl text-[#241F1B]">Vista Previa</h3>
                             <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">{getLocalDate()}</span>
@@ -274,7 +274,7 @@ export default function PrescriptionView({
                                 </div>
                             ) : (
                                 prescription.map((p,i)=>(
-                                    <div key={i} className="p-4 bg-white rounded-2xl border border-[#D9D2C7]/50 shadow-sm relative group">
+                                    <div key={i} className="p-4 bg-white rounded-[3px] border border-[#D9D2C7]/50 shadow-sm relative group">
                                         <div className="flex items-start gap-3 pr-6">
                                             <div className="w-1.5 h-1.5 rounded-full bg-[#46523C] mt-1.5 shrink-0"></div>
                                             <div>
@@ -297,7 +297,7 @@ export default function PrescriptionView({
                             <button 
                                 disabled={prescription.length===0 || !rxPatient}
                                 onClick={()=>generatePDF('rx', rxPatient)}
-                                className={`w-full py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
+                                className={`w-full py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
                                     prescription.length === 0 || !rxPatient
                                     ? 'bg-[#D9D2C7]/30 text-[#5E554E] cursor-not-allowed' 
                                     : 'bg-[#46523C] text-white hover:bg-[#36402F] shadow-lg shadow-[#46523C]/20 hover:-translate-y-0.5'
@@ -307,7 +307,7 @@ export default function PrescriptionView({
                             </button>
                             <button
                                 onClick={() => window.open('https://recetaelectronica.minsal.cl/', '_blank')}
-                                className="w-full py-3 rounded-2xl font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 bg-white border border-[#46523C]/30 text-[#46523C] hover:bg-[#46523C]/5 transition-all"
+                                className="w-full py-3 rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 bg-white border border-[#46523C]/30 text-[#46523C] hover:bg-[#46523C]/5 transition-all"
                             >
                                 <ExternalLink size={14}/> Emitir Receta Oficial MINSAL
                             </button>

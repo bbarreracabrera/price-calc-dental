@@ -80,7 +80,7 @@ export default function LabView({
                         setNewLabWork({ patientId: '', patientName: '', workType: '', tooth: '', labName: '', sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null });
                         setModal('labWork');
                     }}
-                    className="flex items-center gap-2 px-5 py-3 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#1a1512] transition-all shadow-lg shadow-[#241F1B]/20 w-full sm:w-auto justify-center"
+                    className="flex items-center gap-2 px-5 py-3 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-all shadow-lg shadow-[#241F1B]/20 w-full sm:w-auto justify-center"
                 >
                     <Plus size={16}/> Nuevo Trabajo
                 </button>
@@ -94,7 +94,7 @@ export default function LabView({
                     placeholder="Buscar por paciente, laboratorio o tipo de trabajo..." 
                     value={labSearch} 
                     onChange={e=>setLabSearch(e.target.value)} 
-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                    className="w-full p-4 pl-14 rounded-[3px] bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                 />
                 {labSearch && (
                     <button onClick={() => setLabSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
@@ -105,7 +105,7 @@ export default function LabView({
                     <button 
                         key={chip.key}
                         onClick={() => setStatusFilter(chip.key)}
-                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${statusFilter === chip.key ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
+                        className={`px-4 py-2 rounded-[3px] text-xs font-black uppercase tracking-widest transition-all ${statusFilter === chip.key ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
                     >
                         {chip.label}
                     </button>
@@ -115,7 +115,7 @@ export default function LabView({
             {/* --- VISTA MÓVIL: Cards --- */}
             <div className="flex flex-col gap-4 lg:hidden">
                 {sortedWorks.length === 0 ? (
-                    <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5 my-2">
+                    <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center gap-5 my-2">
                         <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><FlaskConical size={30} className="text-[#D3A9A0]"/></div>
                         <div>
                             <h4 className="font-black text-[#241F1B] text-lg">Sin trabajos de laboratorio</h4>
@@ -124,7 +124,7 @@ export default function LabView({
                         <button onClick={() => {
                             setNewLabWork({ patientId: '', patientName: '', workType: '', tooth: '', labName: '', sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null });
                             setModal('labWork');
-                        }} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
+                        }} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-[3px] hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
                             Enviar Primer Trabajo
                         </button>
                     </div>
@@ -135,11 +135,11 @@ export default function LabView({
                         const isReceivedOrProgress = workStatus !== 'sent' && workStatus !== 'enviado';
 
                         return (
-                            <div key={work.id} className={`bg-white border rounded-[1.5rem] p-4 shadow-sm ${isLate ? 'border-red-200 bg-red-50/20' : 'border-[#D9D2C7]/60'}`}>
+                            <div key={work.id} className={`bg-white border rounded-[3px] p-4 shadow-sm ${isLate ? 'border-red-200 bg-red-50/20' : 'border-[#D9D2C7]/60'}`}>
                                 {/* Header de la card */}
                                 <div className="flex items-start justify-between gap-3 mb-3">
                                     <div className="flex items-center gap-3">
-                                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-black text-sm shrink-0 ${isReceivedOrProgress ? 'bg-[#46523C]/10 text-[#46523C]' : isLate ? 'bg-red-100 text-red-500' : 'bg-[#D9D2C7]/30 text-[#8A7F74]'}`}>
+                                        <div className={`w-10 h-10 rounded-[3px] flex items-center justify-center font-black text-sm shrink-0 ${isReceivedOrProgress ? 'bg-[#46523C]/10 text-[#46523C]' : isLate ? 'bg-red-100 text-red-500' : 'bg-[#D9D2C7]/30 text-[#8A7F74]'}`}>
                                             {work.patientName.charAt(0).toUpperCase()}
                                         </div>
                                         <div>
@@ -155,11 +155,11 @@ export default function LabView({
 
                                 {/* Detalles */}
                                 <div className="grid grid-cols-2 gap-2 mb-3">
-                                    <div className="bg-[#FBFAF8] rounded-xl p-2.5">
+                                    <div className="bg-[#FBFAF8] rounded-[3px] p-2.5">
                                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-0.5">Laboratorio</p>
                                         <p className="text-xs font-bold text-[#241F1B] truncate">{work.labName || 'No especificado'}</p>
                                     </div>
-                                    <div className="bg-[#FBFAF8] rounded-xl p-2.5">
+                                    <div className="bg-[#FBFAF8] rounded-[3px] p-2.5">
                                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-0.5">Entrega</p>
                                         <p className={`text-xs font-black ${isLate ? 'text-red-500' : 'text-[#241F1B]'}`}>
                                             {work.expectedDate?.split('-').reverse().join('/') || '—'}
@@ -196,7 +196,7 @@ export default function LabView({
                                             if(labPhone) { sendWhatsApp(labPhone, message); }
                                             else { const p = await prompt("Teléfono del laboratorio:"); if(p) sendWhatsApp(p, message); }
                                         }}
-                                        className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white rounded-xl text-[11px] font-black uppercase tracking-widest border border-emerald-200 transition-all"
+                                        className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest border border-emerald-200 transition-all"
                                     >
                                         <Send size={13}/> WhatsApp
                                     </button>
@@ -207,7 +207,7 @@ export default function LabView({
                                             await supabase.from('lab_works').update({ status: 'received' }).eq('id', work.id);
                                             notify("Trabajo marcado como RECIBIDO");
                                         }} 
-                                        className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-[#46523C] text-white rounded-xl text-[11px] font-black uppercase tracking-widest transition-all">
+                                        className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-[#46523C] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all">
                                             <CheckCircle2 size={13}/> Recibido
                                         </button>
                                     )}
@@ -216,7 +216,7 @@ export default function LabView({
                                             setLabWorks(labWorks.filter(w => w.id !== work.id));
                                             await supabase.from('lab_works').update({ deleted_at: new Date().toISOString() }).eq('id', work.id);
                                         }
-                                    }} className="p-2 text-[#D9D2C7] hover:text-red-500 hover:bg-red-50 rounded-xl transition-all">
+                                    }} className="p-2 text-[#D9D2C7] hover:text-red-500 hover:bg-red-50 rounded-[3px] transition-all">
                                         <Trash2 size={16}/>
                                     </button>
                                 </div>
@@ -227,7 +227,7 @@ export default function LabView({
             </div>
 
             {/* --- VISTA DESKTOP: Tabla --- */}
-            <div className="hidden lg:block flex-1 overflow-auto rounded-[2.5rem] border border-[#D9D2C7]/60 bg-white shadow-xl custom-scrollbar relative">
+            <div className="hidden lg:block flex-1 overflow-auto rounded-[3px] border border-[#D9D2C7]/60 bg-white shadow-pop custom-scrollbar relative">
                 <div className="min-w-[900px]">
                     <div className="grid grid-cols-12 gap-4 p-5 border-b border-[#D9D2C7]/50 bg-[#FBFAF8]/90 backdrop-blur-md sticky top-0 z-30">
                         <div className="col-span-2 text-[11px] font-black text-[#5E554E] uppercase tracking-widest pl-2">Paciente</div>
@@ -239,7 +239,7 @@ export default function LabView({
                     </div>
                     <div className="flex flex-col">
                         {sortedWorks.length === 0 ? (
-                            <div className="col-span-full p-12 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5">
+                            <div className="col-span-full p-12 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center gap-5">
                                 <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><FlaskConical size={30} className="text-[#D3A9A0]"/></div>
                                 <div>
                                     <h4 className="font-black text-[#241F1B] text-lg">Sin trabajos de laboratorio</h4>
@@ -248,7 +248,7 @@ export default function LabView({
                                 <button onClick={() => {
                                     setNewLabWork({ patientId: '', patientName: '', workType: '', tooth: '', labName: '', sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null });
                                     setModal('labWork');
-                                }} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
+                                }} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-[3px] hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
                                     Enviar Primer Trabajo
                                 </button>
                             </div>
@@ -316,7 +316,7 @@ export default function LabView({
                                                     if(labPhone) { sendWhatsApp(labPhone, message); }
                                                     else { const p = await prompt("Teléfono del laboratorio:"); if(p) sendWhatsApp(p, message); }
                                                 }}
-                                                className="p-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white rounded-xl shadow-sm border border-emerald-200 hover:border-emerald-500 transition-all"
+                                                className="p-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white rounded-[3px] shadow-sm border border-emerald-200 hover:border-emerald-500 transition-all"
                                                 title="Avisar por WhatsApp"
                                             >
                                                 <Send size={16}/>
@@ -328,7 +328,7 @@ export default function LabView({
                                                     await supabase.from('lab_works').update({ status: 'received' }).eq('id', work.id);
                                                     notify("Trabajo marcado como RECIBIDO");
                                                 }} 
-                                                className="p-2 bg-[#46523C] text-white rounded-xl shadow-md hover:-translate-y-0.5 transition-all"
+                                                className="p-2 bg-[#46523C] text-white rounded-[3px] shadow-md hover:-translate-y-0.5 transition-all"
                                                 title="Marcar Recepción">
                                                     <CheckCircle2 size={16}/>
                                                 </button>
@@ -338,7 +338,7 @@ export default function LabView({
                                                     setLabWorks(labWorks.filter(w => w.id !== work.id));
                                                     await supabase.from('lab_works').update({ deleted_at: new Date().toISOString() }).eq('id', work.id);
                                                 }
-                                            }} className="p-2 text-[#D9D2C7] hover:text-red-500 hover:bg-red-50 rounded-xl transition-all">
+                                            }} className="p-2 text-[#D9D2C7] hover:text-red-500 hover:bg-red-50 rounded-[3px] transition-all">
                                                 <Trash2 size={18}/>
                                             </button>
                                         </div>

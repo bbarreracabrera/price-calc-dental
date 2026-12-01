@@ -341,10 +341,10 @@ export default function SterilizationView({
         }
 
         return (
-            <div className={`p-4 rounded-2xl bg-white border shadow-sm transition-all hover:shadow-md ${isExpired ? 'border-red-300 bg-red-50' : 'border-[#D9D2C7]/60'}`}>
+            <div className={`p-4 rounded-[3px] bg-white border shadow-sm transition-all hover:shadow-md ${isExpired ? 'border-red-300 bg-red-50' : 'border-[#D9D2C7]/60'}`}>
                 <div className="flex justify-between items-start mb-3">
                     <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-xl ${colorClass}`}><Icon size={18}/></div>
+                        <div className={`p-2 rounded-[3px] ${colorClass}`}><Icon size={18}/></div>
                         <div>
                             <h4 className={`font-black text-sm ${isExpired ? 'text-red-700' : 'text-[#241F1B]'}`}>{kit.name}</h4>
                             <p className="text-[11px] font-bold text-[#5E554E] mt-0.5">{timeStr}</p>
@@ -397,26 +397,26 @@ export default function SterilizationView({
                 </div>
                 
                 <div className="flex flex-col items-end gap-3">
-                    <div className="flex bg-[#FBFAF8] p-1 rounded-2xl border border-[#D9D2C7]">
+                    <div className="flex bg-[#FBFAF8] p-1 rounded-[3px] border border-[#D9D2C7]">
                         <button 
                             onClick={() => setActiveTab('kanban')}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${activeTab === 'kanban' ? 'bg-[#241F1B] text-white shadow-md' : 'text-[#5E554E] hover:bg-[#D9D2C7]/20'}`}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all ${activeTab === 'kanban' ? 'bg-[#241F1B] text-white shadow-md' : 'text-[#5E554E] hover:bg-[#D9D2C7]/20'}`}
                         >
                             <ClipboardList size={14}/> Ciclos
                         </button>
                         <button 
                             onClick={() => setActiveTab('inventory')}
-                            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${activeTab === 'inventory' ? 'bg-[#241F1B] text-white shadow-md' : 'text-[#5E554E] hover:bg-[#D9D2C7]/20'}`}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all ${activeTab === 'inventory' ? 'bg-[#241F1B] text-white shadow-md' : 'text-[#5E554E] hover:bg-[#D9D2C7]/20'}`}
                         >
                             <List size={14}/> Inventario
                         </button>
                     </div>
                     {activeTab === 'kanban' && (
-                        <form onSubmit={handleAddKit} className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl border border-[#D9D2C7] shadow-sm">
+                        <form onSubmit={handleAddKit} className="flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-[3px] border border-[#D9D2C7] shadow-sm">
                             <select
                                 value={newKitItemId}
                                 onChange={(e) => { setNewKitItemId(e.target.value); if (e.target.value) setNewKitName(''); }}
-                                className="p-2.5 pl-3 outline-none font-bold text-xs text-[#241F1B] bg-[#FBFAF8] rounded-xl border border-[#D9D2C7]/60 max-w-[180px]"
+                                className="p-2.5 pl-3 outline-none font-bold text-xs text-[#241F1B] bg-[#FBFAF8] rounded-[3px] border border-[#D9D2C7]/60 max-w-[180px]"
                                 title="Vincular a un item del inventario"
                             >
                                 <option value="">Sin vincular (nombre libre)</option>
@@ -428,7 +428,7 @@ export default function SterilizationView({
                                 <input
                                     type="number"
                                     min="1"
-                                    className="p-2 pl-3 outline-none font-bold text-sm text-[#241F1B] bg-transparent w-16 border border-[#D9D2C7]/60 rounded-xl"
+                                    className="p-2 pl-3 outline-none font-bold text-sm text-[#241F1B] bg-transparent w-16 border border-[#D9D2C7]/60 rounded-[3px]"
                                     value={newKitQty}
                                     onChange={(e) => setNewKitQty(e.target.value)}
                                     title="Cantidad"
@@ -442,7 +442,7 @@ export default function SterilizationView({
                                     onChange={(e) => setNewKitName(e.target.value)}
                                 />
                             )}
-                            <button type="submit" className="p-2.5 bg-[#241F1B] text-white rounded-xl hover:bg-[#1a1512] transition-colors shadow-md">
+                            <button type="submit" className="p-2.5 bg-[#241F1B] text-white rounded-[3px] hover:bg-[#1a1512] transition-colors shadow-md">
                                 <Plus size={16}/>
                             </button>
                         </form>
@@ -450,7 +450,7 @@ export default function SterilizationView({
                     {activeTab === 'inventory' && (
                         <button 
                             onClick={() => { setEditingItem({ item_name: '', category: 'Instrumental', total_quantity: 0, available_quantity: 0, dirty_quantity: 0, in_sterilization_quantity: 0 }); setShowNewItemModal(true); }}
-                            className="flex items-center gap-2 px-4 py-3 bg-[#46523C] text-white rounded-2xl text-[11px] font-black uppercase tracking-widest hover:bg-[#36402F] transition-all shadow-md"
+                            className="flex items-center gap-2 px-4 py-3 bg-[#46523C] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:bg-[#36402F] transition-all shadow-md"
                         >
                             <Plus size={14}/> Nuevo Item
                         </button>
@@ -466,7 +466,7 @@ export default function SterilizationView({
                     placeholder={activeTab === 'kanban' ? 'Buscar kit o caja en los ciclos...' : 'Buscar item del inventario...'} 
                     value={sterilSearch} 
                     onChange={e=>setSterilSearch(e.target.value)} 
-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                    className="w-full p-4 pl-14 rounded-[3px] bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                 />
                 {sterilSearch && (
                     <button onClick={() => setSterilSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
@@ -475,7 +475,7 @@ export default function SterilizationView({
             {activeTab === 'kanban' ? (
                 <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto custom-scrollbar pr-2 pb-4">
                     {/* COLUMNA 1: ÁREA SUCIA */}
-                    <div className="flex flex-col bg-[#FBFAF8]/50 rounded-[2rem] border border-[#D9D2C7]/50 p-4">
+                    <div className="flex flex-col bg-[#FBFAF8]/50 rounded-[3px] border border-[#D9D2C7]/50 p-4">
                         <div className="flex items-center justify-between mb-4 px-2">
                             <h3 className="font-black text-red-800 text-lg flex items-center gap-2">
                                 <AlertTriangle size={18} className="text-red-500"/> Área Sucia
@@ -495,7 +495,7 @@ export default function SterilizationView({
                     </div>
 
                     {/* COLUMNA 2: AUTOCLAVE */}
-                    <div className="flex flex-col bg-[#FBFAF8]/50 rounded-[2rem] border border-[#D9D2C7]/50 p-4">
+                    <div className="flex flex-col bg-[#FBFAF8]/50 rounded-[3px] border border-[#D9D2C7]/50 p-4">
                         <div className="flex items-center justify-between mb-4 px-2">
                             <h3 className="font-black text-amber-800 text-lg flex items-center gap-2">
                                 <Wind size={18} className="text-amber-500"/> En Autoclave
@@ -515,7 +515,7 @@ export default function SterilizationView({
                     </div>
 
                     {/* COLUMNA 3: ESTÉRIL (DISPONIBLE) */}
-                    <div className="flex flex-col bg-[#46523C]/5 rounded-[2rem] border border-[#46523C]/20 p-4">
+                    <div className="flex flex-col bg-[#46523C]/5 rounded-[3px] border border-[#46523C]/20 p-4">
                         <div className="flex items-center justify-between mb-4 px-2">
                             <h3 className="font-black text-[#46523C] text-lg flex items-center gap-2">
                                 <Sparkles size={18}/> Material Estéril
@@ -535,7 +535,7 @@ export default function SterilizationView({
                     </div>
                 </div>
             ) : (
-                <div className="flex-1 bg-[#FBFAF8]/50 rounded-[2rem] border border-[#D9D2C7]/50 p-6 overflow-y-auto custom-scrollbar">
+                <div className="flex-1 bg-[#FBFAF8]/50 rounded-[3px] border border-[#D9D2C7]/50 p-6 overflow-y-auto custom-scrollbar">
                     {loadingInventory ? (
                         <div className="flex items-center justify-center h-40">
                             <p className="text-sm font-bold text-[#5E554E]">Cargando inventario...</p>
@@ -555,24 +555,24 @@ export default function SterilizationView({
                                                 <span className="text-[11px] font-black uppercase tracking-widest text-[#D3A9A0]">{item.category}</span>
                                             </div>
                                             <div className="flex gap-2">
-                                                <button onClick={() => { setEditingItem(item); setShowNewItemModal(true); }} className="p-2 text-[#46523C] hover:bg-[#F5EFE8] rounded-xl transition-colors"><Edit3 size={14}/></button>
-                                                <button onClick={() => handleDeleteInventoryItem(item.id)} className="p-2 text-red-400 hover:bg-red-50 rounded-xl transition-colors"><Trash2 size={14}/></button>
+                                                <button onClick={() => { setEditingItem(item); setShowNewItemModal(true); }} className="p-2 text-[#46523C] hover:bg-[#F5EFE8] rounded-[3px] transition-colors"><Edit3 size={14}/></button>
+                                                <button onClick={() => handleDeleteInventoryItem(item.id)} className="p-2 text-red-400 hover:bg-red-50 rounded-[3px] transition-colors"><Trash2 size={14}/></button>
                                             </div>
                                         </div>
                                         <div className="grid grid-cols-4 gap-1.5">
-                                            <div className="bg-[#FBFAF8] p-2 rounded-xl border border-[#D9D2C7]/40 text-center">
+                                            <div className="bg-[#FBFAF8] p-2 rounded-[3px] border border-[#D9D2C7]/40 text-center">
                                                 <p className="text-[11px] font-black text-[#5E554E] uppercase">Total</p>
                                                 <p className="text-sm font-black text-[#241F1B]">{item.total_quantity}</p>
                                             </div>
-                                            <div className="bg-red-50 p-2 rounded-xl border border-red-100 text-center">
+                                            <div className="bg-red-50 p-2 rounded-[3px] border border-red-100 text-center">
                                                 <p className="text-[11px] font-black text-red-500 uppercase">Sucio</p>
                                                 <p className="text-sm font-black text-red-600">{item.dirty_quantity ?? 0}</p>
                                             </div>
-                                            <div className="bg-amber-50 p-2 rounded-xl border border-amber-100 text-center">
+                                            <div className="bg-amber-50 p-2 rounded-[3px] border border-amber-100 text-center">
                                                 <p className="text-[11px] font-black text-amber-600 uppercase">Esteril.</p>
                                                 <p className="text-sm font-black text-amber-700">{item.in_sterilization_quantity}</p>
                                             </div>
-                                            <div className="bg-green-50 p-2 rounded-xl border border-green-100 text-center">
+                                            <div className="bg-green-50 p-2 rounded-[3px] border border-green-100 text-center">
                                                 <p className="text-[11px] font-black text-green-600 uppercase">Disp.</p>
                                                 <p className="text-sm font-black text-green-700">{item.available_quantity}</p>
                                             </div>
@@ -588,13 +588,13 @@ export default function SterilizationView({
             {/* --- MODAL DE ITEM DE INVENTARIO --- */}
             {showNewItemModal && (
                 <div className="fixed inset-0 bg-black/40 backdrop-blur-md z-[200] flex items-center justify-center p-4">
-                    <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-md border border-[#D9D2C7]/60">
+                    <div className="bg-white rounded-[3px] shadow-2xl w-full max-w-md border border-[#D9D2C7]/60">
                         <div className="p-6 border-b border-[#D9D2C7]/50 flex justify-between items-center">
                             <h3 className="text-lg font-black text-[#241F1B] flex items-center gap-2">
                                 <List size={18} className="text-[#D3A9A0]" />
                                 {editingItem?.id ? 'Editar Item' : 'Nuevo Item de Inventario'}
                             </h3>
-                            <button onClick={() => { setShowNewItemModal(false); setEditingItem(null); }} className="p-2 rounded-xl hover:bg-[#F5EFE8] text-[#5E554E] transition-colors"><X size={18} /></button>
+                            <button onClick={() => { setShowNewItemModal(false); setEditingItem(null); }} className="p-2 rounded-[3px] hover:bg-[#F5EFE8] text-[#5E554E] transition-colors"><X size={18} /></button>
                         </div>
                         <div className="p-6 space-y-4">
                             <div>
@@ -603,7 +603,7 @@ export default function SterilizationView({
                                     type="text" 
                                     value={editingItem.item_name} 
                                     onChange={e => setEditingItem({...editingItem, item_name: e.target.value})}
-                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px] px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                                     placeholder="Ej: Kit de Exodoncia"
                                 />
                             </div>
@@ -612,7 +612,7 @@ export default function SterilizationView({
                                 <select 
                                     value={editingItem.category} 
                                     onChange={e => setEditingItem({...editingItem, category: e.target.value})}
-                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px] px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                                 >
                                     <option value="Instrumental">Instrumental</option>
                                     <option value="Kits">Kits</option>
@@ -626,7 +626,7 @@ export default function SterilizationView({
                                         type="number" 
                                         value={editingItem.total_quantity} 
                                         onChange={e => setEditingItem({...editingItem, total_quantity: parseInt(e.target.value) || 0})}
-                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-2 py-3 text-sm font-black text-[#241F1B] text-center outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px] px-2 py-3 text-sm font-black text-[#241F1B] text-center outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                                     />
                                 </div>
                                 <div>
@@ -635,7 +635,7 @@ export default function SterilizationView({
                                         type="number" 
                                         value={editingItem.dirty_quantity ?? 0} 
                                         onChange={e => setEditingItem({...editingItem, dirty_quantity: parseInt(e.target.value) || 0})}
-                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-2 py-3 text-sm font-black text-red-600 text-center outline-none focus:border-red-400/50"
+                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px] px-2 py-3 text-sm font-black text-red-600 text-center outline-none focus:border-red-400/50"
                                     />
                                 </div>
                                 <div>
@@ -644,7 +644,7 @@ export default function SterilizationView({
                                         type="number" 
                                         value={editingItem.in_sterilization_quantity} 
                                         onChange={e => setEditingItem({...editingItem, in_sterilization_quantity: parseInt(e.target.value) || 0})}
-                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-2 py-3 text-sm font-black text-amber-700 text-center outline-none focus:border-amber-500/50"
+                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px] px-2 py-3 text-sm font-black text-amber-700 text-center outline-none focus:border-amber-500/50"
                                     />
                                 </div>
                                 <div>
@@ -653,7 +653,7 @@ export default function SterilizationView({
                                         type="number" 
                                         value={editingItem.available_quantity} 
                                         onChange={e => setEditingItem({...editingItem, available_quantity: parseInt(e.target.value) || 0})}
-                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-2 py-3 text-sm font-black text-green-700 text-center outline-none focus:border-green-500/50"
+                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px] px-2 py-3 text-sm font-black text-green-700 text-center outline-none focus:border-green-500/50"
                                     />
                                 </div>
                             </div>
@@ -662,8 +662,8 @@ export default function SterilizationView({
                             </p>
                         </div>
                         <div className="p-6 bg-[#FBFAF8] border-t border-[#D9D2C7]/50 flex justify-end gap-3 rounded-b-[2rem]">
-                            <button onClick={() => { setShowNewItemModal(false); setEditingItem(null); }} className="px-6 py-3 rounded-xl text-xs font-black uppercase tracking-widest text-[#5E554E] hover:bg-[#F5EFE8] transition-colors">Cancelar</button>
-                            <button onClick={() => handleSaveInventoryItem(editingItem)} className="px-6 py-3 bg-[#241F1B] text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[#1a1512] transition-all shadow-md flex items-center gap-2">
+                            <button onClick={() => { setShowNewItemModal(false); setEditingItem(null); }} className="px-6 py-3 rounded-[3px] text-xs font-black uppercase tracking-widest text-[#5E554E] hover:bg-[#F5EFE8] transition-colors">Cancelar</button>
+                            <button onClick={() => handleSaveInventoryItem(editingItem)} className="px-6 py-3 bg-[#241F1B] text-white rounded-[3px] text-xs font-black uppercase tracking-widest hover:bg-[#1a1512] transition-all shadow-md flex items-center gap-2">
                                 <Save size={14}/> Guardar Item
                             </button>
                         </div>

@@ -175,7 +175,7 @@ export default function CatalogView({
                     {/* Botón Descargar Plantilla */}
                     <button
                         onClick={downloadTemplate}
-                        className="flex items-center gap-2 px-4 py-3 bg-[#FBFAF8] border border-[#D9D2C7] text-[#5E554E] font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#D9D2C7]/30 transition-all"
+                        className="flex items-center gap-2 px-4 py-3 bg-[#FBFAF8] border border-[#D9D2C7] text-[#5E554E] font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#D9D2C7]/30 transition-all"
                         title="Descargar plantilla Excel para importar aranceles"
                     >
                         <Download size={14}/> Plantilla Excel
@@ -183,7 +183,7 @@ export default function CatalogView({
                     {/* Botón Importar desde Excel */}
                     <button
                         onClick={() => fileInputRef.current?.click()}
-                        className="flex items-center gap-2 px-4 py-3 bg-[#46523C]/10 border border-[#46523C]/30 text-[#46523C] font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#46523C]/20 transition-all"
+                        className="flex items-center gap-2 px-4 py-3 bg-[#46523C]/10 border border-[#46523C]/30 text-[#46523C] font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#46523C]/20 transition-all"
                     >
                         <FileSpreadsheet size={14}/> Importar Excel
                     </button>
@@ -191,7 +191,7 @@ export default function CatalogView({
                     {/* Botón Nuevo Tratamiento */}
                     <button 
                         onClick={() => { setNewCatalogItem({name:'', price:'', category:'Examen', id:null}); setModal('catalogItem'); }}
-                        className="flex items-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#1a1512] transition-all shadow-lg shadow-[#241F1B]/20 hover:-translate-y-0.5"
+                        className="flex items-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-all shadow-lg shadow-[#241F1B]/20 hover:-translate-y-0.5"
                     >
                         <Plus size={16}/> Nuevo Tratamiento
                     </button>
@@ -201,7 +201,7 @@ export default function CatalogView({
             {/* --- MODAL DE PREVISUALIZACIÓN DE IMPORTACIÓN --- */}
             {importPreview && (
                 <div className="fixed inset-0 z-[200] bg-[#241F1B]/60 backdrop-blur-md flex items-center justify-center p-4">
-                    <div className="bg-white rounded-[2rem] w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl">
+                    <div className="bg-white rounded-[3px] w-full max-w-2xl max-h-[85vh] flex flex-col shadow-pop">
                         {/* Header */}
                         <div className="flex justify-between items-start p-6 border-b border-[#D9D2C7]/50">
                             <div>
@@ -211,11 +211,11 @@ export default function CatalogView({
                                 </div>
                                 <p className="text-xs font-bold text-[#5E554E]">{importPreview.fileName} · {importPreview.items.length} tratamientos detectados</p>
                             </div>
-                            <button onClick={() => setImportPreview(null)} className="p-2 rounded-xl text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] transition-all"><X size={18}/></button>
+                            <button onClick={() => setImportPreview(null)} className="p-2 rounded-[3px] text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] transition-all"><X size={18}/></button>
                         </div>
                         {/* Errores */}
                         {importPreview.errors.length > 0 && (
-                            <div className="mx-6 mt-4 p-3 bg-amber-50 border border-amber-200 rounded-2xl">
+                            <div className="mx-6 mt-4 p-3 bg-amber-50 border border-amber-200 rounded-[3px]">
                                 <div className="flex items-center gap-2 mb-1">
                                     <AlertCircle size={14} className="text-amber-600" />
                                     <span className="text-[11px] font-black uppercase tracking-widest text-amber-700">{importPreview.errors.length} filas omitidas</span>
@@ -226,12 +226,12 @@ export default function CatalogView({
                         {/* Lista de items */}
                         <div className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-2">
                             {importPreview.items.map((item, i) => (
-                                <div key={i} className="flex items-center justify-between p-3 bg-[#FBFAF8] rounded-xl border border-[#D9D2C7]/50">
+                                <div key={i} className="flex items-center justify-between p-3 bg-[#FBFAF8] rounded-[3px] border border-[#D9D2C7]/50">
                                     <div className="flex items-center gap-3">
                                         <CheckCircle size={14} className="text-[#46523C] shrink-0" />
                                         <div>
                                             <p className="text-sm font-bold text-[#241F1B]">{item.name}</p>
-                                            <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-white px-2 py-0.5 rounded-md border border-[#D9D2C7]/40">{item.category}</span>
+                                            <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-white px-2 py-0.5 rounded-[3px] border border-[#D9D2C7]/40">{item.category}</span>
                                         </div>
                                     </div>
                                     <span className="font-black text-[#46523C] text-base">${Number(item.price).toLocaleString()}</span>
@@ -240,11 +240,11 @@ export default function CatalogView({
                         </div>
                         {/* Acciones */}
                         <div className="p-6 border-t border-[#D9D2C7]/50 flex gap-3">
-                            <button onClick={() => setImportPreview(null)} className="flex-1 py-3 border border-[#D9D2C7] rounded-2xl font-black text-sm text-[#241F1B] hover:bg-[#FBFAF8] transition-colors">Cancelar</button>
+                            <button onClick={() => setImportPreview(null)} className="flex-1 py-3 border border-[#D9D2C7] rounded-[3px] font-black text-sm text-[#241F1B] hover:bg-[#FBFAF8] transition-colors">Cancelar</button>
                             <button
                                 onClick={confirmImport}
                                 disabled={importing}
-                                className="flex-1 py-3 bg-[#46523C] text-white font-black text-sm rounded-2xl hover:bg-[#36402F] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+                                className="flex-1 py-3 bg-[#46523C] text-white font-black text-sm rounded-[3px] hover:bg-[#36402F] transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                             >
                                 {importing ? 'Importando...' : <><Upload size={16}/> Confirmar Importación ({importPreview.items.length} ítems)</>}
                             </button>
@@ -291,7 +291,7 @@ export default function CatalogView({
                             placeholder="Buscar tratamiento por nombre..." 
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                            className="w-full p-4 pl-14 rounded-[3px] bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                         />
                     </div>
                     
@@ -300,7 +300,7 @@ export default function CatalogView({
                             <button 
                                 key={cat}
                                 onClick={() => setActiveCategory(cat)}
-                                className={`px-5 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all shadow-sm border ${
+                                className={`px-5 py-2.5 rounded-[3px] text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all shadow-sm border ${
                                     activeCategory === cat 
                                     ? 'bg-[#46523C] text-white border-[#46523C]' 
                                     : 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7]/60 hover:border-[#8A7F74] hover:text-[#241F1B]'
@@ -316,7 +316,7 @@ export default function CatalogView({
             {/* --- LISTA DE TRATAMIENTOS --- */}
             <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
                 {catalog.length === 0 ? (
-                    <div className="p-12 border border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5 mt-4">
+                    <div className="p-12 border border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center gap-5 mt-4">
                         <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50 text-[#D3A9A0]">
                             <Library size={32} strokeWidth={1.5}/>
                         </div>
@@ -344,7 +344,7 @@ export default function CatalogView({
                                     notify('Error al cargar el arancel referencial', 'error');
                                 }
                             }}
-                            className="mt-4 flex items-center gap-2 px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-xl hover:bg-[#36402F] transition-all shadow-md"
+                            className="mt-4 flex items-center gap-2 px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#36402F] transition-all shadow-md"
                         >
                             <Plus size={16} /> Cargar Arancel Referencial (51 Ítems)
                         </button>
@@ -357,12 +357,12 @@ export default function CatalogView({
                 ) : (
                     <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                         {filteredCatalog.sort((a,b)=>a.name.localeCompare(b.name)).map(item => (
-                            <div key={item.id} className="group flex justify-between items-center p-5 bg-white rounded-2xl border border-[#D9D2C7]/50 hover:border-[#8A7F74] hover:shadow-md transition-all">
+                            <div key={item.id} className="group flex justify-between items-center p-5 bg-white rounded-[3px] border border-[#D9D2C7]/50 hover:border-[#8A7F74] hover:shadow-md transition-all">
                                 <div className="flex-1 pr-4">
                                     <h4 className="font-black text-[#241F1B] text-sm md:text-base leading-tight group-hover:text-[#46523C] transition-colors">{item.name}</h4>
                                     <div className="flex items-center gap-1.5 mt-2">
                                         <Tag size={12} className="text-[#D3A9A0]"/>
-                                        <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 py-0.5 rounded-md border border-[#D9D2C7]/40">
+                                        <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 py-0.5 rounded-[3px] border border-[#D9D2C7]/40">
                                             {item.category || 'Otros'}
                                         </span>
                                     </div>
@@ -375,14 +375,14 @@ export default function CatalogView({
                                     <div className="flex items-center gap-1 border-l border-[#D9D2C7]/50 pl-4">
                                         <button 
                                             onClick={() => { setNewCatalogItem({ ...item, category: item.category || 'Otros' }); setModal('catalogItem'); }} 
-                                            className="p-2.5 rounded-xl text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] transition-all"
+                                            className="p-2.5 rounded-[3px] text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] transition-all"
                                             title="Editar"
                                         >
                                             <Edit3 size={18}/>
                                         </button>
                                         <button
                                             onClick={() => { setItemToDelete(item); setShowConfirmDeleteModal(true); }}
-                                            className="p-2.5 rounded-xl text-[#5E554E] hover:text-red-500 hover:bg-red-50 transition-all"
+                                            className="p-2.5 rounded-[3px] text-[#5E554E] hover:text-red-500 hover:bg-red-50 transition-all"
                                             title="Eliminar"
                                         >
                                             <Trash2 size={18}/>

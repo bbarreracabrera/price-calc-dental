@@ -155,7 +155,7 @@ export default function InventoryView({
                 </div>
                 <button 
                     onClick={()=>{setNewItem({name:'', stock:0, min:5, unit:'u', id:null, batches: []}); setModal('addItem');}}
-                    className="flex items-center gap-2 px-5 py-3 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#1a1512] transition-all shadow-lg shadow-[#241F1B]/20 w-full sm:w-auto justify-center"
+                    className="flex items-center gap-2 px-5 py-3 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-all shadow-lg shadow-[#241F1B]/20 w-full sm:w-auto justify-center"
                 >
                     <Plus size={16}/> Registrar Insumo / Compra
                 </button>
@@ -168,28 +168,28 @@ export default function InventoryView({
                     placeholder="Escribe el nombre o escanea un código de barras..." 
                     value={inventorySearch} 
                     onChange={e=>setInventorySearch(e.target.value)} 
-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                    className="w-full p-4 pl-14 rounded-[3px] bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                     autoFocus
                 />
-                <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 py-1 rounded-md border border-[#D9D2C7]/50">Listo para escanear</span>
+                <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 py-1 rounded-[3px] border border-[#D9D2C7]/50">Listo para escanear</span>
             </div>
 
             <div className="flex flex-wrap gap-2 mt-2 shrink-0">
                 <button 
                     onClick={() => setActiveFilter('all')}
-                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${activeFilter === 'all' ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
+                    className={`px-4 py-2 rounded-[3px] text-xs font-black uppercase tracking-widest transition-all ${activeFilter === 'all' ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
                 >
                     Todos
                 </button>
                 <button 
                     onClick={() => setActiveFilter('lowStock')}
-                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${activeFilter === 'lowStock' ? 'bg-red-500 text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
+                    className={`px-4 py-2 rounded-[3px] text-xs font-black uppercase tracking-widest transition-all ${activeFilter === 'lowStock' ? 'bg-red-500 text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
                 >
                     Stock Bajo
                 </button>
                 <button 
                     onClick={() => setActiveFilter('nearExpiry')}
-                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${activeFilter === 'nearExpiry' ? 'bg-amber-500 text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
+                    className={`px-4 py-2 rounded-[3px] text-xs font-black uppercase tracking-widest transition-all ${activeFilter === 'nearExpiry' ? 'bg-amber-500 text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
                 >
                     Próximo a Vencer
                 </button>
@@ -197,7 +197,7 @@ export default function InventoryView({
 
             <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
                 {inventory.length === 0 ? (
-                    <div className="p-12 border border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5 mt-4">
+                    <div className="p-12 border border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center gap-5 mt-4">
                         <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50 text-[#D3A9A0]">
                             <PackageOpen size={32} strokeWidth={1.5}/>
                         </div>
@@ -225,18 +225,18 @@ export default function InventoryView({
                             nextMonth.setDate(today.getDate() + 30);
 
                             return (
-                                <div key={item.id} className={`group flex flex-col p-5 rounded-[2rem] border transition-all gap-4 ${isLow ? 'bg-red-50/50 border-red-200 shadow-sm' : 'bg-white border-[#D9D2C7]/50 hover:border-[#8A7F74] shadow-sm'}`}>
+                                <div key={item.id} className={`group flex flex-col p-5 rounded-[3px] border transition-all gap-4 ${isLow ? 'bg-red-50/50 border-red-200 shadow-sm' : 'bg-white border-[#D9D2C7]/50 hover:border-[#8A7F74] shadow-sm'}`}>
                                     
                                     <div className="flex justify-between items-start">
                                         <div className="flex items-center gap-4">
-                                            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shadow-sm shrink-0 transition-colors ${isLow ? 'bg-red-500 text-white animate-pulse' : 'bg-[#FBFAF8] border border-[#D9D2C7]/50 text-[#8A7F74] group-hover:bg-[#D3A9A0] group-hover:text-white'}`}>
+                                            <div className={`w-12 h-12 rounded-[3px] flex items-center justify-center shadow-sm shrink-0 transition-colors ${isLow ? 'bg-red-500 text-white animate-pulse' : 'bg-[#FBFAF8] border border-[#D9D2C7]/50 text-[#8A7F74] group-hover:bg-[#D3A9A0] group-hover:text-white'}`}>
                                                 {isLow ? <AlertTriangle size={24}/> : <Box size={24}/>}
                                             </div>
                                             <div>
                                                 <h4 className={`font-black text-xl leading-tight ${isLow ? 'text-red-700' : 'text-[#241F1B]'}`}>{item.name}</h4>
                                                 <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 mt-1.5">
                                                     <div className="flex items-center gap-2">
-                                                        <span className={`text-[11px] font-black uppercase tracking-widest px-2 py-0.5 rounded-md border ${isLow ? 'bg-red-100 text-red-600 border-red-200' : 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7]/50'}`}>
+                                                        <span className={`text-[11px] font-black uppercase tracking-widest px-2 py-0.5 rounded-[3px] border ${isLow ? 'bg-red-100 text-red-600 border-red-200' : 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7]/50'}`}>
                                                             Total: {totalStock} {item.unit}
                                                         </span>
                                                         <span className={`text-[11px] font-bold uppercase tracking-widest ${isLow ? 'text-red-400' : 'text-[#8A7F74]/70'}`}>
@@ -248,7 +248,7 @@ export default function InventoryView({
                                                     {isLow && (
                                                         <button 
                                                             onClick={() => handleQuickOrder(item)}
-                                                            className="flex items-center gap-1.5 px-3 py-1 bg-[#d8f0d8] text-[#3d5a3d] border border-[#9fdca4] hover:bg-[#c1e8c1] rounded-lg text-[11px] font-black uppercase tracking-widest transition-all shadow-sm"
+                                                            className="flex items-center gap-1.5 px-3 py-1 bg-[#d8f0d8] text-[#3d5a3d] border border-[#9fdca4] hover:bg-[#c1e8c1] rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all shadow-sm"
                                                         >
                                                             <ShoppingCart size={12} />
                                                             Reabastecer con Supply
@@ -257,7 +257,7 @@ export default function InventoryView({
                                                     {totalStock > 0 && !batches.length && (
                                                         <button 
                                                             onClick={() => handleConsume(item, null)}
-                                                            className="flex items-center gap-1.5 px-3 py-1 bg-[#D3A9A0] text-white border border-[#D3A9A0] hover:bg-[#b8958d] rounded-lg text-[11px] font-black uppercase tracking-widest transition-all shadow-sm"
+                                                            className="flex items-center gap-1.5 px-3 py-1 bg-[#D3A9A0] text-white border border-[#D3A9A0] hover:bg-[#b8958d] rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all shadow-sm"
                                                             title="Descontar 1 unidad"
                                                         >
                                                             <Minus size={12} /> Usar 1
@@ -266,7 +266,7 @@ export default function InventoryView({
                                                 </div>
                                             </div>
                                         </div>
-                                        <button onClick={()=>{setNewItem(item); setModal('editItem');}} className="p-2 rounded-lg text-[#D3A9A0] hover:text-[#b8958d] hover:bg-[#FBFAF8]"><Edit3 size={16}/></button>
+                                        <button onClick={()=>{setNewItem(item); setModal('editItem');}} className="p-2 rounded-[3px] text-[#D3A9A0] hover:text-[#b8958d] hover:bg-[#FBFAF8]"><Edit3 size={16}/></button>
                                     </div>
 
                                     {batches.length > 0 && (
@@ -277,14 +277,14 @@ export default function InventoryView({
                                                 const isNearExpiry = expiryDate && expiryDate > today && expiryDate <= nextMonth;
 
                                                 return (
-                                                    <div key={idx} className={`flex items-center justify-between p-3 rounded-xl border transition-all ${
+                                                    <div key={idx} className={`flex items-center justify-between p-3 rounded-[3px] border transition-all ${
                                                                                     isExpired ? 'bg-red-50 border-red-300 shadow-sm' : 
                                                                                     isNearExpiry ? 'bg-amber-50 border-amber-300' : 
                                                                                     batch.status === 'en_uso' ? 'bg-[#46523C]/10 border-[#46523C]/40 ring-2 ring-[#46523C]/50' : 'bg-[#FBFAF8] border-[#D9D2C7]/60'
                                                                                 }`}>
                                                                                     
                                                         <div className="flex items-center gap-3">
-                                                            <div className={`p-2 rounded-lg shadow-sm ${
+                                                            <div className={`p-2 rounded-[3px] shadow-sm ${
                                                                 isExpired ? 'bg-red-500 text-white animate-pulse' : 
                                                                 isNearExpiry ? 'bg-amber-500 text-white' :
                                                                 batch.status === 'en_uso' ? 'bg-[#46523C] text-white' : 'bg-[#D9D2C7]/20 text-[#8A7F74]'
@@ -312,7 +312,7 @@ export default function InventoryView({
                                                             {batch.status === 'bodega' && !isExpired && (
                                                                 <button 
                                                                     onClick={() => handleOpenBatch(item, idx)}
-                                                                    className="px-3 py-1.5 bg-white border border-[#D9D2C7] text-[#241F1B] hover:border-[#46523C] hover:text-[#46523C] rounded-lg text-[11px] font-black uppercase tracking-widest shadow-sm transition-all"
+                                                                    className="px-3 py-1.5 bg-white border border-[#D9D2C7] text-[#241F1B] hover:border-[#46523C] hover:text-[#46523C] rounded-[3px] text-[11px] font-black uppercase tracking-widest shadow-sm transition-all"
                                                                     title="Mover una unidad a Box / En Uso"
                                                                 >
                                                                     Abrir 1
@@ -320,7 +320,7 @@ export default function InventoryView({
                                                             )}
                                                             <button 
                                                                 onClick={() => handleConsume(item, idx)}
-                                                                className="p-1.5 bg-white border border-red-100 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-lg shadow-sm transition-all"
+                                                                className="p-1.5 bg-white border border-red-100 text-red-400 hover:bg-red-50 hover:text-red-600 rounded-[3px] shadow-sm transition-all"
                                                                 title="Consumir / Desechar"
                                                             >
                                                                 <Minus size={16}/>
