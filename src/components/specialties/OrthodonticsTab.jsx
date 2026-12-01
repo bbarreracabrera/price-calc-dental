@@ -77,7 +77,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
               type="date"
               value={formData.date}
               onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -85,7 +85,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
             <select
               value={formData.apparatology}
               onChange={(e) => setFormData({ ...formData, apparatology: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             >
               <option value="brackets">Brackets Fijos</option>
               <option value="aligners">Alineadores Transparentes</option>
@@ -102,7 +102,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
               placeholder="ej: NiTi, Acero"
               value={formData.arcType}
               onChange={(e) => setFormData({ ...formData, arcType: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -112,7 +112,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
               placeholder="ej: 0.016, 0.018"
               value={formData.arcSize}
               onChange={(e) => setFormData({ ...formData, arcSize: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
         </div>
@@ -128,7 +128,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
                 ...formData,
                 cephalometricAngles: { ...formData.cephalometricAngles, sna: e.target.value }
               })}
-              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#46523C]"
+              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
             <input
               type="number"
@@ -138,7 +138,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
                 ...formData,
                 cephalometricAngles: { ...formData.cephalometricAngles, snb: e.target.value }
               })}
-              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#46523C]"
+              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
             <input
               type="number"
@@ -148,7 +148,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
                 ...formData,
                 cephalometricAngles: { ...formData.cephalometricAngles, anb: e.target.value }
               })}
-              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#46523C]"
+              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
             <input
               type="number"
@@ -158,7 +158,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
                 ...formData,
                 cephalometricAngles: { ...formData.cephalometricAngles, fma: e.target.value }
               })}
-              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#46523C]"
+              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
         </div>
@@ -169,7 +169,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
             value={formData.adjustmentNotes}
             onChange={(e) => setFormData({ ...formData, adjustmentNotes: e.target.value })}
             placeholder="Describe los cambios realizados en esta cita..."
-            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C] resize-none h-24"
+            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 resize-none h-24"
           />
         </div>
 

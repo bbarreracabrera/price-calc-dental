@@ -75,7 +75,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
               type="date"
               value={formData.date}
               onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -85,7 +85,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
               placeholder="ej: 1.6, 2.4"
               value={formData.tooth}
               onChange={(e) => setFormData({ ...formData, tooth: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -93,7 +93,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
             <select
               value={formData.implantBrand}
               onChange={(e) => setFormData({ ...formData, implantBrand: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             >
               <option value="">Seleccionar marca</option>
               <option value="straumann">Straumann</option>
@@ -113,7 +113,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
               placeholder="Modelo"
               value={formData.implantModel}
               onChange={(e) => setFormData({ ...formData, implantModel: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -123,7 +123,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
               placeholder="Lote"
               value={formData.implantLot}
               onChange={(e) => setFormData({ ...formData, implantLot: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -131,7 +131,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
             <select
               value={formData.diameter}
               onChange={(e) => setFormData({ ...formData, diameter: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             >
               <option value="3.3">3.3</option>
               <option value="4.1">4.1</option>
@@ -145,7 +145,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
             <select
               value={formData.length}
               onChange={(e) => setFormData({ ...formData, length: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             >
               <option value="8">8</option>
               <option value="10">10</option>
@@ -163,7 +163,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
               type="number"
               value={formData.insertionTorque}
               onChange={(e) => setFormData({ ...formData, insertionTorque: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -172,7 +172,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
               type="number"
               value={formData.isq}
               onChange={(e) => setFormData({ ...formData, isq: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -180,7 +180,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
             <select
               value={formData.prosthesisType}
               onChange={(e) => setFormData({ ...formData, prosthesisType: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             >
               <option value="single">Unitaria</option>
               <option value="bridge">Puente</option>
@@ -204,7 +204,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
               type="date"
               value={formData.loadDate}
               onChange={(e) => setFormData({ ...formData, loadDate: e.target.value })}
-              className="px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           )}
         </div>
@@ -215,7 +215,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
             value={formData.notes}
             onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
             placeholder="Observaciones adicionales..."
-            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C] resize-none h-20"
+            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 resize-none h-20"
           />
         </div>
 

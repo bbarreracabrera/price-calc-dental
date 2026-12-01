@@ -45,7 +45,7 @@ function PromptDialog({ message, defaultValue = '', placeholder = '', confirmTex
                 <p className="text-sm font-bold text-[#5E554E] leading-relaxed mb-5">{message}</p>
                 <input
                     autoFocus
-                    className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors mb-5"
+                    className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors mb-5"
                     placeholder={placeholder}
                     value={value}
                     onChange={(e) => setValue(e.target.value)}

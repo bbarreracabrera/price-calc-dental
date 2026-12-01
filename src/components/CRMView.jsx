@@ -6,7 +6,7 @@ export default function CRMView({
     setActiveTab, setSelectedPatientId, sendWhatsApp, getPatientPhone 
 }) {
     return (
-        <div className="space-y-8 animate-in fade-in custom-scrollbar pb-10">
+        <div className="space-y-8 animate-in fade-in pb-10">
             
             {/* --- ENCABEZADO BOUTIQUE --- */}
             <div className="flex flex-col md:flex-row justify-between md:items-end gap-6 pb-6 mb-4 border-b border-[#D9D2C7]/50 shrink-0">
@@ -15,7 +15,7 @@ export default function CRMView({
                         <Users size={14} className="text-[#8A7F74]"/>
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Marketing & Retención</p>
                     </div>
-                    <h2 className="text-4xl md:text-5xl font-black text-[#241F1B] tracking-tighter">Retención</h2>
+                    <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">Retención</h2>
                     <p className="text-xs font-bold text-[#8A7F74] mt-2">Pacientes inactivos por más de 6 meses sin citas futuras.</p>
                 </div>
 

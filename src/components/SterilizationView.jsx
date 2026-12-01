@@ -393,7 +393,7 @@ export default function SterilizationView({
                         <ShieldCheck size={14} className="text-[#46523C]"/>
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#46523C]">Bioseguridad</p>
                     </div>
-                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#241F1B] tracking-tighter">Central de Esterilización</h2>
+                    <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">Central de Esterilización</h2>
                 </div>
                 
                 <div className="flex flex-col items-end gap-3">
@@ -460,13 +460,13 @@ export default function SterilizationView({
 
             {/* --- CONTENIDO SEGÚN PESTAÑA --- */}
             <div className="relative shrink-0 group">
-                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
+                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#D3A9A0] transition-colors" size={20}/>
                 <input 
                     type="text" 
                     placeholder={activeTab === 'kanban' ? 'Buscar kit o caja en los ciclos...' : 'Buscar item del inventario...'} 
                     value={sterilSearch} 
                     onChange={e=>setSterilSearch(e.target.value)} 
-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                 />
                 {sterilSearch && (
                     <button onClick={() => setSterilSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
@@ -587,7 +587,7 @@ export default function SterilizationView({
 
             {/* --- MODAL DE ITEM DE INVENTARIO --- */}
             {showNewItemModal && (
-                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+                <div className="fixed inset-0 bg-black/40 backdrop-blur-md z-[200] flex items-center justify-center p-4">
                     <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-md border border-[#D9D2C7]/60">
                         <div className="p-6 border-b border-[#D9D2C7]/50 flex justify-between items-center">
                             <h3 className="text-lg font-black text-[#241F1B] flex items-center gap-2">
@@ -603,7 +603,7 @@ export default function SterilizationView({
                                     type="text" 
                                     value={editingItem.item_name} 
                                     onChange={e => setEditingItem({...editingItem, item_name: e.target.value})}
-                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#46523C]/50 transition-colors"
+                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                                     placeholder="Ej: Kit de Exodoncia"
                                 />
                             </div>
@@ -612,7 +612,7 @@ export default function SterilizationView({
                                 <select 
                                     value={editingItem.category} 
                                     onChange={e => setEditingItem({...editingItem, category: e.target.value})}
-                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#46523C]/50 transition-colors"
+                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                                 >
                                     <option value="Instrumental">Instrumental</option>
                                     <option value="Kits">Kits</option>
@@ -626,7 +626,7 @@ export default function SterilizationView({
                                         type="number" 
                                         value={editingItem.total_quantity} 
                                         onChange={e => setEditingItem({...editingItem, total_quantity: parseInt(e.target.value) || 0})}
-                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-2 py-3 text-sm font-black text-[#241F1B] text-center outline-none focus:border-[#46523C]/50"
+                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-2 py-3 text-sm font-black text-[#241F1B] text-center outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                                     />
                                 </div>
                                 <div>

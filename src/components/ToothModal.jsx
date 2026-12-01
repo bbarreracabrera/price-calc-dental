@@ -125,14 +125,14 @@ export default function ToothModal({
                                         <div className="grid grid-cols-4 gap-1 items-center">
                                             <span className="text-[11px] font-bold text-right pr-2 text-[#5E554E]">Prof.</span>
                                             {[0, 1, 2].map(idx => (
-                                                <input key={`pd-${face}-${idx}`} type="text" value={toothModalData.perio?.[`pd_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'pd', idx, e.target.value)} className={`w-full h-9 text-center text-sm font-black rounded-xl border outline-none transition-colors ${toothModalData.perio?.[`pd_${face}`]?.[idx] >= 4 ? 'border-red-400 text-red-600 bg-red-50' : 'border-[#D9D2C7] bg-[#FBFAF8] focus:border-[#46523C] text-[#241F1B]'}`} />
+                                                <input key={`pd-${face}-${idx}`} type="text" value={toothModalData.perio?.[`pd_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'pd', idx, e.target.value)} className={`w-full h-9 text-center text-sm font-black rounded-xl border outline-none transition-colors ${toothModalData.perio?.[`pd_${face}`]?.[idx] >= 4 ? 'border-red-400 text-red-600 bg-red-50' : 'border-[#D9D2C7] bg-[#FBFAF8] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-[#241F1B]'}`} />
                                             ))}
                                         </div>
 
                                         <div className="grid grid-cols-4 gap-1 items-center">
                                             <span className="text-[11px] font-bold text-right pr-2 text-[#5E554E]">Margen</span>
                                             {[0, 1, 2].map(idx => (
-                                                <input key={`mg-${face}-${idx}`} type="text" value={toothModalData.perio?.[`mg_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'mg', idx, e.target.value)} className="w-full h-9 text-center text-sm font-black rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] focus:border-[#46523C] outline-none text-[#46523C]" />
+                                                <input key={`mg-${face}-${idx}`} type="text" value={toothModalData.perio?.[`mg_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'mg', idx, e.target.value)} className="w-full h-9 text-center text-sm font-black rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none text-[#46523C]" />
                                             ))}
                                         </div>
 
@@ -201,7 +201,7 @@ export default function ToothModal({
                                     </div>
                                     <div className="pt-2">
                                         <label className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest mb-2 block border-b border-[#D9D2C7]/50 pb-1">Observaciones</label>
-                                        <textarea rows="3" className={`w-full p-5 rounded-[1.5rem] border border-[#D9D2C7]/70 bg-[#FBFAF8] outline-none focus:border-[#46523C] font-medium text-sm resize-none`} value={toothModalData.notes || ''} onChange={e => setToothModalData({...toothModalData, notes: e.target.value})} />
+                                        <textarea rows="3" className={`w-full p-5 rounded-[1.5rem] border border-[#D9D2C7]/70 bg-[#FBFAF8] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 font-medium text-sm resize-none`} value={toothModalData.notes || ''} onChange={e => setToothModalData({...toothModalData, notes: e.target.value})} />
                                     </div>
                                 </div>
                             ) : (

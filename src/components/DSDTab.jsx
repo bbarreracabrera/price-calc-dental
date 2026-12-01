@@ -242,7 +242,7 @@ export default function DSDTab({
                             value={newLabel}
                             onChange={(e) => setNewLabel(e.target.value)}
                             placeholder="Nueva etiqueta..."
-                            className="flex-1 p-2 rounded-xl border border-[#D9D2C7] bg-white text-sm font-bold outline-none focus:border-[#46523C]"
+                            className="flex-1 p-2 rounded-xl border border-[#D9D2C7] bg-white text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                             onKeyDown={(e) => e.key === 'Enter' && handleAddLabel()}
                         />
                         <button

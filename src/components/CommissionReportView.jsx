@@ -84,7 +84,7 @@ export default function CommissionReportView({ appointments, team, config }) {
             type="month"
             value={selectedMonth}
             onChange={(e) => setSelectedMonth(e.target.value)}
-            className="px-4 py-3 bg-white border border-[#D9D2C7] rounded-xl font-bold text-[#241F1B] outline-none focus:border-[#46523C]"
+            className="px-4 py-3 bg-white border border-[#D9D2C7] rounded-xl font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
           />
           <button
             onClick={handleExportCSV}

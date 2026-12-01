@@ -25,7 +25,7 @@ export default function CatalogModal({
                     <div>
                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">Nombre del Tratamiento</label>
                         <input 
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors" 
+                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" 
                             placeholder="Ej: Endodoncia Birradicular" 
                             value={newCatalogItem.name} 
                             onChange={e=>setNewCatalogItem({...newCatalogItem, name:e.target.value})}
@@ -35,7 +35,7 @@ export default function CatalogModal({
                     <div>
                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">Categoría de Especialidad</label>
                         <select 
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors appearance-none cursor-pointer"
+                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors appearance-none cursor-pointer"
                             value={newCatalogItem.category || 'Otros'}
                             onChange={e => setNewCatalogItem({...newCatalogItem, category: e.target.value})}
                         >
@@ -58,7 +58,7 @@ export default function CatalogModal({
                             <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-[#8A7F74]">$</span>
                             <input 
                                 type="number" 
-                                className="w-full p-4 pl-8 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-black text-xl text-[#46523C] focus:border-[#46523C] transition-colors" 
+                                className="w-full p-4 pl-8 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-black text-xl text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" 
                                 placeholder="00.000" 
                                 value={newCatalogItem.price} 
                                 onChange={e=>setNewCatalogItem({...newCatalogItem, price:e.target.value})}

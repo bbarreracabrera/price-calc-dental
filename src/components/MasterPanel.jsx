@@ -679,7 +679,7 @@ export default function MasterPanel({ supabase, notify, session }) {
                                     type="text"
                                     value={editingProvider.name}
                                     onChange={e => setEditingProvider({ ...editingProvider, name: e.target.value })}
-                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#46523C]"
+                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                                     placeholder="Ej: Tienda Dental Centro"
                                 />
                             </div>
@@ -689,7 +689,7 @@ export default function MasterPanel({ supabase, notify, session }) {
                                     type="text"
                                     value={editingProvider.city || ''}
                                     onChange={e => setEditingProvider({ ...editingProvider, city: e.target.value })}
-                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#46523C]"
+                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                                     placeholder="Ej: Valdivia"
                                 />
                             </div>
@@ -699,7 +699,7 @@ export default function MasterPanel({ supabase, notify, session }) {
                                     type="text"
                                     value={editingProvider.phone || ''}
                                     onChange={e => setEditingProvider({ ...editingProvider, phone: e.target.value })}
-                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#46523C]"
+                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                                     placeholder="+56912345678"
                                 />
                             </div>
@@ -709,7 +709,7 @@ export default function MasterPanel({ supabase, notify, session }) {
                                     type="email"
                                     value={editingProvider.email || ''}
                                     onChange={e => setEditingProvider({ ...editingProvider, email: e.target.value })}
-                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#46523C]"
+                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                                     placeholder="ventas@proveedor.cl"
                                 />
                             </div>

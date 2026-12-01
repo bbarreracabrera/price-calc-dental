@@ -287,7 +287,7 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 backdrop-blur-sm md:items-center md:p-4">
+    <div className="fixed inset-0 z-[200] flex items-end justify-center bg-ink/50 p-0 backdrop-blur-md md:items-center md:p-4">
       <div className="flex max-h-[95vh] w-full flex-col overflow-hidden rounded-t-panel bg-surface shadow-pop md:max-w-4xl md:rounded-panel">
 
         <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">

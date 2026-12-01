@@ -55,7 +55,7 @@ export default function DashboardView({
                         <Calendar size={14} className="text-[#8A7F74]"/>
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">{formattedDate}</p>
                     </div>
-                    <h1 className="text-4xl md:text-5xl font-black text-[#241F1B] tracking-tighter">Hola, {config.name.split(' ')[0]}</h1>
+                    <h1 className="text-4xl font-black text-[#241F1B] tracking-tighter">Hola, {config.name.split(' ')[0]}</h1>
                 </div>
                 <div className="flex gap-3">
                     <button onClick={() => openApptModal ? openApptModal() : setModal('appt')} className="px-5 py-3 rounded-xl border border-[#D9D2C7] bg-white text-[#46523C] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:border-[#46523C]/50 transition-all flex items-center gap-2 shadow-sm" title="Agendar cita (A)">

@@ -103,7 +103,7 @@ function NewTemplateModal({ onClose, onSave, clinicEmail }) {
     };
 
     return (
-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/40 backdrop-blur-md z-[200] flex items-center justify-center p-4">
             <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-lg border border-[#D9D2C7]/60 animate-in fade-in zoom-in-95">
                 <div className="p-6 border-b border-[#D9D2C7]/50 flex justify-between items-center">
                     <h3 className="text-lg font-black text-[#241F1B] flex items-center gap-2">
@@ -124,7 +124,7 @@ function NewTemplateModal({ onClose, onSave, clinicEmail }) {
                             value={title}
                             onChange={e => setTitle(e.target.value)}
                             placeholder="Ej: Control de Ortodoncia Estándar"
-                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#46523C]/50 transition-colors placeholder:text-[#5E554E]/50"
+                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors placeholder:text-[#5E554E]/50"
                         />
                     </div>
                     <div>
@@ -134,7 +134,7 @@ function NewTemplateModal({ onClose, onSave, clinicEmail }) {
                         <select
                             value={category}
                             onChange={e => setCategory(e.target.value)}
-                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#46523C]/50 transition-colors"
+                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                         >
                             {TEMPLATE_CATEGORIES.map(cat => (
                                 <option key={cat.id} value={cat.id}>{cat.label}</option>
@@ -150,7 +150,7 @@ function NewTemplateModal({ onClose, onSave, clinicEmail }) {
                             value={content}
                             onChange={e => setContent(e.target.value)}
                             placeholder="Redacte el texto que se autocompletará al seleccionar esta plantilla..."
-                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#46523C]/50 transition-colors resize-none placeholder:text-[#5E554E]/50 custom-scrollbar"
+                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors resize-none placeholder:text-[#5E554E]/50 custom-scrollbar"
                         />
                     </div>
                 </div>
@@ -283,7 +283,7 @@ export default function PatientEvolutionTab({
                     onChange={e => setNewEvolution(e.target.value)}
                     placeholder="Escribe una nueva evolución clínica aquí..."
                     rows={6}
-                    className="w-full p-4 border border-[#D9D2C7]/60 rounded-xl bg-[#FBFAF8] text-[#241F1B] font-medium outline-none focus:border-[#46523C]/50 transition-colors resize-none custom-scrollbar"
+                    className="w-full p-4 border border-[#D9D2C7]/60 rounded-xl bg-[#FBFAF8] text-[#241F1B] font-medium outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors resize-none custom-scrollbar"
                 ></textarea>
                 <div className="flex flex-col sm:flex-row justify-between items-center gap-3 mt-4">
                     <div className="flex gap-2">

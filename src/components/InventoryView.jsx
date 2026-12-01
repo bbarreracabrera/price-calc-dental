@@ -151,7 +151,7 @@ export default function InventoryView({
                         <Box size={14} className="text-[#8A7F74]"/>
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Logística y Materiales</p>
                     </div>
-                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#241F1B] tracking-tighter">Inventario Clínico</h2>
+                    <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">Inventario Clínico</h2>
                 </div>
                 <button 
                     onClick={()=>{setNewItem({name:'', stock:0, min:5, unit:'u', id:null, batches: []}); setModal('addItem');}}
@@ -162,13 +162,13 @@ export default function InventoryView({
             </div>
 
             <div className="relative shrink-0 group">
-                <Barcode className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
+                <Barcode className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#D3A9A0] transition-colors" size={20}/>
                 <input 
                     type="text" 
                     placeholder="Escribe el nombre o escanea un código de barras..." 
                     value={inventorySearch} 
                     onChange={e=>setInventorySearch(e.target.value)} 
-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                     autoFocus
                 />
                 <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 py-1 rounded-md border border-[#D9D2C7]/50">Listo para escanear</span>
@@ -203,6 +203,7 @@ export default function InventoryView({
                         </div>
                         <div>
                             <h3 className="font-black text-[#241F1B] text-2xl tracking-tight">Tu inventario está vacío</h3>
+                                    <p className="text-xs text-[#5E554E] mt-2 font-bold">Agrega tu primer insumo para activar alertas de stock y vencimientos.</p>
                             <p className="text-sm text-[#5E554E] mt-2 font-bold max-w-md mx-auto leading-relaxed">
                                 Comienza a registrar tus resinas, anestesias y guantes. Usa un lector de códigos de barras para mayor velocidad.
                             </p>

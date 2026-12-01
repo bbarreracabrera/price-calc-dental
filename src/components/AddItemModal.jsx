@@ -11,7 +11,7 @@ export default function AddItemModal({
     const [batchInput, setBatchInput] = useState({ qty: '', barcode: '', expiry: '' });
     const [showScanner, setShowScanner] = useState(false);
 
-    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm";
+    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block";
 
     // --- LÓGICA DEL ESCÁNER POR CÁMARA (NIVEL ENTERPRISE) ---
@@ -173,13 +173,13 @@ export default function AddItemModal({
                         <div className="grid grid-cols-2 gap-4">
                             <div className="col-span-1">
                                 <label htmlFor="batchQty" className="text-[11px] font-black uppercase tracking-widest text-[#46523C]/60 block mb-1">Cantidad</label>
-                                <input id="batchQty" type="number" placeholder="+0" className="w-full p-3 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#46523C] text-sm" value={batchInput.qty} onChange={e=>setBatchInput({...batchInput, qty:e.target.value})} />
+                                <input id="batchQty" type="number" placeholder="+0" className="w-full p-3 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" value={batchInput.qty} onChange={e=>setBatchInput({...batchInput, qty:e.target.value})} />
                             </div>
                             <div className="col-span-1">
                                 <label htmlFor="batchExpiry" className="text-[11px] font-black uppercase tracking-widest text-[#46523C]/60 block mb-1">Vencimiento</label>
                                 <div className="relative">
                                     <CalendarDays size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#46523C]/40" />
-                                    <input id="batchExpiry" type="date" className="w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#46523C] text-sm" value={batchInput.expiry} onChange={e=>setBatchInput({...batchInput, expiry:e.target.value})} />
+                                    <input id="batchExpiry" type="date" className="w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" value={batchInput.expiry} onChange={e=>setBatchInput({...batchInput, expiry:e.target.value})} />
                                 </div>
                             </div>
                             
@@ -192,7 +192,7 @@ export default function AddItemModal({
                                             id="batchBarcode" 
                                             type="text" 
                                             placeholder="Usa el lector físico o la cámara..." 
-                                            className="w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#46523C] text-sm" 
+                                            className="w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" 
                                             value={batchInput.barcode} 
                                             onChange={e=>setBatchInput({...batchInput, barcode:e.target.value})} 
                                         />

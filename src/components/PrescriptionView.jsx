@@ -205,7 +205,7 @@ export default function PrescriptionView({
                                 <div className="relative">
                                     <Pill className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A7F74]" size={18}/>
                                     <input 
-                                        className="w-full p-4 pl-12 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                                        className="w-full p-4 pl-12 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                                         placeholder="Nombre del fármaco (ej: Amoxicilina 500mg)"
                                         value={medInput.name} 
                                         onChange={e=>setMedInput({...medInput, name:e.target.value})}
@@ -220,7 +220,7 @@ export default function PrescriptionView({
                                 
                                 <div className="relative">
                                     <input 
-                                        className="w-full p-4 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                                        className="w-full p-4 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                                         placeholder="Indicaciones y posología..."
                                         value={medInput.dosage} 
                                         onFocus={() => setShowSuggestions(true)}

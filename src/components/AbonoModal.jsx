@@ -57,7 +57,7 @@ export default function AbonoModal({
                             type="date"
                             value={paymentInput.date}
                             onChange={e => setPaymentInput({ ...paymentInput, date: e.target.value })}
-                            className="w-full p-3 border border-[#D9D2C7] rounded-2xl bg-white text-[#241F1B] font-bold text-sm outline-none focus:border-[#46523C] transition-colors"
+                            className="w-full p-3 border border-[#D9D2C7] rounded-2xl bg-white text-[#241F1B] font-bold text-sm outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                         />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -68,7 +68,7 @@ export default function AbonoModal({
                             onChange={e => setPaymentInput({ ...paymentInput, amount: e.target.value })}
                         />
                         <select
-                            className="w-full p-3 rounded-2xl bg-white border border-[#D9D2C7] text-[#241F1B] font-bold text-xs outline-none focus:border-[#46523C] transition-colors"
+                            className="w-full p-3 rounded-2xl bg-white border border-[#D9D2C7] text-[#241F1B] font-bold text-xs outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                             value={paymentInput.method}
                             onChange={e => setPaymentInput({ ...paymentInput, method: e.target.value })}
                         >
@@ -83,7 +83,7 @@ export default function AbonoModal({
                         />
                     </div>
                     <button
-                        className="w-full py-3 bg-[#46523C] hover:bg-[#36402F] text-white font-black text-xs uppercase tracking-widest rounded-2xl transition-colors"
+                        className="w-full py-3 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-xs uppercase tracking-widest rounded-2xl transition-colors"
                         onClick={async () => {
                             if (!paymentInput.amount) return;
 
@@ -122,7 +122,7 @@ export default function AbonoModal({
                     <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Historial de Pagos</p>
                     {(selectedFinancialRecord.payments || []).length > 0 ? (
                         selectedFinancialRecord.payments.map((p, i) => (
-                            <div key={i} className="flex flex-col gap-1 p-3 bg-[#FBFAF8] border border-[#D9D2C7]/40 rounded-xl">
+                            <div key={i} className="flex flex-col gap-1 p-3 bg-[#FBFAF8] border border-[#D9D2C7]/40 rounded-2xl">
                                 <div className="flex justify-between items-center text-xs">
                                     <div className="flex gap-2 items-center">
                                         <span className="text-[#5E554E] font-bold">{p.date}</span>

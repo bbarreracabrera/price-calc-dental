@@ -320,7 +320,7 @@ const COLOR_OPTIONS = [
 
 // ---- sub-componentes ----
 
-const inputCls = "w-24 px-3 py-2 border border-[#D9D2C7] rounded-xl bg-[#FBFAF8] text-[#241F1B] font-bold text-sm outline-none focus:border-[#46523C] transition-colors";
+const inputCls = "w-24 px-3 py-2 border border-[#D9D2C7] rounded-xl bg-[#FBFAF8] text-[#241F1B] font-bold text-sm outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors";
 
 function Field({ label, hint, children }) {
     return (

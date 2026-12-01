@@ -20,7 +20,7 @@ export const Card = ({ children, className = "", theme, onClick, ...props }) => 
 export const Button = ({ onClick, children, variant = "primary", className = "", theme, disabled }) => { 
     const styles = { 
         // Botón principal: Verde Oliva Profundo
-        primary: `bg-[#46523C] hover:bg-[#36402F] text-white shadow-sm hover:shadow-md`, 
+        primary: `bg-[#241F1B] hover:bg-[#1a1512] text-white shadow-sm hover:shadow-md`, 
         // Botón secundario: Fondo Crema, texto Topo, hover Rosa Suave
         secondary: `bg-[#FBFAF8] text-[#5E554E] hover:bg-[#D3A9A0]/10 hover:text-[#46523C] border border-[#D9D2C7]`,
         danger: `bg-red-50 text-red-600 hover:bg-red-100 border border-red-100/50`,
@@ -314,7 +314,7 @@ export const PromptModal = ({ message, placeholder = '', value = '', onChange, o
                     onChange={e => onChange(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter' && value.trim()) onSubmit(); if (e.key === 'Escape') onCancel(); }}
                     placeholder={placeholder}
-                    className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] focus:bg-white focus:border-[#46523C] focus:ring-4 focus:ring-[#46523C]/20 outline-none transition-all font-medium text-[#241F1B] mb-6"
+                    className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 focus:ring-4 focus:ring-[#46523C]/20 outline-none transition-all font-medium text-[#241F1B] mb-6"
                 />
                 <div className="flex gap-3">
                     <button onClick={onCancel} className="flex-1 py-3 rounded-2xl border border-[#D9D2C7] text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:bg-[#FBFAF8] transition-all">Cancelar</button>

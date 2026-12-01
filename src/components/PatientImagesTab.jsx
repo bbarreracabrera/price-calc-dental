@@ -604,7 +604,7 @@ export default function PatientImagesTab({
                     placeholder="Buscar archivo por nombre..." 
                     value={imageSearch} 
                     onChange={e=>setImageSearch(e.target.value)} 
-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                 />
                 {imageSearch && (
                     <button onClick={() => setImageSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>

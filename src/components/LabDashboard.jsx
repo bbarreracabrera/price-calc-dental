@@ -95,7 +95,7 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
                                 <RefreshCcw size={14} className={isLoading ? 'animate-spin' : ''}/>
                             </button>
                         </div>
-                        <h1 className="text-3xl md:text-4xl font-black text-[#241F1B] tracking-tighter mb-4">Panel de Producción</h1>
+                        <h1 className="text-4xl font-black text-[#241F1B] tracking-tighter mb-4">Panel de Producción</h1>
 
                         {!isLoading && (
                             <div className="grid grid-cols-3 gap-3">

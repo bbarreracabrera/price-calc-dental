@@ -1,7 +1,7 @@
 // Tokens y utilidades compartidas por las secciones de Ajustes.
 // Solo clases CSS y datos: sin lógica de negocio.
 
-export const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm";
+export const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
 export const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block";
 
 // Horario por defecto (7 días, mañana + tarde). Antes vivía en SettingsView.

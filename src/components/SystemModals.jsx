@@ -441,7 +441,7 @@ export const AuthScreen = () => {
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     placeholder="doctor@clinica.cl"
-                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-2 focus:ring-[#46523C]/30 focus:border-[#46523C] transition-all shadow-sm"
+                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
                                 />
                             </div>
                         </div>
@@ -466,7 +466,7 @@ export const AuthScreen = () => {
                                     onChange={(e) => setPassword(e.target.value)}
                                     placeholder="••••••••"
                                     minLength={6}
-                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-2 focus:ring-[#46523C]/30 focus:border-[#46523C] transition-all shadow-sm"
+                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
                                 />
                             </div>
                         </div>
@@ -593,7 +593,7 @@ export const AuthScreen = () => {
                                         onChange={(e) => setSubscribeEmail(e.target.value)}
                                         placeholder="doctor@clinica.cl"
                                         disabled={subscribing}
-                                        className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-2 focus:ring-[#46523C]/30 focus:border-[#46523C] transition-all shadow-sm"
+                                        className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
                                     />
                                 </div>
                             </div>

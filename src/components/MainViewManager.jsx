@@ -119,7 +119,7 @@ export default function MainViewManager(props) {
                             }} />
                         </div>
                         {totalPatients > 0 && (
-                            <p className="text-[11px] font-bold text-[#8A7F74] uppercase tracking-widest px-1">
+                            <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest px-1">
                                 {patientSearchQuery.length >= 2
                                     ? `${filteredPatientKeys.length} resultado${filteredPatientKeys.length !== 1 ? 's' : ''} para "${patientSearchQuery}"`
                                     : `Mostrando ${Object.keys(patientRecords).length} de ${totalPatients} pacientes`}

@@ -126,7 +126,7 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
     };
 
     return (
-        <div className="fixed inset-0 bg-[#241F1B]/80 z-50 flex items-center justify-center p-4 animate-in fade-in duration-150">
+        <div className="fixed inset-0 bg-[#241F1B]/80 z-[200] backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150">
             <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scrollbar shadow-2xl animate-in zoom-in-95 duration-150">
 
                 {/* Header sticky */}

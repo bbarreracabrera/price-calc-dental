@@ -196,7 +196,7 @@ export default function ApptModal({
                                 <select 
                                     className={`w-full px-4 py-3.5 rounded-2xl border focus:ring-4 outline-none transition-all font-bold text-sm appearance-none cursor-pointer ${
                                         newAppt.status === 'agendado' ? 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7]/70 focus:border-[#5E554E] focus:ring-[#5E554E]/20' :
-                                        newAppt.status === 'confirmado' ? 'bg-[#46523C]/10 text-[#46523C] border-[#46523C]/30 focus:border-[#46523C] focus:ring-[#46523C]/20' :
+                                        newAppt.status === 'confirmado' ? 'bg-[#46523C]/10 text-[#46523C] border-[#46523C]/30 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 focus:ring-[#D3A9A0]/10' :
                                         newAppt.status === 'espera' ? 'bg-amber-50 text-amber-700 border-amber-200 focus:border-amber-500 focus:ring-amber-200' :
                                         newAppt.status === 'atendiendo' ? 'bg-blue-50 text-blue-700 border-blue-200 focus:border-blue-500 focus:ring-blue-200' :
                                         'bg-[#D3A9A0]/10 text-[#D3A9A0] border-[#D3A9A0]/30 focus:border-[#D3A9A0] focus:ring-[#D3A9A0]/20'

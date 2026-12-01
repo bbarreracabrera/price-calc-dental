@@ -89,7 +89,7 @@ export default function LabWorkModal({
     const [shade, setShade] = useState("");
     const [notes, setNotes] = useState("");
 
-    const inputClass = "w-full p-3.5 rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors appearance-none shadow-sm";
+    const inputClass = "w-full p-3.5 rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors appearance-none shadow-sm";
     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block";
 
     // ── UPLOAD DE UN ARCHIVO ────────────────────────────────────
@@ -439,7 +439,7 @@ export default function LabWorkModal({
                             <label className="text-[11px] font-black uppercase tracking-widest text-[#46523C]/60 ml-1 mb-2 block">Venta Paciente (Ingreso)</label>
                             <div className="relative mb-4">
                                 <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-[#46523C]/40" size={16}/>
-                                <input type="number" placeholder="0" className={`w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#46523C] text-sm`} value={patientPrice} onChange={e=>setPatientPrice(e.target.value)} />
+                                <input type="number" placeholder="0" className={`w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm`} value={patientPrice} onChange={e=>setPatientPrice(e.target.value)} />
                             </div>
                             <div className={`flex items-center gap-2 cursor-pointer transition-opacity ${autoIncome && Number(patientPrice) > 0 ? 'opacity-100' : 'opacity-50'}`} onClick={() => setAutoIncome(!autoIncome)}>
                                 <div className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${autoIncome ? 'bg-[#46523C] border-[#46523C]' : 'bg-white border-[#D9D2C7]'}`}>

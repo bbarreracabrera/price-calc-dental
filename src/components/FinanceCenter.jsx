@@ -356,7 +356,16 @@ export default function FinanceCenter({
                             );
                         })()}
                         {incomeRecords.length === 0 ? (
-                            <div className="text-center py-20 opacity-40 font-bold">No hay registros de ingresos.</div>
+                            <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5">
+                                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><Wallet className="text-[#D3A9A0]" size={32}/></div>
+                                <div>
+                                    <h4 className="font-black text-[#241F1B] text-lg">Sin registros de ingresos</h4>
+                                    <p className="text-xs text-[#5E554E] mt-2 font-bold max-w-sm">Registra el primer pago desde la ficha de un paciente y aparecerá aquí con su detalle de abonos.</p>
+                                </div>
+                                <button onClick={()=>setFinanceTab('resumen')} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
+                                    Ver Resumen Financiero
+                                </button>
+                            </div>
                         ) : (
                             incomeRecords.map(h => {
                                 const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
@@ -477,7 +486,7 @@ export default function FinanceCenter({
                                 <div className="space-y-1">
                                     <label className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest ml-2">Categoría</label>
                                     <select 
-                                        className="w-full h-[52px] bg-white border border-[#D9D2C7] rounded-2xl px-4 text-xs font-bold text-[#241F1B] outline-none focus:border-[#46523C] transition-all"
+                                        className="w-full h-[52px] bg-white border border-[#D9D2C7] rounded-2xl px-4 text-xs font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
                                         value={newExpense.category} 
                                         onChange={e=>setNewExpense({...newExpense, category:e.target.value})}
                                     >
@@ -532,7 +541,7 @@ export default function FinanceCenter({
                                 placeholder="Buscar egreso por descripción, categoría o autor..." 
                                 value={expenseSearch} 
                                 onChange={e=>setExpenseSearch(e.target.value)} 
-                                className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                                className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                             />
                             {expenseSearch && (
                                 <button onClick={() => setExpenseSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
@@ -540,7 +549,13 @@ export default function FinanceCenter({
                         </div>
                         <div className="grid gap-3">
                             {filteredEgressList.length === 0 ? (
-                            <div className="text-center py-10 opacity-30 text-xs font-bold uppercase tracking-widest">No hay egresos registrados</div>
+                            <div className="col-span-full p-8 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-4">
+                                <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><TrendingDown className="text-[#D3A9A0]" size={26}/></div>
+                                <div>
+                                    <h4 className="font-black text-[#241F1B]">Sin egresos registrados</h4>
+                                    <p className="text-xs text-[#5E554E] mt-1.5 font-bold">Usa el formulario de arriba para registrar tu primer gasto operativo.</p>
+                                </div>
+                            </div>
                         ) : (
                                 filteredEgressList.map(ex => (
                                     <div key={ex.id} className="flex justify-between items-center p-5 rounded-3xl bg-white border border-[#D9D2C7]/40 hover:shadow-md transition-all group">

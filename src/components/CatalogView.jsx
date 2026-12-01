@@ -200,7 +200,7 @@ export default function CatalogView({
 
             {/* --- MODAL DE PREVISUALIZACIÓN DE IMPORTACIÓN --- */}
             {importPreview && (
-                <div className="fixed inset-0 z-50 bg-[#241F1B]/60 flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-[200] bg-[#241F1B]/60 backdrop-blur-md flex items-center justify-center p-4">
                     <div className="bg-white rounded-[2rem] w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl">
                         {/* Header */}
                         <div className="flex justify-between items-start p-6 border-b border-[#D9D2C7]/50">
@@ -291,7 +291,7 @@ export default function CatalogView({
                             placeholder="Buscar tratamiento por nombre..." 
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
-                            className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                            className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                         />
                     </div>
                     

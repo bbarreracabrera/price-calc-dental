@@ -77,7 +77,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
               type="date"
               value={formData.date}
               onChange={(e) => setFormData({ ...formData, date: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -87,7 +87,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
               placeholder="ej: 1.6"
               value={formData.tooth}
               onChange={(e) => setFormData({ ...formData, tooth: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -95,7 +95,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
             <select
               value={formData.diagnosis}
               onChange={(e) => setFormData({ ...formData, diagnosis: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             >
               <option value="">Seleccionar</option>
               <option value="pulpitis_reversible">Pulpitis Reversible</option>
@@ -112,7 +112,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
             value={formData.symptoms}
             onChange={(e) => setFormData({ ...formData, symptoms: e.target.value })}
             placeholder="Describe los síntomas del paciente..."
-            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C] resize-none h-16"
+            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 resize-none h-16"
           />
         </div>
 
@@ -123,7 +123,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
               type="number"
               value={formData.workingLength}
               onChange={(e) => setFormData({ ...formData, workingLength: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -132,7 +132,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
               type="number"
               value={formData.conductometryLength}
               onChange={(e) => setFormData({ ...formData, conductometryLength: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -142,7 +142,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
               placeholder="ej: 10K, 15K, 20K, 25K"
               value={formData.fileSequence}
               onChange={(e) => setFormData({ ...formData, fileSequence: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
         </div>
@@ -153,7 +153,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
             <select
               value={formData.obturationTechnique}
               onChange={(e) => setFormData({ ...formData, obturationTechnique: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             >
               <option value="lateral">Condensación Lateral</option>
               <option value="continuous">Onda Continua</option>
@@ -168,7 +168,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
               placeholder="ej: AH Plus"
               value={formData.sealer}
               onChange={(e) => setFormData({ ...formData, sealer: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
           <div>
@@ -177,7 +177,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
               type="number"
               value={formData.sessionCount}
               onChange={(e) => setFormData({ ...formData, sessionCount: parseInt(e.target.value) })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
         </div>
@@ -189,7 +189,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
             placeholder="ej: Hidróxido de Calcio"
             value={formData.medicationBetweenSessions}
             onChange={(e) => setFormData({ ...formData, medicationBetweenSessions: e.target.value })}
-            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
           />
         </div>
 
@@ -200,7 +200,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
               value={formData.complications}
               onChange={(e) => setFormData({ ...formData, complications: e.target.value })}
               placeholder="Si las hay..."
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C] resize-none h-16"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 resize-none h-16"
             />
           </div>
           <div>
@@ -209,7 +209,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
               value={formData.sessionNotes}
               onChange={(e) => setFormData({ ...formData, sessionNotes: e.target.value })}
               placeholder="Observaciones clínicas..."
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C] resize-none h-16"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 resize-none h-16"
             />
           </div>
         </div>
@@ -220,7 +220,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
             <select
               value={formData.prognosis}
               onChange={(e) => setFormData({ ...formData, prognosis: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             >
               <option value="favorable">Favorable</option>
               <option value="uncertain">Incierto</option>
@@ -233,7 +233,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
               type="date"
               value={formData.followUpDate}
               onChange={(e) => setFormData({ ...formData, followUpDate: e.target.value })}
-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
+              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
             />
           </div>
         </div>

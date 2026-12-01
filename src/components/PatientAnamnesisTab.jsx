@@ -113,7 +113,7 @@ export default function PatientAnamnesisTab({
                         })}
                     </div>
                     <div className="relative w-full md:w-64">
-                        <select value={activeFormType} onChange={(e) => setActiveFormType(e.target.value)} className="w-full appearance-none bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest px-5 py-3.5 rounded-2xl outline-none focus:border-[#46523C] shadow-sm cursor-pointer">
+                        <select value={activeFormType} onChange={(e) => setActiveFormType(e.target.value)} className="w-full appearance-none bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest px-5 py-3.5 rounded-2xl outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 shadow-sm cursor-pointer">
                             <optgroup label="Accesos Rápidos">{availableForms.filter(f => f.quickAccess).map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</optgroup>
                             <optgroup label="Otras Especialidades">{availableForms.filter(f => !f.quickAccess).map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</optgroup>
                         </select>

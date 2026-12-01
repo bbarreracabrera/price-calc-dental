@@ -73,7 +73,7 @@ export default function LabView({
                         <FlaskConical size={14} className="text-[#8A7F74]"/>
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Logística Externa</p>
                     </div>
-                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#241F1B] tracking-tighter">Control de Laboratorio</h2>
+                    <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">Control de Laboratorio</h2>
                 </div>
                 <button 
                     onClick={() => {
@@ -88,13 +88,13 @@ export default function LabView({
 
             {/* --- BÚSQUEDA Y CHIPS DE ESTADO (estilo InventoryView) --- */}
             <div className="relative shrink-0 group">
-                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
+                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#D3A9A0] transition-colors" size={20}/>
                 <input 
                     type="text" 
                     placeholder="Buscar por paciente, laboratorio o tipo de trabajo..." 
                     value={labSearch} 
                     onChange={e=>setLabSearch(e.target.value)} 
-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
                 />
                 {labSearch && (
                     <button onClick={() => setLabSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
@@ -115,9 +115,18 @@ export default function LabView({
             {/* --- VISTA MÓVIL: Cards --- */}
             <div className="flex flex-col gap-4 lg:hidden">
                 {sortedWorks.length === 0 ? (
-                    <div className="flex flex-col items-center justify-center py-16 opacity-50">
-                        <FlaskConical size={40} className="text-[#8A7F74] mb-3"/>
-                        <p className="text-sm font-bold uppercase tracking-widest text-[#5E554E]">No hay trabajos en curso</p>
+                    <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5 my-2">
+                        <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><FlaskConical size={30} className="text-[#D3A9A0]"/></div>
+                        <div>
+                            <h4 className="font-black text-[#241F1B] text-lg">Sin trabajos de laboratorio</h4>
+                            <p className="text-xs text-[#5E554E] mt-2 font-bold max-w-xs">Envía el primer trabajo a tu laboratorio externo y sigue su estado desde aquí.</p>
+                        </div>
+                        <button onClick={() => {
+                            setNewLabWork({ patientId: '', patientName: '', workType: '', tooth: '', labName: '', sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null });
+                            setModal('labWork');
+                        }} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
+                            Enviar Primer Trabajo
+                        </button>
                     </div>
                 ) : (
                     sortedWorks.map(work => {
@@ -230,9 +239,18 @@ export default function LabView({
                     </div>
                     <div className="flex flex-col">
                         {sortedWorks.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-20 opacity-50">
-                                <FlaskConical size={48} className="text-[#8A7F74] mb-4"/>
-                                <p className="text-sm font-bold uppercase tracking-widest text-[#5E554E]">No hay trabajos en curso</p>
+                            <div className="col-span-full p-12 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5">
+                                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><FlaskConical size={30} className="text-[#D3A9A0]"/></div>
+                                <div>
+                                    <h4 className="font-black text-[#241F1B] text-lg">Sin trabajos de laboratorio</h4>
+                                    <p className="text-xs text-[#5E554E] mt-2 font-bold max-w-xs">Envía el primer trabajo a tu laboratorio externo y sigue su estado desde aquí.</p>
+                                </div>
+                                <button onClick={() => {
+                                    setNewLabWork({ patientId: '', patientName: '', workType: '', tooth: '', labName: '', sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null });
+                                    setModal('labWork');
+                                }} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
+                                    Enviar Primer Trabajo
+                                </button>
                             </div>
                         ) : (
                             sortedWorks.map(work => {
@@ -252,7 +270,7 @@ export default function LabView({
                                             {work.created_by && (
                                                 <div className="flex items-center gap-1 mt-1.5 ml-11 opacity-60">
                                                     <User size={10} className="text-[#8A7F74]"/>
-                                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#8A7F74] truncate">
+                                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] truncate">
                                                         {team?.find(m => m.email === work.created_by)?.name || work.created_by.split('@')[0]}
                                                     </p>
                                                 </div>

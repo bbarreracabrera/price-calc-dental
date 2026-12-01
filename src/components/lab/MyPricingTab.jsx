@@ -108,13 +108,13 @@ export default function MyPricingTab({ pricing, refreshPricing, notify, session 
                         value={searchTerm}
                         onChange={e => setSearchTerm(e.target.value)}
                         placeholder="Buscar servicio..."
-                        className="w-full pl-9 pr-3 py-2.5 border border-[#D9D2C7] rounded-xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#46523C]"
+                        className="w-full pl-9 pr-3 py-3 border border-[#D9D2C7] rounded-2xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                     />
                 </div>
                 <select
                     value={categoryFilter}
                     onChange={e => setCategoryFilter(e.target.value)}
-                    className="px-3 py-2.5 border border-[#D9D2C7] rounded-xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#46523C]"
+                    className="px-3 py-3 border border-[#D9D2C7] rounded-2xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                 >
                     <option value="all">Todas las categorías</option>
                     {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
@@ -140,7 +140,7 @@ export default function MyPricingTab({ pricing, refreshPricing, notify, session 
                     </p>
                     <button
                         onClick={openAdd}
-                        className="px-6 py-2.5 bg-[#46523C] text-white rounded-xl font-bold text-sm hover:bg-[#4a5542] transition-colors"
+                        className="px-6 py-3 bg-[#241F1B] text-white rounded-2xl font-bold text-sm hover:bg-[#1a1512] transition-colors"
                     >
                         Agregar primer servicio
                     </button>
@@ -244,10 +244,10 @@ function PricingModal({ item, onSave, onClose }) {
         onSave(form);
     };
 
-    const inputClass = "w-full px-3 py-2.5 border border-[#D9D2C7] rounded-xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#46523C] transition-colors";
+    const inputClass = "w-full px-3 py-3 border border-[#D9D2C7] rounded-2xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors";
 
     return (
-        <div className="fixed inset-0 bg-[#241F1B]/80 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-[#241F1B]/80 z-[200] backdrop-blur-md flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl">
                 <div className="flex items-center justify-between mb-5">
                     <h2 className="text-xl font-black text-[#241F1B]">
