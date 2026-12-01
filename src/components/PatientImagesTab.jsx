@@ -3,7 +3,7 @@ import {
     Upload, Trash2, Loader, Image as ImageIcon, FileText, Camera, 
     FolderOpen, Sun, Contrast, RotateCw, ZoomIn, ZoomOut, Ruler, X, Settings2, RefreshCcw,
     Zap, HardDrive, Share2, Clock, ChevronLeft, ChevronRight, GitBranch, CalendarDays,
-    ArrowLeftRight, CheckCircle2, AlertCircle, CheckCircle, Palette
+    ArrowLeftRight, CheckCircle2, AlertCircle, CheckCircle, Palette, Tag, Search
 } from 'lucide-react';
 import { PrivateImage } from './SystemModals';
 import { supabase } from '../supabase';
@@ -47,6 +47,11 @@ export default function PatientImagesTab({
     const [dsdStudioOpen, setDsdStudioOpen] = useState(false);
     const [dsdImage, setDsdImage] = useState(null);
 
+    // --- CATEGORÍAS Y BÚSQUEDA DE ARCHIVOS ---
+    const [imageSearch, setImageSearch] = useState('');
+    const [categoryFilter, setCategoryFilter] = useState('all');
+    const [catMenu, setCatMenu] = useState(null); // { img, x, y }
+
     // Sincronizar el ratio si cambia la configuración global
     useEffect(() => {
         // Primero intentar calibración automática por sensor
@@ -78,7 +83,22 @@ export default function PatientImagesTab({
         { id: 'Otros', icon: FolderOpen }
     ];
 
-    const currentImages = patient.images?.filter(img => (img.folder || 'Otros') === activeFolder) || [];
+    // --- CATEGORÍA DE ARCHIVO (img.category, conservando folder) ---
+    // Archivos antiguos sin category se resuelven por su carpeta (migración implícita).
+    const IMAGE_CATEGORIES = ['Radiografías', 'Fotos Clínicas', 'Documentos', 'DSD/Estética', 'Otros'];
+    const getCategory = (img) => {
+        if (img.category && IMAGE_CATEGORIES.includes(img.category)) return img.category;
+        const folder = img.folder || 'Otros';
+        return IMAGE_CATEGORIES.includes(folder) ? folder : 'Otros';
+    };
+
+    const folderImages = patient.images?.filter(img => (img.folder || 'Otros') === activeFolder) || [];
+    const qImages = imageSearch.trim().toLowerCase();
+    const currentImages = folderImages.filter(img => {
+        const matchesCategory = categoryFilter === 'all' || getCategory(img) === categoryFilter;
+        const matchesSearch = !qImages || (img.name || '').toLowerCase().includes(qImages);
+        return matchesCategory && matchesSearch;
+    });
     const adultTeeth = [
         18,17,16,15,14,13,12,11, 21,22,23,24,25,26,27,28, 
         48,47,46,45,44,43,42,41, 38,37,36,35,34,33,32,31
@@ -158,6 +178,17 @@ export default function PatientImagesTab({
         setIsSyncing(false);
         setActiveFolder('Radiografías');
         notify("¡Nueva radiografía detectada y vinculada automáticamente! 🦷✨", "success");
+    };
+
+    // --- REASIGNACIÓN DE CATEGORÍA (menú contextual + botón en pie de tarjeta) ---
+    // Escribe img.category sin tocar img.folder: la carpeta se conserva.
+    const handleReassignCategory = async (imgId, newCategory) => {
+        const updatedImages = patient.images.map(img =>
+            img.id === imgId ? { ...img, category: newCategory } : img
+        );
+        await savePatientData(selectedPatientId, { ...patient, images: updatedImages });
+        setCatMenu(null);
+        notify(`Categoría actualizada: ${newCategory}`);
     };
 
     // --- LÓGICA DE ETIQUETADO ---
@@ -262,6 +293,7 @@ export default function PatientImagesTab({
         return (
             <div 
                 key={img.id} 
+                onContextMenu={(e) => { e.preventDefault(); setCatMenu({ img, x: e.clientX, y: e.clientY }); }}
                 className={`group relative bg-white rounded-3xl border overflow-hidden shadow-sm transition-all
                     ${compareMode ? 'cursor-pointer hover:shadow-xl hover:scale-[1.02]' : ''}
                     ${isSelected ? 'border-emerald-500 shadow-emerald-200 shadow-lg ring-2 ring-emerald-400' : 'border-[#D9D2C7]/60 hover:shadow-xl'}
@@ -311,19 +343,31 @@ export default function PatientImagesTab({
                             <option value="">Pieza...</option>
                             {adultTeeth.map(n => <option key={n} value={n}>{n}</option>)}
                         </select>
-                        <button 
-                            onClick={(e) => { e.stopPropagation(); handleDeleteImage(img.id); }} 
-                            className="p-2 text-[#D9D2C7] hover:text-red-500 transition-colors"
-                        >
-                            <Trash2 size={14} />
-                        </button>
+                        <div className="flex items-center gap-0.5">
+                            <button 
+                                onClick={(e) => { e.stopPropagation(); const r = e.currentTarget.getBoundingClientRect(); setCatMenu({ img, x: r.left, y: r.bottom + 4 }); }} 
+                                title="Cambiar categoría"
+                                className="p-2 text-[#D9D2C7] hover:text-[#46523C] transition-colors"
+                            >
+                                <Tag size={14} />
+                            </button>
+                            <button 
+                                onClick={(e) => { e.stopPropagation(); handleDeleteImage(img.id); }} 
+                                className="p-2 text-[#D9D2C7] hover:text-red-500 transition-colors"
+                            >
+                                <Trash2 size={14} />
+                            </button>
+                        </div>
                     </div>
                     <p className="text-[11px] font-bold text-[#5E554E] mt-2 truncate px-1">{img.name || 'Sin nombre'}</p>
-                    {img.date && (
-                        <p className="text-[11px] text-[#5E554E]/60 mt-0.5 px-1">
-                            {new Date(img.date).toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' })}
-                        </p>
-                    )}
+                    <div className="flex items-center justify-between gap-2 mt-0.5 px-1">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74] bg-[#FBFAF8] border border-[#D9D2C7]/40 px-1.5 py-0.5 rounded-md truncate">{getCategory(img)}</span>
+                        {img.date && (
+                            <p className="text-[11px] text-[#5E554E]/60">
+                                {new Date(img.date).toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' })}
+                            </p>
+                        )}
+                    </div>
                 </div>
             </div>
         );
@@ -552,6 +596,43 @@ export default function PatientImagesTab({
                 </div>
             )}
 
+            {/* --- BÚSQUEDA Y CHIPS DE CATEGORÍA (estilo InventoryView) --- */}
+            <div className="relative shrink-0 group">
+                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
+                <input 
+                    type="text" 
+                    placeholder="Buscar archivo por nombre..." 
+                    value={imageSearch} 
+                    onChange={e=>setImageSearch(e.target.value)} 
+                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                />
+                {imageSearch && (
+                    <button onClick={() => setImageSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+                )}
+            </div>
+
+            <div className="flex flex-wrap gap-2 shrink-0">
+                <button 
+                    onClick={() => setCategoryFilter('all')}
+                    className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${categoryFilter === 'all' ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
+                >
+                    Todos ({folderImages.length})
+                </button>
+                {IMAGE_CATEGORIES.map(cat => {
+                    const count = folderImages.filter(img => getCategory(img) === cat).length;
+                    if (count === 0) return null;
+                    return (
+                        <button 
+                            key={cat}
+                            onClick={() => setCategoryFilter(cat)}
+                            className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${categoryFilter === cat ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
+                        >
+                            {cat} ({count})
+                        </button>
+                    );
+                })}
+            </div>
+
             {/* --- TABS DE CARPETAS --- */}
             <div className="flex overflow-x-auto gap-3 pb-2 hide-scrollbar">
                 {folderTabs.map(folder => {
@@ -718,6 +799,30 @@ export default function PatientImagesTab({
                         }
                     }}
                 />
+            )}
+
+            {/* --- MENÚ CONTEXTUAL DE REASIGNACIÓN DE CATEGORÍA --- */}
+            {catMenu && (
+                <>
+                    <div className="fixed inset-0 z-[190]" onClick={() => setCatMenu(null)} />
+                    <div 
+                        className="fixed z-[200] bg-white rounded-2xl border border-[#D9D2C7] shadow-2xl p-1.5 min-w-[200px] animate-in zoom-in-95 fade-in duration-100"
+                        style={{ left: Math.min(catMenu.x, window.innerWidth - 220), top: Math.min(catMenu.y, window.innerHeight - 240) }}
+                        onClick={() => {}}
+                    >
+                        <p className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74] px-3 pt-2 pb-1.5 truncate max-w-[200px]">{catMenu.img.name || 'Sin nombre'}</p>
+                        {IMAGE_CATEGORIES.map(cat => (
+                            <button
+                                key={cat}
+                                onClick={(e) => { e.stopPropagation(); handleReassignCategory(catMenu.img.id, cat); }}
+                                className={`w-full text-left px-3 py-2 rounded-xl text-xs font-black flex items-center justify-between gap-2 transition-colors ${getCategory(catMenu.img) === cat ? 'bg-[#46523C]/10 text-[#46523C]' : 'text-[#5E554E] hover:bg-[#FBFAF8]'}`}
+                            >
+                                {cat}
+                                {getCategory(catMenu.img) === cat && <CheckCircle2 size={13} className="text-[#46523C]"/>}
+                            </button>
+                        ))}
+                    </div>
+                </>
             )}
         </div>
     );

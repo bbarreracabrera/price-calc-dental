@@ -43,6 +43,10 @@ export default defineConfig({
         // Esto evita que la app falle si un archivo es muy grande
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, 
       },
+      // Con autoUpdate el SW nuevo toma el control de inmediato (skipWaiting + clientsClaim):
+      // si no, los usuarios quedaban pegados al bundle viejo hasta cerrar TODAS las pestañas (#310).
+      clientsClaim: true,
+      skipWaiting: true,
       manifest: {
         name: 'ShiningCloud | Dental',
         short_name: 'ShiningCloud',

@@ -1,5 +1,5 @@
-import React from 'react';
-import { FlaskConical, Trash2, Plus, AlertCircle, CheckCircle2, Clock, User, Send, Paperclip } from 'lucide-react';
+import React, { useState } from 'react';
+import { FlaskConical, Trash2, Plus, AlertCircle, CheckCircle2, Clock, User, Send, Paperclip, Search, X } from 'lucide-react';
 import { Card, SecureFileLink } from './UIComponents';
 import { supabase } from '../supabase';
 import { getLocalDate } from '../constants';
@@ -11,6 +11,8 @@ export default function LabView({
     sendWhatsApp, config
 }) {
     const { confirm, prompt } = useDialog();
+    const [labSearch, setLabSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
 
     const getStatusText = (status) => {
         const s = status?.toLowerCase() || '';
@@ -29,7 +31,37 @@ export default function LabView({
         return 'bg-amber-100 text-amber-600 border border-amber-200';
     };
 
-    const sortedWorks = [...labWorks].sort((a,b) => new Date(a.expectedDate) - new Date(b.expectedDate));
+    const LAB_STATUS_CHIPS = [
+        { key: 'all', label: 'Todos' },
+        { key: 'sent', label: 'Enviados' },
+        { key: 'progress', label: 'En Proceso' },
+        { key: 'listo', label: 'Listos' },
+        { key: 'late', label: 'Atrasados' },
+    ];
+
+    const getLabBucket = (work) => {
+        const ws = (work.data?.status || work.status || 'sent').toLowerCase();
+        if (ws === 'listo' || ws === 'despachado') return 'listo';
+        if (ws === 'sent' || ws === 'enviado') return 'sent';
+        return 'progress';
+    };
+
+    const filteredWorks = labWorks.filter(w => {
+        const bucket = getLabBucket(w);
+        const isLate = new Date(w.expectedDate) < new Date() && bucket === 'sent';
+        if (statusFilter === 'late') { if (!isLate) return false; }
+        else if (statusFilter !== 'all' && bucket !== statusFilter) return false;
+        if (labSearch.trim()) {
+            const q = labSearch.trim().toLowerCase();
+            const patient = (w.patientName || '').toLowerCase();
+            const lab = (w.labName || '').toLowerCase();
+            const type = (w.workType || '').toLowerCase();
+            if (!patient.includes(q) && !lab.includes(q) && !type.includes(q)) return false;
+        }
+        return true;
+    });
+
+    const sortedWorks = [...filteredWorks].sort((a,b) => new Date(a.expectedDate) - new Date(b.expectedDate));
 
     return (
         <div className="space-y-6 animate-in fade-in h-full flex flex-col pb-10">
@@ -52,6 +84,32 @@ export default function LabView({
                 >
                     <Plus size={16}/> Nuevo Trabajo
                 </button>
+            </div>
+
+            {/* --- BÚSQUEDA Y CHIPS DE ESTADO (estilo InventoryView) --- */}
+            <div className="relative shrink-0 group">
+                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
+                <input 
+                    type="text" 
+                    placeholder="Buscar por paciente, laboratorio o tipo de trabajo..." 
+                    value={labSearch} 
+                    onChange={e=>setLabSearch(e.target.value)} 
+                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                />
+                {labSearch && (
+                    <button onClick={() => setLabSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+                )}
+            </div>
+            <div className="flex flex-wrap gap-2 shrink-0">
+                {LAB_STATUS_CHIPS.map(chip => (
+                    <button 
+                        key={chip.key}
+                        onClick={() => setStatusFilter(chip.key)}
+                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${statusFilter === chip.key ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
+                    >
+                        {chip.label}
+                    </button>
+                ))}
             </div>
 
             {/* --- VISTA MÓVIL: Cards --- */}

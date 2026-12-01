@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Wind, Sparkles, Plus, ArrowRight, Trash2, AlertTriangle, CheckCircle2, List, ClipboardList, Save, X, Edit3, Link2, PackageX } from 'lucide-react';
+import { ShieldCheck, Wind, Sparkles, Plus, ArrowRight, Trash2, AlertTriangle, CheckCircle2, List, ClipboardList, Save, X, Edit3, Link2, PackageX, Search } from 'lucide-react';
 import { useDialog } from './DialogProvider';
 import { supabase } from '../supabase';
 
@@ -15,6 +15,7 @@ export default function SterilizationView({
     const [loadingInventory, setLoadingInventory] = useState(false);
     const [showNewItemModal, setShowNewItemModal] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
+    const [sterilSearch, setSterilSearch] = useState('');
 
     // El inventario se necesita en AMBAS pestañas: en "Inventario" para listarlo,
     // y en "Ciclos" para poder vincular un kit nuevo a un item real. Por eso se
@@ -315,10 +316,13 @@ export default function SterilizationView({
         }
     };
 
-    // --- SEPARACIÓN EN COLUMNAS (KANBAN) ---
-    const dirtyItems = sterilizationItems.filter(i => i.status === 'dirty');
-    const sterilizingItems = sterilizationItems.filter(i => i.status === 'sterilizing');
-    const sterileItems = sterilizationItems.filter(i => i.status === 'sterile');
+    // --- FILTRO DE BÚSQUEDA (kanban + inventario) ---
+    const qSteril = sterilSearch.trim().toLowerCase();
+    const matchesSteril = (name) => !qSteril || (name || '').toLowerCase().includes(qSteril);
+    const dirtyItems = sterilizationItems.filter(i => i.status === 'dirty' && matchesSteril(i.name));
+    const sterilizingItems = sterilizationItems.filter(i => i.status === 'sterilizing' && matchesSteril(i.name));
+    const sterileItems = sterilizationItems.filter(i => i.status === 'sterile' && matchesSteril(i.name));
+    const filteredSterilInventory = inventory.filter(i => matchesSteril(i.item_name));
 
     // Items del inventario con stock disponible para armar un kit nuevo
     const availableForKit = inventory.filter(i => (i.available_quantity || 0) > 0);
@@ -455,6 +459,19 @@ export default function SterilizationView({
             </div>
 
             {/* --- CONTENIDO SEGÚN PESTAÑA --- */}
+            <div className="relative shrink-0 group">
+                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
+                <input 
+                    type="text" 
+                    placeholder={activeTab === 'kanban' ? 'Buscar kit o caja en los ciclos...' : 'Buscar item del inventario...'} 
+                    value={sterilSearch} 
+                    onChange={e=>setSterilSearch(e.target.value)} 
+                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                />
+                {sterilSearch && (
+                    <button onClick={() => setSterilSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+                )}
+            </div>
             {activeTab === 'kanban' ? (
                 <div className="flex-1 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 overflow-y-auto custom-scrollbar pr-2 pb-4">
                     {/* COLUMNA 1: ÁREA SUCIA */}
@@ -525,9 +542,9 @@ export default function SterilizationView({
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {inventory.length === 0 ? (
+                            {filteredSterilInventory.length === 0 ? (
                                 <div className="col-span-full text-center py-20">
-                                    <p className="text-sm font-bold text-[#5E554E]">No hay items registrados en el inventario de esterilización.</p>
+                                    <p className="text-sm font-bold text-[#5E554E]">{sterilSearch ? 'Sin resultados para la búsqueda.' : 'No hay items registrados en el inventario de esterilización.'}</p>
                                 </div>
                             ) : (
                                 inventory.map(item => (

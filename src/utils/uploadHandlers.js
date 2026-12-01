@@ -123,7 +123,7 @@ export const uploadLogo = async (e, context) => {
 export const uploadPatientImage = async (file, context, fileType = 'clinical') => {
     const {
         selectedPatientId, setUploading, getPatient,
-        activeFolder, savePatientData, notify, logAction,
+        activeFolder, category, savePatientData, notify, logAction,
     } = context;
 
     if (!file || !selectedPatientId) {
@@ -182,6 +182,19 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
             fileUrl = publicUrlData.publicUrl;
         }
 
+        // Categoría por defecto según el tipo real del archivo (dcm→Radiografías,
+        // image→Fotos Clínicas, pdf→Documentos, resto→carpeta activa).
+        // La pasada explícita en context.category siempre gana.
+        const inferCategory = () => {
+            if (category) return category;
+            if (isDicom) return 'Radiografías';
+            if (file.type && file.type.startsWith('image/')) return 'Fotos Clínicas';
+            if (file.type === 'application/pdf') return 'Documentos';
+            return (activeFolder && ['Radiografías', 'Fotos Clínicas', 'Documentos'].includes(activeFolder))
+                ? activeFolder
+                : 'Otros';
+        };
+
         // Mantenemos consistencia guardando en 'images' y 'files' para que aparezcan en todas las vistas
         const newFileEntry = {
             id: Date.now(),
@@ -190,6 +203,7 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
             name: file.name,
             date: new Date().toISOString(),
             folder: activeFolder,
+            category: inferCategory(),
             type: fileType,
         };
 

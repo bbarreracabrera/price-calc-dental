@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import * as XLSX from 'xlsx';
-import { Wallet, FileSpreadsheet, TrendingDown, MessageCircle, Box, Plus, Trash2, ArrowUpRight, ArrowDownRight, User, Calculator, CheckCircle2, Banknote, ArrowRightLeft, CreditCard, Smartphone, MoreHorizontal, FileText, Check, Loader } from 'lucide-react';
+import { Wallet, FileSpreadsheet, TrendingDown, MessageCircle, Box, Plus, Trash2, ArrowUpRight, ArrowDownRight, User, Calculator, CheckCircle2, Banknote, ArrowRightLeft, CreditCard, Smartphone, MoreHorizontal, FileText, Check, Loader, Search, X } from 'lucide-react';
 import { Card, Button, InputField } from './UIComponents';
 import { PatientSelect } from './SystemModals';
 import { getLocalDate } from '../constants';
@@ -27,6 +27,18 @@ export default function FinanceCenter({
     const [newExpense, setNewExpense] = useState({ description: '', amount: '', category: 'Insumos', date: getLocalDate(), patientRef: '', doctor_email: '' });
     const [showProfitability, setShowProfitability] = useState(false);
     const [boletaModal, setBoletaModal] = useState({ open: false, payment: null, patient: null });
+    const [expenseSearch, setExpenseSearch] = useState('');
+
+    // Egresos filtrados por búsqueda (descripción, categoría o autor).
+    const filteredEgressList = useMemo(() => {
+        if (!expenseSearch.trim()) return [...expenseRecords].reverse();
+        const q = expenseSearch.trim().toLowerCase();
+        return expenseRecords.filter(ex =>
+            (ex.description || '').toLowerCase().includes(q) ||
+            (ex.category || '').toLowerCase().includes(q) ||
+            (ex.created_by || '').toLowerCase().includes(q)
+        ).reverse();
+    }, [expenseRecords, expenseSearch]);
 
     // Unificamos con los totales calculados en App.jsx para evitar desincronización (Head Count)
     const filteredCollected = totalCollected;
@@ -513,11 +525,24 @@ export default function FinanceCenter({
                             </div>
                         </Card>
                         
+                        <div className="relative shrink-0 group">
+                            <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
+                            <input 
+                                type="text" 
+                                placeholder="Buscar egreso por descripción, categoría o autor..." 
+                                value={expenseSearch} 
+                                onChange={e=>setExpenseSearch(e.target.value)} 
+                                className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                            />
+                            {expenseSearch && (
+                                <button onClick={() => setExpenseSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+                            )}
+                        </div>
                         <div className="grid gap-3">
-                            {expenseRecords.length === 0 ? (
-                                <div className="text-center py-10 opacity-30 text-xs font-bold uppercase tracking-widest">No hay egresos registrados</div>
-                            ) : (
-                                [...expenseRecords].reverse().map(ex => (
+                            {filteredEgressList.length === 0 ? (
+                            <div className="text-center py-10 opacity-30 text-xs font-bold uppercase tracking-widest">No hay egresos registrados</div>
+                        ) : (
+                                filteredEgressList.map(ex => (
                                     <div key={ex.id} className="flex justify-between items-center p-5 rounded-3xl bg-white border border-[#D9D2C7]/40 hover:shadow-md transition-all group">
                                         <div className="flex items-center gap-4">
                                             <div className={`p-3 rounded-2xl ${ex.category==='Laboratorio' ? 'bg-[#46523C]/10 text-[#46523C]' : 'bg-[#FBFAF8] text-[#8A7F74]'}`}>

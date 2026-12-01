@@ -580,8 +580,8 @@ const saveToOfflineVault = async (table, id, data) => {
   const { isListening, voiceStatus, isPerioVoiceActive, voiceFeedback, toggleVoice, startPerioDictation, voiceConfirmationEnabled, toggleVoiceConfirmation } = useVoiceAssistant({ notify, setToothModalData, setPerioData, goToAdjacentTooth, setSelectedToothId, odontogramType, getPatient, selectedPatientId, savePatientData, patientTab, activeTab, toothModalData });
 
   const handleLogoUploadWrapper = useCallback((e) => uploadLogo(e, { setUploading, notify, clinicOwner, session, config, setConfigLocal, saveToSupabase }), [clinicOwner, session, config]);
-  const handleImageUploadWrapper = useCallback((file) => {
-      uploadPatientImage(file, { selectedPatientId, setUploading, getPatient, activeFolder, savePatientData, notify, logAction });
+  const handleImageUploadWrapper = useCallback((file, category) => {
+      uploadPatientImage(file, { selectedPatientId, setUploading, getPatient, activeFolder, category, savePatientData, notify, logAction });
   }, [selectedPatientId, getPatient, activeFolder, savePatientData, logAction]);
   // generatePDF va por import dinámico: jsPDF y html2canvas salen del bundle inicial.
   const handleGeneratePDF = useCallback(async (type, data = null) => {

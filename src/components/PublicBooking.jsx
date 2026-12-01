@@ -259,6 +259,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             amount: appointmentPrice,
                             description: `Reserva ${formData.reason || 'Consulta'} — ${formData.date} ${formData.time}`,
                             appointment_id: apptId,
+                            cancel_token: cancelToken, // Token de verificación de la cita (exigido por create-payment en el path anónimo)
                         },
                     }
                 );

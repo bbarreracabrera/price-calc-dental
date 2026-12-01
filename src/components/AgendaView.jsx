@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import AlertasMedicas from './AlertasMedicas';
-import { ChevronLeft, ChevronRight, Plus, CalendarClock, Filter, Calendar } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, CalendarClock, Filter, Calendar, Search, X } from 'lucide-react';
 
 import { AppointmentCardSkeleton } from './SkeletonLoaders';
 
@@ -9,6 +9,8 @@ export default function AgendaView({ patientRecords = {}, appointments, onOpenMo
     const [selectedDentistFilter, setSelectedDentistFilter] = useState('all');
     const [viewMode, setViewMode] = useState('week');
     const [selectedDay, setSelectedDay] = useState(new Date());
+    const [agendaSearch, setAgendaSearch] = useState('');
+    const [statusFilter, setStatusFilter] = useState('all');
 
     if (isLoading) {
         return (
@@ -54,12 +56,20 @@ export default function AgendaView({ patientRecords = {}, appointments, onOpenMo
         no_asistio: 'border-l-[#D3A9A0] bg-[#D3A9A0]/10 text-[#241F1B] hover:bg-[#D3A9A0]/20 border border-[#D3A9A0]/30 shadow-[0_2px_10px_-4px_rgba(203,170,162,0.2)]'
     };
 
-    const filteredAppts = appointments.filter(a =>
-        selectedDentistFilter === 'all' || a.dentist_email === selectedDentistFilter
-    );
+    const filteredAppts = appointments.filter(a => {
+        if (selectedDentistFilter !== 'all' && a.dentist_email !== selectedDentistFilter) return false;
+        if (statusFilter !== 'all' && (a.status || 'agendado') !== statusFilter) return false;
+        if (agendaSearch.trim()) {
+            const q = agendaSearch.trim().toLowerCase();
+            const name = (a.name || '').toLowerCase();
+            const treatment = (a.treatment || '').toLowerCase();
+            if (!name.includes(q) && !treatment.includes(q)) return false;
+        }
+        return true;
+    });
 
     const selectedDayStr = `${selectedDay.getFullYear()}-${String(selectedDay.getMonth() + 1).padStart(2, '0')}-${String(selectedDay.getDate()).padStart(2, '0')}`;
-    const appointmentsForDay = appointments.filter(a => a.date === selectedDayStr);
+    const appointmentsForDay = filteredAppts.filter(a => a.date === selectedDayStr);
 
     const navigateDay = (dir) => setSelectedDay(prev => {
         const d = new Date(prev);
@@ -169,6 +179,32 @@ export default function AgendaView({ patientRecords = {}, appointments, onOpenMo
                         </button>
                     </div>
                 </div>
+            </div>
+
+            {/* --- BÚSQUEDA Y CHIPS DE ESTADO (estilo InventoryView) --- */}
+            <div className="relative shrink-0 group mb-2">
+                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
+                <input 
+                    type="text" 
+                    placeholder="Buscar por paciente o tratamiento..." 
+                    value={agendaSearch} 
+                    onChange={e=>setAgendaSearch(e.target.value)} 
+                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                />
+                {agendaSearch && (
+                    <button onClick={() => setAgendaSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+                )}
+            </div>
+            <div className="flex flex-wrap gap-2 shrink-0 mb-2">
+                {[['all','Todas'],['agendado','Agendado'],['confirmado','Confirmado'],['espera','Espera'],['atendiendo','En Box'],['no_asistio','No Asistió']].map(([key, label]) => (
+                    <button 
+                        key={key}
+                        onClick={() => setStatusFilter(key)}
+                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-widest transition-all ${statusFilter === key ? 'bg-[#241F1B] text-white' : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:bg-[#D9D2C7]/30'}`}
+                    >
+                        {label}
+                    </button>
+                ))}
             </div>
 
             {/* --- VISTA SEMANA --- */}
