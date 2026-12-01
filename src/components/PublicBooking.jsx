@@ -172,9 +172,6 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
         setIsSubmitting(true);
         try {
             const needsPayment = requirePayment && appointmentPrice > 0;
-            const apptId = `appt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
-            const cancelToken = crypto.randomUUID();
-
             let consentIp = 'unknown';
             try {
                 const ipResponse = await fetch('https://api.ipify.org?format=json', {
@@ -184,45 +181,46 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                 consentIp = ip;
             } catch { /* keep 'unknown' */ }
 
-            const { error: apptError } = await supabase
-                .from('appointments')
-                .insert([{
-                    id: apptId,
-                    admin_email: adminEmail,
-                    data: {
-                        id: apptId,
+            // La creación de la cita y del paciente pasa por la Edge Function
+            // create-booking (sin login: la protección es rate-limit server-side +
+            // validación server-side + honeypot del form). No hay INSERT directo
+            // de anon en appointments ni UPSERT en patients.
+            const { data: bookingData, error: bookingError } = await supabase.functions.invoke('create-booking', {
+                body: {
+                    slug: clinicId,
+                    patientData: {
+                        rut: formData.rut,
                         name: formData.name,
                         phone: formData.phone,
                         email: formData.email,
-                        treatment: formData.reason || 'Consulta General (Agendado Online)',
+                    },
+                    appointmentData: {
                         date: formData.date,
                         time: formData.time,
                         duration: 30,
-                        status: 'pending_payment', // Siempre inicia como pendiente de pago si requiere pago
-                        cancel_token: cancelToken,
-                        created_at: new Date().toISOString(),
-                        consent_accepted: acceptedDataPolicy,
-                        consent_version: '1.0',
-                        consent_timestamp: new Date().toISOString(),
-                        consent_user_agent: navigator.userAgent,
-                        consent_screen: `${window.screen.width}x${window.screen.height}`,
-                        consent_language: navigator.language,
-                        consent_ip: consentIp,
-                    }
-                }]);
+                        treatment: formData.reason || 'Consulta General (Agendado Online)',
+                        consent: {
+                            accepted: acceptedDataPolicy,
+                            userAgent: navigator.userAgent,
+                            screen: `${window.screen.width}x${window.screen.height}`,
+                            language: navigator.language,
+                            ip: consentIp,
+                        },
+                    },
+                    honeypot: honeypot,
+                },
+            });
 
-            if (apptError) throw apptError;
+            if (bookingError) throw bookingError;
+            if (bookingData?.error === 'rate_limited') {
+                throw new Error('RATE_LIMITED');
+            }
+            if (bookingData?.error || !bookingData?.ok) {
+                throw new Error(bookingData?.error || 'booking_failed');
+            }
 
-            // Crear o actualizar registro de paciente (upsert evita 409 si ya existe)
-            const patientId = `pac_${formData.rut.replace(/\./g, '').replace(/-/g, '') || Date.now().toString()}`;
-            const { error: patientError } = await supabase
-                .from('patients')
-                .upsert({
-                    id: patientId,
-                    admin_email: adminEmail,
-                    data: { id: patientId, personal: { legalName: formData.name, rut: formData.rut, phone: formData.phone, email: formData.email } }
-                }, { onConflict: 'id', ignoreDuplicates: false });
-            if (patientError) console.warn('No se pudo crear registro de paciente:', patientError.message);
+            const apptId = bookingData.appointmentId;
+            const cancelToken = bookingData.cancelToken;
 
             // Notificar al dentista y al paciente — no bloquea el flujo si falla
             try {
@@ -259,7 +257,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             amount: appointmentPrice,
                             description: `Reserva ${formData.reason || 'Consulta'} — ${formData.date} ${formData.time}`,
                             appointment_id: apptId,
-                            cancel_token: cancelToken, // Token de verificación de la cita (exigido por create-payment en el path anónimo)
+                            cancel_token: cancelToken, // exigido por el path anónimo de create-payment
                         },
                     }
                 );
@@ -284,16 +282,19 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
             // Flujo sin pago
             setStep(4);
         } catch (err) {
-            setFormError("Hubo un error al agendar tu cita. Por favor intenta nuevamente.");
+            const isRateLimited = err?.message === 'RATE_LIMITED' || err?.status === 429 || err?.context?.status === 429;
+            if (isRateLimited) {
+                setFormError("Demasiadas solicitudes, intenta más tarde.");
+            } else {
+                setFormError("Hubo un error al agendar tu cita. Por favor intenta nuevamente.");
+            }
             console.error(err);
         } finally {
             setIsSubmitting(false);
         }
     };
 
-    // FIX #310: este useEffect debe declararse ANTES del early return `if (loading)`.
-    // Declararlo después hacía que el orden de hooks cambiara entre renders
-    // (error "Rendered more hooks than during the previous render").
+    if (loading) return <div className="h-screen flex items-center justify-center"><p className="animate-pulse font-bold text-[#8A7F74] uppercase tracking-widest">Conectando con la Clínica...</p></div>;
     useEffect(() => {
         const checkPaymentStatus = async () => {
             const pendingApptId = localStorage.getItem('pending_appointment_id');
@@ -323,7 +324,6 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
         checkPaymentStatus();
     }, [supabase, notify]);
 
-    if (loading) return <div className="h-screen flex items-center justify-center"><p className="animate-pulse font-bold text-[#8A7F74] uppercase tracking-widest">Conectando con la Clínica...</p></div>;
     if (!clinicConfig || !adminEmail) return <div className="h-screen flex flex-col items-center justify-center p-6 text-center"><h1 className="text-2xl font-black text-[#241F1B] mb-4">Clínica no encontrada</h1><p className="text-[#5E554E]">Asegúrate de que el enlace sea correcto.</p></div>;
 
     return (
@@ -343,7 +343,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             value={formData.date}
                             onChange={(e) => handleDateSelect(e.target.value)}
                             min={new Date().toISOString().split('T')[0]}
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
                         />
                         {formData.date && availableTimes.length > 0 && (
                             <div className="mt-4">
@@ -389,7 +389,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                             placeholder="Tu Nombre Completo"
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
                         />
                         <label className="block text-sm font-bold text-[#5E554E] mb-2">RUT (sin puntos ni guion)</label>
                         <input
@@ -405,7 +405,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                                 }
                             }}
                             placeholder="Ej: 12345678K"
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
                         />
                         {rutError && <p className="text-red-500 text-xs mt-1">{rutError}</p>}
                         <label className="block text-sm font-bold text-[#5E554E] mb-2">Teléfono</label>
@@ -414,7 +414,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             value={formData.phone}
                             onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                             placeholder="Ej: +56912345678"
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
                         />
                         {(requirePayment || clinicConfig?.require_email_for_booking === true || clinicConfig?.require_email_for_booking === 'true') && (
                             <>
@@ -424,7 +424,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                                     value={formData.email}
                                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                                     placeholder="tu@correo.com"
-                                    className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                                    className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
                                 />
                             </>
                         )}
@@ -434,7 +434,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
                             placeholder="Ej: Limpieza dental, Evaluación, etc."
                             rows="3"
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
                         ></textarea>
                         <div className="flex items-center mt-4">
                             <input
