@@ -38,12 +38,13 @@ export default function ResetPasswordPage({ onComplete, linkError }) {
         }, 2000);
     };
 
-    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
+    const inputClass = "w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] placeholder:text-[#D9D2C7] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors";
     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1 mb-2 block";
+    const btnClass = "w-full py-4 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
 
     return (
         <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl border border-[#D9D2C7]/60 p-8 w-full max-w-md shadow-xl">
+            <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-8 w-full max-w-md shadow-sm">
                 <h1 className="text-2xl font-black text-[#241F1B] tracking-tighter mb-1">Nueva contraseña</h1>
                 <p className="text-sm font-bold text-[#5E554E] mb-6">
                     {linkError ? 'Hubo un problema con tu solicitud.' : 'Ingresa tu nueva contraseña para acceder a tu cuenta.'}
@@ -51,7 +52,7 @@ export default function ResetPasswordPage({ onComplete, linkError }) {
 
                 {linkError ? (
                     <div className="space-y-6">
-                        <div className="bg-red-50 border border-red-100 rounded-2xl p-5 text-center">
+                        <div className="bg-red-50 border border-red-200 rounded-[3px] p-5 text-center">
                             <p className="text-sm font-bold text-red-600 mb-1">
                                 {linkError.isExpired ? 'Enlace Expirado' : 'Enlace Inválido'}
                             </p>
@@ -63,13 +64,13 @@ export default function ResetPasswordPage({ onComplete, linkError }) {
                         </div>
                         <button
                             onClick={() => window.location.href = '/'}
-                            className="w-full py-4 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-[#241F1B]/20"
+                            className={btnClass}
                         >
                             Volver al inicio
                         </button>
                     </div>
                 ) : success ? (
-                    <div className="flex items-center gap-3 bg-[#46523C]/10 border border-[#46523C]/20 rounded-2xl p-4">
+                    <div className="flex items-center gap-3 bg-[#46523C]/10 border border-[#46523C]/20 rounded-[3px] p-4">
                         <CheckCircle size={20} className="text-[#46523C] shrink-0" />
                         <div>
                             <p className="font-black text-[#46523C]">¡Contraseña actualizada!</p>
@@ -108,7 +109,7 @@ export default function ResetPasswordPage({ onComplete, linkError }) {
                         <button
                             type="submit"
                             disabled={loading}
-                            className="w-full py-4 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-[#241F1B]/20 disabled:opacity-50"
+                            className={btnClass}
                         >
                             {loading ? 'Actualizando...' : 'Actualizar contraseña'}
                         </button>

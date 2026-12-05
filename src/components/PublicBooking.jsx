@@ -328,7 +328,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
 
     return (
         <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans selection:bg-[#D3A9A0] selection:text-white">
-            <div className="bg-white rounded-[2rem] border border-[#D9D2C7]/50 p-6 sm:p-10 w-full max-w-2xl shadow-2xl animate-in fade-in zoom-in-95 duration-500">
+            <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-6 sm:p-10 w-full max-w-2xl shadow-panel animate-in fade-in zoom-in-95 duration-500">
                 <h1 className="text-3xl font-black text-[#241F1B] tracking-tight mb-6 text-center">Agenda tu Cita en {clinicConfig.name}</h1>
 
                 {step === 1 && (
@@ -343,17 +343,17 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             value={formData.date}
                             onChange={(e) => handleDateSelect(e.target.value)}
                             min={new Date().toISOString().split('T')[0]}
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                         />
                         {formData.date && availableTimes.length > 0 && (
                             <div className="mt-4">
                                 <label className="block text-sm font-bold text-[#5E554E] mb-2">Hora</label>
-                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-60 overflow-y-auto p-2 rounded-xl border border-[#D9D2C7]/50 bg-[#FBFAF8]">
+                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-60 overflow-y-auto p-2 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8]">
                                     {availableTimes.map(slot => (
                                         <button
                                             key={slot.id}
                                             onClick={() => setFormData({ ...formData, time: slot.id })}
-                                            className={`px-3 py-2 rounded-lg text-xs font-bold transition-all ${formData.time === slot.id ? 'bg-[#46523C] text-white shadow-md' : 'bg-white text-[#5E554E] hover:bg-[#F0EDE9] border border-[#D9D2C7]'}`}
+                                            className={`px-3 py-2 rounded-[3px] text-xs font-bold transition-colors ${formData.time === slot.id ? 'bg-[#46523C] text-white' : 'bg-white text-[#5E554E] hover:border-[#241F1B]/40 border border-[#D9D2C7]'}`}
                                         >
                                             {slot.id}
                                         </button>
@@ -367,7 +367,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                         <button
                             onClick={() => setStep(2)}
                             disabled={!formData.date || !formData.time}
-                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-black transition-all shadow-lg shadow-[#241F1B]/20 disabled:opacity-70 disabled:cursor-not-allowed mt-6"
+                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors shadow-none disabled:opacity-50 disabled:cursor-not-allowed mt-6"
                         >
                             Siguiente <ChevronRight size={16} />
                         </button>
@@ -389,7 +389,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                             placeholder="Tu Nombre Completo"
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                         />
                         <label className="block text-sm font-bold text-[#5E554E] mb-2">RUT (sin puntos ni guion)</label>
                         <input
@@ -405,7 +405,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                                 }
                             }}
                             placeholder="Ej: 12345678K"
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                         />
                         {rutError && <p className="text-red-500 text-xs mt-1">{rutError}</p>}
                         <label className="block text-sm font-bold text-[#5E554E] mb-2">Teléfono</label>
@@ -414,7 +414,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             value={formData.phone}
                             onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                             placeholder="Ej: +56912345678"
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                         />
                         {(requirePayment || clinicConfig?.require_email_for_booking === true || clinicConfig?.require_email_for_booking === 'true') && (
                             <>
@@ -424,7 +424,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                                     value={formData.email}
                                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                                     placeholder="tu@correo.com"
-                                    className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                                    className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                                 />
                             </>
                         )}
@@ -434,7 +434,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
                             placeholder="Ej: Limpieza dental, Evaluación, etc."
                             rows="3"
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                         ></textarea>
                         <div className="flex items-center mt-4">
                             <input
@@ -442,7 +442,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                                 id="dataPolicy"
                                 checked={acceptedDataPolicy}
                                 onChange={(e) => setAcceptedDataPolicy(e.target.checked)}
-                                className="h-4 w-4 text-[#46523C] focus:ring-[#46523C] border-[#D9D2C7] rounded"
+                                className="h-4 w-4 accent-[#46523C] focus:ring-[#46523C] border-[#D9D2C7] rounded-[3px]"
                             />
                             <label htmlFor="dataPolicy" className="ml-2 block text-sm text-[#5E554E]">
                                 Acepto la política de privacidad y el tratamiento de mis datos.
@@ -453,7 +453,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                         <button
                             onClick={handleSubmit}
                             disabled={isSubmitting || !formData.name || !formData.phone || !acceptedDataPolicy || rutError}
-                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-black transition-all shadow-lg shadow-[#241F1B]/20 disabled:opacity-70 disabled:cursor-not-allowed mt-6"
+                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors shadow-none disabled:opacity-50 disabled:cursor-not-allowed mt-6"
                         >
                             {isSubmitting ? <><Loader size={16} className="animate-spin" /> Agendando...</> : <>{requirePayment && appointmentPrice > 0 ? `Pagar $${appointmentPrice.toLocaleString('es-CL')} y Agendar` : 'Agendar Cita'} <ChevronRight size={16} /></>}
                         </button>
@@ -474,13 +474,13 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                         <button
                             onClick={handleSubmit}
                             disabled={isSubmitting}
-                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#009ee3] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#007ab8] transition-all shadow-lg shadow-[#009ee3]/20 disabled:opacity-70 disabled:cursor-not-allowed"
+                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#009ee3] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#007ab8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {isSubmitting ? <><Loader size={16} className="animate-spin" /> Redirigiendo a MercadoPago...</> : <>Pagar con MercadoPago <ChevronRight size={16} /></>}
                         </button>
                         <button
                             onClick={() => setStep(2)}
-                            className="mt-4 text-[11px] font-black uppercase tracking-widest text-[#8A7F74] hover:text-[#241F1B] transition-colors"
+                            className="mt-4 text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:text-[#241F1B] transition-colors"
                         >
                             Volver a mis datos
                         </button>
@@ -506,7 +506,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                                 setAcceptedDataPolicy(false);
                                 setRequiresPayment(false);
                             }}
-                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-black transition-all shadow-lg shadow-[#241F1B]/20 mt-6"
+                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors shadow-none mt-6"
                         >
                             Agendar otra cita
                         </button>

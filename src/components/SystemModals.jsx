@@ -103,7 +103,7 @@ export const TermsScreen = ({ theme }) => {
         <div className="p-4 md:p-8 max-w-4xl mx-auto w-full animate-fade-in">
             <Card className="p-6 md:p-10 shadow-xl border border-[#D9D2C7]/40">
                 <div className="flex items-center gap-4 mb-8 border-b border-[#D9D2C7]/40 pb-6">
-                    <div className="w-12 h-12 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-2xl flex items-center justify-center">
+                    <div className="w-12 h-12 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-[3px] flex items-center justify-center">
                         <FileText size={24} />
                     </div>
                     <div>
@@ -210,7 +210,7 @@ export const PatientSelect = ({ theme, patients, onSelect, placeholder = "Buscar
                 onFocus={() => setShowResults(true)}
             />
             {showResults && query && (
-                <div className="mt-2 rounded-2xl border border-[#D9D2C7]/70 max-h-60 overflow-y-auto shadow-inner bg-white custom-scrollbar transition-all animate-in fade-in slide-in-from-top-2">
+                <div className="mt-2 rounded-[3px] border border-[#D9D2C7]/70 max-h-60 overflow-y-auto shadow-inner bg-white custom-scrollbar transition-all animate-in fade-in slide-in-from-top-2">
 
                     {isSearching && (
                         <div className="p-4 text-xs text-[#5E554E] font-medium text-center flex items-center justify-center gap-2">
@@ -413,7 +413,7 @@ export const AuthScreen = () => {
                     </div>
 
                     {vieneDePago && (
-                        <div className="mb-6 p-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl flex items-start gap-3 shadow-sm">
+                        <div className="mb-6 p-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-start gap-3 shadow-sm">
                             <AlertCircle size={18} className="text-[#46523C] shrink-0 mt-0.5"/>
                             <p className="text-xs font-bold text-[#5E554E] leading-relaxed">
                                 Crea el correo y contraseña con el que administrarás tu clínica a partir de hoy.
@@ -424,7 +424,7 @@ export const AuthScreen = () => {
                     <form onSubmit={handleAuth} className="space-y-5">
                         
                         {msg && (
-                            <div className={`p-4 rounded-xl text-xs font-bold text-center border ${msg.includes('Error') || msg.includes('incorrectos') || msg.includes('Debes') ? 'bg-red-50 text-red-600 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                            <div className={`p-4 rounded-[3px] text-xs font-bold text-center border ${msg.includes('Error') || msg.includes('incorrectos') || msg.includes('Debes') ? 'bg-red-50 text-red-600 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
                                 {msg}
                             </div>
                         )}
@@ -433,7 +433,7 @@ export const AuthScreen = () => {
                             <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Correo Electrónico</label>
                             <div className="relative group">
                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                    <Mail size={18} className="text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors"/>
+                                    <Mail size={18} className="text-[#D9D2C7] group-focus-within:text-[#D3A9A0] transition-colors"/>
                                 </div>
                                 <input
                                     type="email"
@@ -441,7 +441,7 @@ export const AuthScreen = () => {
                                     value={email}
                                     onChange={(e) => setEmail(e.target.value)}
                                     placeholder="doctor@clinica.cl"
-                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
+                                    className="w-full pl-11 pr-4 py-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:bg-white focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                                 />
                             </div>
                         </div>
@@ -457,7 +457,7 @@ export const AuthScreen = () => {
                             </div>
                             <div className="relative group">
                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                    <Lock size={18} className="text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors"/>
+                                    <Lock size={18} className="text-[#D9D2C7] group-focus-within:text-[#D3A9A0] transition-colors"/>
                                 </div>
                                 <input
                                     type="password"
@@ -466,7 +466,7 @@ export const AuthScreen = () => {
                                     onChange={(e) => setPassword(e.target.value)}
                                     placeholder="••••••••"
                                     minLength={6}
-                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
+                                    className="w-full pl-11 pr-4 py-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:bg-white focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                                 />
                             </div>
                         </div>
@@ -478,9 +478,9 @@ export const AuthScreen = () => {
                                     type="button"
                                     onClick={() => setAcceptedTerms(!acceptedTerms)}
                                     aria-pressed={acceptedTerms}
-                                    className={`mt-0.5 w-5 h-5 shrink-0 rounded-md border-2 flex items-center justify-center transition-all ${acceptedTerms ? 'bg-[#46523C] border-[#46523C]' : 'bg-white border-[#D9D2C7] hover:border-[#46523C]/50'}`}
+                                    className={`mt-0.5 w-5 h-5 shrink-0 rounded-[3px] border flex items-center justify-center transition-colors ${acceptedTerms ? 'bg-[#46523C] border-[#46523C]' : 'bg-white border-[#D9D2C7] hover:border-[#46523C]/50'}`}
                                 >
-                                    {acceptedTerms && <Check size={12} className="text-white" strokeWidth={3.5} />}
+                                    {acceptedTerms && <Check size={12} className="text-white" strokeWidth={3.5} />}                            
                                 </button>
                                 <p className="text-xs font-medium text-[#5E554E] leading-relaxed">
                                     He leído y acepto los{' '}
@@ -499,7 +499,7 @@ export const AuthScreen = () => {
                         <button 
                             type="submit" 
                             disabled={loading || (isSignUp && !acceptedTerms)}
-                            className="w-full py-4 mt-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#241F1B]/20 disabled:opacity-50 disabled:cursor-not-allowed hover:-translate-y-0.5"
+                            className="w-full py-4 mt-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {loading ? (
                                 <span className="animate-pulse flex items-center gap-2"><Loader size={16} className="animate-spin"/> Procesando...</span>
@@ -518,7 +518,7 @@ export const AuthScreen = () => {
                             </p>
                             <button 
                                 onClick={(e) => { e.preventDefault(); setSubscribeMsg(''); setSubscribeEmail(''); setShowSubscribeModal(true); }} 
-                                className="w-full px-6 py-3.5 rounded-2xl border border-[#D9D2C7] text-[#5E554E] hover:bg-white hover:text-[#46523C] hover:border-[#46523C]/50 transition-all text-xs font-black uppercase tracking-widest shadow-sm bg-[#FBFAF8]"
+                                className="w-full px-6 py-3.5 rounded-[3px] border border-[#D9D2C7] text-[#5E554E] hover:text-[#241F1B] hover:border-[#241F1B]/40 transition-colors text-xs font-black uppercase tracking-widest bg-[#FBFAF8]"
                             >
                                 Suscribirse
                             </button>
@@ -537,15 +537,15 @@ export const AuthScreen = () => {
             {/* --- MODAL DE TÉRMINOS Y CONDICIONES --- */}
             {showTerms && (
                 <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowTerms(false)}>
-                    <div className="bg-white rounded-[2rem] shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 md:p-8 relative custom-scrollbar" onClick={e => e.stopPropagation()}>
-                        <button onClick={() => setShowTerms(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-xl transition-colors">
+                    <div className="bg-white rounded-[3px] shadow-pop max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 md:p-8 relative custom-scrollbar" onClick={e => e.stopPropagation()}>
+                        <button onClick={() => setShowTerms(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-[3px] transition-colors">
                             <X size={20} />
                         </button>
                         <h2 className="text-xl font-black text-[#241F1B] tracking-tight mb-6 pr-8">Términos y Condiciones</h2>
                         <LegalText />
                         <button
                             onClick={() => { setAcceptedTerms(true); setShowTerms(false); }}
-                            className="w-full mt-8 py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all"
+                            className="w-full mt-8 py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors"
                         >
                             Entendido, acepto los términos
                         </button>
@@ -555,12 +555,12 @@ export const AuthScreen = () => {
             {/* --- MINI-MODAL DE SUSCRIPCIÓN (SaaS clínicas) --- */}
             {showSubscribeModal && (
                 <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => !subscribing && setShowSubscribeModal(false)}>
-                    <div className="bg-white rounded-[2rem] shadow-2xl max-w-md w-full p-6 md:p-8 relative" onClick={e => e.stopPropagation()}>
-                        <button onClick={() => !subscribing && setShowSubscribeModal(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-xl transition-colors">
+                    <div className="bg-white rounded-[3px] shadow-pop max-w-md w-full p-6 md:p-8 relative" onClick={e => e.stopPropagation()}>
+                        <button onClick={() => !subscribing && setShowSubscribeModal(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-[3px] transition-colors">
                             <X size={20} />
                         </button>
                         <div className="flex items-center gap-3 mb-2">
-                            <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-xl flex items-center justify-center">
+                            <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-[3px] flex items-center justify-center">
                                 <Cloud size={20} strokeWidth={2.5} />
                             </div>
                             <h2 className="text-xl font-black text-[#241F1B] tracking-tight">Suscríbete a ShiningCloud</h2>
@@ -584,7 +584,7 @@ export const AuthScreen = () => {
                                 <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Correo Electrónico</label>
                                 <div className="relative group">
                                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                                        <Mail size={18} className="text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors"/>
+                                        <Mail size={18} className="text-[#D9D2C7] group-focus-within:text-[#D3A9A0] transition-colors"/>
                                     </div>
                                     <input
                                         type="email"
@@ -593,19 +593,19 @@ export const AuthScreen = () => {
                                         onChange={(e) => setSubscribeEmail(e.target.value)}
                                         placeholder="doctor@clinica.cl"
                                         disabled={subscribing}
-                                        className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
+                                        className="w-full pl-11 pr-4 py-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:bg-white focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors disabled:opacity-60"
                                     />
                                 </div>
                             </div>
                             {subscribeMsg && (
-                                <div className="p-3 rounded-xl text-xs font-bold text-center border bg-red-50 text-red-600 border-red-200">
+                                <div className="p-3 rounded-[3px] text-xs font-bold text-center border bg-red-50 text-red-600 border-red-200">
                                     {subscribeMsg}
                                 </div>
                             )}
                             <button 
                                 type="submit" 
                                 disabled={subscribing}
-                                className="w-full py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#241F1B]/20 disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="w-full py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {subscribing ? (
                                     <span className="animate-pulse flex items-center gap-2"><Loader size={16} className="animate-spin"/> Conectando con MercadoPago...</span>

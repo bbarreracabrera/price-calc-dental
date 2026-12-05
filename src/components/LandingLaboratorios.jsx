@@ -61,11 +61,11 @@ export default function LandingLaboratorios({ onLoginClick }) {
       {/* Navigation */}
       <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${scrolled ? 'bg-[#FBFAF8]/90 backdrop-blur-xl border-b border-[#D9D2C7]/50 py-4 shadow-sm' : 'bg-transparent py-8'}`}>
         <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
-          <div className="flex items-center gap-2 group cursor-pointer" onClick={() => window.location.href = '/'}>
-            <div className="w-10 h-10 bg-[#241F1B] rounded-xl flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
-              <Cloud className="text-white" size={24} />
+          <div className="flex items-center gap-2 group cursor-pointer min-w-0 shrink" onClick={() => window.location.href = '/'}>
+            <div className="w-10 h-10 shrink-0 bg-[#241F1B] rounded-xl flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
+              <Cloud className="text-white shrink-0" size={24} />
             </div>
-            <span className="text-xl font-black tracking-tighter">ShiningCloud<span className="text-[#46523C]"> Lab</span></span>
+            <span className="text-xl font-black tracking-tighter whitespace-nowrap">ShiningCloud<span className="text-[#46523C]"> Lab</span></span>
           </div>
 
           <div className="hidden md:flex items-center gap-10">

@@ -269,7 +269,7 @@ export default function LandingPage({ onLoginClick }) {
               </a>
             </div>
 
-            <div className="mt-10 max-w-[42ch] animate-fade-up-in border-t border-line pt-6 text-[13.5px] leading-relaxed text-faint opacity-0 [animation-delay:.8s]">
+            <div className="mt-10 max-w-[42ch] animate-fade-up-in border-t border-line pt-6 text-[13.5px] leading-relaxed text-muted opacity-0 [animation-delay:.8s]">
               <b className="font-bold text-muted">Estamos abriendo las primeras cuentas fundadoras.</b> Precio fijo de por vida para quienes se suman ahora, antes del lanzamiento público.
             </div>
           </div>
@@ -288,21 +288,21 @@ export default function LandingPage({ onLoginClick }) {
                   </span>
                   <span className="text-[12.5px] font-bold text-muted">Panel de hoy</span>
                 </div>
-                <span className="text-xs font-semibold text-faint">Lunes 30</span>
+                <span className="text-xs font-semibold text-muted">Lunes 30</span>
               </div>
 
               <div className="p-5.5">
                 <div className="mb-4.5 grid grid-cols-3 gap-2.5">
                   <div className="rounded-[14px] border border-line bg-canvas p-3.5">
-                    <p className="mb-1.5 text-[11.5px] font-semibold text-faint">Pacientes</p>
+                    <p className="mb-1.5 text-[11.5px] font-semibold text-muted">Pacientes</p>
                     <p className="tabular-nums text-[21px] font-extrabold tracking-tight">{pacientes}</p>
                   </div>
                   <div className="rounded-[14px] border border-line bg-canvas p-3.5">
-                    <p className="mb-1.5 text-[11.5px] font-semibold text-faint">Ingresos</p>
+                    <p className="mb-1.5 text-[11.5px] font-semibold text-muted">Ingresos</p>
                     <p className="tabular-nums text-[21px] font-extrabold tracking-tight text-accent">{ingresos}</p>
                   </div>
                   <div className="rounded-[14px] border border-line bg-canvas p-3.5">
-                    <p className="mb-1.5 text-[11.5px] font-semibold text-faint">Asistencia</p>
+                    <p className="mb-1.5 text-[11.5px] font-semibold text-muted">Asistencia</p>
                     <p className="tabular-nums text-[21px] font-extrabold tracking-tight text-rose">{asistencia}</p>
                   </div>
                 </div>
@@ -320,7 +320,7 @@ export default function LandingPage({ onLoginClick }) {
                 </div>
               </div>
 
-              <div className="flex justify-between border-t border-line bg-canvas px-5.5 py-3.5 text-xs text-faint">
+              <div className="flex justify-between border-t border-line bg-canvas px-5.5 py-3.5 text-xs text-muted">
                 <span>Actualizado en tiempo real</span>
                 <span>shiningcloud.cl</span>
               </div>
@@ -331,7 +331,7 @@ export default function LandingPage({ onLoginClick }) {
 
       {/* ===== Franja de confianza — honesta, sin logos inventados ===== */}
       <div className="border-y border-line py-7">
-        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-center gap-10 px-6 text-[13.5px] font-bold text-faint">
+        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-center gap-10 px-6 text-[13.5px] font-bold text-muted">
           {['Ley 20.584 — Ficha clínica', 'Ley 19.628 — Protección de datos', 'Ley 19.799 — Firma electrónica'].map(t => (
             <span key={t} className="flex items-center gap-2">
               <Check size={15} className="shrink-0 text-accent" /> {t}
@@ -435,9 +435,9 @@ export default function LandingPage({ onLoginClick }) {
               <thead>
                 <tr>
                   <th className="pb-4" />
-                  <th className="pb-4 text-center text-[13.5px] font-bold text-faint">Cuaderno o Excel</th>
-                  <th className="pb-4 text-center text-[13.5px] font-bold text-faint">Otro software</th>
-                  <th className="rounded-t-xl bg-accent-soft pb-4 text-center text-[13.5px] font-bold text-faint">ShiningCloud</th>
+                  <th className="pb-4 text-center text-[13.5px] font-bold text-muted">Cuaderno o Excel</th>
+                  <th className="pb-4 text-center text-[13.5px] font-bold text-muted">Otro software</th>
+                  <th className="rounded-t-xl bg-accent-soft pb-4 text-center text-[13.5px] font-bold text-muted">ShiningCloud</th>
                 </tr>
               </thead>
               <tbody>
@@ -452,7 +452,7 @@ export default function LandingPage({ onLoginClick }) {
                     <td className="border-t border-line px-4 py-4 text-[14.5px] font-semibold">{label}</td>
                     {[a, b].map((v, j) => (
                       <td key={j} className={`border-t border-line px-4 py-4 text-center text-[14.5px] font-semibold ${
-                        v === 'no' ? 'text-line-strong' : v === 'si' ? 'text-accent' : 'text-sand'
+                        v === 'no' ? 'text-muted' : v === 'si' ? 'text-accent' : 'text-sand'
                       }`}>
                         {v === 'no' ? 'No' : v === 'si' ? 'Sí' : 'A veces'}
                       </td>
@@ -473,7 +473,7 @@ export default function LandingPage({ onLoginClick }) {
               </tbody>
             </table>
           </div>
-          <p className="mt-4 text-[13px] text-faint">*Gratis en dinero, pero cuesta horas administrativas y riesgo de incumplir la Ley 20.584.</p>
+          <p className="mt-4 text-[13px] text-muted">*Gratis en dinero, pero cuesta horas administrativas y riesgo de incumplir la Ley 20.584.</p>
         </div>
       </section>
 
@@ -494,9 +494,9 @@ export default function LandingPage({ onLoginClick }) {
             <div className="flex items-start justify-between border-b border-dashed border-line-strong px-8 py-7">
               <div>
                 <h3 className="text-xl font-semibold">Plan Fundador</h3>
-                <p className="mt-1 text-xs font-semibold text-faint">Válido para las primeras clínicas</p>
+                <p className="mt-1 text-xs font-semibold text-muted">Válido para las primeras clínicas</p>
               </div>
-              <div className="text-right text-xs font-bold text-faint">N.º 001<br />Sept. 2026</div>
+              <div className="text-right text-xs font-bold text-muted">N.º 001<br />Sept. 2026</div>
             </div>
 
             <div className="space-y-0.5 px-8 pb-2.5 pt-6">
@@ -511,7 +511,7 @@ export default function LandingPage({ onLoginClick }) {
 
             <div className="mx-8 mt-4.5 flex items-baseline justify-between rounded-2xl bg-canvas p-5">
               <span className="text-[13px] font-bold text-muted">Total mensual</span>
-              <span className="font-serif text-4xl font-medium">$10.000<span className="text-[15px] font-semibold text-faint"> CLP</span></span>
+              <span className="font-serif text-4xl font-medium">$10.000<span className="text-[15px] font-semibold text-muted"> CLP</span></span>
             </div>
 
             <div className="px-8 pb-8 pt-6">
@@ -521,7 +521,7 @@ export default function LandingPage({ onLoginClick }) {
               >
                 Empezar ahora, gratis por 30 días
               </button>
-              <p className="mt-4 text-center text-xs leading-relaxed text-faint">Sin contrato de permanencia. Cancela cuando quieras.</p>
+              <p className="mt-4 text-center text-xs leading-relaxed text-muted">Sin contrato de permanencia. Cancela cuando quieras.</p>
             </div>
           </div>
         </div>
@@ -554,7 +554,7 @@ export default function LandingPage({ onLoginClick }) {
                     className="flex w-full items-center justify-between gap-5 py-5.5 text-left text-[16px] font-semibold text-ink"
                   >
                     {item.q}
-                    <Plus size={18} className={`shrink-0 text-faint transition-transform duration-300 ${open ? 'rotate-45 text-ink' : ''}`} />
+                    <Plus size={18} className={`shrink-0 text-muted transition-transform duration-300 ${open ? 'rotate-45 text-ink' : ''}`} />
                   </button>
                   <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
                     <div className="overflow-hidden">
@@ -581,7 +581,7 @@ export default function LandingPage({ onLoginClick }) {
             Empezar gratis <span>→</span>
           </button>
 
-          <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-7 text-[12.5px] font-semibold text-faint">
+          <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-7 text-[12.5px] font-semibold text-muted">
             <span>© 2026 ShiningCloud Dental</span>
             <span>Hecho en Valdivia, Chile</span>
           </div>
