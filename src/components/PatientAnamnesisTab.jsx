@@ -4,7 +4,7 @@ import {
     Save, FilePlus2, CheckSquare, ArrowLeft, ArrowRight, History
 } from 'lucide-react';
 import { Card, InputField, Button } from './UIComponents';
-import { ANAMNESIS_TAGS } from '../constants';
+import { ANAMNESIS_TAGS, CONDICIONES_MEDICAS } from '../constants';
 import { useDialog } from './DialogProvider';
 import OrthodonticsTab from './specialties/OrthodonticsTab';
 import ImplantologyTab from './specialties/ImplantologyTab';
@@ -35,6 +35,16 @@ export default function PatientAnamnesisTab({
         { id: 'periodoncia', label: 'Periodoncia', icon: FilePlus2, quickAccess: false },
         { id: 'pediatria', label: 'Odontopediatría', icon: FilePlus2, quickAccess: false },
     ];
+
+    // Detalle por condición marcada. El texto vive en anamnesis.details[tag]
+    // y lo leen AlertasMedicas, el PDF de la ficha y el popover de la agenda a
+    // través de src/utils/alertas.js. Antes este input escribía anamnesis.remote
+    // (nota general legacy) y nadie lo leía: por eso el badge "falta detalle"
+    // aparecía siempre.
+    const setDetalle = (tag, value) => {
+        const details = { ...(anamnesis.details || {}), [tag]: value };
+        savePatientData(selectedPatientId, { ...p, anamnesis: { ...anamnesis, details } });
+    };
 
     // --- FUNCIÓN CIEGA PARA EVITAR EL BUCLE INFINITO ---
     const handleConditionToggle = useCallback((tag, isActive) => {
@@ -76,20 +86,47 @@ export default function PatientAnamnesisTab({
                 <div className="flex flex-wrap gap-2 mb-4">
                     {ANAMNESIS_TAGS.map(tag => {
                         const isActive = anamnesis.conditions?.[tag];
+                        const def = CONDICIONES_MEDICAS.find(c => c.id === tag);
                         return (
                             <button 
                                 key={tag} 
                                 onClick={() => handleConditionToggle(tag, isActive)} // Usamos la función segura
                                 className={`flex items-center gap-2 px-3 py-1.5 rounded-md border text-[11px] font-bold transition-all ${isActive ? 'bg-[#D3A9A0] border-[#D3A9A0] text-white shadow-sm' : 'bg-white border-[#D9D2C7]/50 text-[#5E554E] hover:border-[#D9D2C7]'}`}
                             >
-                                {isActive && <CheckSquare size={12} />} {tag}
+                                {isActive && <CheckSquare size={12} />} {def?.label || tag}
                             </button>
                         );
                     })}
                 </div>
 
+                {/* Detalle por condición marcada: cada hallazgo guarda su propio
+                    texto en anamnesis.details[tag]. La nota general libre (remote)
+                    queda más abajo como nota complementaria de la receta. */}
+                {(() => {
+                    const marcadas = ANAMNESIS_TAGS.filter(t => anamnesis.conditions?.[t]);
+                    if (!marcadas.length) return null;
+                    return (
+                        <div className="space-y-2 mb-4">
+                            {marcadas.map(tag => {
+                                const def = CONDICIONES_MEDICAS.find(c => c.id === tag);
+                                return (
+                                    <div key={tag} className="bg-white p-1 rounded-md border border-[#D9D2C7]/50 focus-within:border-[#D3A9A0] transition-colors">
+                                        <input
+                                            className="w-full bg-transparent border-none outline-none px-4 py-2.5 text-[11px] font-bold text-[#241F1B] placeholder-[#5E554E]/50"
+                                            placeholder={`${def?.label || tag}: ${def?.placeholder || 'Agregar detalle...'}`}
+                                            value={anamnesis.details?.[tag] || ''}
+                                            onChange={(e) => setDetalle(tag, e.target.value)}
+                                        />
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    );
+                })()}
+
+                {/* Nota general (legacy, anamnesis.remote): la sigue leyendo la receta. */}
                 <div className="bg-white p-1 rounded-md border border-[#D9D2C7]/50 focus-within:border-[#D3A9A0] transition-colors">
-                    <input className="w-full bg-transparent border-none outline-none px-4 py-3 text-[11px] font-bold text-[#241F1B] placeholder-[#5E554E]/50" placeholder="Ej: Alergia a la Penicilina..." value={anamnesis.remote || ''} onChange={(e) => savePatientData(selectedPatientId, { ...p, anamnesis: { ...anamnesis, remote: e.target.value } })} />
+                    <input className="w-full bg-transparent border-none outline-none px-4 py-3 text-[11px] font-bold text-[#241F1B] placeholder-[#5E554E]/50" placeholder="Nota general (la lee la receta)..." value={anamnesis.remote || ''} onChange={(e) => savePatientData(selectedPatientId, { ...p, anamnesis: { ...anamnesis, remote: e.target.value } })} />
                 </div>
             </div>
 

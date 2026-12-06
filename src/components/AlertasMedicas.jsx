@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { AlertTriangle, Info, ChevronDown, Pencil } from 'lucide-react';
-import { CONDICIONES_MEDICAS } from '../constants';
+import { alertasDe } from '../utils/alertas';
 
 // ============================================================================
 // ALERTAS MÉDICAS
@@ -17,32 +17,77 @@ import { CONDICIONES_MEDICAS } from '../constants';
 //   <AlertasMedicas p={p} variante="punto" /> un punto de color, para la
 //                                             tarjeta de la cita en la agenda
 //
-// Un detalle deliberado: una condición marcada que exige detalle y no lo tiene
-// se muestra como incompleta, en vez de esconderse. "Alergias: sí" sin decir a
-// qué no sirve de nada en el box, y hasta ahora el sistema no lo pedía.
+// La lectura del detalle vive en src/utils/alertas.js (alertasDe), que además
+// del detalle por condición hace fallback a la nota general legacy (remote),
+// así el texto que el usuario escribió siempre aparece junto a la condición
+// ("Alergias: penicilina") y "falta detalle" solo aparece cuando de verdad no
+// hay texto.
 // ============================================================================
-
-const ordenNivel = { critica: 0, alta: 1, contexto: 2 };
-
-export function alertasDe(p) {
-  const marcadas = p?.anamnesis?.conditions || {};
-  const detalles = p?.anamnesis?.details || {};
-
-  return CONDICIONES_MEDICAS
-    .filter(c => marcadas[c.id])
-    .map(c => ({
-      ...c,
-      detalle: detalles[c.id] || '',
-      incompleta: c.pideDetalle && !detalles[c.id],
-    }))
-    .sort((a, b) => ordenNivel[a.nivel] - ordenNivel[b.nivel]);
-}
 
 const ESTILO = {
   critica:  { fondo: 'bg-danger text-white border-danger', suave: 'bg-danger-soft text-danger border-danger/30', punto: 'bg-danger' },
   alta:     { fondo: 'bg-warn text-white border-warn',     suave: 'bg-warn-soft text-warn border-warn/30',       punto: 'bg-warn' },
   contexto: { fondo: 'bg-raised text-ink border-line',     suave: 'bg-raised text-muted border-line',            punto: 'bg-faint' },
 };
+
+// ---------------------------------------------------------------------------
+// Popover de alertas para la agenda: al tocar/hover el punto de la cita se
+// despliegan las condiciones con su nivel y su detalle escrito (el dentista
+// necesita leer "INR 2.1 con warfarina" antes de la cita, no un tooltip que
+// ni siquiera funciona en móvil). Cierra al tocar fuera.
+// ---------------------------------------------------------------------------
+export function AlertasPopover({ p, className = '' }) {
+  const [abierto, setAbierto] = useState(false);
+  const wrapRef = useRef(null);
+  const alertas = alertasDe(p);
+
+  useEffect(() => {
+    if (!abierto) return;
+    const cerrar = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setAbierto(false);
+    };
+    document.addEventListener('pointerdown', cerrar);
+    return () => document.removeEventListener('pointerdown', cerrar);
+  }, [abierto]);
+
+  if (!alertas.length) return null;
+
+  const peor = alertas[0].nivel;
+
+  return (
+    <span ref={wrapRef} className={`relative inline-flex shrink-0 ${className}`}>
+      <button
+        onClick={(e) => { e.stopPropagation(); setAbierto(a => !a); }}
+        onMouseEnter={() => setAbierto(true)}
+        onFocus={() => setAbierto(true)}
+        className={`inline-block w-2 h-2 rounded-full ${ESTILO[peor].punto} cursor-pointer`}
+        aria-label={`Alertas médicas: ${alertas.map(a => a.label).join(', ')}`}
+        aria-expanded={abierto}
+      />
+      {abierto && (
+        <div
+          className="absolute left-0 top-3 z-50 w-56 animate-in fade-in zoom-in-95 rounded-[3px] border border-line bg-surface p-2 shadow-pop"
+          onClick={(e) => e.stopPropagation()}
+          onMouseLeave={() => setAbierto(false)}
+        >
+          <p className="mb-1 text-2xs font-extrabold uppercase tracking-wider text-muted">Alertas médicas</p>
+          <div className="space-y-1">
+            {alertas.map(a => (
+              <div key={a.id} className={`rounded-[3px] border px-1.5 py-1 ${ESTILO[a.nivel].suave}`}>
+                <p className="flex items-center gap-1 text-2xs font-extrabold text-ink">
+                  <AlertTriangle size={9} className="shrink-0" />
+                  {a.label}
+                  {a.incompleta && <span className="rounded bg-white/85 px-1 text-2xs font-black text-danger">falta detalle</span>}
+                </p>
+                {a.detalle && <p className="pl-3 text-2xs font-semibold leading-snug text-ink/80">{a.detalle}</p>}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+    </span>
+  );
+}
 
 export default function AlertasMedicas({ p, variante = 'barra', onEditar, className = '' }) {
   const [abierta, setAbierta] = useState(null);
@@ -67,16 +112,9 @@ export default function AlertasMedicas({ p, variante = 'barra', onEditar, classN
     return null;
   }
 
-  // --- Punto de color para la agenda ---
+  // --- Punto de color para la agenda: ahora abre popover con el detalle ---
   if (variante === 'punto') {
-    const peor = alertas[0].nivel;
-    return (
-      <span
-        className={`inline-block w-2 h-2 rounded-full shrink-0 ${ESTILO[peor].punto} ${className}`}
-        title={alertas.map(a => a.label).join(' · ')}
-        aria-label={`Alertas médicas: ${alertas.map(a => a.label).join(', ')}`}
-      />
-    );
+    return <AlertasPopover p={p} className={className} />;
   }
 
   // --- Chip compacto para la lista de pacientes ---
@@ -93,7 +131,7 @@ export default function AlertasMedicas({ p, variante = 'barra', onEditar, classN
             title={a.detalle || a.label}
           >
             <AlertTriangle size={9} className="shrink-0" />
-            {a.label}
+            {a.detalle ? `${a.label}: ${a.detalle.length > 24 ? a.detalle.slice(0, 24) + '…' : a.detalle}` : a.label}
           </span>
         ))}
         {resto > 0 && <span className="text-2xs font-bold text-muted">+{resto}</span>}
@@ -117,7 +155,18 @@ export default function AlertasMedicas({ p, variante = 'barra', onEditar, classN
                 ${a.nivel === 'critica' ? 'grow' : ''}`}
             >
               <AlertTriangle size={11} className="shrink-0" />
-              <span className="truncate">{a.label}</span>
+              <span className="truncate">
+                {a.detalle ? (
+                  <>
+                    {a.label}:
+                    <span className="ml-1 font-bold normal-case" title={a.detalle}>
+                      {a.detalle.length > 30 ? a.detalle.slice(0, 30) + '…' : a.detalle}
+                    </span>
+                  </>
+                ) : (
+                  a.label
+                )}
+              </span>
               {a.incompleta && (
                 <span className="rounded bg-white/85 px-1 text-2xs font-black text-danger">falta detalle</span>
               )}

@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import { C, T, FUENTE } from '../theme.js';
 import { crearDocumento, dibujarMembrete, texto, fecha, fechaHora } from '../layout.js';
 import { CONDICIONES_MEDICAS, formatRUT } from '../../constants.js';
+import { detalleDe } from '../../utils/alertas.js';
 
 /**
  * FICHA CLÍNICA IMPRIMIBLE
@@ -107,8 +108,9 @@ export function construirFichaClinica({ doc, g, paciente, config, folio, opcione
   y = seccion(doc, g, y, 'Antecedentes médicos');
 
   const cond = p.anamnesis?.conditions || {};
-  const detalles = p.anamnesis?.details || {};
-  const activas = CONDICIONES_MEDICAS.filter(c => cond[c.id]);
+  const activas = CONDICIONES_MEDICAS
+    .filter(c => cond[c.id])
+    .map(c => ({ ...c, detalle: detalleDe(p, c.id) }));
 
   if (activas.length) {
     autoTable(doc, {
@@ -118,7 +120,7 @@ export function construirFichaClinica({ doc, g, paciente, config, folio, opcione
       body: activas.map(c => [
         c.label,
         c.nivel === 'critica' ? 'Crítico' : c.nivel === 'alta' ? 'Precaución' : 'Contexto',
-        detalles[c.id] || (c.pideDetalle ? 'SIN DETALLE REGISTRADO' : '—'),
+        detalle || (c.pideDetalle ? 'SIN DETALLE REGISTRADO' : '—'),
       ]),
       theme: 'grid',
       styles: { font: FUENTE, fontSize: T.dato, cellPadding: 2.2, lineColor: C.line, lineWidth: 0.2, textColor: C.ink },
