@@ -427,6 +427,13 @@ export default function QuoteView({
                                         }
                                     };
                                     await savePatientData(sessionData.patientId, updatedPatient);
+                                    // A8: limpiar el borrador tras guardar: items, paciente y modo
+                                    // edición fuera; un segundo click ya no puede duplicar el quote
+                                    // (isSavingPlan cubre el doble-click simultáneo, esto el re-click
+                                    // posterior).
+                                    setQuoteItems([]);
+                                    setSessionData({ ...sessionData, patientName: '', patientId: null });
+                                    setPatientSearch('');
                                     setSavedSuccess(true);
                                     notify('Plan guardado en la ficha del paciente');
                                     } finally {
