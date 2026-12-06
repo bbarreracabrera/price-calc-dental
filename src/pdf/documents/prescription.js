@@ -61,14 +61,34 @@ export function construirReceta({ doc, g, paciente, medicamentos = [], config, f
   if (indicacionesGenerales) {
     doc.setFillColor(...C.skySoft);
     doc.setDrawColor(...C.line);
-    const alto = 10 + Math.ceil(indicacionesGenerales.length / 110) * 5;
+    // A6: dimensionar la caja midiendo el texto real con splitTextToSize
+    // (mismo patrón ya corregido en quote.js) en lugar de Math.ceil(len/110):
+    // la estimación a ojo dejaba la última línea montada sobre el borde.
+    doc.setFont(FUENTE, 'normal');
+    doc.setFontSize(T.etiqueta);
+    const anchoInd = g.util - 10;
+    const lineasInd = doc.splitTextToSize(indicacionesGenerales, anchoInd);
+    const alto = 10 + lineasInd.length * 3.8;
     if (y + alto > g.pieY - 45) { doc.addPage(); y = g.margen.arriba + 18; }
     doc.roundedRect(g.izq, y, g.util, alto, 2, 2, 'FD');
     texto(doc, 'Indicaciones generales', g.izq + 5, y + 5.5, { size: T.etiqueta, estilo: 'bold' });
-    texto(doc, indicacionesGenerales, g.izq + 5, y + 10.5, { size: T.etiqueta, color: C.muted, maxWidth: g.util - 10 });
+    let yi = y + 10.5;
+    for (const linea of lineasInd) {
+      texto(doc, linea, g.izq + 5, yi, { size: T.etiqueta, color: C.muted, maxWidth: anchoInd });
+      yi += 3.8;
+    }
     y += alto + 8;
   }
 
+  // A6: guard de solape — si las indicaciones bajaron demasiado, la firma
+  // (alto 34 + fecha + nota legal ≈ 20) invadiría el pie (pieY). dibujarFirmas
+  // ya abre página nueva si y+alto desborda, pero aquí forzamos el corte antes
+  // para que fecha + nota legal también queden en la página de la firma y no
+  // montadas sobre el pie de la página anterior.
+  if (y + 54 > g.pieY - 10) {
+    doc.addPage();
+    y = g.margen.arriba + 18;
+  }
   y = dibujarFirmas(doc, g, Math.max(y, g.pieY - 55), [
     { titulo: 'Firma y timbre del profesional', esProfesional: true },
   ], { config, alto: 34 });
