@@ -57,7 +57,9 @@ COMMENT ON FUNCTION public.expire_pending_appointments() IS
 -- extensión ya está disponible en el proyecto. Se desprograma y reprograma
 -- el job con el mismo nombre dentro de un bloque con guard de excepción:
 -- re-ejecutar la migración NUNCA deja jobs duplicados (patrón IF NOT EXISTS).
-DO $$
+-- El SQL Editor consume los bloques $$ anidados: el comando del job
+-- se construye como texto con comillas simples dobladas, sin $$.
+DO $outer$
 BEGIN
     IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
         BEGIN
@@ -68,10 +70,10 @@ BEGIN
         PERFORM cron.schedule(
             'expire-pending-bookings',
             '*/15 * * * *',
-            $$SELECT public.expire_pending_appointments()$$
+            'SELECT public.expire_pending_appointments()'
         );
     ELSE
         RAISE NOTICE 'pg_cron no está disponible: programar expire_pending_appointments() manualmente cada 15 min';
     END IF;
 END;
-$$;
+$outer$;
