@@ -50,9 +50,10 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
     const currentIdx = STATUS_FLOW.indexOf(job.status);
     const nextStatus = currentIdx >= 0 && currentIdx < STATUS_FLOW.length - 1 ? STATUS_FLOW[currentIdx + 1] : null;
 
-    // Abrir archivo con signed URL (expiración 1h)
+    // Abrir archivo con signed URL (expiración 1h). Bucket real de lab:
+    // 'lab-work-files' (ver LabWorkModal.jsx y LabFileGallery.jsx), no 'lab_works'.
     const handleOpenFile = async (file) => {
-        const url = await getSecureUrl('lab_works', file.storage_path, 3600);
+        const url = await getSecureUrl('lab-work-files', file.storage_path, 3600);
         if (url) window.open(url, '_blank');
         else alert('No se pudo generar el acceso seguro. Intenta nuevamente.');
     };
@@ -83,10 +84,14 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
 
             const { error: insertError } = await supabase.from('lab_work_files').insert([{
                 lab_work_id: job.id,
-                file_name: file.name,
-                file_path: filePath,
+                // Esquema real de lab_work_files (base_schema.sql): original_name,
+                // storage_path, mime_type, upload_source. (Los nombres file_name/
+                // file_path/content_type no existen en la tabla y hacían fallar
+                // también los uploads del portal.)
+                original_name: file.name,
+                storage_path: filePath,
                 file_size: file.size,
-                content_type: file.type || 'application/octet-stream',
+                mime_type: file.type || 'application/octet-stream',
                 upload_source: 'lab',
                 created_by: session.user.email,
             }]);

@@ -47,7 +47,9 @@ export default function LabWorkModal({
         setLoadingSavedFiles(true);
         supabase
             .from('lab_work_files')
-            .select('id, file_name, file_path, file_size, content_type, created_at')
+            // Esquema real de la tabla (base_schema.sql): original_name/storage_path/
+            // mime_type. Las columnas file_name/file_path/content_type NO existen.
+            .select('id, original_name, storage_path, file_size, mime_type, upload_source, created_at')
             .eq('lab_work_id', newLabWork.id)
             .is('deleted_at', null)
             .order('created_at', { ascending: true })
@@ -70,7 +72,7 @@ export default function LabWorkModal({
                 .eq('id', file.id);
             if (dbError) throw dbError;
 
-            const { error: storageError } = await supabase.storage.from('lab-work-files').remove([file.file_path]);
+            const { error: storageError } = await supabase.storage.from('lab-work-files').remove([file.storage_path]);
             if (storageError) {
                 console.error('No se pudo borrar el objeto del storage:', storageError);
                 notify('Archivo ocultado, pero no se pudo borrar del almacenamiento.');
@@ -197,12 +199,17 @@ export default function LabWorkModal({
 
         // 2. Registrar cada archivo en lab_work_files (tabla de auditoría y multi-archivo)
         if (uploadedFiles.length > 0) {
+            // Esquema real de lab_work_files (base_schema.sql): original_name,
+            // storage_path, mime_type y upload_source. Las columnas file_name/
+            // file_path/content_type que se usaban antes NO existen en la tabla,
+            // así que los adjuntos de la clínica fallaban (y llegaban null al lab).
             const fileRecords = uploadedFiles.map(f => ({
                 lab_work_id: labId,
-                file_name: f.name,
-                file_path: f.path,
+                original_name: f.name,
+                storage_path: f.path,
                 file_size: f.size,
-                content_type: f.mimeType || 'application/octet-stream',
+                mime_type: f.mimeType || 'application/octet-stream',
+                upload_source: 'clinic',
                 created_by: autor
             }));
             const { error: filesError } = await supabase.from('lab_work_files').insert(fileRecords);
@@ -330,11 +337,12 @@ export default function LabWorkModal({
                             </div>
                             <LabFileGallery
                                 files={savedFiles.map(f => ({
+                                    // Esquema real: original_name/storage_path/mime_type
                                     id: f.id,
-                                    path: f.file_path,
-                                    name: f.file_name,
+                                    path: f.storage_path,
+                                    name: f.original_name,
                                     size: f.file_size,
-                                    mimeType: f.content_type,
+                                    mimeType: f.mime_type,
                                 }))}
                                 loading={loadingSavedFiles}
                                 emptyText="Sin archivos"
