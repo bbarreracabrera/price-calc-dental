@@ -25,6 +25,14 @@ async function getCornerstone() {
             await loader.init({ maxWebWorkers: 2 });
             // El RenderingEngine exige el core inicializado antes de instanciarlo
             await core.init();
+            // Render CPU como fallback: si WebGL no está o pinta negro,
+            // cornerstone usa el path CPU (más lento pero siempre correcto).
+            try {
+                const c = document.createElement('canvas');
+                const hasWebGL = !!(c.getContext('webgl') || c.getContext('experimental-webgl'));
+                core.setUseCPURendering(!hasWebGL);
+            } catch { core.setUseCPURendering(true); }
+            core.setPreferSizeOverAccuracy(true);
             window.__dicomLoaderInitialized = true;
         }
         cornerstoneCache = { core, loader };
@@ -94,16 +102,25 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                 await viewport.setStack([imageId]);
                 if (cancelled) return;
 
-                // VOI por defecto: el que cornerstone calculo del metadata
-                const props = viewport.getProperties();
-                if (props?.voiRange) {
-                    initialVoiRef.current = { ...props.voiRange };
-                    setHud((h) => ({
-                        ...h,
-                        ww: Math.round(props.voiRange.upper - props.voiRange.lower),
-                        wc: Math.round((props.voiRange.upper + props.voiRange.lower) / 2),
-                    }));
+                // VOI por defecto: el que cornerstone calculó del metadata.
+                // Si el DICOM no trae WindowWidth/WindowCenter (o trae uno
+                // degenerado como 0), la imagen se ve negra: computar el
+                // rango real de voxeles de la imagen y usarlo como VOI.
+                const image = viewport.getImageData?.();
+                const stats = image?.statistics || {};
+                let voi = viewport.getProperties()?.voiRange;
+                if (!voi || (voi.upper - voi.lower) <= 0) {
+                    const vmin = stats.minPixelValue ?? 0;
+                    const vmax = stats.maxPixelValue ?? 1;
+                    voi = { lower: vmin, upper: Math.max(vmax, vmin + 1) };
+                    viewport.setVOI(voi);
                 }
+                initialVoiRef.current = { ...voi };
+                setHud((h) => ({
+                    ...h,
+                    ww: Math.round(voi.upper - voi.lower),
+                    wc: Math.round((voi.upper + voi.lower) / 2),
+                }));
                 setHud((h) => ({ ...h, zoom: Math.round(viewport.getZoom() * 100) }));
                 setStatus('ready');
             } catch (err) {
