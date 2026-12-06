@@ -83,7 +83,7 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                 engineRef.current.enableElement({
                     viewportId,
                     element: containerRef.current,
-                    type: core.ViewportType.STACK,
+                    type: core.Enums.ViewportType.STACK,
                 });
                 if (cancelled) return;
 
