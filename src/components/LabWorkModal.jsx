@@ -166,7 +166,11 @@ export default function LabWorkModal({
             id: labId,
             lab_email: emailDelLaboratorio,
             admin_email: clinicOwner,
-            status: 'recibido',
+            // Nace 'sent' (enviado por la clínica): el chip 'Recibido por Lab' no debe
+            // aparecer al crear, el botón Recibido queda disponible y isLate puede
+            // marcar el atraso (LabView: bucket 'sent'). El portal del lab normaliza
+            // estados desconocidos ('sent') a 'recibido' en LabDashboard.normalizeStatus.
+            status: 'sent',
             // Legacy: mantener file_url / file_name para compatibilidad con JobDetailModal
             file_url: firstFile?.path || null,
             file_name: firstFile?.name || null,
@@ -181,7 +185,8 @@ export default function LabWorkModal({
                 created_by: autor,
                 shade,
                 notes,
-                status: 'recibido',
+                // Espejo JSONB de status: useClinicData/useLabData priorizan job.data
+                status: 'sent',
                 file_count: uploadedFiles.length,
             },
         };
