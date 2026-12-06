@@ -1,0 +1,764 @@
+From 441fdcd172c47aeea56628d52a17b09b70bc4931 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Sat, 5 Dec 2026 16:43:16 +0000
+Subject: [PATCH] =?UTF-8?q?redise=C3=B1o=20T4:=20pantallas=20p=C3=BAblicas?=
+ =?UTF-8?q?=20+=20login=20+=20fin=20de=20emojis=20en=20ToothModal?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- PublicBooking: tarjeta cuadrada con hairline y shadow-panel,
+  inputs al estándar (foco D3A9A0), chips de hora planos, botones
+  rounded-[3px]; MP conserva su azul de marca
+- AuthScreen: panel oscuro premium intacto; inputs/botones/modales
+  al estándar, focus ring duplicado eliminado
+- ResetPasswordPage: fuera de los grays de Tailwind, al sistema
+- ToothModal: emojis del Sondaje (📏🩸) → iconos lucide
+  (Ruler/Droplets); 🟡 de CORONA queda anotado (bloque odontograma)
+- Landings: solo toques documentados (contraste 8A7F74→5E554E,
+  lockup móvil de Lab); LandingPRA/Cariogram sin cambios
+- Build verificado con Node 22.12
+---
+ src/components/LandingLaboratorios.jsx |  8 +--
+ src/components/LandingPage.jsx         | 36 +++++------
+ src/components/PublicBooking.jsx       | 30 ++++-----
+ src/components/ResetPasswordPage.jsx   | 13 ++--
+ src/components/SystemModals.jsx        | 44 ++++++-------
+ src/components/ToothModal.jsx          | 86 +++++++++++++-------------
+ 6 files changed, 109 insertions(+), 108 deletions(-)
+
+diff --git a/src/components/LandingLaboratorios.jsx b/src/components/LandingLaboratorios.jsx
+index a0b03c8..2167b01 100644
+--- a/src/components/LandingLaboratorios.jsx
++++ b/src/components/LandingLaboratorios.jsx
+@@ -61,11 +61,11 @@ export default function LandingLaboratorios({ onLoginClick }) {
+       {/* Navigation */}
+       <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${scrolled ? 'bg-[#FBFAF8]/90 backdrop-blur-xl border-b border-[#D9D2C7]/50 py-4 shadow-sm' : 'bg-transparent py-8'}`}>
+         <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
+-          <div className="flex items-center gap-2 group cursor-pointer" onClick={() => window.location.href = '/'}>
+-            <div className="w-10 h-10 bg-[#241F1B] rounded-xl flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
+-              <Cloud className="text-white" size={24} />
++          <div className="flex items-center gap-2 group cursor-pointer min-w-0 shrink" onClick={() => window.location.href = '/'}>
++            <div className="w-10 h-10 shrink-0 bg-[#241F1B] rounded-xl flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
++              <Cloud className="text-white shrink-0" size={24} />
+             </div>
+-            <span className="text-xl font-black tracking-tighter">ShiningCloud<span className="text-[#46523C]"> Lab</span></span>
++            <span className="text-xl font-black tracking-tighter whitespace-nowrap">ShiningCloud<span className="text-[#46523C]"> Lab</span></span>
+           </div>
+ 
+           <div className="hidden md:flex items-center gap-10">
+diff --git a/src/components/LandingPage.jsx b/src/components/LandingPage.jsx
+index 6053cd0..bde1b16 100644
+--- a/src/components/LandingPage.jsx
++++ b/src/components/LandingPage.jsx
+@@ -269,7 +269,7 @@ export default function LandingPage({ onLoginClick }) {
+               </a>
+             </div>
+ 
+-            <div className="mt-10 max-w-[42ch] animate-fade-up-in border-t border-line pt-6 text-[13.5px] leading-relaxed text-faint opacity-0 [animation-delay:.8s]">
++            <div className="mt-10 max-w-[42ch] animate-fade-up-in border-t border-line pt-6 text-[13.5px] leading-relaxed text-muted opacity-0 [animation-delay:.8s]">
+               <b className="font-bold text-muted">Estamos abriendo las primeras cuentas fundadoras.</b> Precio fijo de por vida para quienes se suman ahora, antes del lanzamiento público.
+             </div>
+           </div>
+@@ -288,21 +288,21 @@ export default function LandingPage({ onLoginClick }) {
+                   </span>
+                   <span className="text-[12.5px] font-bold text-muted">Panel de hoy</span>
+                 </div>
+-                <span className="text-xs font-semibold text-faint">Lunes 30</span>
++                <span className="text-xs font-semibold text-muted">Lunes 30</span>
+               </div>
+ 
+               <div className="p-5.5">
+                 <div className="mb-4.5 grid grid-cols-3 gap-2.5">
+                   <div className="rounded-[14px] border border-line bg-canvas p-3.5">
+-                    <p className="mb-1.5 text-[11.5px] font-semibold text-faint">Pacientes</p>
++                    <p className="mb-1.5 text-[11.5px] font-semibold text-muted">Pacientes</p>
+                     <p className="tabular-nums text-[21px] font-extrabold tracking-tight">{pacientes}</p>
+                   </div>
+                   <div className="rounded-[14px] border border-line bg-canvas p-3.5">
+-                    <p className="mb-1.5 text-[11.5px] font-semibold text-faint">Ingresos</p>
++                    <p className="mb-1.5 text-[11.5px] font-semibold text-muted">Ingresos</p>
+                     <p className="tabular-nums text-[21px] font-extrabold tracking-tight text-accent">{ingresos}</p>
+                   </div>
+                   <div className="rounded-[14px] border border-line bg-canvas p-3.5">
+-                    <p className="mb-1.5 text-[11.5px] font-semibold text-faint">Asistencia</p>
++                    <p className="mb-1.5 text-[11.5px] font-semibold text-muted">Asistencia</p>
+                     <p className="tabular-nums text-[21px] font-extrabold tracking-tight text-rose">{asistencia}</p>
+                   </div>
+                 </div>
+@@ -320,7 +320,7 @@ export default function LandingPage({ onLoginClick }) {
+                 </div>
+               </div>
+ 
+-              <div className="flex justify-between border-t border-line bg-canvas px-5.5 py-3.5 text-xs text-faint">
++              <div className="flex justify-between border-t border-line bg-canvas px-5.5 py-3.5 text-xs text-muted">
+                 <span>Actualizado en tiempo real</span>
+                 <span>shiningcloud.cl</span>
+               </div>
+@@ -331,7 +331,7 @@ export default function LandingPage({ onLoginClick }) {
+ 
+       {/* ===== Franja de confianza — honesta, sin logos inventados ===== */}
+       <div className="border-y border-line py-7">
+-        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-center gap-10 px-6 text-[13.5px] font-bold text-faint">
++        <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-center gap-10 px-6 text-[13.5px] font-bold text-muted">
+           {['Ley 20.584 — Ficha clínica', 'Ley 19.628 — Protección de datos', 'Ley 19.799 — Firma electrónica'].map(t => (
+             <span key={t} className="flex items-center gap-2">
+               <Check size={15} className="shrink-0 text-accent" /> {t}
+@@ -435,9 +435,9 @@ export default function LandingPage({ onLoginClick }) {
+               <thead>
+                 <tr>
+                   <th className="pb-4" />
+-                  <th className="pb-4 text-center text-[13.5px] font-bold text-faint">Cuaderno o Excel</th>
+-                  <th className="pb-4 text-center text-[13.5px] font-bold text-faint">Otro software</th>
+-                  <th className="rounded-t-xl bg-accent-soft pb-4 text-center text-[13.5px] font-bold text-faint">ShiningCloud</th>
++                  <th className="pb-4 text-center text-[13.5px] font-bold text-muted">Cuaderno o Excel</th>
++                  <th className="pb-4 text-center text-[13.5px] font-bold text-muted">Otro software</th>
++                  <th className="rounded-t-xl bg-accent-soft pb-4 text-center text-[13.5px] font-bold text-muted">ShiningCloud</th>
+                 </tr>
+               </thead>
+               <tbody>
+@@ -452,7 +452,7 @@ export default function LandingPage({ onLoginClick }) {
+                     <td className="border-t border-line px-4 py-4 text-[14.5px] font-semibold">{label}</td>
+                     {[a, b].map((v, j) => (
+                       <td key={j} className={`border-t border-line px-4 py-4 text-center text-[14.5px] font-semibold ${
+-                        v === 'no' ? 'text-line-strong' : v === 'si' ? 'text-accent' : 'text-sand'
++                        v === 'no' ? 'text-muted' : v === 'si' ? 'text-accent' : 'text-sand'
+                       }`}>
+                         {v === 'no' ? 'No' : v === 'si' ? 'Sí' : 'A veces'}
+                       </td>
+@@ -473,7 +473,7 @@ export default function LandingPage({ onLoginClick }) {
+               </tbody>
+             </table>
+           </div>
+-          <p className="mt-4 text-[13px] text-faint">*Gratis en dinero, pero cuesta horas administrativas y riesgo de incumplir la Ley 20.584.</p>
++          <p className="mt-4 text-[13px] text-muted">*Gratis en dinero, pero cuesta horas administrativas y riesgo de incumplir la Ley 20.584.</p>
+         </div>
+       </section>
+ 
+@@ -494,9 +494,9 @@ export default function LandingPage({ onLoginClick }) {
+             <div className="flex items-start justify-between border-b border-dashed border-line-strong px-8 py-7">
+               <div>
+                 <h3 className="text-xl font-semibold">Plan Fundador</h3>
+-                <p className="mt-1 text-xs font-semibold text-faint">Válido para las primeras clínicas</p>
++                <p className="mt-1 text-xs font-semibold text-muted">Válido para las primeras clínicas</p>
+               </div>
+-              <div className="text-right text-xs font-bold text-faint">N.º 001<br />Sept. 2026</div>
++              <div className="text-right text-xs font-bold text-muted">N.º 001<br />Sept. 2026</div>
+             </div>
+ 
+             <div className="space-y-0.5 px-8 pb-2.5 pt-6">
+@@ -511,7 +511,7 @@ export default function LandingPage({ onLoginClick }) {
+ 
+             <div className="mx-8 mt-4.5 flex items-baseline justify-between rounded-2xl bg-canvas p-5">
+               <span className="text-[13px] font-bold text-muted">Total mensual</span>
+-              <span className="font-serif text-4xl font-medium">$10.000<span className="text-[15px] font-semibold text-faint"> CLP</span></span>
++              <span className="font-serif text-4xl font-medium">$10.000<span className="text-[15px] font-semibold text-muted"> CLP</span></span>
+             </div>
+ 
+             <div className="px-8 pb-8 pt-6">
+@@ -521,7 +521,7 @@ export default function LandingPage({ onLoginClick }) {
+               >
+                 Empezar ahora, gratis por 30 días
+               </button>
+-              <p className="mt-4 text-center text-xs leading-relaxed text-faint">Sin contrato de permanencia. Cancela cuando quieras.</p>
++              <p className="mt-4 text-center text-xs leading-relaxed text-muted">Sin contrato de permanencia. Cancela cuando quieras.</p>
+             </div>
+           </div>
+         </div>
+@@ -554,7 +554,7 @@ export default function LandingPage({ onLoginClick }) {
+                     className="flex w-full items-center justify-between gap-5 py-5.5 text-left text-[16px] font-semibold text-ink"
+                   >
+                     {item.q}
+-                    <Plus size={18} className={`shrink-0 text-faint transition-transform duration-300 ${open ? 'rotate-45 text-ink' : ''}`} />
++                    <Plus size={18} className={`shrink-0 text-muted transition-transform duration-300 ${open ? 'rotate-45 text-ink' : ''}`} />
+                   </button>
+                   <div className={`grid transition-[grid-template-rows] duration-300 ease-out ${open ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`}>
+                     <div className="overflow-hidden">
+@@ -581,7 +581,7 @@ export default function LandingPage({ onLoginClick }) {
+             Empezar gratis <span>→</span>
+           </button>
+ 
+-          <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-7 text-[12.5px] font-semibold text-faint">
++          <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-7 text-[12.5px] font-semibold text-muted">
+             <span>© 2026 ShiningCloud Dental</span>
+             <span>Hecho en Valdivia, Chile</span>
+           </div>
+diff --git a/src/components/PublicBooking.jsx b/src/components/PublicBooking.jsx
+index df454c7..c1630a3 100644
+--- a/src/components/PublicBooking.jsx
++++ b/src/components/PublicBooking.jsx
+@@ -328,7 +328,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+ 
+     return (
+         <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4 sm:p-6 lg:p-8 font-sans selection:bg-[#D3A9A0] selection:text-white">
+-            <div className="bg-white rounded-[2rem] border border-[#D9D2C7]/50 p-6 sm:p-10 w-full max-w-2xl shadow-2xl animate-in fade-in zoom-in-95 duration-500">
++            <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-6 sm:p-10 w-full max-w-2xl shadow-panel animate-in fade-in zoom-in-95 duration-500">
+                 <h1 className="text-3xl font-black text-[#241F1B] tracking-tight mb-6 text-center">Agenda tu Cita en {clinicConfig.name}</h1>
+ 
+                 {step === 1 && (
+@@ -343,17 +343,17 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                             value={formData.date}
+                             onChange={(e) => handleDateSelect(e.target.value)}
+                             min={new Date().toISOString().split('T')[0]}
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                         />
+                         {formData.date && availableTimes.length > 0 && (
+                             <div className="mt-4">
+                                 <label className="block text-sm font-bold text-[#5E554E] mb-2">Hora</label>
+-                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-60 overflow-y-auto p-2 rounded-xl border border-[#D9D2C7]/50 bg-[#FBFAF8]">
++                                <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3 max-h-60 overflow-y-auto p-2 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8]">
+                                     {availableTimes.map(slot => (
+                                         <button
+                                             key={slot.id}
+                                             onClick={() => setFormData({ ...formData, time: slot.id })}
+-                                            className={`px-3 py-2 rounded-lg text-xs font-bold transition-all ${formData.time === slot.id ? 'bg-[#46523C] text-white shadow-md' : 'bg-white text-[#5E554E] hover:bg-[#F0EDE9] border border-[#D9D2C7]'}`}
++                                            className={`px-3 py-2 rounded-[3px] text-xs font-bold transition-colors ${formData.time === slot.id ? 'bg-[#46523C] text-white' : 'bg-white text-[#5E554E] hover:border-[#241F1B]/40 border border-[#D9D2C7]'}`}
+                                         >
+                                             {slot.id}
+                                         </button>
+@@ -367,7 +367,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                         <button
+                             onClick={() => setStep(2)}
+                             disabled={!formData.date || !formData.time}
+-                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-black transition-all shadow-lg shadow-[#241F1B]/20 disabled:opacity-70 disabled:cursor-not-allowed mt-6"
++                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors shadow-none disabled:opacity-50 disabled:cursor-not-allowed mt-6"
+                         >
+                             Siguiente <ChevronRight size={16} />
+                         </button>
+@@ -389,7 +389,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                             value={formData.name}
+                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                             placeholder="Tu Nombre Completo"
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                         />
+                         <label className="block text-sm font-bold text-[#5E554E] mb-2">RUT (sin puntos ni guion)</label>
+                         <input
+@@ -405,7 +405,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                                 }
+                             }}
+                             placeholder="Ej: 12345678K"
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                         />
+                         {rutError && <p className="text-red-500 text-xs mt-1">{rutError}</p>}
+                         <label className="block text-sm font-bold text-[#5E554E] mb-2">Teléfono</label>
+@@ -414,7 +414,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                             value={formData.phone}
+                             onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                             placeholder="Ej: +56912345678"
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                         />
+                         {(requirePayment || clinicConfig?.require_email_for_booking === true || clinicConfig?.require_email_for_booking === 'true') && (
+                             <>
+@@ -424,7 +424,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                                     value={formData.email}
+                                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                     placeholder="tu@correo.com"
+-                                    className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                                    className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                                 />
+                             </>
+                         )}
+@@ -434,7 +434,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                             onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                             placeholder="Ej: Limpieza dental, Evaluación, etc."
+                             rows="3"
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                         ></textarea>
+                         <div className="flex items-center mt-4">
+                             <input
+@@ -442,7 +442,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                                 id="dataPolicy"
+                                 checked={acceptedDataPolicy}
+                                 onChange={(e) => setAcceptedDataPolicy(e.target.checked)}
+-                                className="h-4 w-4 text-[#46523C] focus:ring-[#46523C] border-[#D9D2C7] rounded"
++                                className="h-4 w-4 accent-[#46523C] focus:ring-[#46523C] border-[#D9D2C7] rounded-[3px]"
+                             />
+                             <label htmlFor="dataPolicy" className="ml-2 block text-sm text-[#5E554E]">
+                                 Acepto la política de privacidad y el tratamiento de mis datos.
+@@ -453,7 +453,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                         <button
+                             onClick={handleSubmit}
+                             disabled={isSubmitting || !formData.name || !formData.phone || !acceptedDataPolicy || rutError}
+-                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-black transition-all shadow-lg shadow-[#241F1B]/20 disabled:opacity-70 disabled:cursor-not-allowed mt-6"
++                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors shadow-none disabled:opacity-50 disabled:cursor-not-allowed mt-6"
+                         >
+                             {isSubmitting ? <><Loader size={16} className="animate-spin" /> Agendando...</> : <>{requirePayment && appointmentPrice > 0 ? `Pagar $${appointmentPrice.toLocaleString('es-CL')} y Agendar` : 'Agendar Cita'} <ChevronRight size={16} /></>}
+                         </button>
+@@ -474,13 +474,13 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                         <button
+                             onClick={handleSubmit}
+                             disabled={isSubmitting}
+-                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#009ee3] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#007ab8] transition-all shadow-lg shadow-[#009ee3]/20 disabled:opacity-70 disabled:cursor-not-allowed"
++                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#009ee3] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#007ab8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                         >
+                             {isSubmitting ? <><Loader size={16} className="animate-spin" /> Redirigiendo a MercadoPago...</> : <>Pagar con MercadoPago <ChevronRight size={16} /></>}
+                         </button>
+                         <button
+                             onClick={() => setStep(2)}
+-                            className="mt-4 text-[11px] font-black uppercase tracking-widest text-[#8A7F74] hover:text-[#241F1B] transition-colors"
++                            className="mt-4 text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:text-[#241F1B] transition-colors"
+                         >
+                             Volver a mis datos
+                         </button>
+@@ -506,7 +506,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                                 setAcceptedDataPolicy(false);
+                                 setRequiresPayment(false);
+                             }}
+-                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-black transition-all shadow-lg shadow-[#241F1B]/20 mt-6"
++                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors shadow-none mt-6"
+                         >
+                             Agendar otra cita
+                         </button>
+diff --git a/src/components/ResetPasswordPage.jsx b/src/components/ResetPasswordPage.jsx
+index 9901abf..ee7ad26 100644
+--- a/src/components/ResetPasswordPage.jsx
++++ b/src/components/ResetPasswordPage.jsx
+@@ -38,12 +38,13 @@ export default function ResetPasswordPage({ onComplete, linkError }) {
+         }, 2000);
+     };
+ 
+-    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
++    const inputClass = "w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] placeholder:text-[#D9D2C7] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors";
+     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1 mb-2 block";
++    const btnClass = "w-full py-4 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] transition-colors disabled:opacity-50 disabled:cursor-not-allowed";
+ 
+     return (
+         <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4">
+-            <div className="bg-white rounded-3xl border border-[#D9D2C7]/60 p-8 w-full max-w-md shadow-xl">
++            <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-8 w-full max-w-md shadow-sm">
+                 <h1 className="text-2xl font-black text-[#241F1B] tracking-tighter mb-1">Nueva contraseña</h1>
+                 <p className="text-sm font-bold text-[#5E554E] mb-6">
+                     {linkError ? 'Hubo un problema con tu solicitud.' : 'Ingresa tu nueva contraseña para acceder a tu cuenta.'}
+@@ -51,7 +52,7 @@ export default function ResetPasswordPage({ onComplete, linkError }) {
+ 
+                 {linkError ? (
+                     <div className="space-y-6">
+-                        <div className="bg-red-50 border border-red-100 rounded-2xl p-5 text-center">
++                        <div className="bg-red-50 border border-red-200 rounded-[3px] p-5 text-center">
+                             <p className="text-sm font-bold text-red-600 mb-1">
+                                 {linkError.isExpired ? 'Enlace Expirado' : 'Enlace Inválido'}
+                             </p>
+@@ -63,13 +64,13 @@ export default function ResetPasswordPage({ onComplete, linkError }) {
+                         </div>
+                         <button
+                             onClick={() => window.location.href = '/'}
+-                            className="w-full py-4 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-[#241F1B]/20"
++                            className={btnClass}
+                         >
+                             Volver al inicio
+                         </button>
+                     </div>
+                 ) : success ? (
+-                    <div className="flex items-center gap-3 bg-[#46523C]/10 border border-[#46523C]/20 rounded-2xl p-4">
++                    <div className="flex items-center gap-3 bg-[#46523C]/10 border border-[#46523C]/20 rounded-[3px] p-4">
+                         <CheckCircle size={20} className="text-[#46523C] shrink-0" />
+                         <div>
+                             <p className="font-black text-[#46523C]">¡Contraseña actualizada!</p>
+@@ -108,7 +109,7 @@ export default function ResetPasswordPage({ onComplete, linkError }) {
+                         <button
+                             type="submit"
+                             disabled={loading}
+-                            className="w-full py-4 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl transition-all shadow-lg shadow-[#241F1B]/20 disabled:opacity-50"
++                            className={btnClass}
+                         >
+                             {loading ? 'Actualizando...' : 'Actualizar contraseña'}
+                         </button>
+diff --git a/src/components/SystemModals.jsx b/src/components/SystemModals.jsx
+index ce6cc6a..cc5e8ba 100644
+--- a/src/components/SystemModals.jsx
++++ b/src/components/SystemModals.jsx
+@@ -103,7 +103,7 @@ export const TermsScreen = ({ theme }) => {
+         <div className="p-4 md:p-8 max-w-4xl mx-auto w-full animate-fade-in">
+             <Card className="p-6 md:p-10 shadow-xl border border-[#D9D2C7]/40">
+                 <div className="flex items-center gap-4 mb-8 border-b border-[#D9D2C7]/40 pb-6">
+-                    <div className="w-12 h-12 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-2xl flex items-center justify-center">
++                    <div className="w-12 h-12 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-[3px] flex items-center justify-center">
+                         <FileText size={24} />
+                     </div>
+                     <div>
+@@ -210,7 +210,7 @@ export const PatientSelect = ({ theme, patients, onSelect, placeholder = "Buscar
+                 onFocus={() => setShowResults(true)}
+             />
+             {showResults && query && (
+-                <div className="mt-2 rounded-2xl border border-[#D9D2C7]/70 max-h-60 overflow-y-auto shadow-inner bg-white custom-scrollbar transition-all animate-in fade-in slide-in-from-top-2">
++                <div className="mt-2 rounded-[3px] border border-[#D9D2C7]/70 max-h-60 overflow-y-auto shadow-inner bg-white custom-scrollbar transition-all animate-in fade-in slide-in-from-top-2">
+ 
+                     {isSearching && (
+                         <div className="p-4 text-xs text-[#5E554E] font-medium text-center flex items-center justify-center gap-2">
+@@ -413,7 +413,7 @@ export const AuthScreen = () => {
+                     </div>
+ 
+                     {vieneDePago && (
+-                        <div className="mb-6 p-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl flex items-start gap-3 shadow-sm">
++                        <div className="mb-6 p-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-start gap-3 shadow-sm">
+                             <AlertCircle size={18} className="text-[#46523C] shrink-0 mt-0.5"/>
+                             <p className="text-xs font-bold text-[#5E554E] leading-relaxed">
+                                 Crea el correo y contraseña con el que administrarás tu clínica a partir de hoy.
+@@ -424,7 +424,7 @@ export const AuthScreen = () => {
+                     <form onSubmit={handleAuth} className="space-y-5">
+                         
+                         {msg && (
+-                            <div className={`p-4 rounded-xl text-xs font-bold text-center border ${msg.includes('Error') || msg.includes('incorrectos') || msg.includes('Debes') ? 'bg-red-50 text-red-600 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
++                            <div className={`p-4 rounded-[3px] text-xs font-bold text-center border ${msg.includes('Error') || msg.includes('incorrectos') || msg.includes('Debes') ? 'bg-red-50 text-red-600 border-red-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'}`}>
+                                 {msg}
+                             </div>
+                         )}
+@@ -433,7 +433,7 @@ export const AuthScreen = () => {
+                             <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Correo Electrónico</label>
+                             <div className="relative group">
+                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+-                                    <Mail size={18} className="text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors"/>
++                                    <Mail size={18} className="text-[#D9D2C7] group-focus-within:text-[#D3A9A0] transition-colors"/>
+                                 </div>
+                                 <input
+                                     type="email"
+@@ -441,7 +441,7 @@ export const AuthScreen = () => {
+                                     value={email}
+                                     onChange={(e) => setEmail(e.target.value)}
+                                     placeholder="doctor@clinica.cl"
+-                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
++                                    className="w-full pl-11 pr-4 py-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:bg-white focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                                 />
+                             </div>
+                         </div>
+@@ -457,7 +457,7 @@ export const AuthScreen = () => {
+                             </div>
+                             <div className="relative group">
+                                 <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+-                                    <Lock size={18} className="text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors"/>
++                                    <Lock size={18} className="text-[#D9D2C7] group-focus-within:text-[#D3A9A0] transition-colors"/>
+                                 </div>
+                                 <input
+                                     type="password"
+@@ -466,7 +466,7 @@ export const AuthScreen = () => {
+                                     onChange={(e) => setPassword(e.target.value)}
+                                     placeholder="••••••••"
+                                     minLength={6}
+-                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
++                                    className="w-full pl-11 pr-4 py-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:bg-white focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                                 />
+                             </div>
+                         </div>
+@@ -478,9 +478,9 @@ export const AuthScreen = () => {
+                                     type="button"
+                                     onClick={() => setAcceptedTerms(!acceptedTerms)}
+                                     aria-pressed={acceptedTerms}
+-                                    className={`mt-0.5 w-5 h-5 shrink-0 rounded-md border-2 flex items-center justify-center transition-all ${acceptedTerms ? 'bg-[#46523C] border-[#46523C]' : 'bg-white border-[#D9D2C7] hover:border-[#46523C]/50'}`}
++                                    className={`mt-0.5 w-5 h-5 shrink-0 rounded-[3px] border flex items-center justify-center transition-colors ${acceptedTerms ? 'bg-[#46523C] border-[#46523C]' : 'bg-white border-[#D9D2C7] hover:border-[#46523C]/50'}`}
+                                 >
+-                                    {acceptedTerms && <Check size={12} className="text-white" strokeWidth={3.5} />}
++                                    {acceptedTerms && <Check size={12} className="text-white" strokeWidth={3.5} />}                            
+                                 </button>
+                                 <p className="text-xs font-medium text-[#5E554E] leading-relaxed">
+                                     He leído y acepto los{' '}
+@@ -499,7 +499,7 @@ export const AuthScreen = () => {
+                         <button 
+                             type="submit" 
+                             disabled={loading || (isSignUp && !acceptedTerms)}
+-                            className="w-full py-4 mt-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#241F1B]/20 disabled:opacity-50 disabled:cursor-not-allowed hover:-translate-y-0.5"
++                            className="w-full py-4 mt-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                         >
+                             {loading ? (
+                                 <span className="animate-pulse flex items-center gap-2"><Loader size={16} className="animate-spin"/> Procesando...</span>
+@@ -518,7 +518,7 @@ export const AuthScreen = () => {
+                             </p>
+                             <button 
+                                 onClick={(e) => { e.preventDefault(); setSubscribeMsg(''); setSubscribeEmail(''); setShowSubscribeModal(true); }} 
+-                                className="w-full px-6 py-3.5 rounded-2xl border border-[#D9D2C7] text-[#5E554E] hover:bg-white hover:text-[#46523C] hover:border-[#46523C]/50 transition-all text-xs font-black uppercase tracking-widest shadow-sm bg-[#FBFAF8]"
++                                className="w-full px-6 py-3.5 rounded-[3px] border border-[#D9D2C7] text-[#5E554E] hover:text-[#241F1B] hover:border-[#241F1B]/40 transition-colors text-xs font-black uppercase tracking-widest bg-[#FBFAF8]"
+                             >
+                                 Suscribirse
+                             </button>
+@@ -537,15 +537,15 @@ export const AuthScreen = () => {
+             {/* --- MODAL DE TÉRMINOS Y CONDICIONES --- */}
+             {showTerms && (
+                 <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowTerms(false)}>
+-                    <div className="bg-white rounded-[2rem] shadow-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 md:p-8 relative custom-scrollbar" onClick={e => e.stopPropagation()}>
+-                        <button onClick={() => setShowTerms(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-xl transition-colors">
++                    <div className="bg-white rounded-[3px] shadow-pop max-w-2xl w-full max-h-[85vh] overflow-y-auto p-6 md:p-8 relative custom-scrollbar" onClick={e => e.stopPropagation()}>
++                        <button onClick={() => setShowTerms(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-[3px] transition-colors">
+                             <X size={20} />
+                         </button>
+                         <h2 className="text-xl font-black text-[#241F1B] tracking-tight mb-6 pr-8">Términos y Condiciones</h2>
+                         <LegalText />
+                         <button
+                             onClick={() => { setAcceptedTerms(true); setShowTerms(false); }}
+-                            className="w-full mt-8 py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all"
++                            className="w-full mt-8 py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors"
+                         >
+                             Entendido, acepto los términos
+                         </button>
+@@ -555,12 +555,12 @@ export const AuthScreen = () => {
+             {/* --- MINI-MODAL DE SUSCRIPCIÓN (SaaS clínicas) --- */}
+             {showSubscribeModal && (
+                 <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => !subscribing && setShowSubscribeModal(false)}>
+-                    <div className="bg-white rounded-[2rem] shadow-2xl max-w-md w-full p-6 md:p-8 relative" onClick={e => e.stopPropagation()}>
+-                        <button onClick={() => !subscribing && setShowSubscribeModal(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-xl transition-colors">
++                    <div className="bg-white rounded-[3px] shadow-pop max-w-md w-full p-6 md:p-8 relative" onClick={e => e.stopPropagation()}>
++                        <button onClick={() => !subscribing && setShowSubscribeModal(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-[3px] transition-colors">
+                             <X size={20} />
+                         </button>
+                         <div className="flex items-center gap-3 mb-2">
+-                            <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-xl flex items-center justify-center">
++                            <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-[3px] flex items-center justify-center">
+                                 <Cloud size={20} strokeWidth={2.5} />
+                             </div>
+                             <h2 className="text-xl font-black text-[#241F1B] tracking-tight">Suscríbete a ShiningCloud</h2>
+@@ -584,7 +584,7 @@ export const AuthScreen = () => {
+                                 <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Correo Electrónico</label>
+                                 <div className="relative group">
+                                     <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+-                                        <Mail size={18} className="text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors"/>
++                                        <Mail size={18} className="text-[#D9D2C7] group-focus-within:text-[#D3A9A0] transition-colors"/>
+                                     </div>
+                                     <input
+                                         type="email"
+@@ -593,19 +593,19 @@ export const AuthScreen = () => {
+                                         onChange={(e) => setSubscribeEmail(e.target.value)}
+                                         placeholder="doctor@clinica.cl"
+                                         disabled={subscribing}
+-                                        className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
++                                        className="w-full pl-11 pr-4 py-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:bg-white focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors disabled:opacity-60"
+                                     />
+                                 </div>
+                             </div>
+                             {subscribeMsg && (
+-                                <div className="p-3 rounded-xl text-xs font-bold text-center border bg-red-50 text-red-600 border-red-200">
++                                <div className="p-3 rounded-[3px] text-xs font-bold text-center border bg-red-50 text-red-600 border-red-200">
+                                     {subscribeMsg}
+                                 </div>
+                             )}
+                             <button 
+                                 type="submit" 
+                                 disabled={subscribing}
+-                                className="w-full py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#241F1B]/20 disabled:opacity-50 disabled:cursor-not-allowed"
++                                className="w-full py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                             >
+                                 {subscribing ? (
+                                     <span className="animate-pulse flex items-center gap-2"><Loader size={16} className="animate-spin"/> Conectando con MercadoPago...</span>
+diff --git a/src/components/ToothModal.jsx b/src/components/ToothModal.jsx
+index 27b169b..2de7c04 100644
+--- a/src/components/ToothModal.jsx
++++ b/src/components/ToothModal.jsx
+@@ -1,5 +1,5 @@
+ import React, { useState } from 'react';
+-import { ChevronLeft, ChevronRight, X, Mic, MicOff, Droplets, Image as ImageIcon, ZoomIn, Calendar } from 'lucide-react';
++import { ChevronLeft, ChevronRight, X, Mic, MicOff, Droplets, Image as ImageIcon, ZoomIn, Calendar, Ruler, AlertCircle } from 'lucide-react';
+ import { Card } from './UIComponents';
+ import { ToothSVG } from './ToothSystem';
+ import { PrivateImage } from './SystemModals'; 
+@@ -32,16 +32,16 @@ export default function ToothModal({
+         <div className="fixed inset-0 z-[100] flex justify-end">
+             <div className="absolute inset-0 bg-[#241F1B]/40 backdrop-blur-sm" onClick={() => setModal(null)} />
+ 
+-            <Card className="w-full max-w-md h-full relative z-10  shadow-sm border-l border-[#D9D2C7]/50 flex flex-col animate-in slide-in-from-right duration-300 rounded-none bg-white">
++            <Card className="w-full max-w-md h-full relative z-10 shadow-2xl border-l border-[#D9D2C7]/50 flex flex-col animate-in slide-in-from-right duration-300 rounded-none bg-white">
+                 
+                 {/* --- ENCABEZADO Y NAVEGACIÓN --- */}
+                 <div className="p-6 border-b border-[#D9D2C7]/40 flex justify-between items-center bg-[#FBFAF8] shrink-0">
+                     <div className="flex items-center gap-3">
+-                        <button onClick={() => goToAdjacentTooth(-1)} className="p-2 bg-white hover:bg-[#D9D2C7]/30 border border-[#D9D2C7]/50 text-[#5E554E] rounded-md transition-all"><ChevronLeft size={20} /></button>
++                        <button onClick={() => goToAdjacentTooth(-1)} className="p-2 bg-white hover:bg-[#D9D2C7]/30 border border-[#D9D2C7]/50 text-[#5E554E] rounded-xl transition-all"><ChevronLeft size={20} /></button>
+                         <h3 className="text-3xl font-black tracking-tighter w-20 text-center text-[#241F1B]">{toothModalData.id}</h3>
+-                        <button onClick={() => goToAdjacentTooth(1)} className="p-2 bg-white hover:bg-[#D9D2C7]/30 border border-[#D9D2C7]/50 text-[#5E554E] rounded-md transition-all"><ChevronRight size={20} /></button>
++                        <button onClick={() => goToAdjacentTooth(1)} className="p-2 bg-white hover:bg-[#D9D2C7]/30 border border-[#D9D2C7]/50 text-[#5E554E] rounded-xl transition-all"><ChevronRight size={20} /></button>
+                     </div>
+-                    <button onClick={() => setModal(null)} className="p-2 text-[#5E554E] hover:bg-[#D9D2C7]/30 hover:text-[#241F1B] rounded-md transition-all border border-transparent hover:border-[#D9D2C7]/50"><X size={24} /></button>
++                    <button onClick={() => setModal(null)} className="p-2 text-[#5E554E] hover:bg-[#D9D2C7]/30 hover:text-[#241F1B] rounded-xl transition-all border border-transparent hover:border-[#D9D2C7]/50"><X size={24} /></button>
+                 </div>
+ 
+                 {/* --- CARRUSEL DE RADIOGRAFÍAS --- */}
+@@ -62,7 +62,7 @@ export default function ToothModal({
+                                 return (
+                                     <div 
+                                         key={img.id} 
+-                                        className="relative shrink-0 w-24 h-24 rounded-md overflow-hidden border border-[#D9D2C7] bg-[#FBFAF8] shadow-sm group cursor-pointer hover:border-[#D3A9A0] transition-colors"
++                                        className="relative shrink-0 w-24 h-24 rounded-2xl overflow-hidden border border-[#D9D2C7] bg-[#FBFAF8] shadow-sm group cursor-pointer hover:border-[#D3A9A0] transition-colors"
+                                     >
+                                         <div className="w-full h-full object-cover">
+                                             <PrivateImage img={img} onClick={setLocalZoomImg} />
+@@ -82,17 +82,17 @@ export default function ToothModal({
+                     
+                     {/* --- PERIODONTOGRAMA --- */}
+                     {toothModalData.mode === 'perio' && (
+-                        <div className="p-5 border border-[#D9D2C7]/50 rounded-[3px] bg-[#FBFAF8] shadow-inner animate-in fade-in">
++                        <div className="p-5 border border-[#D9D2C7]/50 rounded-[2rem] bg-[#FBFAF8] shadow-inner animate-in fade-in">
+                             <h3 className="text-xs font-black text-[#46523C] uppercase tracking-widest mb-4 border-b border-[#D9D2C7]/50 pb-2 flex items-center justify-between">
+-                                <span>📏 Sondaje Periodontal</span>
+-                                <button onClick={() => toggleVoice()} className={`p-2 rounded-md transition-all ${isListening ? 'bg-red-500 text-white animate-pulse  shadow-sm' : 'bg-white text-[#5E554E] border border-[#D9D2C7]'}`} title="Dictado por Voz">
++                                <span className="flex items-center gap-1.5"><Ruler size={13} /> Sondaje Periodontal</span>
++                                <button onClick={() => toggleVoice()} className={`p-2 rounded-lg transition-all ${isListening ? 'bg-red-500 text-white animate-pulse shadow-md shadow-red-500/30' : 'bg-white text-[#5E554E] border border-[#D9D2C7]'}`} title="Dictado por Voz">
+                                     {isListening ? <MicOff size={14} /> : <Mic size={14} />}
+                                 </button>
+                             </h3>
+ 
+                             {['v', 'l'].map(face => (
+-                                <div key={face} className="mb-6 bg-white p-4 rounded-md border border-[#D9D2C7]/50 relative mt-5 shadow-sm">
+-                                    <h4 className="text-[11px] font-bold text-[#5E554E] uppercase tracking-wider mb-2 text-center absolute -top-3 left-1/2 -translate-x-1/2 bg-[#FBFAF8] px-4 py-1 rounded-[3px] border border-[#D9D2C7]/50">
++                                <div key={face} className="mb-6 bg-white p-4 rounded-2xl border border-[#D9D2C7]/50 relative mt-5 shadow-sm">
++                                    <h4 className="text-[11px] font-bold text-[#5E554E] uppercase tracking-wider mb-2 text-center absolute -top-3 left-1/2 -translate-x-1/2 bg-[#FBFAF8] px-4 py-1 rounded-full border border-[#D9D2C7]/50">
+                                         {face === 'v' ? 'Vestibular' : (parseInt(toothModalData.id) > 30 ? 'Lingual' : 'Palatino')}
+                                     </h4>
+                                     
+@@ -112,12 +112,12 @@ export default function ToothModal({
+                                                         onClick={() => handlePerioToggle(face, 'bop', idx)}
+                                                         className={`w-6 h-6 rounded flex items-center justify-center text-[11px] transition-all ${toothModalData.perio?.[`bop_${face}`]?.[idx] ? 'bg-red-100 border border-red-500 text-red-600 shadow-sm scale-110' : 'bg-[#FBFAF8] border border-[#D9D2C7] opacity-40 hover:opacity-100 grayscale hover:grayscale-0'}`}
+                                                         title="Sangrado al Sondaje"
+-                                                    >🩸</button>
++                                                    ><Droplets size={12} /></button>
+                                                     <button 
+                                                         onClick={() => handlePerioToggle(face, 'pus', idx)}
+                                                         className={`w-6 h-6 rounded flex items-center justify-center text-[11px] transition-all ${toothModalData.perio?.[`pus_${face}`]?.[idx] ? 'bg-amber-100 border border-amber-500 text-amber-600 shadow-sm scale-110' : 'bg-[#FBFAF8] border border-[#D9D2C7] opacity-40 hover:opacity-100 grayscale hover:grayscale-0'}`}
+                                                         title="Supuración"
+-                                                    >🟡</button>
++                                                    ><AlertCircle size={12} /></button>
+                                                 </div>
+                                             ))}
+                                         </div>
+@@ -125,14 +125,14 @@ export default function ToothModal({
+                                         <div className="grid grid-cols-4 gap-1 items-center">
+                                             <span className="text-[11px] font-bold text-right pr-2 text-[#5E554E]">Prof.</span>
+                                             {[0, 1, 2].map(idx => (
+-                                                <input key={`pd-${face}-${idx}`} type="text" value={toothModalData.perio?.[`pd_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'pd', idx, e.target.value)} className={`w-full h-9 text-center text-sm font-black rounded-md border outline-none transition-colors ${toothModalData.perio?.[`pd_${face}`]?.[idx] >= 4 ? 'border-red-400 text-red-600 bg-red-50' : 'border-[#D9D2C7] bg-[#FBFAF8] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-[#241F1B]'}`} />
++                                                <input key={`pd-${face}-${idx}`} type="text" value={toothModalData.perio?.[`pd_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'pd', idx, e.target.value)} className={`w-full h-9 text-center text-sm font-black rounded-xl border outline-none transition-colors ${toothModalData.perio?.[`pd_${face}`]?.[idx] >= 4 ? 'border-red-400 text-red-600 bg-red-50' : 'border-[#D9D2C7] bg-[#FBFAF8] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-[#241F1B]'}`} />
+                                             ))}
+                                         </div>
+ 
+                                         <div className="grid grid-cols-4 gap-1 items-center">
+                                             <span className="text-[11px] font-bold text-right pr-2 text-[#5E554E]">Margen</span>
+                                             {[0, 1, 2].map(idx => (
+-                                                <input key={`mg-${face}-${idx}`} type="text" value={toothModalData.perio?.[`mg_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'mg', idx, e.target.value)} className="w-full h-9 text-center text-sm font-black rounded-md bg-[#FBFAF8] border border-[#D9D2C7] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none text-[#46523C]" />
++                                                <input key={`mg-${face}-${idx}`} type="text" value={toothModalData.perio?.[`mg_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'mg', idx, e.target.value)} className="w-full h-9 text-center text-sm font-black rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none text-[#46523C]" />
+                                             ))}
+                                         </div>
+ 
+@@ -141,7 +141,7 @@ export default function ToothModal({
+                                             {[0, 1, 2].map(idx => {
+                                                 const nic = calcNIC(toothModalData.perio?.[`pd_${face}`]?.[idx], toothModalData.perio?.[`mg_${face}`]?.[idx]);
+                                                 return (
+-                                                    <div key={`nic-${face}-${idx}`} className={`w-full h-8 flex items-center justify-center text-sm font-black rounded-md ${nic >= 4 || nic === '-' ? 'bg-[#D3A9A0]/20 text-[#D3A9A0]' : 'bg-[#46523C]/10 text-[#46523C]'}`}>{nic}</div>
++                                                    <div key={`nic-${face}-${idx}`} className={`w-full h-8 flex items-center justify-center text-sm font-black rounded-xl ${nic >= 4 || nic === '-' ? 'bg-[#D3A9A0]/20 text-[#D3A9A0]' : 'bg-[#46523C]/10 text-[#46523C]'}`}>{nic}</div>
+                                                 );
+                                             })}
+                                         </div>
+@@ -152,11 +152,11 @@ export default function ToothModal({
+                             <div className="grid grid-cols-2 gap-3 mt-4">
+                                 <div className="space-y-1">
+                                     <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Movilidad</label>
+-                                    <select className="w-full p-3 rounded-md bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.mobility || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, mobility: parseInt(e.target.value) } }))}><option value={0}>Grado 0</option><option value={1}>Grado I</option><option value={2}>Grado II</option><option value={3}>Grado III</option></select>
++                                    <select className="w-full p-3 rounded-xl bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.mobility || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, mobility: parseInt(e.target.value) } }))}><option value={0}>Grado 0</option><option value={1}>Grado I</option><option value={2}>Grado II</option><option value={3}>Grado III</option></select>
+                                 </div>
+                                 <div className="space-y-1">
+                                     <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Furca</label>
+-                                    <select className="w-full p-3 rounded-md bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.furcation || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, furcation: parseInt(e.target.value) } }))}><option value={0}>Grado 0</option><option value={1}>Grado I</option><option value={2}>Grado II</option><option value={3}>Grado III</option></select>
++                                    <select className="w-full p-3 rounded-xl bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.furcation || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, furcation: parseInt(e.target.value) } }))}><option value={0}>Grado 0</option><option value={1}>Grado I</option><option value={2}>Grado II</option><option value={3}>Grado III</option></select>
+                                 </div>
+                             </div>
+                         </div>
+@@ -165,16 +165,16 @@ export default function ToothModal({
+                     {/* --- ODONTOGRAMA Y DETALLE CLINICO --- */}
+                     {toothModalData.mode !== 'perio' && (
+                         <>
+-                            <div className="flex bg-[#FBFAF8] p-1.5 rounded-md border border-[#D9D2C7]/50 shadow-sm">
+-                                <button onClick={() => setToothModalData({...toothModalData, mode: 'hallazgos'})} className={`flex-1 py-2.5 text-[11px] font-black uppercase tracking-widest rounded-md transition-all ${toothModalData.mode === 'hallazgos' ? 'bg-[#46523C] text-white  shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>Diagnóstico</button>
+-                                <button onClick={() => setToothModalData({...toothModalData, mode: 'tratamientos'})} className={`flex-1 py-2.5 text-[11px] font-black uppercase tracking-widest rounded-md transition-all ${toothModalData.mode === 'tratamientos' ? 'bg-[#D3A9A0] text-white  shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>Planificación</button>
++                            <div className="flex bg-[#FBFAF8] p-1.5 rounded-2xl border border-[#D9D2C7]/50 shadow-sm">
++                                <button onClick={() => setToothModalData({...toothModalData, mode: 'hallazgos'})} className={`flex-1 py-2.5 text-[11px] font-black uppercase tracking-widest rounded-xl transition-all ${toothModalData.mode === 'hallazgos' ? 'bg-[#46523C] text-white shadow-md' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>Diagnóstico</button>
++                                <button onClick={() => setToothModalData({...toothModalData, mode: 'tratamientos'})} className={`flex-1 py-2.5 text-[11px] font-black uppercase tracking-widest rounded-xl transition-all ${toothModalData.mode === 'tratamientos' ? 'bg-[#D3A9A0] text-white shadow-md' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>Planificación</button>
+                             </div>
+ 
+                             {toothModalData.mode === 'hallazgos' ? (
+                                 <div className="space-y-6 animate-in fade-in">
+-                                    <div className={`flex flex-col items-center py-8 rounded-[3px] border border-[#D9D2C7]/50 bg-[#FBFAF8] shadow-sm`}>
++                                    <div className={`flex flex-col items-center py-8 rounded-[2rem] border border-[#D9D2C7]/50 bg-[#FBFAF8] shadow-sm`}>
+                                         <ToothSVG number={toothModalData.id} faces={toothModalData.faces} status={toothModalData.status} size={140} interactive={true} activeFace={toothModalData.activeFace || 'o'} onFaceClick={(face) => setToothModalData({...toothModalData, activeFace: face})} showNumber={false} />
+-                                        <div className="mt-6 bg-white px-6 py-2 rounded-[3px] border border-[#D9D2C7] shadow-sm">
++                                        <div className="mt-6 bg-white px-6 py-2 rounded-full border border-[#D9D2C7] shadow-sm">
+                                             <p className="text-[11px] font-black text-[#5E554E] uppercase tracking-[0.2em]">Cara: <span className="text-[#46523C] ml-2">{toothModalData.activeFace === 'v' ? 'Vestibular' : toothModalData.activeFace === 'l' ? 'Lingual/Palatino' : toothModalData.activeFace === 'm' ? 'Mesial' : toothModalData.activeFace === 'd' ? 'Distal' : 'Oclusal'}</span></p>
+                                         </div>
+                                     </div>
+@@ -183,39 +183,39 @@ export default function ToothModal({
+                                     <div className="grid grid-cols-2 gap-4">
+                                         <div className="space-y-2.5">
+                                             <span className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest ml-1 border-b border-[#D9D2C7]/50 pb-1 block">En Cara</span>
+-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'caries'}})} className="w-full p-2.5 bg-red-50 text-red-600 hover:bg-red-500 hover:text-white border border-red-200 rounded-md text-[11px] font-black transition-all shadow-sm">🔴 CARIES</button>
+-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'filled'}})} className="w-full p-2.5 bg-blue-50 text-blue-600 hover:bg-blue-500 hover:text-white border border-blue-200 rounded-md text-[11px] font-black transition-all shadow-sm">🔵 RESINA</button>
+-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'sealant'}})} className="w-full p-2.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white border border-emerald-200 rounded-md text-[11px] font-black transition-all shadow-sm">SELLANTE</button>
+-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'veneer'}})} className="w-full p-2.5 bg-yellow-50 text-yellow-600 hover:bg-yellow-400 hover:text-white border border-yellow-200 rounded-md text-[11px] font-black transition-all shadow-sm">CARILLA</button>
+-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: null}})} className="w-full p-2.5 bg-[#FBFAF8] text-[#5E554E] hover:bg-white hover:text-[#241F1B] border border-[#D9D2C7] rounded-md text-[11px] font-black transition-all shadow-sm">⚪ LIMPIAR CARA</button>
++                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'caries'}})} className="w-full p-2.5 bg-red-50 text-red-600 hover:bg-red-500 hover:text-white border border-red-200 rounded-xl text-[11px] font-black transition-all shadow-sm">🔴 CARIES</button>
++                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'filled'}})} className="w-full p-2.5 bg-blue-50 text-blue-600 hover:bg-blue-500 hover:text-white border border-blue-200 rounded-xl text-[11px] font-black transition-all shadow-sm">🔵 RESINA</button>
++                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'sealant'}})} className="w-full p-2.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white border border-emerald-200 rounded-xl text-[11px] font-black transition-all shadow-sm">SELLANTE</button>
++                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: 'veneer'}})} className="w-full p-2.5 bg-yellow-50 text-yellow-600 hover:bg-yellow-400 hover:text-white border border-yellow-200 rounded-xl text-[11px] font-black transition-all shadow-sm">CARILLA</button>
++                                            <button onClick={() => setToothModalData({...toothModalData, faces: {...toothModalData.faces, [toothModalData.activeFace || 'o']: null}})} className="w-full p-2.5 bg-[#FBFAF8] text-[#5E554E] hover:bg-white hover:text-[#241F1B] border border-[#D9D2C7] rounded-xl text-[11px] font-black transition-all shadow-sm">⚪ LIMPIAR CARA</button>
+                                         </div>
+                                         <div className="space-y-2.5">
+                                             <span className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest ml-1 border-b border-[#D9D2C7]/50 pb-1 block">En Pieza Entera</span>
+-                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('endo') ? prev.status.filter(s=>s!=='endo') : [...(prev.status||[]), 'endo']}))} className="w-full p-2.5 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white border border-rose-200 rounded-md text-[11px] font-black transition-all shadow-sm">ENDODONCIA</button>
+-                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('implant') ? prev.status.filter(s=>s!=='implant') : [...(prev.status||[]), 'implant']}))} className="w-full p-2.5 bg-slate-100 text-slate-600 hover:bg-slate-500 hover:text-white border border-slate-300 rounded-md text-[11px] font-black transition-all shadow-sm">🔩 IMPLANTE</button>
+-                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('crown') ? prev.status.filter(s=>s!=='crown') : [...(prev.status||[]), 'crown']}))} className="w-full p-2.5 bg-amber-50 text-amber-600 hover:bg-amber-400 hover:text-white border border-amber-200 rounded-md text-[11px] font-black transition-all shadow-sm">🟡 CORONA</button>
+-                                            <button onClick={() => setToothModalData({...toothModalData, status: ['extract'], faces: {}})} className="w-full p-2.5 bg-red-50 text-red-500 hover:bg-red-500 hover:text-white border border-red-200 rounded-md text-[11px] font-black transition-all shadow-sm">✂️ EXT. INDICADA</button>
+-                                            <button onClick={() => setToothModalData({...toothModalData, status: ['missing'], faces: {}})} className="w-full p-2.5 bg-[#FBFAF8] text-[#5E554E] hover:bg-[#5E554E] hover:text-white border border-[#D9D2C7] rounded-md text-[11px] font-black transition-all shadow-sm">❌ AUSENTE</button>
+-                                            <button onClick={() => setToothModalData({...toothModalData, faces: {v:null,l:null,m:null,d:null,o:null}, status: []})} className="w-full p-2.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white border border-emerald-200 rounded-md text-[11px] font-black transition-all shadow-sm">✅ SANO / LIMPIAR</button>
++                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('endo') ? prev.status.filter(s=>s!=='endo') : [...(prev.status||[]), 'endo']}))} className="w-full p-2.5 bg-rose-50 text-rose-600 hover:bg-rose-500 hover:text-white border border-rose-200 rounded-xl text-[11px] font-black transition-all shadow-sm">ENDODONCIA</button>
++                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('implant') ? prev.status.filter(s=>s!=='implant') : [...(prev.status||[]), 'implant']}))} className="w-full p-2.5 bg-slate-100 text-slate-600 hover:bg-slate-500 hover:text-white border border-slate-300 rounded-xl text-[11px] font-black transition-all shadow-sm">🔩 IMPLANTE</button>
++                                            <button onClick={() => setToothModalData(prev => ({...prev, status: prev.status?.includes('crown') ? prev.status.filter(s=>s!=='crown') : [...(prev.status||[]), 'crown']}))} className="w-full p-2.5 bg-amber-50 text-amber-600 hover:bg-amber-400 hover:text-white border border-amber-200 rounded-xl text-[11px] font-black transition-all shadow-sm">🟡 CORONA</button>
++                                            <button onClick={() => setToothModalData({...toothModalData, status: ['extract'], faces: {}})} className="w-full p-2.5 bg-red-50 text-red-500 hover:bg-red-500 hover:text-white border border-red-200 rounded-xl text-[11px] font-black transition-all shadow-sm">✂️ EXT. INDICADA</button>
++                                            <button onClick={() => setToothModalData({...toothModalData, status: ['missing'], faces: {}})} className="w-full p-2.5 bg-[#FBFAF8] text-[#5E554E] hover:bg-[#5E554E] hover:text-white border border-[#D9D2C7] rounded-xl text-[11px] font-black transition-all shadow-sm">❌ AUSENTE</button>
++                                            <button onClick={() => setToothModalData({...toothModalData, faces: {v:null,l:null,m:null,d:null,o:null}, status: []})} className="w-full p-2.5 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white border border-emerald-200 rounded-xl text-[11px] font-black transition-all shadow-sm">✅ SANO / LIMPIAR</button>
+                                         </div>
+                                     </div>
+                                     <div className="pt-2">
+                                         <label className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest mb-2 block border-b border-[#D9D2C7]/50 pb-1">Observaciones</label>
+-                                        <textarea rows="3" className={`w-full p-5 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 font-medium text-sm resize-none`} value={toothModalData.notes || ''} onChange={e => setToothModalData({...toothModalData, notes: e.target.value})} />
++                                        <textarea rows="3" className={`w-full p-5 rounded-[1.5rem] border border-[#D9D2C7]/70 bg-[#FBFAF8] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 font-medium text-sm resize-none`} value={toothModalData.notes || ''} onChange={e => setToothModalData({...toothModalData, notes: e.target.value})} />
+                                     </div>
+                                 </div>
+                             ) : (
+                                 <div className="space-y-6 animate-in fade-in">
+-                                    <div className="w-full bg-[#FBFAF8] p-5 rounded-[3px] border border-[#D9D2C7]/50">
++                                    <div className="w-full bg-[#FBFAF8] p-5 rounded-[2rem] border border-[#D9D2C7]/50">
+                                         <label className="text-[11px] font-black uppercase tracking-widest mb-2 block ml-1 text-[#5E554E]">Tratamiento Planificado</label>
+-                                        <input list="catalog-tooth-options" className={`w-full outline-none font-bold text-[#241F1B] text-sm p-4 rounded-md border border-[#D9D2C7] bg-white focus:border-[#D3A9A0] transition-all`} placeholder="Busca en tu arancel..." value={toothModalData.treatment?.name || ''} onChange={e => setToothModalData({...toothModalData, treatment: {...(toothModalData.treatment || {}), name: e.target.value, status: toothModalData.treatment?.status || 'planned'}})} />
++                                        <input list="catalog-tooth-options" className={`w-full outline-none font-bold text-[#241F1B] text-sm p-4 rounded-xl border border-[#D9D2C7] bg-white focus:border-[#D3A9A0] transition-all`} placeholder="Busca en tu arancel..." value={toothModalData.treatment?.name || ''} onChange={e => setToothModalData({...toothModalData, treatment: {...(toothModalData.treatment || {}), name: e.target.value, status: toothModalData.treatment?.status || 'planned'}})} />
+                                         <datalist id="catalog-tooth-options">{catalog.map(c => <option key={c.id} value={c.name} />)}</datalist>
+                                         <div className="grid grid-cols-2 gap-3 mt-4">
+-                                            <button onClick={() => setToothModalData({...toothModalData, treatment: {...toothModalData.treatment, status: 'planned'}})} className={`p-3.5 rounded-md border text-[11px] font-black uppercase tracking-widest transition-all ${toothModalData.treatment?.status === 'planned' ? 'bg-[#D3A9A0] border-[#D3A9A0] text-white  shadow-sm' : 'bg-white text-[#5E554E] border-[#D9D2C7]'}`}>Pendiente</button>
+-                                            <button onClick={() => setToothModalData({...toothModalData, treatment: {...toothModalData.treatment, status: 'completed'}})} className={`p-3.5 rounded-md border text-[11px] font-black uppercase tracking-widest transition-all ${toothModalData.treatment?.status === 'completed' ? 'bg-[#46523C] border-[#46523C] text-white  shadow-sm' : 'bg-white text-[#5E554E] border-[#D9D2C7]'}`}>Realizado</button>
++                                            <button onClick={() => setToothModalData({...toothModalData, treatment: {...toothModalData.treatment, status: 'planned'}})} className={`p-3.5 rounded-xl border text-[11px] font-black uppercase tracking-widest transition-all ${toothModalData.treatment?.status === 'planned' ? 'bg-[#D3A9A0] border-[#D3A9A0] text-white shadow-md' : 'bg-white text-[#5E554E] border-[#D9D2C7]'}`}>Pendiente</button>
++                                            <button onClick={() => setToothModalData({...toothModalData, treatment: {...toothModalData.treatment, status: 'completed'}})} className={`p-3.5 rounded-xl border text-[11px] font-black uppercase tracking-widest transition-all ${toothModalData.treatment?.status === 'completed' ? 'bg-[#46523C] border-[#46523C] text-white shadow-md' : 'bg-white text-[#5E554E] border-[#D9D2C7]'}`}>Realizado</button>
+                                         </div>
+                                     </div>
+-                                    <button onClick={() => setToothModalData({...toothModalData, treatment: null})} className="w-full p-3 bg-red-50 text-red-500 rounded-md text-[11px] font-bold uppercase tracking-widest border border-red-100 hover:bg-red-500 hover:text-white transition-all shadow-sm">Eliminar Tratamiento</button>
++                                    <button onClick={() => setToothModalData({...toothModalData, treatment: null})} className="w-full p-3 bg-red-50 text-red-500 rounded-xl text-[11px] font-bold uppercase tracking-widest border border-red-100 hover:bg-red-500 hover:text-white transition-all shadow-sm">Eliminar Tratamiento</button>
+                                 </div>
+                             )}
+                         </>
+@@ -253,7 +253,7 @@ export default function ToothModal({
+                             setModal(null); 
+                             notify("Datos clínicos guardados con éxito");
+                         }}
+-                        className="w-full py-4 bg-[#241F1B] text-white font-black uppercase tracking-[0.2em] rounded-md hover:bg-[#1a1512] transition-all  shadow-sm active:scale-95 flex items-center justify-center gap-2"
++                        className="w-full py-4 bg-[#241F1B] text-white font-black uppercase tracking-[0.2em] rounded-2xl hover:bg-[#1a1512] transition-all shadow-lg active:scale-95 flex items-center justify-center gap-2"
+                     >
+                         Guardar Clínica
+                     </button>
+@@ -263,8 +263,8 @@ export default function ToothModal({
+             {/* --- VISOR ZOOM DE RADIOGRAFÍAS --- */}
+             {localZoomImg && (
+                 <div className="fixed inset-0 z-[200] bg-[#2A2421]/95 backdrop-blur-md flex flex-col items-center justify-center p-4 cursor-pointer animate-in fade-in" onClick={()=>setLocalZoomImg(null)}>
+-                    <img src={localZoomImg} className="max-w-full max-h-[85%] rounded-md  shadow-sm border border-white/10 animate-in zoom-in-95" alt="Radiografía Ampliada" />
+-                    <span className="mt-6 px-6 py-2 rounded-[3px] bg-white/10 text-white font-bold text-xs uppercase tracking-widest backdrop-blur-sm border border-white/20">
++                    <img src={localZoomImg} className="max-w-full max-h-[85%] rounded-2xl shadow-2xl border border-white/10 animate-in zoom-in-95" alt="Radiografía Ampliada" />
++                    <span className="mt-6 px-6 py-2 rounded-full bg-white/10 text-white font-bold text-xs uppercase tracking-widest backdrop-blur-sm border border-white/20">
+                         Cerrar Radiografía
+                     </span>
+                 </div>
+-- 
+2.39.5
+

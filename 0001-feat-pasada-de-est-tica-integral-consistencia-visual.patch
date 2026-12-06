@@ -1,0 +1,1588 @@
+From d1974d79b9c54cea44d4d08a59fadf8d32caa617 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Tue, 1 Dec 2026 14:16:45 +0000
+Subject: [PATCH] =?UTF-8?q?feat:=20pasada=20de=20est=C3=A9tica=20integral?=
+ =?UTF-8?q?=20=E2=80=94=20consistencia=20visual=20en=20PC=20y=20m=C3=B3vil?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Títulos unificados (text-4xl font-black tracking-tighter + eyebrow
+  estándar) en Dashboard, Supply, CRM, LabView, Inventory,
+  Sterilization y LabDashboard
+- UIComponents: Button primario bg-[#241F1B]; SupplyView/AbonoModal
+  alineados; radios unificados (botones/inputs xl, cards 2xl,
+  modales 3xl)
+- Modales de vistas z-50 → z-[200] con backdrop-blur-md
+  (Sterilization, Quote, Catalog, Supply, JobDetail, Evolution,
+  ImportPatients, BoletaAssistant, MyPricing)
+- Estados vacíos boutique (dashed + icono + CTA) en FinanceCenter,
+  QuoteView y LabView (antes texto plano opacado)
+- Focus de inputs unificado (D3A9A0 ring suave) en los 62 usos
+  divergentes; alturas py-3; contraste 8A7F74 → 5E554E
+- 41 archivos; sin cambios de lógica ni de navegación
+---
+ src/components/AbonoModal.jsx                 |  8 ++--
+ src/components/AddItemModal.jsx               |  8 ++--
+ src/components/ApptModal.jsx                  |  2 +-
+ src/components/BoletaAssistantModal.jsx       |  2 +-
+ src/components/CRMView.jsx                    |  4 +-
+ src/components/CatalogModal.jsx               |  6 +--
+ src/components/CatalogView.jsx                |  4 +-
+ src/components/CommissionReportView.jsx       |  2 +-
+ src/components/DSDTab.jsx                     |  2 +-
+ src/components/DashboardView.jsx              |  2 +-
+ src/components/DialogProvider.jsx             |  2 +-
+ src/components/FinanceCenter.jsx              | 23 +++++++++--
+ src/components/ImportPatientsModal.jsx        |  2 +-
+ src/components/InventoryView.jsx              |  7 ++--
+ src/components/LabDashboard.jsx               |  2 +-
+ src/components/LabView.jsx                    | 38 ++++++++++++++-----
+ src/components/LabWorkModal.jsx               |  4 +-
+ src/components/MainViewManager.jsx            |  2 +-
+ src/components/MasterPanel.jsx                |  8 ++--
+ src/components/OnboardingModal.jsx            |  2 +-
+ src/components/PatientAnamnesisTab.jsx        |  2 +-
+ src/components/PatientEvolutionTab.jsx        | 10 ++---
+ src/components/PatientImagesTab.jsx           |  2 +-
+ src/components/PrescriptionView.jsx           |  4 +-
+ src/components/PublicBooking.jsx              | 12 +++---
+ src/components/QuoteView.jsx                  | 29 +++++++-------
+ src/components/ResetPasswordPage.jsx          |  2 +-
+ src/components/SterilizationView.jsx          | 14 +++----
+ src/components/SupplyView.jsx                 | 24 ++++++------
+ src/components/SystemModals.jsx               |  6 +--
+ src/components/ToothModal.jsx                 |  6 +--
+ src/components/UIComponents.jsx               |  4 +-
+ src/components/lab/JobDetailModal.jsx         |  2 +-
+ src/components/lab/MyPricingTab.jsx           | 10 ++---
+ src/components/settings/LabsSection.jsx       |  6 +--
+ src/components/settings/TeamSection.jsx       |  8 ++--
+ src/components/settings/ui.js                 |  2 +-
+ src/components/specialties/EndodonticsTab.jsx | 30 +++++++--------
+ .../specialties/ImplantologyTab.jsx           | 24 ++++++------
+ .../specialties/OrthodonticsTab.jsx           | 18 ++++-----
+ src/components/tools/PRACalculator.jsx        |  2 +-
+ 41 files changed, 192 insertions(+), 155 deletions(-)
+
+diff --git a/src/components/AbonoModal.jsx b/src/components/AbonoModal.jsx
+index 38d8b9e..b910fe8 100644
+--- a/src/components/AbonoModal.jsx
++++ b/src/components/AbonoModal.jsx
+@@ -57,7 +57,7 @@ export default function AbonoModal({
+                             type="date"
+                             value={paymentInput.date}
+                             onChange={e => setPaymentInput({ ...paymentInput, date: e.target.value })}
+-                            className="w-full p-3 border border-[#D9D2C7] rounded-2xl bg-white text-[#241F1B] font-bold text-sm outline-none focus:border-[#46523C] transition-colors"
++                            className="w-full p-3 border border-[#D9D2C7] rounded-2xl bg-white text-[#241F1B] font-bold text-sm outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                         />
+                     </div>
+                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
+@@ -68,7 +68,7 @@ export default function AbonoModal({
+                             onChange={e => setPaymentInput({ ...paymentInput, amount: e.target.value })}
+                         />
+                         <select
+-                            className="w-full p-3 rounded-2xl bg-white border border-[#D9D2C7] text-[#241F1B] font-bold text-xs outline-none focus:border-[#46523C] transition-colors"
++                            className="w-full p-3 rounded-2xl bg-white border border-[#D9D2C7] text-[#241F1B] font-bold text-xs outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                             value={paymentInput.method}
+                             onChange={e => setPaymentInput({ ...paymentInput, method: e.target.value })}
+                         >
+@@ -83,7 +83,7 @@ export default function AbonoModal({
+                         />
+                     </div>
+                     <button
+-                        className="w-full py-3 bg-[#46523C] hover:bg-[#36402F] text-white font-black text-xs uppercase tracking-widest rounded-2xl transition-colors"
++                        className="w-full py-3 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-xs uppercase tracking-widest rounded-2xl transition-colors"
+                         onClick={async () => {
+                             if (!paymentInput.amount) return;
+ 
+@@ -122,7 +122,7 @@ export default function AbonoModal({
+                     <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Historial de Pagos</p>
+                     {(selectedFinancialRecord.payments || []).length > 0 ? (
+                         selectedFinancialRecord.payments.map((p, i) => (
+-                            <div key={i} className="flex flex-col gap-1 p-3 bg-[#FBFAF8] border border-[#D9D2C7]/40 rounded-xl">
++                            <div key={i} className="flex flex-col gap-1 p-3 bg-[#FBFAF8] border border-[#D9D2C7]/40 rounded-2xl">
+                                 <div className="flex justify-between items-center text-xs">
+                                     <div className="flex gap-2 items-center">
+                                         <span className="text-[#5E554E] font-bold">{p.date}</span>
+diff --git a/src/components/AddItemModal.jsx b/src/components/AddItemModal.jsx
+index cb2f86d..21dc48f 100644
+--- a/src/components/AddItemModal.jsx
++++ b/src/components/AddItemModal.jsx
+@@ -11,7 +11,7 @@ export default function AddItemModal({
+     const [batchInput, setBatchInput] = useState({ qty: '', barcode: '', expiry: '' });
+     const [showScanner, setShowScanner] = useState(false);
+ 
+-    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm";
++    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
+     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block";
+ 
+     // --- LÓGICA DEL ESCÁNER POR CÁMARA (NIVEL ENTERPRISE) ---
+@@ -173,13 +173,13 @@ export default function AddItemModal({
+                         <div className="grid grid-cols-2 gap-4">
+                             <div className="col-span-1">
+                                 <label htmlFor="batchQty" className="text-[11px] font-black uppercase tracking-widest text-[#46523C]/60 block mb-1">Cantidad</label>
+-                                <input id="batchQty" type="number" placeholder="+0" className="w-full p-3 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#46523C] text-sm" value={batchInput.qty} onChange={e=>setBatchInput({...batchInput, qty:e.target.value})} />
++                                <input id="batchQty" type="number" placeholder="+0" className="w-full p-3 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" value={batchInput.qty} onChange={e=>setBatchInput({...batchInput, qty:e.target.value})} />
+                             </div>
+                             <div className="col-span-1">
+                                 <label htmlFor="batchExpiry" className="text-[11px] font-black uppercase tracking-widest text-[#46523C]/60 block mb-1">Vencimiento</label>
+                                 <div className="relative">
+                                     <CalendarDays size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#46523C]/40" />
+-                                    <input id="batchExpiry" type="date" className="w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#46523C] text-sm" value={batchInput.expiry} onChange={e=>setBatchInput({...batchInput, expiry:e.target.value})} />
++                                    <input id="batchExpiry" type="date" className="w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" value={batchInput.expiry} onChange={e=>setBatchInput({...batchInput, expiry:e.target.value})} />
+                                 </div>
+                             </div>
+                             
+@@ -192,7 +192,7 @@ export default function AddItemModal({
+                                             id="batchBarcode" 
+                                             type="text" 
+                                             placeholder="Usa el lector físico o la cámara..." 
+-                                            className="w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#46523C] text-sm" 
++                                            className="w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" 
+                                             value={batchInput.barcode} 
+                                             onChange={e=>setBatchInput({...batchInput, barcode:e.target.value})} 
+                                         />
+diff --git a/src/components/ApptModal.jsx b/src/components/ApptModal.jsx
+index a55ebf3..bafc14e 100644
+--- a/src/components/ApptModal.jsx
++++ b/src/components/ApptModal.jsx
+@@ -196,7 +196,7 @@ export default function ApptModal({
+                                 <select 
+                                     className={`w-full px-4 py-3.5 rounded-2xl border focus:ring-4 outline-none transition-all font-bold text-sm appearance-none cursor-pointer ${
+                                         newAppt.status === 'agendado' ? 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7]/70 focus:border-[#5E554E] focus:ring-[#5E554E]/20' :
+-                                        newAppt.status === 'confirmado' ? 'bg-[#46523C]/10 text-[#46523C] border-[#46523C]/30 focus:border-[#46523C] focus:ring-[#46523C]/20' :
++                                        newAppt.status === 'confirmado' ? 'bg-[#46523C]/10 text-[#46523C] border-[#46523C]/30 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 focus:ring-[#D3A9A0]/10' :
+                                         newAppt.status === 'espera' ? 'bg-amber-50 text-amber-700 border-amber-200 focus:border-amber-500 focus:ring-amber-200' :
+                                         newAppt.status === 'atendiendo' ? 'bg-blue-50 text-blue-700 border-blue-200 focus:border-blue-500 focus:ring-blue-200' :
+                                         'bg-[#D3A9A0]/10 text-[#D3A9A0] border-[#D3A9A0]/30 focus:border-[#D3A9A0] focus:ring-[#D3A9A0]/20'
+diff --git a/src/components/BoletaAssistantModal.jsx b/src/components/BoletaAssistantModal.jsx
+index 1b970dd..8201f69 100644
+--- a/src/components/BoletaAssistantModal.jsx
++++ b/src/components/BoletaAssistantModal.jsx
+@@ -28,7 +28,7 @@ export default function BoletaAssistantModal({ isOpen, onClose, payment, patient
+     };
+ 
+     return (
+-        <div className="fixed inset-0 z-50 bg-[#241F1B]/60 flex items-end md:items-center justify-center p-0 md:p-4">
++        <div className="fixed inset-0 z-[200] bg-[#241F1B]/60 backdrop-blur-md flex items-end md:items-center justify-center p-0 md:p-4">
+             <div className="bg-white rounded-t-3xl md:rounded-3xl w-full md:max-w-lg p-6 max-h-[95vh] overflow-y-auto shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-300">
+                 <div className="flex justify-between items-start mb-4">
+                     <div>
+diff --git a/src/components/CRMView.jsx b/src/components/CRMView.jsx
+index 050606f..8b3d1e3 100644
+--- a/src/components/CRMView.jsx
++++ b/src/components/CRMView.jsx
+@@ -6,7 +6,7 @@ export default function CRMView({
+     setActiveTab, setSelectedPatientId, sendWhatsApp, getPatientPhone 
+ }) {
+     return (
+-        <div className="space-y-8 animate-in fade-in custom-scrollbar pb-10">
++        <div className="space-y-8 animate-in fade-in pb-10">
+             
+             {/* --- ENCABEZADO BOUTIQUE --- */}
+             <div className="flex flex-col md:flex-row justify-between md:items-end gap-6 pb-6 mb-4 border-b border-[#D9D2C7]/50 shrink-0">
+@@ -15,7 +15,7 @@ export default function CRMView({
+                         <Users size={14} className="text-[#8A7F74]"/>
+                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Marketing & Retención</p>
+                     </div>
+-                    <h2 className="text-4xl md:text-5xl font-black text-[#241F1B] tracking-tighter">Retención</h2>
++                    <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">Retención</h2>
+                     <p className="text-xs font-bold text-[#8A7F74] mt-2">Pacientes inactivos por más de 6 meses sin citas futuras.</p>
+                 </div>
+ 
+diff --git a/src/components/CatalogModal.jsx b/src/components/CatalogModal.jsx
+index e28334d..0a46750 100644
+--- a/src/components/CatalogModal.jsx
++++ b/src/components/CatalogModal.jsx
+@@ -25,7 +25,7 @@ export default function CatalogModal({
+                     <div>
+                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">Nombre del Tratamiento</label>
+                         <input 
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors" 
++                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" 
+                             placeholder="Ej: Endodoncia Birradicular" 
+                             value={newCatalogItem.name} 
+                             onChange={e=>setNewCatalogItem({...newCatalogItem, name:e.target.value})}
+@@ -35,7 +35,7 @@ export default function CatalogModal({
+                     <div>
+                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">Categoría de Especialidad</label>
+                         <select 
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors appearance-none cursor-pointer"
++                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors appearance-none cursor-pointer"
+                             value={newCatalogItem.category || 'Otros'}
+                             onChange={e => setNewCatalogItem({...newCatalogItem, category: e.target.value})}
+                         >
+@@ -58,7 +58,7 @@ export default function CatalogModal({
+                             <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-[#8A7F74]">$</span>
+                             <input 
+                                 type="number" 
+-                                className="w-full p-4 pl-8 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-black text-xl text-[#46523C] focus:border-[#46523C] transition-colors" 
++                                className="w-full p-4 pl-8 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-black text-xl text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" 
+                                 placeholder="00.000" 
+                                 value={newCatalogItem.price} 
+                                 onChange={e=>setNewCatalogItem({...newCatalogItem, price:e.target.value})}
+diff --git a/src/components/CatalogView.jsx b/src/components/CatalogView.jsx
+index 5941014..fb279e2 100644
+--- a/src/components/CatalogView.jsx
++++ b/src/components/CatalogView.jsx
+@@ -200,7 +200,7 @@ export default function CatalogView({
+ 
+             {/* --- MODAL DE PREVISUALIZACIÓN DE IMPORTACIÓN --- */}
+             {importPreview && (
+-                <div className="fixed inset-0 z-50 bg-[#241F1B]/60 flex items-center justify-center p-4">
++                <div className="fixed inset-0 z-[200] bg-[#241F1B]/60 backdrop-blur-md flex items-center justify-center p-4">
+                     <div className="bg-white rounded-[2rem] w-full max-w-2xl max-h-[85vh] flex flex-col shadow-2xl">
+                         {/* Header */}
+                         <div className="flex justify-between items-start p-6 border-b border-[#D9D2C7]/50">
+@@ -291,7 +291,7 @@ export default function CatalogView({
+                             placeholder="Buscar tratamiento por nombre..." 
+                             value={searchTerm}
+                             onChange={(e) => setSearchTerm(e.target.value)}
+-                            className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                         />
+                     </div>
+                     
+diff --git a/src/components/CommissionReportView.jsx b/src/components/CommissionReportView.jsx
+index 788d38b..2e81bcd 100644
+--- a/src/components/CommissionReportView.jsx
++++ b/src/components/CommissionReportView.jsx
+@@ -84,7 +84,7 @@ export default function CommissionReportView({ appointments, team, config }) {
+             type="month"
+             value={selectedMonth}
+             onChange={(e) => setSelectedMonth(e.target.value)}
+-            className="px-4 py-3 bg-white border border-[#D9D2C7] rounded-xl font-bold text-[#241F1B] outline-none focus:border-[#46523C]"
++            className="px-4 py-3 bg-white border border-[#D9D2C7] rounded-xl font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+           />
+           <button
+             onClick={handleExportCSV}
+diff --git a/src/components/DSDTab.jsx b/src/components/DSDTab.jsx
+index 921121a..b905d01 100644
+--- a/src/components/DSDTab.jsx
++++ b/src/components/DSDTab.jsx
+@@ -242,7 +242,7 @@ export default function DSDTab({
+                             value={newLabel}
+                             onChange={(e) => setNewLabel(e.target.value)}
+                             placeholder="Nueva etiqueta..."
+-                            className="flex-1 p-2 rounded-xl border border-[#D9D2C7] bg-white text-sm font-bold outline-none focus:border-[#46523C]"
++                            className="flex-1 p-2 rounded-xl border border-[#D9D2C7] bg-white text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                             onKeyDown={(e) => e.key === 'Enter' && handleAddLabel()}
+                         />
+                         <button
+diff --git a/src/components/DashboardView.jsx b/src/components/DashboardView.jsx
+index b496a99..e1d1258 100644
+--- a/src/components/DashboardView.jsx
++++ b/src/components/DashboardView.jsx
+@@ -55,7 +55,7 @@ export default function DashboardView({
+                         <Calendar size={14} className="text-[#8A7F74]"/>
+                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">{formattedDate}</p>
+                     </div>
+-                    <h1 className="text-4xl md:text-5xl font-black text-[#241F1B] tracking-tighter">Hola, {config.name.split(' ')[0]}</h1>
++                    <h1 className="text-4xl font-black text-[#241F1B] tracking-tighter">Hola, {config.name.split(' ')[0]}</h1>
+                 </div>
+                 <div className="flex gap-3">
+                     <button onClick={() => openApptModal ? openApptModal() : setModal('appt')} className="px-5 py-3 rounded-xl border border-[#D9D2C7] bg-white text-[#46523C] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:border-[#46523C]/50 transition-all flex items-center gap-2 shadow-sm" title="Agendar cita (A)">
+diff --git a/src/components/DialogProvider.jsx b/src/components/DialogProvider.jsx
+index 9a15de6..ffccdc0 100644
+--- a/src/components/DialogProvider.jsx
++++ b/src/components/DialogProvider.jsx
+@@ -45,7 +45,7 @@ function PromptDialog({ message, defaultValue = '', placeholder = '', confirmTex
+                 <p className="text-sm font-bold text-[#5E554E] leading-relaxed mb-5">{message}</p>
+                 <input
+                     autoFocus
+-                    className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors mb-5"
++                    className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors mb-5"
+                     placeholder={placeholder}
+                     value={value}
+                     onChange={(e) => setValue(e.target.value)}
+diff --git a/src/components/FinanceCenter.jsx b/src/components/FinanceCenter.jsx
+index 6985741..f9456f0 100644
+--- a/src/components/FinanceCenter.jsx
++++ b/src/components/FinanceCenter.jsx
+@@ -356,7 +356,16 @@ export default function FinanceCenter({
+                             );
+                         })()}
+                         {incomeRecords.length === 0 ? (
+-                            <div className="text-center py-20 opacity-40 font-bold">No hay registros de ingresos.</div>
++                            <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5">
++                                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><Wallet className="text-[#D3A9A0]" size={32}/></div>
++                                <div>
++                                    <h4 className="font-black text-[#241F1B] text-lg">Sin registros de ingresos</h4>
++                                    <p className="text-xs text-[#5E554E] mt-2 font-bold max-w-sm">Registra el primer pago desde la ficha de un paciente y aparecerá aquí con su detalle de abonos.</p>
++                                </div>
++                                <button onClick={()=>setFinanceTab('resumen')} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
++                                    Ver Resumen Financiero
++                                </button>
++                            </div>
+                         ) : (
+                             incomeRecords.map(h => {
+                                 const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
+@@ -477,7 +486,7 @@ export default function FinanceCenter({
+                                 <div className="space-y-1">
+                                     <label className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest ml-2">Categoría</label>
+                                     <select 
+-                                        className="w-full h-[52px] bg-white border border-[#D9D2C7] rounded-2xl px-4 text-xs font-bold text-[#241F1B] outline-none focus:border-[#46523C] transition-all"
++                                        className="w-full h-[52px] bg-white border border-[#D9D2C7] rounded-2xl px-4 text-xs font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                         value={newExpense.category} 
+                                         onChange={e=>setNewExpense({...newExpense, category:e.target.value})}
+                                     >
+@@ -532,7 +541,7 @@ export default function FinanceCenter({
+                                 placeholder="Buscar egreso por descripción, categoría o autor..." 
+                                 value={expenseSearch} 
+                                 onChange={e=>setExpenseSearch(e.target.value)} 
+-                                className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                                className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                             />
+                             {expenseSearch && (
+                                 <button onClick={() => setExpenseSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+@@ -540,7 +549,13 @@ export default function FinanceCenter({
+                         </div>
+                         <div className="grid gap-3">
+                             {filteredEgressList.length === 0 ? (
+-                            <div className="text-center py-10 opacity-30 text-xs font-bold uppercase tracking-widest">No hay egresos registrados</div>
++                            <div className="col-span-full p-8 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-4">
++                                <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><TrendingDown className="text-[#D3A9A0]" size={26}/></div>
++                                <div>
++                                    <h4 className="font-black text-[#241F1B]">Sin egresos registrados</h4>
++                                    <p className="text-xs text-[#5E554E] mt-1.5 font-bold">Usa el formulario de arriba para registrar tu primer gasto operativo.</p>
++                                </div>
++                            </div>
+                         ) : (
+                                 filteredEgressList.map(ex => (
+                                     <div key={ex.id} className="flex justify-between items-center p-5 rounded-3xl bg-white border border-[#D9D2C7]/40 hover:shadow-md transition-all group">
+diff --git a/src/components/ImportPatientsModal.jsx b/src/components/ImportPatientsModal.jsx
+index c48cc4a..02342c9 100644
+--- a/src/components/ImportPatientsModal.jsx
++++ b/src/components/ImportPatientsModal.jsx
+@@ -287,7 +287,7 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
+   if (!isOpen) return null;
+ 
+   return (
+-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/50 p-0 backdrop-blur-sm md:items-center md:p-4">
++    <div className="fixed inset-0 z-[200] flex items-end justify-center bg-ink/50 p-0 backdrop-blur-md md:items-center md:p-4">
+       <div className="flex max-h-[95vh] w-full flex-col overflow-hidden rounded-t-panel bg-surface shadow-pop md:max-w-4xl md:rounded-panel">
+ 
+         <header className="flex items-start justify-between gap-4 border-b border-line px-6 py-5">
+diff --git a/src/components/InventoryView.jsx b/src/components/InventoryView.jsx
+index 02e45cc..7cc12d9 100644
+--- a/src/components/InventoryView.jsx
++++ b/src/components/InventoryView.jsx
+@@ -151,7 +151,7 @@ export default function InventoryView({
+                         <Box size={14} className="text-[#8A7F74]"/>
+                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Logística y Materiales</p>
+                     </div>
+-                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#241F1B] tracking-tighter">Inventario Clínico</h2>
++                    <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">Inventario Clínico</h2>
+                 </div>
+                 <button 
+                     onClick={()=>{setNewItem({name:'', stock:0, min:5, unit:'u', id:null, batches: []}); setModal('addItem');}}
+@@ -162,13 +162,13 @@ export default function InventoryView({
+             </div>
+ 
+             <div className="relative shrink-0 group">
+-                <Barcode className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
++                <Barcode className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#D3A9A0] transition-colors" size={20}/>
+                 <input 
+                     type="text" 
+                     placeholder="Escribe el nombre o escanea un código de barras..." 
+                     value={inventorySearch} 
+                     onChange={e=>setInventorySearch(e.target.value)} 
+-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                     autoFocus
+                 />
+                 <span className="absolute right-5 top-1/2 -translate-y-1/2 text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 py-1 rounded-md border border-[#D9D2C7]/50">Listo para escanear</span>
+@@ -203,6 +203,7 @@ export default function InventoryView({
+                         </div>
+                         <div>
+                             <h3 className="font-black text-[#241F1B] text-2xl tracking-tight">Tu inventario está vacío</h3>
++                                    <p className="text-xs text-[#5E554E] mt-2 font-bold">Agrega tu primer insumo para activar alertas de stock y vencimientos.</p>
+                             <p className="text-sm text-[#5E554E] mt-2 font-bold max-w-md mx-auto leading-relaxed">
+                                 Comienza a registrar tus resinas, anestesias y guantes. Usa un lector de códigos de barras para mayor velocidad.
+                             </p>
+diff --git a/src/components/LabDashboard.jsx b/src/components/LabDashboard.jsx
+index 4718586..61ef4f8 100644
+--- a/src/components/LabDashboard.jsx
++++ b/src/components/LabDashboard.jsx
+@@ -95,7 +95,7 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
+                                 <RefreshCcw size={14} className={isLoading ? 'animate-spin' : ''}/>
+                             </button>
+                         </div>
+-                        <h1 className="text-3xl md:text-4xl font-black text-[#241F1B] tracking-tighter mb-4">Panel de Producción</h1>
++                        <h1 className="text-4xl font-black text-[#241F1B] tracking-tighter mb-4">Panel de Producción</h1>
+ 
+                         {!isLoading && (
+                             <div className="grid grid-cols-3 gap-3">
+diff --git a/src/components/LabView.jsx b/src/components/LabView.jsx
+index ff4ec45..daf7583 100644
+--- a/src/components/LabView.jsx
++++ b/src/components/LabView.jsx
+@@ -73,7 +73,7 @@ export default function LabView({
+                         <FlaskConical size={14} className="text-[#8A7F74]"/>
+                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Logística Externa</p>
+                     </div>
+-                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#241F1B] tracking-tighter">Control de Laboratorio</h2>
++                    <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">Control de Laboratorio</h2>
+                 </div>
+                 <button 
+                     onClick={() => {
+@@ -88,13 +88,13 @@ export default function LabView({
+ 
+             {/* --- BÚSQUEDA Y CHIPS DE ESTADO (estilo InventoryView) --- */}
+             <div className="relative shrink-0 group">
+-                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
++                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#D3A9A0] transition-colors" size={20}/>
+                 <input 
+                     type="text" 
+                     placeholder="Buscar por paciente, laboratorio o tipo de trabajo..." 
+                     value={labSearch} 
+                     onChange={e=>setLabSearch(e.target.value)} 
+-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                 />
+                 {labSearch && (
+                     <button onClick={() => setLabSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+@@ -115,9 +115,18 @@ export default function LabView({
+             {/* --- VISTA MÓVIL: Cards --- */}
+             <div className="flex flex-col gap-4 lg:hidden">
+                 {sortedWorks.length === 0 ? (
+-                    <div className="flex flex-col items-center justify-center py-16 opacity-50">
+-                        <FlaskConical size={40} className="text-[#8A7F74] mb-3"/>
+-                        <p className="text-sm font-bold uppercase tracking-widest text-[#5E554E]">No hay trabajos en curso</p>
++                    <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5 my-2">
++                        <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><FlaskConical size={30} className="text-[#D3A9A0]"/></div>
++                        <div>
++                            <h4 className="font-black text-[#241F1B] text-lg">Sin trabajos de laboratorio</h4>
++                            <p className="text-xs text-[#5E554E] mt-2 font-bold max-w-xs">Envía el primer trabajo a tu laboratorio externo y sigue su estado desde aquí.</p>
++                        </div>
++                        <button onClick={() => {
++                            setNewLabWork({ patientId: '', patientName: '', workType: '', tooth: '', labName: '', sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null });
++                            setModal('labWork');
++                        }} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
++                            Enviar Primer Trabajo
++                        </button>
+                     </div>
+                 ) : (
+                     sortedWorks.map(work => {
+@@ -230,9 +239,18 @@ export default function LabView({
+                     </div>
+                     <div className="flex flex-col">
+                         {sortedWorks.length === 0 ? (
+-                            <div className="flex flex-col items-center justify-center py-20 opacity-50">
+-                                <FlaskConical size={48} className="text-[#8A7F74] mb-4"/>
+-                                <p className="text-sm font-bold uppercase tracking-widest text-[#5E554E]">No hay trabajos en curso</p>
++                            <div className="col-span-full p-12 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5">
++                                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><FlaskConical size={30} className="text-[#D3A9A0]"/></div>
++                                <div>
++                                    <h4 className="font-black text-[#241F1B] text-lg">Sin trabajos de laboratorio</h4>
++                                    <p className="text-xs text-[#5E554E] mt-2 font-bold max-w-xs">Envía el primer trabajo a tu laboratorio externo y sigue su estado desde aquí.</p>
++                                </div>
++                                <button onClick={() => {
++                                    setNewLabWork({ patientId: '', patientName: '', workType: '', tooth: '', labName: '', sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null });
++                                    setModal('labWork');
++                                }} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
++                                    Enviar Primer Trabajo
++                                </button>
+                             </div>
+                         ) : (
+                             sortedWorks.map(work => {
+@@ -252,7 +270,7 @@ export default function LabView({
+                                             {work.created_by && (
+                                                 <div className="flex items-center gap-1 mt-1.5 ml-11 opacity-60">
+                                                     <User size={10} className="text-[#8A7F74]"/>
+-                                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#8A7F74] truncate">
++                                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] truncate">
+                                                         {team?.find(m => m.email === work.created_by)?.name || work.created_by.split('@')[0]}
+                                                     </p>
+                                                 </div>
+diff --git a/src/components/LabWorkModal.jsx b/src/components/LabWorkModal.jsx
+index ad5b62a..150ac1d 100644
+--- a/src/components/LabWorkModal.jsx
++++ b/src/components/LabWorkModal.jsx
+@@ -89,7 +89,7 @@ export default function LabWorkModal({
+     const [shade, setShade] = useState("");
+     const [notes, setNotes] = useState("");
+ 
+-    const inputClass = "w-full p-3.5 rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors appearance-none shadow-sm";
++    const inputClass = "w-full p-3.5 rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors appearance-none shadow-sm";
+     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block";
+ 
+     // ── UPLOAD DE UN ARCHIVO ────────────────────────────────────
+@@ -439,7 +439,7 @@ export default function LabWorkModal({
+                             <label className="text-[11px] font-black uppercase tracking-widest text-[#46523C]/60 ml-1 mb-2 block">Venta Paciente (Ingreso)</label>
+                             <div className="relative mb-4">
+                                 <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-[#46523C]/40" size={16}/>
+-                                <input type="number" placeholder="0" className={`w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#46523C] text-sm`} value={patientPrice} onChange={e=>setPatientPrice(e.target.value)} />
++                                <input type="number" placeholder="0" className={`w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm`} value={patientPrice} onChange={e=>setPatientPrice(e.target.value)} />
+                             </div>
+                             <div className={`flex items-center gap-2 cursor-pointer transition-opacity ${autoIncome && Number(patientPrice) > 0 ? 'opacity-100' : 'opacity-50'}`} onClick={() => setAutoIncome(!autoIncome)}>
+                                 <div className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${autoIncome ? 'bg-[#46523C] border-[#46523C]' : 'bg-white border-[#D9D2C7]'}`}>
+diff --git a/src/components/MainViewManager.jsx b/src/components/MainViewManager.jsx
+index 8d38147..db991e6 100644
+--- a/src/components/MainViewManager.jsx
++++ b/src/components/MainViewManager.jsx
+@@ -119,7 +119,7 @@ export default function MainViewManager(props) {
+                             }} />
+                         </div>
+                         {totalPatients > 0 && (
+-                            <p className="text-[11px] font-bold text-[#8A7F74] uppercase tracking-widest px-1">
++                            <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest px-1">
+                                 {patientSearchQuery.length >= 2
+                                     ? `${filteredPatientKeys.length} resultado${filteredPatientKeys.length !== 1 ? 's' : ''} para "${patientSearchQuery}"`
+                                     : `Mostrando ${Object.keys(patientRecords).length} de ${totalPatients} pacientes`}
+diff --git a/src/components/MasterPanel.jsx b/src/components/MasterPanel.jsx
+index 4dc1f9b..744cd1a 100644
+--- a/src/components/MasterPanel.jsx
++++ b/src/components/MasterPanel.jsx
+@@ -679,7 +679,7 @@ export default function MasterPanel({ supabase, notify, session }) {
+                                     type="text"
+                                     value={editingProvider.name}
+                                     onChange={e => setEditingProvider({ ...editingProvider, name: e.target.value })}
+-                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#46523C]"
++                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                                     placeholder="Ej: Tienda Dental Centro"
+                                 />
+                             </div>
+@@ -689,7 +689,7 @@ export default function MasterPanel({ supabase, notify, session }) {
+                                     type="text"
+                                     value={editingProvider.city || ''}
+                                     onChange={e => setEditingProvider({ ...editingProvider, city: e.target.value })}
+-                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#46523C]"
++                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                                     placeholder="Ej: Valdivia"
+                                 />
+                             </div>
+@@ -699,7 +699,7 @@ export default function MasterPanel({ supabase, notify, session }) {
+                                     type="text"
+                                     value={editingProvider.phone || ''}
+                                     onChange={e => setEditingProvider({ ...editingProvider, phone: e.target.value })}
+-                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#46523C]"
++                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                                     placeholder="+56912345678"
+                                 />
+                             </div>
+@@ -709,7 +709,7 @@ export default function MasterPanel({ supabase, notify, session }) {
+                                     type="email"
+                                     value={editingProvider.email || ''}
+                                     onChange={e => setEditingProvider({ ...editingProvider, email: e.target.value })}
+-                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#46523C]"
++                                    className="w-full p-3 rounded-xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                                     placeholder="ventas@proveedor.cl"
+                                 />
+                             </div>
+diff --git a/src/components/OnboardingModal.jsx b/src/components/OnboardingModal.jsx
+index b9d03b1..60facfa 100644
+--- a/src/components/OnboardingModal.jsx
++++ b/src/components/OnboardingModal.jsx
+@@ -20,7 +20,7 @@ export default function OnboardingModal({ onSave }) {
+ 
+     const canSave = form.name.trim() && form.specialty;
+ 
+-    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm";
++    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
+     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1 mb-2 block";
+ 
+     return (
+diff --git a/src/components/PatientAnamnesisTab.jsx b/src/components/PatientAnamnesisTab.jsx
+index f12cee4..cfe3688 100644
+--- a/src/components/PatientAnamnesisTab.jsx
++++ b/src/components/PatientAnamnesisTab.jsx
+@@ -113,7 +113,7 @@ export default function PatientAnamnesisTab({
+                         })}
+                     </div>
+                     <div className="relative w-full md:w-64">
+-                        <select value={activeFormType} onChange={(e) => setActiveFormType(e.target.value)} className="w-full appearance-none bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest px-5 py-3.5 rounded-2xl outline-none focus:border-[#46523C] shadow-sm cursor-pointer">
++                        <select value={activeFormType} onChange={(e) => setActiveFormType(e.target.value)} className="w-full appearance-none bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest px-5 py-3.5 rounded-2xl outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 shadow-sm cursor-pointer">
+                             <optgroup label="Accesos Rápidos">{availableForms.filter(f => f.quickAccess).map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</optgroup>
+                             <optgroup label="Otras Especialidades">{availableForms.filter(f => !f.quickAccess).map(f => <option key={f.id} value={f.id}>{f.label}</option>)}</optgroup>
+                         </select>
+diff --git a/src/components/PatientEvolutionTab.jsx b/src/components/PatientEvolutionTab.jsx
+index afc14e3..6caf091 100644
+--- a/src/components/PatientEvolutionTab.jsx
++++ b/src/components/PatientEvolutionTab.jsx
+@@ -103,7 +103,7 @@ function NewTemplateModal({ onClose, onSave, clinicEmail }) {
+     };
+ 
+     return (
+-        <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
++        <div className="fixed inset-0 bg-black/40 backdrop-blur-md z-[200] flex items-center justify-center p-4">
+             <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-lg border border-[#D9D2C7]/60 animate-in fade-in zoom-in-95">
+                 <div className="p-6 border-b border-[#D9D2C7]/50 flex justify-between items-center">
+                     <h3 className="text-lg font-black text-[#241F1B] flex items-center gap-2">
+@@ -124,7 +124,7 @@ function NewTemplateModal({ onClose, onSave, clinicEmail }) {
+                             value={title}
+                             onChange={e => setTitle(e.target.value)}
+                             placeholder="Ej: Control de Ortodoncia Estándar"
+-                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#46523C]/50 transition-colors placeholder:text-[#5E554E]/50"
++                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors placeholder:text-[#5E554E]/50"
+                         />
+                     </div>
+                     <div>
+@@ -134,7 +134,7 @@ function NewTemplateModal({ onClose, onSave, clinicEmail }) {
+                         <select
+                             value={category}
+                             onChange={e => setCategory(e.target.value)}
+-                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#46523C]/50 transition-colors"
++                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                         >
+                             {TEMPLATE_CATEGORIES.map(cat => (
+                                 <option key={cat.id} value={cat.id}>{cat.label}</option>
+@@ -150,7 +150,7 @@ function NewTemplateModal({ onClose, onSave, clinicEmail }) {
+                             value={content}
+                             onChange={e => setContent(e.target.value)}
+                             placeholder="Redacte el texto que se autocompletará al seleccionar esta plantilla..."
+-                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#46523C]/50 transition-colors resize-none placeholder:text-[#5E554E]/50 custom-scrollbar"
++                            className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors resize-none placeholder:text-[#5E554E]/50 custom-scrollbar"
+                         />
+                     </div>
+                 </div>
+@@ -283,7 +283,7 @@ export default function PatientEvolutionTab({
+                     onChange={e => setNewEvolution(e.target.value)}
+                     placeholder="Escribe una nueva evolución clínica aquí..."
+                     rows={6}
+-                    className="w-full p-4 border border-[#D9D2C7]/60 rounded-xl bg-[#FBFAF8] text-[#241F1B] font-medium outline-none focus:border-[#46523C]/50 transition-colors resize-none custom-scrollbar"
++                    className="w-full p-4 border border-[#D9D2C7]/60 rounded-xl bg-[#FBFAF8] text-[#241F1B] font-medium outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors resize-none custom-scrollbar"
+                 ></textarea>
+                 <div className="flex flex-col sm:flex-row justify-between items-center gap-3 mt-4">
+                     <div className="flex gap-2">
+diff --git a/src/components/PatientImagesTab.jsx b/src/components/PatientImagesTab.jsx
+index bcfd1d7..4893dbb 100644
+--- a/src/components/PatientImagesTab.jsx
++++ b/src/components/PatientImagesTab.jsx
+@@ -604,7 +604,7 @@ export default function PatientImagesTab({
+                     placeholder="Buscar archivo por nombre..." 
+                     value={imageSearch} 
+                     onChange={e=>setImageSearch(e.target.value)} 
+-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                 />
+                 {imageSearch && (
+                     <button onClick={() => setImageSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+diff --git a/src/components/PrescriptionView.jsx b/src/components/PrescriptionView.jsx
+index d903c4e..9e48e4e 100644
+--- a/src/components/PrescriptionView.jsx
++++ b/src/components/PrescriptionView.jsx
+@@ -205,7 +205,7 @@ export default function PrescriptionView({
+                                 <div className="relative">
+                                     <Pill className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A7F74]" size={18}/>
+                                     <input 
+-                                        className="w-full p-4 pl-12 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                                        className="w-full p-4 pl-12 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                                         placeholder="Nombre del fármaco (ej: Amoxicilina 500mg)"
+                                         value={medInput.name} 
+                                         onChange={e=>setMedInput({...medInput, name:e.target.value})}
+@@ -220,7 +220,7 @@ export default function PrescriptionView({
+                                 
+                                 <div className="relative">
+                                     <input 
+-                                        className="w-full p-4 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                                        className="w-full p-4 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                                         placeholder="Indicaciones y posología..."
+                                         value={medInput.dosage} 
+                                         onFocus={() => setShowSuggestions(true)}
+diff --git a/src/components/PublicBooking.jsx b/src/components/PublicBooking.jsx
+index 777345f..3267c51 100644
+--- a/src/components/PublicBooking.jsx
++++ b/src/components/PublicBooking.jsx
+@@ -343,7 +343,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                             value={formData.date}
+                             onChange={(e) => handleDateSelect(e.target.value)}
+                             min={new Date().toISOString().split('T')[0]}
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                         />
+                         {formData.date && availableTimes.length > 0 && (
+                             <div className="mt-4">
+@@ -389,7 +389,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                             value={formData.name}
+                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                             placeholder="Tu Nombre Completo"
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                         />
+                         <label className="block text-sm font-bold text-[#5E554E] mb-2">RUT (sin puntos ni guion)</label>
+                         <input
+@@ -405,7 +405,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                                 }
+                             }}
+                             placeholder="Ej: 12345678K"
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                         />
+                         {rutError && <p className="text-red-500 text-xs mt-1">{rutError}</p>}
+                         <label className="block text-sm font-bold text-[#5E554E] mb-2">Teléfono</label>
+@@ -414,7 +414,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                             value={formData.phone}
+                             onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                             placeholder="Ej: +56912345678"
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                         />
+                         {(requirePayment || clinicConfig?.require_email_for_booking === true || clinicConfig?.require_email_for_booking === 'true') && (
+                             <>
+@@ -424,7 +424,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                                     value={formData.email}
+                                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                                     placeholder="tu@correo.com"
+-                                    className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                                    className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                                 />
+                             </>
+                         )}
+@@ -434,7 +434,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                             onChange={(e) => setFormData({ ...formData, reason: e.target.value })}
+                             placeholder="Ej: Limpieza dental, Evaluación, etc."
+                             rows="3"
+-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                         ></textarea>
+                         <div className="flex items-center mt-4">
+                             <input
+diff --git a/src/components/QuoteView.jsx b/src/components/QuoteView.jsx
+index 1ec4269..1820128 100644
+--- a/src/components/QuoteView.jsx
++++ b/src/components/QuoteView.jsx
+@@ -197,7 +197,7 @@ export default function QuoteView({
+             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+ 
+                 {/* PANEL IZQUIERDO */}
+-                <Card className="lg:col-span-7 space-y-6 rounded-[2.5rem] border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
++                <Card className="lg:col-span-7 space-y-6 rounded-3xl border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
+ 
+                     <div>
+                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">1. Seleccionar Paciente</label>
+@@ -225,7 +225,7 @@ export default function QuoteView({
+                             <div className="relative group">
+                                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A7F74]"><Layers size={18}/></div>
+                                 <select
+-                                    className="w-full outline-none font-black text-sm py-4 pl-12 pr-4 rounded-2xl border border-[#D9D2C7] bg-[#D3A9A0]/10 text-[#46523C] focus:border-[#46523C] transition-all cursor-pointer appearance-none"
++                                    className="w-full outline-none font-black text-sm py-4 pl-12 pr-4 rounded-2xl border border-[#D9D2C7] bg-[#D3A9A0]/10 text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all cursor-pointer appearance-none"
+                                     value={currentPhase}
+                                     onChange={e => setNewQuoteItem({...newQuoteItem, phase: e.target.value})}
+                                 >
+@@ -240,7 +240,7 @@ export default function QuoteView({
+                                 <div className="md:col-span-3 relative" ref={dropdownRef}>
+                                     <input
+                                         ref={searchInputRef} // <--- REF AGREGADO
+-                                        className="w-full outline-none font-bold text-sm p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-[#241F1B] focus:border-[#46523C] transition-all"
++                                        className="w-full outline-none font-bold text-sm p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                         placeholder="Busca en tu arancel..."
+                                         value={newQuoteItem.name}
+                                         autoComplete="off"
+@@ -320,7 +320,7 @@ export default function QuoteView({
+                                 <div className="md:col-span-1">
+                                     <input
+                                         type="number"
+-                                        className="w-full outline-none font-black text-sm p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-[#46523C] focus:border-[#46523C] transition-all"
++                                        className="w-full outline-none font-black text-sm p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                         placeholder="$"
+                                         value={newQuoteItem.price}
+                                         onChange={e => setNewQuoteItem({...newQuoteItem, price: e.target.value})}
+@@ -344,7 +344,7 @@ export default function QuoteView({
+ 
+                 {/* PANEL DERECHO: VISTA PREVIA DEL PLAN */}
+                 <div className="lg:col-span-5 flex flex-col gap-6">
+-                    <Card className="rounded-[2.5rem] border border-[#D9D2C7]/60 bg-[#FBFAF8] p-8 shadow-inner flex-1">
++                    <Card className="rounded-3xl border border-[#D9D2C7]/60 bg-[#FBFAF8] p-8 shadow-inner flex-1">
+                         <div className="flex items-center justify-between mb-8">
+                             <h3 className="text-xl font-black text-[#241F1B] tracking-tight">Vista Previa</h3>
+                             <div className="bg-white px-4 py-2 rounded-xl border border-[#D9D2C7] shadow-sm">
+@@ -356,9 +356,12 @@ export default function QuoteView({
+                         </div>
+ 
+                         {quoteItems.length === 0 ? (
+-                            <div className="h-64 flex flex-col items-center justify-center text-[#5E554E] opacity-40">
+-                                <Calculator size={48} className="mb-4" />
+-                                <p className="text-xs font-black uppercase tracking-widest">Plan Vacío</p>
++                            <div className="h-64 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center justify-center gap-3">
++                                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><Calculator size={30} className="text-[#D3A9A0]"/></div>
++                                <div>
++                                    <h4 className="font-black text-[#241F1B] text-lg">Tu plan está vacío</h4>
++                                    <p className="text-xs text-[#5E554E] mt-1.5 font-bold max-w-xs">Busca tratamientos en tu arancel y agrégalos por fases para armar el presupuesto.</p>
++                                </div>
+                             </div>
+                         ) : (
+                             <div className="space-y-8 overflow-y-auto max-h-[60vh] pr-2 custom-scrollbar">
+@@ -441,8 +444,8 @@ export default function QuoteView({
+ 
+             {/* Modal Nuevo Paciente */}
+             {newPatModal.open && (
+-                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+-                    <div className="bg-white rounded-[2.5rem] shadow-2xl w-full max-w-md border border-[#D9D2C7]/60 animate-in fade-in zoom-in-95">
++                <div className="fixed inset-0 bg-black/40 backdrop-blur-md z-[200] flex items-center justify-center p-4">
++                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md border border-[#D9D2C7]/60 animate-in fade-in zoom-in-95">
+                         <div className="p-8 space-y-6">
+                             <div className="flex items-center gap-3">
+                                 <div className="p-3 bg-[#46523C]/10 text-[#46523C] rounded-2xl"><User size={24}/></div>
+@@ -457,7 +460,7 @@ export default function QuoteView({
+                                     <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2">Nombre Completo</label>
+                                     <input
+                                         type="text"
+-                                        className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#46523C] transition-all"
++                                        className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                         value={newPatModal.name}
+                                         onChange={e => setNewPatModal({...newPatModal, name: e.target.value})}
+                                     />
+@@ -467,7 +470,7 @@ export default function QuoteView({
+                                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2">RUT (Opcional)</label>
+                                         <input
+                                             type="text"
+-                                            className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#46523C] transition-all"
++                                            className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                             value={newPatModal.rut}
+                                             onChange={e => setNewPatModal({...newPatModal, rut: formatRUT(e.target.value)})}
+                                         />
+@@ -476,7 +479,7 @@ export default function QuoteView({
+                                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2">Teléfono</label>
+                                         <input
+                                             type="text"
+-                                            className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#46523C] transition-all"
++                                            className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                             value={newPatModal.phone}
+                                             onChange={e => setNewPatModal({...newPatModal, phone: e.target.value})}
+                                         />
+diff --git a/src/components/ResetPasswordPage.jsx b/src/components/ResetPasswordPage.jsx
+index 061bb5f..9901abf 100644
+--- a/src/components/ResetPasswordPage.jsx
++++ b/src/components/ResetPasswordPage.jsx
+@@ -38,7 +38,7 @@ export default function ResetPasswordPage({ onComplete, linkError }) {
+         }, 2000);
+     };
+ 
+-    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm";
++    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
+     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1 mb-2 block";
+ 
+     return (
+diff --git a/src/components/SterilizationView.jsx b/src/components/SterilizationView.jsx
+index aab5b72..7bc2040 100644
+--- a/src/components/SterilizationView.jsx
++++ b/src/components/SterilizationView.jsx
+@@ -393,7 +393,7 @@ export default function SterilizationView({
+                         <ShieldCheck size={14} className="text-[#46523C]"/>
+                         <p className="text-[11px] font-black uppercase tracking-widest text-[#46523C]">Bioseguridad</p>
+                     </div>
+-                    <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#241F1B] tracking-tighter">Central de Esterilización</h2>
++                    <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">Central de Esterilización</h2>
+                 </div>
+                 
+                 <div className="flex flex-col items-end gap-3">
+@@ -460,13 +460,13 @@ export default function SterilizationView({
+ 
+             {/* --- CONTENIDO SEGÚN PESTAÑA --- */}
+             <div className="relative shrink-0 group">
+-                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors" size={20}/>
++                <Search className="absolute left-5 top-1/2 -translate-y-1/2 text-[#8A7F74] group-focus-within:text-[#D3A9A0] transition-colors" size={20}/>
+                 <input 
+                     type="text" 
+                     placeholder={activeTab === 'kanban' ? 'Buscar kit o caja en los ciclos...' : 'Buscar item del inventario...'} 
+                     value={sterilSearch} 
+                     onChange={e=>setSterilSearch(e.target.value)} 
+-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                 />
+                 {sterilSearch && (
+                     <button onClick={() => setSterilSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+@@ -587,7 +587,7 @@ export default function SterilizationView({
+ 
+             {/* --- MODAL DE ITEM DE INVENTARIO --- */}
+             {showNewItemModal && (
+-                <div className="fixed inset-0 bg-black/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
++                <div className="fixed inset-0 bg-black/40 backdrop-blur-md z-[200] flex items-center justify-center p-4">
+                     <div className="bg-white rounded-[2rem] shadow-2xl w-full max-w-md border border-[#D9D2C7]/60">
+                         <div className="p-6 border-b border-[#D9D2C7]/50 flex justify-between items-center">
+                             <h3 className="text-lg font-black text-[#241F1B] flex items-center gap-2">
+@@ -603,7 +603,7 @@ export default function SterilizationView({
+                                     type="text" 
+                                     value={editingItem.item_name} 
+                                     onChange={e => setEditingItem({...editingItem, item_name: e.target.value})}
+-                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#46523C]/50 transition-colors"
++                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                                     placeholder="Ej: Kit de Exodoncia"
+                                 />
+                             </div>
+@@ -612,7 +612,7 @@ export default function SterilizationView({
+                                 <select 
+                                     value={editingItem.category} 
+                                     onChange={e => setEditingItem({...editingItem, category: e.target.value})}
+-                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#46523C]/50 transition-colors"
++                                    className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-4 py-3 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                                 >
+                                     <option value="Instrumental">Instrumental</option>
+                                     <option value="Kits">Kits</option>
+@@ -626,7 +626,7 @@ export default function SterilizationView({
+                                         type="number" 
+                                         value={editingItem.total_quantity} 
+                                         onChange={e => setEditingItem({...editingItem, total_quantity: parseInt(e.target.value) || 0})}
+-                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-2 py-3 text-sm font-black text-[#241F1B] text-center outline-none focus:border-[#46523C]/50"
++                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-xl px-2 py-3 text-sm font-black text-[#241F1B] text-center outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                                     />
+                                 </div>
+                                 <div>
+diff --git a/src/components/SupplyView.jsx b/src/components/SupplyView.jsx
+index 9eb7d5e..0600f16 100644
+--- a/src/components/SupplyView.jsx
++++ b/src/components/SupplyView.jsx
+@@ -81,12 +81,12 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+             <Package size={14} className="text-[#8A7F74]" />
+             <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">ShiningCloud Supply</p>
+           </div>
+-          <h1 className="text-4xl md:text-5xl font-black text-[#241F1B] tracking-tighter">Gestión de Insumos</h1>
++          <h1 className="text-4xl font-black text-[#241F1B] tracking-tighter">Gestión de Insumos</h1>
+         </div>
+         <div className="flex gap-3">
+             <button
+                 onClick={() => setShowCartModal(true)}
+-                className="relative px-6 py-3 rounded-xl bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] transition-all flex items-center gap-2 shadow-sm"
++                className="relative px-6 py-3 rounded-2xl bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] transition-all flex items-center gap-2 shadow-sm"
+             >
+                 <ShoppingCart size={16} /> 
+                 Carrito 
+@@ -98,7 +98,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+             </button>
+             <button
+                 onClick={() => onOrderCreate && onOrderCreate()}
+-                className="px-6 py-3 rounded-xl bg-[#46523C] text-white text-[11px] font-black uppercase tracking-widest hover:bg-[#36402F] transition-all flex items-center gap-2 shadow-lg"
++                className="px-6 py-3 rounded-2xl bg-[#241F1B] text-white text-[11px] font-black uppercase tracking-widest hover:bg-[#1a1512] transition-all flex items-center gap-2 shadow-lg shadow-[#241F1B]/20"
+             >
+                 <Plus size={16} /> Nueva Orden Libre
+             </button>
+@@ -109,7 +109,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+         <Card className="rounded-[1.5rem] sm:rounded-[2rem] border border-[#D9D2C7]/50 bg-white shadow-sm p-4 sm:p-6">
+           <div className="flex justify-between mb-3 sm:mb-4 items-start">
+-            <div className="p-2 sm:p-3 bg-[#46523C]/10 rounded-xl sm:rounded-2xl text-[#46523C]">
++            <div className="p-2 sm:p-3 bg-[#46523C]/10 rounded-2xl sm:rounded-2xl text-[#46523C]">
+               <ShoppingCart size={18} sm:size={24} strokeWidth={2.5} />
+             </div>
+             <span className="text-[11px] sm:text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 sm:px-3 py-0.5 sm:py-1 rounded-full">Órdenes</span>
+@@ -120,7 +120,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+ 
+         <Card className="rounded-[1.5rem] sm:rounded-[2rem] border border-[#D9D2C7]/50 bg-white shadow-sm p-4 sm:p-6">
+           <div className="flex justify-between mb-3 sm:mb-4 items-start">
+-            <div className="p-2 sm:p-3 bg-[#D3A9A0]/20 rounded-xl sm:rounded-2xl text-[#D3A9A0]">
++            <div className="p-2 sm:p-3 bg-[#D3A9A0]/20 rounded-2xl sm:rounded-2xl text-[#D3A9A0]">
+               <TrendingUp size={18} sm:size={24} strokeWidth={2.5} />
+             </div>
+             <span className="text-[11px] sm:text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 sm:px-3 py-0.5 sm:py-1 rounded-full">Ventas</span>
+@@ -131,7 +131,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+ 
+         <Card className="rounded-[1.5rem] sm:rounded-[2rem] border border-[#D9D2C7]/50 bg-white shadow-sm p-4 sm:p-6">
+           <div className="flex justify-between mb-3 sm:mb-4 items-start">
+-            <div className="p-2 sm:p-3 bg-[#46523C]/10 rounded-xl sm:rounded-2xl text-[#46523C]">
++            <div className="p-2 sm:p-3 bg-[#46523C]/10 rounded-2xl sm:rounded-2xl text-[#46523C]">
+               <Package size={18} sm:size={24} strokeWidth={2.5} />
+             </div>
+             <span className="text-[11px] sm:text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 sm:px-3 py-0.5 sm:py-1 rounded-full">Comisión</span>
+@@ -142,7 +142,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+ 
+         <Card className="rounded-[1.5rem] sm:rounded-[2rem] border border-[#D9D2C7]/50 bg-white shadow-sm p-4 sm:p-6">
+           <div className="flex justify-between mb-3 sm:mb-4 items-start">
+-            <div className="p-2 sm:p-3 bg-[#FBFAF8] rounded-xl sm:rounded-2xl text-[#8A7F74]">
++            <div className="p-2 sm:p-3 bg-[#FBFAF8] rounded-2xl sm:rounded-2xl text-[#8A7F74]">
+               <AlertTriangle size={18} sm:size={24} strokeWidth={2.5} />
+             </div>
+             <span className="text-[11px] sm:text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 sm:px-3 py-0.5 sm:py-1 rounded-full">Stock Bajo</span>
+@@ -162,7 +162,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+               placeholder="Buscar producto..."
+               value={searchTerm}
+               onChange={(e) => setSearchTerm(e.target.value)}
+-              className="flex-1 md:w-64 px-4 py-2 rounded-xl border border-[#D9D2C7]/50 text-[11px] font-bold focus:outline-none focus:border-[#46523C]"
++              className="flex-1 md:w-64 px-4 py-3 rounded-2xl border border-[#D9D2C7]/50 text-[11px] font-bold focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+         </div>
+@@ -171,7 +171,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+         <div className="flex gap-2 mb-6 overflow-x-auto pb-2 custom-scrollbar">
+           <button
+             onClick={() => setSelectedCategory('all')}
+-            className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all ${
++            className={`px-4 py-2 rounded-2xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all ${
+               selectedCategory === 'all'
+                 ? 'bg-[#241F1B] text-white'
+                 : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:border-[#46523C]'
+@@ -183,7 +183,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+             <button
+               key={cat.id}
+               onClick={() => setSelectedCategory(cat.id)}
+-              className={`px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all flex items-center gap-1 ${
++              className={`px-4 py-2 rounded-2xl text-[11px] font-black uppercase tracking-widest whitespace-nowrap transition-all flex items-center gap-1 ${
+                 selectedCategory === cat.id
+                   ? 'bg-[#241F1B] text-white'
+                   : 'bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]/50 hover:border-[#46523C]'
+@@ -242,7 +242,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+ 
+       {/* --- MODAL DE CARRITO --- */}
+       {showCartModal && (
+-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#2A2421]/60 backdrop-blur-sm animate-in fade-in duration-200">
++          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-[#2A2421]/60 backdrop-blur-md animate-in fade-in duration-200">
+               <Card className="w-full max-w-lg bg-white rounded-[2.5rem] shadow-2xl border border-[#D9D2C7]/50 overflow-hidden">
+                   <div className="p-6 border-b border-[#D9D2C7]/50 flex justify-between items-center bg-[#FBFAF8]">
+                       <div>
+@@ -267,7 +267,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
+                                           <p className="text-[11px] font-black text-[#46523C] uppercase tracking-widest">${item.price.toLocaleString()} c/u</p>
+                                       </div>
+                                       <div className="flex items-center gap-4">
+-                                          <div className="flex items-center bg-white border border-[#D9D2C7] rounded-xl px-2">
++                                          <div className="flex items-center bg-white border border-[#D9D2C7] rounded-2xl px-2">
+                                               <button onClick={() => updateQuantity(item.id, -1)} className="p-1 text-[#8A7F74] hover:text-[#241F1B] transition-colors font-black text-lg">-</button>
+                                               <span className="w-8 text-center font-black text-xs text-[#241F1B]">{item.quantity}</span>
+                                               <button onClick={() => updateQuantity(item.id, 1)} className="p-1 text-[#8A7F74] hover:text-[#241F1B] transition-colors font-black text-lg">+</button>
+diff --git a/src/components/SystemModals.jsx b/src/components/SystemModals.jsx
+index 766659c..ce6cc6a 100644
+--- a/src/components/SystemModals.jsx
++++ b/src/components/SystemModals.jsx
+@@ -441,7 +441,7 @@ export const AuthScreen = () => {
+                                     value={email}
+                                     onChange={(e) => setEmail(e.target.value)}
+                                     placeholder="doctor@clinica.cl"
+-                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-2 focus:ring-[#46523C]/30 focus:border-[#46523C] transition-all shadow-sm"
++                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
+                                 />
+                             </div>
+                         </div>
+@@ -466,7 +466,7 @@ export const AuthScreen = () => {
+                                     onChange={(e) => setPassword(e.target.value)}
+                                     placeholder="••••••••"
+                                     minLength={6}
+-                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-2 focus:ring-[#46523C]/30 focus:border-[#46523C] transition-all shadow-sm"
++                                    className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
+                                 />
+                             </div>
+                         </div>
+@@ -593,7 +593,7 @@ export const AuthScreen = () => {
+                                         onChange={(e) => setSubscribeEmail(e.target.value)}
+                                         placeholder="doctor@clinica.cl"
+                                         disabled={subscribing}
+-                                        className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-2 focus:ring-[#46523C]/30 focus:border-[#46523C] transition-all shadow-sm"
++                                        className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-4 focus:ring-[#D3A9A0]/10 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all shadow-sm"
+                                     />
+                                 </div>
+                             </div>
+diff --git a/src/components/ToothModal.jsx b/src/components/ToothModal.jsx
+index 7950079..fbeecaa 100644
+--- a/src/components/ToothModal.jsx
++++ b/src/components/ToothModal.jsx
+@@ -125,14 +125,14 @@ export default function ToothModal({
+                                         <div className="grid grid-cols-4 gap-1 items-center">
+                                             <span className="text-[11px] font-bold text-right pr-2 text-[#5E554E]">Prof.</span>
+                                             {[0, 1, 2].map(idx => (
+-                                                <input key={`pd-${face}-${idx}`} type="text" value={toothModalData.perio?.[`pd_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'pd', idx, e.target.value)} className={`w-full h-9 text-center text-sm font-black rounded-xl border outline-none transition-colors ${toothModalData.perio?.[`pd_${face}`]?.[idx] >= 4 ? 'border-red-400 text-red-600 bg-red-50' : 'border-[#D9D2C7] bg-[#FBFAF8] focus:border-[#46523C] text-[#241F1B]'}`} />
++                                                <input key={`pd-${face}-${idx}`} type="text" value={toothModalData.perio?.[`pd_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'pd', idx, e.target.value)} className={`w-full h-9 text-center text-sm font-black rounded-xl border outline-none transition-colors ${toothModalData.perio?.[`pd_${face}`]?.[idx] >= 4 ? 'border-red-400 text-red-600 bg-red-50' : 'border-[#D9D2C7] bg-[#FBFAF8] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-[#241F1B]'}`} />
+                                             ))}
+                                         </div>
+ 
+                                         <div className="grid grid-cols-4 gap-1 items-center">
+                                             <span className="text-[11px] font-bold text-right pr-2 text-[#5E554E]">Margen</span>
+                                             {[0, 1, 2].map(idx => (
+-                                                <input key={`mg-${face}-${idx}`} type="text" value={toothModalData.perio?.[`mg_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'mg', idx, e.target.value)} className="w-full h-9 text-center text-sm font-black rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] focus:border-[#46523C] outline-none text-[#46523C]" />
++                                                <input key={`mg-${face}-${idx}`} type="text" value={toothModalData.perio?.[`mg_${face}`]?.[idx] ?? ''} onChange={(e) => handlePerioChange(face, 'mg', idx, e.target.value)} className="w-full h-9 text-center text-sm font-black rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none text-[#46523C]" />
+                                             ))}
+                                         </div>
+ 
+@@ -201,7 +201,7 @@ export default function ToothModal({
+                                     </div>
+                                     <div className="pt-2">
+                                         <label className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest mb-2 block border-b border-[#D9D2C7]/50 pb-1">Observaciones</label>
+-                                        <textarea rows="3" className={`w-full p-5 rounded-[1.5rem] border border-[#D9D2C7]/70 bg-[#FBFAF8] outline-none focus:border-[#46523C] font-medium text-sm resize-none`} value={toothModalData.notes || ''} onChange={e => setToothModalData({...toothModalData, notes: e.target.value})} />
++                                        <textarea rows="3" className={`w-full p-5 rounded-[1.5rem] border border-[#D9D2C7]/70 bg-[#FBFAF8] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 font-medium text-sm resize-none`} value={toothModalData.notes || ''} onChange={e => setToothModalData({...toothModalData, notes: e.target.value})} />
+                                     </div>
+                                 </div>
+                             ) : (
+diff --git a/src/components/UIComponents.jsx b/src/components/UIComponents.jsx
+index 4c6903d..c09ffef 100644
+--- a/src/components/UIComponents.jsx
++++ b/src/components/UIComponents.jsx
+@@ -20,7 +20,7 @@ export const Card = ({ children, className = "", theme, onClick, ...props }) =>
+ export const Button = ({ onClick, children, variant = "primary", className = "", theme, disabled }) => { 
+     const styles = { 
+         // Botón principal: Verde Oliva Profundo
+-        primary: `bg-[#46523C] hover:bg-[#36402F] text-white shadow-sm hover:shadow-md`, 
++        primary: `bg-[#241F1B] hover:bg-[#1a1512] text-white shadow-sm hover:shadow-md`, 
+         // Botón secundario: Fondo Crema, texto Topo, hover Rosa Suave
+         secondary: `bg-[#FBFAF8] text-[#5E554E] hover:bg-[#D3A9A0]/10 hover:text-[#46523C] border border-[#D9D2C7]`,
+         danger: `bg-red-50 text-red-600 hover:bg-red-100 border border-red-100/50`,
+@@ -314,7 +314,7 @@ export const PromptModal = ({ message, placeholder = '', value = '', onChange, o
+                     onChange={e => onChange(e.target.value)}
+                     onKeyDown={e => { if (e.key === 'Enter' && value.trim()) onSubmit(); if (e.key === 'Escape') onCancel(); }}
+                     placeholder={placeholder}
+-                    className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] focus:bg-white focus:border-[#46523C] focus:ring-4 focus:ring-[#46523C]/20 outline-none transition-all font-medium text-[#241F1B] mb-6"
++                    className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 focus:ring-4 focus:ring-[#46523C]/20 outline-none transition-all font-medium text-[#241F1B] mb-6"
+                 />
+                 <div className="flex gap-3">
+                     <button onClick={onCancel} className="flex-1 py-3 rounded-2xl border border-[#D9D2C7] text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:bg-[#FBFAF8] transition-all">Cancelar</button>
+diff --git a/src/components/lab/JobDetailModal.jsx b/src/components/lab/JobDetailModal.jsx
+index ca46f69..d6d28ab 100644
+--- a/src/components/lab/JobDetailModal.jsx
++++ b/src/components/lab/JobDetailModal.jsx
+@@ -126,7 +126,7 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
+     };
+ 
+     return (
+-        <div className="fixed inset-0 bg-[#241F1B]/80 z-50 flex items-center justify-center p-4 animate-in fade-in duration-150">
++        <div className="fixed inset-0 bg-[#241F1B]/80 z-[200] backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150">
+             <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scrollbar shadow-2xl animate-in zoom-in-95 duration-150">
+ 
+                 {/* Header sticky */}
+diff --git a/src/components/lab/MyPricingTab.jsx b/src/components/lab/MyPricingTab.jsx
+index 472a8da..3ecd77b 100644
+--- a/src/components/lab/MyPricingTab.jsx
++++ b/src/components/lab/MyPricingTab.jsx
+@@ -108,13 +108,13 @@ export default function MyPricingTab({ pricing, refreshPricing, notify, session
+                         value={searchTerm}
+                         onChange={e => setSearchTerm(e.target.value)}
+                         placeholder="Buscar servicio..."
+-                        className="w-full pl-9 pr-3 py-2.5 border border-[#D9D2C7] rounded-xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#46523C]"
++                        className="w-full pl-9 pr-3 py-3 border border-[#D9D2C7] rounded-2xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                     />
+                 </div>
+                 <select
+                     value={categoryFilter}
+                     onChange={e => setCategoryFilter(e.target.value)}
+-                    className="px-3 py-2.5 border border-[#D9D2C7] rounded-xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#46523C]"
++                    className="px-3 py-3 border border-[#D9D2C7] rounded-2xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                 >
+                     <option value="all">Todas las categorías</option>
+                     {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+@@ -140,7 +140,7 @@ export default function MyPricingTab({ pricing, refreshPricing, notify, session
+                     </p>
+                     <button
+                         onClick={openAdd}
+-                        className="px-6 py-2.5 bg-[#46523C] text-white rounded-xl font-bold text-sm hover:bg-[#4a5542] transition-colors"
++                        className="px-6 py-3 bg-[#241F1B] text-white rounded-2xl font-bold text-sm hover:bg-[#1a1512] transition-colors"
+                     >
+                         Agregar primer servicio
+                     </button>
+@@ -244,10 +244,10 @@ function PricingModal({ item, onSave, onClose }) {
+         onSave(form);
+     };
+ 
+-    const inputClass = "w-full px-3 py-2.5 border border-[#D9D2C7] rounded-xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#46523C] transition-colors";
++    const inputClass = "w-full px-3 py-3 border border-[#D9D2C7] rounded-2xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors";
+ 
+     return (
+-        <div className="fixed inset-0 bg-[#241F1B]/80 z-50 flex items-center justify-center p-4">
++        <div className="fixed inset-0 bg-[#241F1B]/80 z-[200] backdrop-blur-md flex items-center justify-center p-4">
+             <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl">
+                 <div className="flex items-center justify-between mb-5">
+                     <h2 className="text-xl font-black text-[#241F1B]">
+diff --git a/src/components/settings/LabsSection.jsx b/src/components/settings/LabsSection.jsx
+index 06a0ce5..8044260 100644
+--- a/src/components/settings/LabsSection.jsx
++++ b/src/components/settings/LabsSection.jsx
+@@ -17,20 +17,20 @@ export function LabsSection({
+             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-[#FBFAF8] p-5 rounded-3xl border border-[#D9D2C7]/50 mb-8 shadow-inner items-end">
+                 <div className="md:col-span-4 space-y-1">
+                     <label className={labelClass}>Nombre del Lab</label>
+-                    <input className="w-full p-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#46523C] transition-colors" placeholder="Ej: Lab Cerámico Sur" value={newLab.name} onChange={e=>setNewLab({...newLab, name:e.target.value})}/>
++                    <input className="w-full p-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" placeholder="Ej: Lab Cerámico Sur" value={newLab.name} onChange={e=>setNewLab({...newLab, name:e.target.value})}/>
+                 </div>
+                 <div className="md:col-span-4 space-y-1">
+                     <label className={labelClass}>Correo (Acceso Online)</label>
+                     <div className="relative">
+                         <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#D9D2C7]" />
+-                        <input className="w-full pl-10 pr-3 py-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#46523C] transition-colors" placeholder="contacto@lab.com" value={newLab.email} onChange={e=>setNewLab({...newLab, email:e.target.value})}/>
++                        <input className="w-full pl-10 pr-3 py-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" placeholder="contacto@lab.com" value={newLab.email} onChange={e=>setNewLab({...newLab, email:e.target.value})}/>
+                     </div>
+                 </div>
+                 <div className="md:col-span-4 space-y-1">
+                     <label className={labelClass}>Teléfono (Opcional)</label>
+                     <div className="relative">
+                         <Phone size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#D9D2C7]" />
+-                        <input className="w-full pl-10 pr-3 py-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#46523C] transition-colors" placeholder="+56 9..." value={newLab.phone} onChange={e=>setNewLab({...newLab, phone:e.target.value})}/>
++                        <input className="w-full pl-10 pr-3 py-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" placeholder="+56 9..." value={newLab.phone} onChange={e=>setNewLab({...newLab, phone:e.target.value})}/>
+                     </div>
+                 </div>
+                 <div className="md:col-span-12 mt-2">
+diff --git a/src/components/settings/TeamSection.jsx b/src/components/settings/TeamSection.jsx
+index e6fb0b0..e2afed1 100644
+--- a/src/components/settings/TeamSection.jsx
++++ b/src/components/settings/TeamSection.jsx
+@@ -18,17 +18,17 @@ export function TeamSection({
+         <Card className="rounded-[2.5rem] border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
+             <h3 className="font-black text-xl text-[#241F1B] mb-6 flex items-center gap-2 border-b border-[#D9D2C7]/50 pb-4"><Shield className="text-[#D3A9A0]"/> Gestión de Accesos y Equipo</h3>
+             <div className="grid grid-cols-1 md:grid-cols-12 gap-3 bg-[#FBFAF8] p-5 rounded-3xl border border-[#D9D2C7]/50 mb-8 shadow-inner items-end">
+-                <div className="md:col-span-3 space-y-1"><label className={labelClass}>Nombre</label><input className="w-full p-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#46523C] transition-colors" placeholder="Nombre completo" value={newMember.name || ''} onChange={e=>setNewMember({...newMember, name:e.target.value})}/></div>
+-                <div className="md:col-span-3 space-y-1"><label className={labelClass}>Correo Electrónico</label><input className="w-full p-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#46523C] transition-colors" placeholder="usuario@clinica.com" value={newMember.email || ''} onChange={e=>setNewMember({...newMember, email:e.target.value})}/></div>
++                <div className="md:col-span-3 space-y-1"><label className={labelClass}>Nombre</label><input className="w-full p-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" placeholder="Nombre completo" value={newMember.name || ''} onChange={e=>setNewMember({...newMember, name:e.target.value})}/></div>
++                <div className="md:col-span-3 space-y-1"><label className={labelClass}>Correo Electrónico</label><input className="w-full p-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" placeholder="usuario@clinica.com" value={newMember.email || ''} onChange={e=>setNewMember({...newMember, email:e.target.value})}/></div>
+                 <div className="md:col-span-2 space-y-1">
+                     <label className={labelClass}>Rol</label>
+-                    <select className="w-full p-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#46523C] transition-colors appearance-none cursor-pointer" value={newMember.role || 'dentist'} onChange={e=>setNewMember({...newMember, role:e.target.value})}><option value="admin">Administrador</option><option value="dentist">Dentista</option><option value="assistant">Asistente</option></select>
++                    <select className="w-full p-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors appearance-none cursor-pointer" value={newMember.role || 'dentist'} onChange={e=>setNewMember({...newMember, role:e.target.value})}><option value="admin">Administrador</option><option value="dentist">Dentista</option><option value="assistant">Asistente</option></select>
+                 </div>
+                 <div className={`md:col-span-2 space-y-1 transition-opacity ${newMember.role === 'dentist' ? 'opacity-100' : 'opacity-30 pointer-events-none'}`}>
+                     <label className={labelClass}>Comisión %</label>
+                     <div className="relative">
+                         <Percent size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#D9D2C7]" />
+-                        <input type="number" min="0" max="100" className="w-full pl-9 pr-3 py-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#46523C] transition-colors" placeholder="0" value={newMember.commission || ''} onChange={e=>setNewMember({...newMember, commission: Number(e.target.value)})}/>
++                        <input type="number" min="0" max="100" className="w-full pl-9 pr-3 py-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" placeholder="0" value={newMember.commission || ''} onChange={e=>setNewMember({...newMember, commission: Number(e.target.value)})}/>
+                     </div>
+                 </div>
+                 <div className="md:col-span-2">
+diff --git a/src/components/settings/ui.js b/src/components/settings/ui.js
+index fb38ccd..5327b50 100644
+--- a/src/components/settings/ui.js
++++ b/src/components/settings/ui.js
+@@ -1,7 +1,7 @@
+ // Tokens y utilidades compartidas por las secciones de Ajustes.
+ // Solo clases CSS y datos: sin lógica de negocio.
+ 
+-export const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm";
++export const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
+ export const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block";
+ 
+ // Horario por defecto (7 días, mañana + tarde). Antes vivía en SettingsView.
+diff --git a/src/components/specialties/EndodonticsTab.jsx b/src/components/specialties/EndodonticsTab.jsx
+index 0b965e0..e1555d8 100644
+--- a/src/components/specialties/EndodonticsTab.jsx
++++ b/src/components/specialties/EndodonticsTab.jsx
+@@ -77,7 +77,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+               type="date"
+               value={formData.date}
+               onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -87,7 +87,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+               placeholder="ej: 1.6"
+               value={formData.tooth}
+               onChange={(e) => setFormData({ ...formData, tooth: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -95,7 +95,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+             <select
+               value={formData.diagnosis}
+               onChange={(e) => setFormData({ ...formData, diagnosis: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             >
+               <option value="">Seleccionar</option>
+               <option value="pulpitis_reversible">Pulpitis Reversible</option>
+@@ -112,7 +112,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+             value={formData.symptoms}
+             onChange={(e) => setFormData({ ...formData, symptoms: e.target.value })}
+             placeholder="Describe los síntomas del paciente..."
+-            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C] resize-none h-16"
++            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 resize-none h-16"
+           />
+         </div>
+ 
+@@ -123,7 +123,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+               type="number"
+               value={formData.workingLength}
+               onChange={(e) => setFormData({ ...formData, workingLength: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -132,7 +132,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+               type="number"
+               value={formData.conductometryLength}
+               onChange={(e) => setFormData({ ...formData, conductometryLength: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -142,7 +142,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+               placeholder="ej: 10K, 15K, 20K, 25K"
+               value={formData.fileSequence}
+               onChange={(e) => setFormData({ ...formData, fileSequence: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+         </div>
+@@ -153,7 +153,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+             <select
+               value={formData.obturationTechnique}
+               onChange={(e) => setFormData({ ...formData, obturationTechnique: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             >
+               <option value="lateral">Condensación Lateral</option>
+               <option value="continuous">Onda Continua</option>
+@@ -168,7 +168,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+               placeholder="ej: AH Plus"
+               value={formData.sealer}
+               onChange={(e) => setFormData({ ...formData, sealer: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -177,7 +177,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+               type="number"
+               value={formData.sessionCount}
+               onChange={(e) => setFormData({ ...formData, sessionCount: parseInt(e.target.value) })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+         </div>
+@@ -189,7 +189,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+             placeholder="ej: Hidróxido de Calcio"
+             value={formData.medicationBetweenSessions}
+             onChange={(e) => setFormData({ ...formData, medicationBetweenSessions: e.target.value })}
+-            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+           />
+         </div>
+ 
+@@ -200,7 +200,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+               value={formData.complications}
+               onChange={(e) => setFormData({ ...formData, complications: e.target.value })}
+               placeholder="Si las hay..."
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C] resize-none h-16"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 resize-none h-16"
+             />
+           </div>
+           <div>
+@@ -209,7 +209,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+               value={formData.sessionNotes}
+               onChange={(e) => setFormData({ ...formData, sessionNotes: e.target.value })}
+               placeholder="Observaciones clínicas..."
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C] resize-none h-16"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 resize-none h-16"
+             />
+           </div>
+         </div>
+@@ -220,7 +220,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+             <select
+               value={formData.prognosis}
+               onChange={(e) => setFormData({ ...formData, prognosis: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             >
+               <option value="favorable">Favorable</option>
+               <option value="uncertain">Incierto</option>
+@@ -233,7 +233,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
+               type="date"
+               value={formData.followUpDate}
+               onChange={(e) => setFormData({ ...formData, followUpDate: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+         </div>
+diff --git a/src/components/specialties/ImplantologyTab.jsx b/src/components/specialties/ImplantologyTab.jsx
+index df1c5d0..74b0947 100644
+--- a/src/components/specialties/ImplantologyTab.jsx
++++ b/src/components/specialties/ImplantologyTab.jsx
+@@ -75,7 +75,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+               type="date"
+               value={formData.date}
+               onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -85,7 +85,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+               placeholder="ej: 1.6, 2.4"
+               value={formData.tooth}
+               onChange={(e) => setFormData({ ...formData, tooth: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -93,7 +93,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+             <select
+               value={formData.implantBrand}
+               onChange={(e) => setFormData({ ...formData, implantBrand: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             >
+               <option value="">Seleccionar marca</option>
+               <option value="straumann">Straumann</option>
+@@ -113,7 +113,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+               placeholder="Modelo"
+               value={formData.implantModel}
+               onChange={(e) => setFormData({ ...formData, implantModel: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -123,7 +123,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+               placeholder="Lote"
+               value={formData.implantLot}
+               onChange={(e) => setFormData({ ...formData, implantLot: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -131,7 +131,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+             <select
+               value={formData.diameter}
+               onChange={(e) => setFormData({ ...formData, diameter: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             >
+               <option value="3.3">3.3</option>
+               <option value="4.1">4.1</option>
+@@ -145,7 +145,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+             <select
+               value={formData.length}
+               onChange={(e) => setFormData({ ...formData, length: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             >
+               <option value="8">8</option>
+               <option value="10">10</option>
+@@ -163,7 +163,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+               type="number"
+               value={formData.insertionTorque}
+               onChange={(e) => setFormData({ ...formData, insertionTorque: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -172,7 +172,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+               type="number"
+               value={formData.isq}
+               onChange={(e) => setFormData({ ...formData, isq: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -180,7 +180,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+             <select
+               value={formData.prosthesisType}
+               onChange={(e) => setFormData({ ...formData, prosthesisType: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             >
+               <option value="single">Unitaria</option>
+               <option value="bridge">Puente</option>
+@@ -204,7 +204,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+               type="date"
+               value={formData.loadDate}
+               onChange={(e) => setFormData({ ...formData, loadDate: e.target.value })}
+-              className="px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           )}
+         </div>
+@@ -215,7 +215,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
+             value={formData.notes}
+             onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
+             placeholder="Observaciones adicionales..."
+-            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C] resize-none h-20"
++            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 resize-none h-20"
+           />
+         </div>
+ 
+diff --git a/src/components/specialties/OrthodonticsTab.jsx b/src/components/specialties/OrthodonticsTab.jsx
+index b01058b..ae125d2 100644
+--- a/src/components/specialties/OrthodonticsTab.jsx
++++ b/src/components/specialties/OrthodonticsTab.jsx
+@@ -77,7 +77,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
+               type="date"
+               value={formData.date}
+               onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -85,7 +85,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
+             <select
+               value={formData.apparatology}
+               onChange={(e) => setFormData({ ...formData, apparatology: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             >
+               <option value="brackets">Brackets Fijos</option>
+               <option value="aligners">Alineadores Transparentes</option>
+@@ -102,7 +102,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
+               placeholder="ej: NiTi, Acero"
+               value={formData.arcType}
+               onChange={(e) => setFormData({ ...formData, arcType: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+           <div>
+@@ -112,7 +112,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
+               placeholder="ej: 0.016, 0.018"
+               value={formData.arcSize}
+               onChange={(e) => setFormData({ ...formData, arcSize: e.target.value })}
+-              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C]"
++              className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+         </div>
+@@ -128,7 +128,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
+                 ...formData,
+                 cephalometricAngles: { ...formData.cephalometricAngles, sna: e.target.value }
+               })}
+-              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#46523C]"
++              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+             <input
+               type="number"
+@@ -138,7 +138,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
+                 ...formData,
+                 cephalometricAngles: { ...formData.cephalometricAngles, snb: e.target.value }
+               })}
+-              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#46523C]"
++              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+             <input
+               type="number"
+@@ -148,7 +148,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
+                 ...formData,
+                 cephalometricAngles: { ...formData.cephalometricAngles, anb: e.target.value }
+               })}
+-              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#46523C]"
++              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+             <input
+               type="number"
+@@ -158,7 +158,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
+                 ...formData,
+                 cephalometricAngles: { ...formData.cephalometricAngles, fma: e.target.value }
+               })}
+-              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#46523C]"
++              className="px-3 py-2 border border-[#D9D2C7] rounded-lg text-xs focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+             />
+           </div>
+         </div>
+@@ -169,7 +169,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
+             value={formData.adjustmentNotes}
+             onChange={(e) => setFormData({ ...formData, adjustmentNotes: e.target.value })}
+             placeholder="Describe los cambios realizados en esta cita..."
+-            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#46523C] resize-none h-24"
++            className="w-full px-4 py-2 border border-[#D9D2C7] rounded-lg text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 resize-none h-24"
+           />
+         </div>
+ 
+diff --git a/src/components/tools/PRACalculator.jsx b/src/components/tools/PRACalculator.jsx
+index 47114e0..a9561a4 100644
+--- a/src/components/tools/PRACalculator.jsx
++++ b/src/components/tools/PRACalculator.jsx
+@@ -320,7 +320,7 @@ const COLOR_OPTIONS = [
+ 
+ // ---- sub-componentes ----
+ 
+-const inputCls = "w-24 px-3 py-2 border border-[#D9D2C7] rounded-xl bg-[#FBFAF8] text-[#241F1B] font-bold text-sm outline-none focus:border-[#46523C] transition-colors";
++const inputCls = "w-24 px-3 py-2 border border-[#D9D2C7] rounded-xl bg-[#FBFAF8] text-[#241F1B] font-bold text-sm outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors";
+ 
+ function Field({ label, hint, children }) {
+     return (
+-- 
+2.39.5
+

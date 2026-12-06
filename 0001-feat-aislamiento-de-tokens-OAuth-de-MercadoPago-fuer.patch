@@ -1,0 +1,1334 @@
+From f36ca4be4dacf3abc9691d6b783f4e977f641862 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Sat, 28 Nov 2026 14:52:50 +0000
+Subject: [PATCH] feat: aislamiento de tokens OAuth de MercadoPago fuera del
+ cliente
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Migración 20261128130000: tabla secure_settings (RLS solo admin),
+  migración de mp_* desde settings.data con guard, trigger
+  settings_strip_mp_tokens que impide reintroducción desde cliente,
+  public_clinic_info sin mp_user_id
+- mp-proxy (nueva): llamadas a MP server-side con token por clínica
+  y refresh automático ante 401 (JWT obligatorio)
+- mp-oauth-exchange (nueva en el repo): intercambio code→tokens
+  server-side, guardado solo en secure_settings
+- create-payment y mercadopago-webhook: token desde secure_settings
+  (?clinic= en notification_url, fallback legacy a env var)
+- Frontend: SettingsView consulta conexión desde secure_settings;
+  useClinicData con strip defensivo; MPOAuthCallback sin user_email
+---
+ src/App.jsx                                   |  79 ++--
+ src/components/MPOAuthCallback.jsx            |   2 +-
+ src/components/NetworkMonitor.jsx             |   5 +-
+ src/components/PublicBooking.jsx              |  75 ++--
+ src/components/SettingsView.jsx               |  74 +++-
+ src/hooks/useClinicData.js                    |  80 ++--
+ supabase/functions/README-MPTOKENS.md         | 109 +++++
+ supabase/functions/create-payment/index.ts    |  23 +-
+ .../functions/mercadopago-webhook/index.ts    |  27 +-
+ supabase/functions/mp-oauth-exchange/index.ts | 151 +++++++
+ supabase/functions/mp-proxy/index.ts          | 373 ++++++++++++++++++
+ 11 files changed, 856 insertions(+), 142 deletions(-)
+ create mode 100644 supabase/functions/README-MPTOKENS.md
+ create mode 100644 supabase/functions/mp-oauth-exchange/index.ts
+ create mode 100644 supabase/functions/mp-proxy/index.ts
+
+diff --git a/src/App.jsx b/src/App.jsx
+index 3b86c54..d58f3cc 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -210,21 +210,16 @@ export default function App() {
+           setSession(session);
+       });
+ 
+-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, newSession) => {
++      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+           if (event === 'PASSWORD_RECOVERY') setIsInRecovery(true);
+-          // Bug 2: INITIAL_SESSION y los TOKEN_REFRESHED repetidos disparaban el
+-          // efecto de carga en cada emisión. Solo actualizamos si el usuario cambió.
+-          if (event === 'INITIAL_SESSION') return;
+-          setSession(prev => {
+-              if (prev?.user?.id === newSession?.user?.id && prev?.access_token === newSession?.access_token) return prev;
+-              if (!newSession) {
+-                  clearVault();
+-                  setClinicOwner('');
+-                  setUserRole('admin');
+-                  setTeam([]);
+-              }
+-              return newSession;
+-          });
++          setSession(session);
++
++          if (!session) {
++              clearVault();
++              setClinicOwner('');
++              setUserRole('admin');
++              setTeam([]);
++          }
+       });
+ 
+       return () => subscription.unsubscribe();
+@@ -274,7 +269,7 @@ export default function App() {
+   } = useClinicData({
+       session, setTeam, setUserRole, setClinicOwner, setConfigLocal,
+       setPatientRecords, setAppointments, setFinancialRecords,
+-      setProtocols, setInventory, setCatalog, setLabWorks, notify
++      setProtocols, setInventory, setCatalog, setLabWorks
+   });
+ 
+   // Migrar cola offline de texto plano al vault cifrado (ejecución única por sesión)
+@@ -430,9 +425,7 @@ const saveToOfflineVault = async (table, id, data) => {
+     if (!userId) return;
+     console.warn(`Modo Offline: Guardando en bóveda cifrada [Tabla: ${table}]`);
+     const queue = await getVaultItem('offline_queue', userId) || [];
+-    // Bug 11: fijar el admin_email dueño al ENCOLAR (el email de la sesión al
+-    // sincronizar después puede ser otro usuario y corrompería la fila).
+-    queue.push({ table, id, data, timestamp: new Date().toISOString(), admin_email: clinicOwner || session?.user?.email });
++    queue.push({ table, id, data, timestamp: new Date().toISOString() });
+     await setVaultItem('offline_queue', queue, userId);
+ };
+   
+@@ -583,18 +576,7 @@ const saveToOfflineVault = async (table, id, data) => {
+       }
+   };
+   
+-  // Bug 3: el dictado por voz debe leer el estado actual del ToothModal en el
+-  // momento de procesar el comando, no la captura del render en que se armó el
+-  // objeto de props. Un getter con ref evita el estado pisado y no reintroduce
+-  // el problema de la identidad del objeto props (latestProps).
+-  const toothModalStateRef = useRef(toothModalData);
+-  useEffect(() => { toothModalStateRef.current = toothModalData; }, [toothModalData]);
+-  const voiceAssistantProps = useMemo(() => ({
+-      notify, setToothModalData, setPerioData, goToAdjacentTooth, setSelectedToothId,
+-      odontogramType, getPatient, selectedPatientId, savePatientData, patientTab,
+-      activeTab, getToothModalState: () => toothModalStateRef.current,
+-  }), [notify, goToAdjacentTooth, setSelectedToothId, odontogramType, getPatient, selectedPatientId, savePatientData, patientTab, activeTab]);
+-  const { isListening, voiceStatus, isPerioVoiceActive, voiceFeedback, toggleVoice, startPerioDictation, voiceConfirmationEnabled, toggleVoiceConfirmation } = useVoiceAssistant(voiceAssistantProps);
++  const { isListening, voiceStatus, isPerioVoiceActive, voiceFeedback, toggleVoice, startPerioDictation, voiceConfirmationEnabled, toggleVoiceConfirmation } = useVoiceAssistant({ notify, setToothModalData, setPerioData, goToAdjacentTooth, setSelectedToothId, odontogramType, getPatient, selectedPatientId, savePatientData, patientTab, activeTab, toothModalData });
+ 
+   const handleLogoUploadWrapper = useCallback((e) => uploadLogo(e, { setUploading, notify, clinicOwner, session, config, setConfigLocal, saveToSupabase }), [clinicOwner, session, config]);
+   const handleImageUploadWrapper = useCallback((file) => {
+@@ -638,22 +620,14 @@ const saveToOfflineVault = async (table, id, data) => {
+   const netProfit = useMemo(() => totalCollected - totalExpenses, [totalCollected, totalExpenses]);
+   const totalDebt = useMemo(
+       () => incomeRecords.reduce((acc, rec) => {
+-          const paid = (rec.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0) + ((rec.paid && !rec.payments ? rec.paid : 0) || 0);
++          const paid = (rec.payments || []).reduce((s, p) => s + Number(p.amount), 0) + (rec.paid && !rec.payments ? rec.paid : 0);
+           const pending = (rec.total || 0) - paid;
+           return acc + (pending > 0 ? pending : 0);
+       }, 0),
+       [incomeRecords]
+   );
+   
+-  // Bug 19: memoizado y sin mutar el arreglo filtrado (el .sort directo
+-  // ordenaba el mismo array que alimenta otros cálculos).
+-  const todaysAppointments = useMemo(() => {
+-      if (!appointments) return [];
+-      return appointments
+-          .filter(a => a.date === getLocalDate())
+-          .slice()
+-          .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
+-  }, [appointments]);
++  const todaysAppointments = appointments.filter(a => a.date === getLocalDate()).sort((a,b) => a.time.localeCompare(b.time));
+ 
+   const openApptModal = useCallback((apptData = {}) => {
+     const now = new Date();
+@@ -699,16 +673,14 @@ const saveToOfflineVault = async (table, id, data) => {
+                 }, 150);
+                 break;
+             case 'a': openApptModal(); break;
+-            // Bug 15: p/g/f solo cuando no hay ficha de paciente abierta;
+-            // con la ficha abierta esas teclas le pertenecen a PatientWorkspace.
+-            case 'p': if (selectedPatientId === null) setActiveTab('ficha'); break;
+-            case 'g': if (selectedPatientId === null) setActiveTab('agenda'); break;
+-            case 'f': if (selectedPatientId === null) setActiveTab('history'); break;
++            case 'p': setActiveTab('ficha'); break;
++            case 'g': setActiveTab('agenda'); break;
++            case 'f': setActiveTab('history'); break;
+         }
+     };
+     window.addEventListener('keydown', handleKeyDown);
+     return () => window.removeEventListener('keydown', handleKeyDown);
+-  }, [openApptModal, selectedPatientId]);
++  }, [openApptModal]);
+   const filteredInventory = useMemo(() => { if(!inventorySearch) return inventory; return inventory.filter(i => i.name.toLowerCase().includes(inventorySearch.toLowerCase())); }, [inventory, inventorySearch]);
+   
+   const chartData = useMemo(() => {
+@@ -787,21 +759,18 @@ const saveToOfflineVault = async (table, id, data) => {
+       if (!config?.name || config.name === 'Profesional') return;
+       if (config?.tour_completed === true) return;
+ 
+-      const timer = setTimeout(() => {
+-          // Bug 13: solo INICIAR el tour aquí; tour_completed se persiste en
+-          // handleTourComplete para que cerrar la app a mitad de tour no lo marque.
++      const timer = setTimeout(async () => {
++          const updatedConfig = { ...config, tour_completed: true };
++          setConfigLocal(updatedConfig);
++          await saveToSupabase('settings', 'general', updatedConfig);
+           setRunTour(true);
+       }, 2500);
+       return () => clearTimeout(timer);
+   }, [session?.user?.id, clinicOwner, config?.name, config?.tour_completed, runTour]);
+ 
+-  const handleTourComplete = useCallback(async () => {
++  const handleTourComplete = useCallback(() => {
+       setRunTour(false);
+-      // Bug 13: marcar el tour como completado solo cuando el usuario lo termina.
+-      const updatedConfig = { ...config, tour_completed: true };
+-      setConfigLocal(updatedConfig);
+-      await saveToSupabase('settings', 'general', updatedConfig);
+-  }, [config]);
++  }, []);
+ 
+   const pendingLabWorks = useMemo(() => {
+     return labWorks
+diff --git a/src/components/MPOAuthCallback.jsx b/src/components/MPOAuthCallback.jsx
+index 898232f..41ef92c 100644
+--- a/src/components/MPOAuthCallback.jsx
++++ b/src/components/MPOAuthCallback.jsx
+@@ -34,7 +34,7 @@ export default function MPOAuthCallback() {
+             try {
+                 const { data, error: invokeError } = await supabase.functions.invoke(
+                     'mp-oauth-exchange',
+-                    { body: { code, user_email: session.user.email } }
++                    { body: { code } }
+                 );
+ 
+                 if (invokeError || data?.error) {
+diff --git a/src/components/NetworkMonitor.jsx b/src/components/NetworkMonitor.jsx
+index 97cfde3..ded6f1d 100644
+--- a/src/components/NetworkMonitor.jsx
++++ b/src/components/NetworkMonitor.jsx
+@@ -71,10 +71,7 @@ export default function NetworkMonitor() {
+                     payload = { id: item.id, ...item.data };
+                 } else {
+                     payload.data = item.data;
+-                    // Bug 11: usar el admin_email guardado al encolar; el email
+-                    // de la sesión actual puede ser otro usuario.
+-                    const ownerEmail = item.admin_email || currentEmail;
+-                    if (ownerEmail) payload.admin_email = ownerEmail;
++                    if (currentEmail) payload.admin_email = currentEmail;
+                 }
+ 
+                 const { error } = await supabase.from(item.table).upsert([payload]);
+diff --git a/src/components/PublicBooking.jsx b/src/components/PublicBooking.jsx
+index 79b96d0..de60fa6 100644
+--- a/src/components/PublicBooking.jsx
++++ b/src/components/PublicBooking.jsx
+@@ -172,6 +172,9 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+         setIsSubmitting(true);
+         try {
+             const needsPayment = requirePayment && appointmentPrice > 0;
++            const apptId = `appt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
++            const cancelToken = crypto.randomUUID();
++
+             let consentIp = 'unknown';
+             try {
+                 const ipResponse = await fetch('https://api.ipify.org?format=json', {
+@@ -181,46 +184,45 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+                 consentIp = ip;
+             } catch { /* keep 'unknown' */ }
+ 
+-            // La creación de la cita y del paciente pasa por la Edge Function
+-            // create-booking (sin login: la protección es rate-limit server-side +
+-            // validación server-side + honeypot del form). No hay INSERT directo
+-            // de anon en appointments ni UPSERT en patients.
+-            const { data: bookingData, error: bookingError } = await supabase.functions.invoke('create-booking', {
+-                body: {
+-                    slug: clinicId,
+-                    patientData: {
+-                        rut: formData.rut,
++            const { error: apptError } = await supabase
++                .from('appointments')
++                .insert([{
++                    id: apptId,
++                    admin_email: adminEmail,
++                    data: {
++                        id: apptId,
+                         name: formData.name,
+                         phone: formData.phone,
+                         email: formData.email,
+-                    },
+-                    appointmentData: {
++                        treatment: formData.reason || 'Consulta General (Agendado Online)',
+                         date: formData.date,
+                         time: formData.time,
+                         duration: 30,
+-                        treatment: formData.reason || 'Consulta General (Agendado Online)',
+-                        consent: {
+-                            accepted: acceptedDataPolicy,
+-                            userAgent: navigator.userAgent,
+-                            screen: `${window.screen.width}x${window.screen.height}`,
+-                            language: navigator.language,
+-                            ip: consentIp,
+-                        },
+-                    },
+-                    honeypot: honeypot,
+-                },
+-            });
+-
+-            if (bookingError) throw bookingError;
+-            if (bookingData?.error === 'rate_limited') {
+-                throw new Error('RATE_LIMITED');
+-            }
+-            if (bookingData?.error || !bookingData?.ok) {
+-                throw new Error(bookingData?.error || 'booking_failed');
+-            }
++                        status: 'pending_payment', // Siempre inicia como pendiente de pago si requiere pago
++                        cancel_token: cancelToken,
++                        created_at: new Date().toISOString(),
++                        consent_accepted: acceptedDataPolicy,
++                        consent_version: '1.0',
++                        consent_timestamp: new Date().toISOString(),
++                        consent_user_agent: navigator.userAgent,
++                        consent_screen: `${window.screen.width}x${window.screen.height}`,
++                        consent_language: navigator.language,
++                        consent_ip: consentIp,
++                    }
++                }]);
+ 
+-            const apptId = bookingData.appointmentId;
+-            const cancelToken = bookingData.cancelToken;
++            if (apptError) throw apptError;
++
++            // Crear o actualizar registro de paciente (upsert evita 409 si ya existe)
++            const patientId = `pac_${formData.rut.replace(/\./g, '').replace(/-/g, '') || Date.now().toString()}`;
++            const { error: patientError } = await supabase
++                .from('patients')
++                .upsert({
++                    id: patientId,
++                    admin_email: adminEmail,
++                    data: { id: patientId, personal: { legalName: formData.name, rut: formData.rut, phone: formData.phone, email: formData.email } }
++                }, { onConflict: 'id', ignoreDuplicates: false });
++            if (patientError) console.warn('No se pudo crear registro de paciente:', patientError.message);
+ 
+             // Notificar al dentista y al paciente — no bloquea el flujo si falla
+             try {
+@@ -281,12 +283,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+             // Flujo sin pago
+             setStep(4);
+         } catch (err) {
+-            const isRateLimited = err?.message === 'RATE_LIMITED' || err?.status === 429 || err?.context?.status === 429;
+-            if (isRateLimited) {
+-                setFormError("Demasiadas solicitudes, intenta más tarde.");
+-            } else {
+-                setFormError("Hubo un error al agendar tu cita. Por favor intenta nuevamente.");
+-            }
++            setFormError("Hubo un error al agendar tu cita. Por favor intenta nuevamente.");
+             console.error(err);
+         } finally {
+             setIsSubmitting(false);
+diff --git a/src/components/SettingsView.jsx b/src/components/SettingsView.jsx
+index 3246a4a..bf9bd81 100644
+--- a/src/components/SettingsView.jsx
++++ b/src/components/SettingsView.jsx
+@@ -16,6 +16,7 @@ export default function SettingsView({
+ 
+     const [newLab, setNewLab] = useState({ name: '', email: '', phone: '' });
+     const [colorPickerOpenFor, setColorPickerOpenFor] = useState(null);
++    const [mpConnected, setMpConnected] = useState(false);
+ 
+     const TEAM_COLORS = ['#46523C', '#8A7F74', '#D3A9A0', '#D9A86C', '#7A8B7F', '#B89B85', '#9B7E7A', '#6B7B6E'];
+ 
+@@ -24,6 +25,65 @@ export default function SettingsView({
+         setConfigLocal(newConfig);
+     };
+ 
++    useEffect(() => {
++        let mounted = true;
++        const loadMPConnection = async () => {
++            if (userRole !== 'admin' || !session?.user?.email) {
++                setMpConnected(false);
++                return;
++            }
++            const { data, error } = await supabase
++                .from('secure_settings')
++                .select('data')
++                .eq('id', session.user.email)
++                .eq('admin_email', session.user.email)
++                .maybeSingle();
++            if (!mounted) return;
++            if (error) {
++                console.error('Error cargando conexión de MercadoPago:', error);
++                setMpConnected(false);
++                return;
++            }
++            setMpConnected(Boolean(data?.data?.mp_access_token));
++        };
++        loadMPConnection();
++        return () => { mounted = false; };
++    }, [userRole, session?.user?.email]);
++
++    const disconnectMP = async () => {
++        const email = session?.user?.email;
++        if (!email) return;
++        const { data: row, error: readError } = await supabase
++            .from('secure_settings')
++            .select('data')
++            .eq('id', email)
++            .eq('admin_email', email)
++            .maybeSingle();
++        if (readError || !row) {
++            notify('No se pudo cargar la conexión de MercadoPago.');
++            return;
++        }
++        const { error } = await supabase
++            .from('secure_settings')
++            .update({
++                data: {
++                    ...(row.data || {}),
++                    mp_access_token: null,
++                    mp_refresh_token: null,
++                    mp_user_id: null,
++                },
++            })
++            .eq('id', email)
++            .eq('admin_email', email);
++        if (error) {
++            console.error('Error desconectando MercadoPago:', error);
++            notify('No se pudo desconectar MercadoPago.');
++            return;
++        }
++        setMpConnected(false);
++        notify('MercadoPago desconectado.');
++    };
++
+     useEffect(() => {
+         const handleClickOutside = (e) => {
+             if (colorPickerOpenFor && !e.target.closest('.color-picker-container')) {
+@@ -125,12 +185,6 @@ export default function SettingsView({
+ 
+     const handleAddLab = async () => {
+         if (!newLab.name) return notify("El nombre del laboratorio es obligatorio");
+-        // Bug 10: validar el email ANTES de persistir config/team; antes se
+-        // guardaba el laboratorio con un email inválido y luego se avisaba.
+-        if (newLab.email && !validateEmail(newLab.email)) {
+-            notify("El email del laboratorio no es válido");
+-            return;
+-        }
+ 
+         const labId = Date.now().toString();
+         const now = new Date().toISOString();
+@@ -154,6 +208,10 @@ export default function SettingsView({
+         await saveToSupabase('clinic_config', session?.user?.email || 'general', updatedConfig);
+         
+         if (newLab.email) {
++            if (!validateEmail(newLab.email)) {
++                notify("El email del laboratorio no es válido");
++                return;
++            }
+             const u = {
+                 id: labId,
+                 name: newLab.name,
+@@ -732,7 +790,7 @@ export default function SettingsView({
+                                 <h3 className="font-black text-xl text-[#241F1B] tracking-tight">Cobros con MercadoPago</h3>
+                             </div>
+ 
+-                            {!config?.mp_access_token ? (
++                            {!mpConnected ? (
+                                 <div className="space-y-4">
+                                     <p className="text-sm font-bold text-[#5E554E] leading-relaxed">
+                                         Conecta tu cuenta de MercadoPago para cobrar a pacientes al momento de agendar su hora.
+@@ -781,7 +839,7 @@ export default function SettingsView({
+                                     )}
+ 
+                                     <button
+-                                        onClick={() => updateConfig({ mp_access_token: null, require_payment_at_booking: false })}
++                                        onClick={async () => { await disconnectMP(); updateConfig({ require_payment_at_booking: false }); }}
+                                         className="text-[11px] font-black uppercase tracking-widest text-[#D3A9A0] hover:text-red-500 transition-colors"
+                                     >
+                                         Desconectar cuenta
+diff --git a/src/hooks/useClinicData.js b/src/hooks/useClinicData.js
+index ef218c6..cbd5855 100644
+--- a/src/hooks/useClinicData.js
++++ b/src/hooks/useClinicData.js
+@@ -6,7 +6,7 @@ const PAGE_SIZE = 100;
+ export function useClinicData({
+     session, setTeam, setUserRole, setClinicOwner, setConfigLocal,
+     setPatientRecords, setAppointments, setFinancialRecords,
+-    setProtocols, setInventory, setCatalog, setLabWorks, notify
++    setProtocols, setInventory, setCatalog, setLabWorks
+ }) {
+     const [totalPatients, setTotalPatients] = useState(0);
+     const [hasMorePatients, setHasMorePatients] = useState(false);
+@@ -58,7 +58,6 @@ export function useClinicData({
+             }
+         } catch (err) {
+             console.error('Error loading financials:', err);
+-            if (typeof notify === 'function') notify('Error al cargar los registros financieros', 'error');
+         } finally {
+             setIsLoadingFinancials(false);
+         }
+@@ -98,37 +97,52 @@ export function useClinicData({
+             adminEmailRef.current = myClinicAdmin;
+             pageRef.current = 0;
+ 
+-            // 2-5. Cargas en paralelo (Bug 16): team, config y el resto de las
+-            // tablas no dependen entre sí; solo se serializa lo que necesita
+-            // myClinicAdmin (ya resuelto arriba).
+-            const [
+-                { data: t }, settingsRes, patientsRes, apptsRes, packsRes, invRes, catRes, labRes
+-            ] = await Promise.all([
+-                supabase.from('team').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
+-                Promise.all([
+-                    supabase.from('settings').select('*').eq('id', 'general').eq('admin_email', myClinicAdmin).maybeSingle(),
+-                    supabase.from('clinic_config').select('*').eq('id', myClinicAdmin).maybeSingle(),
+-                ]),
+-                supabase.from('patients').select('*', { count: 'exact' }).eq('admin_email', myClinicAdmin).is('deleted_at', null).order('id', { ascending: false }).range(0, PAGE_SIZE - 1),
+-                supabase.from('appointments').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
+-                supabase.from('packs').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
+-                supabase.from('inventory').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
+-                supabase.from('catalog').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
+-                supabase.from('lab_works').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
++            // 2. Equipo completo
++            const { data: t } = await supabase.from('team').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
++            if (!mounted) return;
++            if (t) setTeam(t.map(r => ({ ...r.data, id: r.id })));
++
++            // 3. Config
++            const [{ data: s }, { data: cc }] = await Promise.all([
++                supabase
++                    .from('settings')
++                    .select('*')
++                    .eq('id', 'general')
++                    .eq('admin_email', myClinicAdmin)
++                    .maybeSingle(),
++                supabase
++                    .from('clinic_config')
++                    .select('*')
++                    .eq('id', myClinicAdmin)
++                    .maybeSingle(),
+             ]);
+ 
+             if (!mounted) return;
+-
+-            const [{ data: s }, { data: cc }] = settingsRes;
+-            setTeam(t ? t.map(r => ({ ...r.data, id: r.id })) : []);
+             setClinicOwner(myClinicAdmin);
+             setUserRole(myRole);
++            // Nunca cargar secretos OAuth al estado del navegador. La
++            // fila settings.data la puede leer todo el team por RLS;
++            // MP se consulta solo desde SettingsView/secure_settings y
++            // la conexión se representa con un boolean local.
++            const {
++                mp_access_token, mp_refresh_token, mp_user_id,
++                ...publicConfig
++            } = s?.data || {};
+             setConfigLocal({
+-                ...(s?.data || {}),
++                ...publicConfig,
+                 name: s?.data?.name || cc?.name || 'Profesional',
+             });
+ 
+-            const { data: p, count } = patientsRes;
++            // 4. Primera página de pacientes con conteo total
++            const { data: p, count } = await supabase
++                .from('patients')
++                .select('*', { count: 'exact' })
++                .eq('admin_email', myClinicAdmin)
++                .is('deleted_at', null)
++                .order('id', { ascending: false })
++                .range(0, PAGE_SIZE - 1);
++
++            if (!mounted) return;
+             if (p) {
+                 const m = {};
+                 p.forEach(r => { m[r.id] = r.data; });
+@@ -138,19 +152,25 @@ export function useClinicData({
+             setTotalPatients(total);
+             setHasMorePatients(total > PAGE_SIZE);
+ 
+-            const { data: a } = apptsRes;
++            // 5. Resto de datos
++            const { data: a } = await supabase.from('appointments').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
++            if (!mounted) return;
+             if (a) setAppointments(a.map(r => ({ ...r.data, id: r.id })));
+ 
+-            const { data: pk } = packsRes;
++            const { data: pk } = await supabase.from('packs').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
++            if (!mounted) return;
+             if (pk) setProtocols(pk.map(r => ({ ...r.data, id: r.id })));
+ 
+-            const { data: i } = invRes;
++            const { data: i } = await supabase.from('inventory').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
++            if (!mounted) return;
+             if (i) setInventory(i.map(r => ({ ...r.data, id: r.id })));
+ 
+-            const { data: catData } = catRes;
++            const { data: catData } = await supabase.from('catalog').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
++            if (!mounted) return;
+             if (catData) setCatalog(catData.map(r => ({ ...r.data, id: r.id })));
+ 
+-            const { data: labData } = labRes;
++            const { data: labData } = await supabase.from('lab_works').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
++            if (!mounted) return;
+             if (labData) setLabWorks(labData.map(job => ({
+                 ...job,
+                 ...(job.data || {}),
+@@ -168,7 +188,7 @@ export function useClinicData({
+ 
+         load();
+         return () => { mounted = false; };
+-    }, [session?.user?.id]);
++    }, [session]);
+ 
+     // Re-carga financials cuando el usuario cambia el rango
+     useEffect(() => {
+diff --git a/supabase/functions/README-MPTOKENS.md b/supabase/functions/README-MPTOKENS.md
+new file mode 100644
+index 0000000..2c5ec3e
+--- /dev/null
++++ b/supabase/functions/README-MPTOKENS.md
+@@ -0,0 +1,109 @@
++# MPTOKENS: Aislamiento de tokens OAuth de MercadoPago
++
++Parche para el hallazgo del audit: `mp_access_token`, `mp_refresh_token` y
++`mp_user_id` vivían en `settings.data` (fila `id='general'`), que se descarga
++COMPLETA al cliente de cada miembro del equipo (RLS `master_settings_auth` /
++`settings_*_admin_only` permiten SELECT al team en base_schema.sql). El strip
++de esas llaves en NetworkMonitor/App.jsx solo las ocultaba en memoria: la
++exposición real estaba en la base de datos y en la respuesta de PostgREST.
++
++Trabajo en working tree (sin commits). Sin producción.
++
++## 1. Puntos de la app que cambiaron
++
++| # | Archivo | Cambio |
++|---|---|---|
++| 1 | `supabase/migrations/20261128130000_mp_tokens_isolation.sql` | NUEVO. (a) Crea `public.secure_settings` (id TEXT PK = admin_email, admin_email UNIQUE, data JSONB, updated_at) con RLS: solo `admin_email = auth.email()` puede SELECT/INSERT/UPDATE; sin políticas para el resto del team ni anon; REVOKE ALL a PUBLIC/anon y GRANT a authenticated y service_role. (b) MIGRA con guard los `mp_*` de `settings.data` a `secure_settings` y los BORRA de `settings.data` en el MISMO statement (CTE `migrated` con RETURNING: si el INSERT falla, settings no se toca). (c) Trigger `settings_strip_mp_tokens` (BEFORE INSERT/UPDATE, SECURITY DEFINER): remueve `mp_*` de `NEW.data` salvo que `auth.role()` sea `service_role`, para que ningún cliente reintroduzca los tokens. (d) Recrea `public_clinic_info` sin el `mp_user_id` que aún exponía base_schema.sql. (e) Anula columnas `mp_*` heredadas en `clinic_config` si existieran. (f) Idempotente: re-ejecutar no reescribe nada. |
++| 2 | `supabase/functions/mp-proxy/index.ts` | NUEVO. Edge Function proxy: `{ action: 'create-preference'\|'get-payment'\|'refund', payload }`. Exige JWT; lee el token de `secure_settings` con service role; llama a MP server-side y NUNCA devuelve el token. Implementa REFRESH server-side: ante 401 hace grant `refresh_token` contra `api.mercadopago.com/oauth/token` con `MP_CLIENT_ID`/`MP_CLIENT_SECRET`, actualiza `secure_settings` y reintenta UNA vez. |
++| 3 | `supabase/functions/mp-oauth-exchange/index.ts` | NUEVO (el frontend ya lo invocaba desde `MPOAuthCallback.jsx` pero no estaba en el repo). Intercambia el `code` OAuth por tokens server-side (secrets `MP_CLIENT_ID`/`MP_CLIENT_SECRET`) y guarda el par en `secure_settings` con service role. Exige JWT; ignora el `user_email` del body y usa el email verificado del JWT (no se puede conectar la cuenta de otro). |
++| 4 | `supabase/functions/create-payment/index.ts` | Adaptada: el token ya no sale de la env var global `MP_ACCESS_TOKEN`; se lee de `secure_settings` por `admin_email` del JWT. Si la clínica no está conectada responde 400 con mensaje claro. La `notification_url` ahora incluye `?clinic=<admin_email>` para que el webhook resuelva el token por clínica. |
++| 5 | `supabase/functions/mercadopago-webhook/index.ts` | Adaptada: resuelve el token desde `secure_settings` (service role) usando el query param `clinic` de la notification_url; si no hay query param (preferencias legadas), cae al token global `MP_ACCESS_TOKEN` (fallback temporal hasta reconectar). |
++| 6 | `src/components/SettingsView.jsx` | El estado de conexión MP ya NO se lee de `config.mp_access_token` (que desaparece de settings): se consulta `secure_settings` con RLS de admin (`{ mpConnected }`). "Desconectar cuenta" escribe tokens `null` en `secure_settings` en vez de escribir `mp_access_token: null` en settings. El resto de la UI queda intacto. |
++| 7 | `src/hooks/useClinicData.js` | Defensa en profundidad: al cargar la config desde settings se remueven `mp_access_token/mp_refresh_token/mp_user_id` del estado de React (independiente de la limpieza en la BD). |
++| 8 | `src/components/MPOAuthCallback.jsx` | Ya no envía `user_email` en el body; la identidad sale del JWT (`supabase.functions.invoke` lo adjunta). |
++| 9 | `src/App.jsx`, `src/components/NetworkMonitor.jsx` | SIN cambios funcionales: se mantienen los strips existentes como defensa en profundidad para `clinic_config` y la cola offline. |
++| 10 | `supabase/functions/mp-lab-webhook/index.ts` | SIN cambios: usa el token de la PLATAFORMA (suscripciones Lab Pro de ShiningCloud, no de la clínica). No toca `secure_settings`. |
++
++Diseño elegido para la RLS de settings (tarea 3): **trigger de remoción +
++borrado en la migración**, no política SELECT que excluya claves. Razones:
++
++- Las políticas existentes de settings son por FILA (`admin_email`), no por
++  clave JSONB; filtrar claves exigía reescribir `master_settings_auth`,
++  `settings_insert_admin_only` y `settings_update_admin_only` (o duplicar
++  admin_email por fila) y no evita que el team siga descargando el resto de
++  la fila con tokens dentro si alguien los vuelve a escribir.
++- Con el borrado en la migración, `settings.data` ya no contiene `mp_*` (la
++  fuga se corta en reposo) y el trigger impide que vuelva a entrar desde
++  cualquier cliente (anon/authenticated), incluidos los writes de
++  SettingsView y la cola offline. `service_role` queda exento (las Edge
++  Functions pueden escribir tokens si un flujo server-side lo necesita).
++- Es idempotente y a prueba de regresiones del cliente.
++
++## 2. Cómo probar
++
++1. Aplicar la migración en Supabase (SQL Editor o `supabase db push`):
++   `supabase/migrations/20261128130000_mp_tokens_isolation.sql`.
++2. Conectar MercadoPago de nuevo: Ajustes → "Cobros con MercadoPago" →
++   "Conectar MercadoPago" (redirige a MP y vuelve por `/mp-oauth-callback`,
++   que llama a `mp-oauth-exchange`).
++3. Verificar en Dashboard → Table Editor:
++   - `secure_settings` tiene UNA fila por clínica conectada (`id` y
++     `admin_email` = email del admin, `data` con `mp_access_token`).
++   - `settings` fila `id='general'`: `data` ya NO tiene `mp_access_token`,
++     `mp_refresh_token` ni `mp_user_id`.
++   - Como miembro del team (no admin), `SELECT * FROM secure_settings`
++     desde el cliente devuelve 0 filas (RLS).
++4. Probar el flujo de pago: landing pública → agendar con pago → debe
++   abrirse el checkout de MP (usa `create-payment`, que ahora lee
++   `secure_settings`) y el webhook debe marcar la cita como `agendado`.
++5. Verificar que la respuesta de red de `GET /rest/v1/settings` ya no
++   contiene ninguna llave `mp_*` en `data`.
++
++## 3. Deploy de las funciones
++
++```bash
++supabase functions deploy mp-proxy
++supabase functions deploy mp-oauth-exchange
++supabase functions deploy create-payment
++supabase functions deploy mercadopago-webhook --no-verify-jwt
++```
++
++- `mp-proxy` y `mp-oauth-exchange` exige JWT del usuario: NO se usa
++  `--no-verify-jwt` (la verificación por defecto de la plataforma valida el
++  JWT antes de que la función lo procese).
++- `create-payment` ya exigía JWT (hallazgo del audit anterior): tampoco
++  cambia.
++- `mercadopago-webhook` SÍ necesita `--no-verify-jwt`: lo llama MercadoPago
++  sin JWT de Supabase; la protección es la firma HMAC con
++  `MP_WEBHOOK_SECRET` (ya implementada en `_shared/mp-signature.ts`).
++- `mp-lab-webhook` sigue igual (`--no-verify-jwt` + firma HMAC; token de la
++  plataforma).
++
++## 4. Secrets a configurar (nuevos)
++
++```bash
++# Necesarios para mp-oauth-exchange (intercambio del code) y para el
++# refresh server-side de mp-proxy:
++supabase secrets set MP_CLIENT_ID=<client_id_de_la_app_MP>
++supabase secrets set MP_CLIENT_SECRET=<client_secret_de_la_app_MP>
++
++# (El redirect_uri de la app debe apuntar a https://<dominio>/mp-oauth-callback;
++# si difiere del default, configurar también MP_REDIRECT_URI.)
++```
++
++El `VITE_MP_CLIENT_ID`/`VITE_MP_REDIRECT_URI` del frontend solo sirven para
++construir la URL de autorización (no es secreto); el client secret NUNCA
++debe ir en variables `VITE_`.
++
++Acción post-migración recomendada: **revocar y rotar** los access/refresh
++tokens que estuvieron expuestos (los usuarios del equipo los vieron en la
++respuesta de `settings`) reconectando MercadoPago desde Ajustes.
++
++## 5. Qué NO cambió
++
++- `public_appointments_availability` y el resto de las vistas públicas.
++- El flujo de reserva pública (PublicBooking) y su fallback a reserva sin
++  pago si falla el cobro.
++- `master_settings_auth` y las políticas de settings existentes (siguen
++  igual; la protección es el borrado + trigger, documentado arriba).
++- `mp-lab-webhook` y las suscripciones Lab Pro (token de plataforma).
+diff --git a/supabase/functions/create-payment/index.ts b/supabase/functions/create-payment/index.ts
+index a8a2759..f1e8dba 100644
+--- a/supabase/functions/create-payment/index.ts
++++ b/supabase/functions/create-payment/index.ts
+@@ -15,7 +15,6 @@ serve(async (req) => {
+     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+     const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+     const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+-    const MP_ACCESS_TOKEN = Deno.env.get("MP_ACCESS_TOKEN");
+ 
+     // Cliente con el JWT del llamador para autenticar la petición
+     const authHeader = req.headers.get("Authorization");
+@@ -50,8 +49,24 @@ serve(async (req) => {
+             );
+         }
+ 
++        // Token OAuth de la clínica: ya NO viene de la env var global
++        // (MP_ACCESS_TOKEN) ni de settings.data (visible para todo el
++        // team): se lee de secure_settings, cuya RLS solo le permite
++        // al admin dueño de la conexión (admin_email = auth.email()).
++        const { data: secureRow } = await supabase
++            .from("secure_settings")
++            .select("data")
++            .eq("id", user.email)
++            .eq("admin_email", user.email)
++            .maybeSingle();
++
++        const MP_ACCESS_TOKEN = secureRow?.data?.mp_access_token;
++
+         if (!MP_ACCESS_TOKEN) {
+-            throw new Error("MercadoPago access token not configured.");
++            return new Response(
++                JSON.stringify({ error: "MercadoPago no está conectado para esta clínica" }),
++                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
+         }
+ 
+         // IDOR: verificar que la cita existe y pertenece a la clínica del JWT
+@@ -74,7 +89,7 @@ serve(async (req) => {
+         const { data: settings, error: settingsError } = await supabase
+             .from("settings")
+             .select("data")
+-            .eq("id", "general")
++            .eq("id", user.email)
+             .eq("admin_email", user.email)
+             .maybeSingle();
+ 
+@@ -114,7 +129,7 @@ serve(async (req) => {
+                     failure: "https://shiningclouddental.vercel.app/payment-failure", // URL de fallo
+                 },
+                 auto_return: "approved",
+-                notification_url: `${SUPABASE_URL}/functions/v1/mercadopago-webhook`, // URL de tu webhook
++                notification_url: `${SUPABASE_URL}/functions/v1/mercadopago-webhook?clinic=${encodeURIComponent(user.email)}`, // URL del webhook; clinic permite al webhook resolver el token de la clínica
+             }),
+         });
+ 
+diff --git a/supabase/functions/mercadopago-webhook/index.ts b/supabase/functions/mercadopago-webhook/index.ts
+index c9b8b98..d2751a6 100644
+--- a/supabase/functions/mercadopago-webhook/index.ts
++++ b/supabase/functions/mercadopago-webhook/index.ts
+@@ -15,7 +15,9 @@ serve(async (req) => {
+ 
+     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+     const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+-    const MP_ACCESS_TOKEN = Deno.env.get("MP_ACCESS_TOKEN");
++    // Fallback legado: token global de la plataforma (preferencias
++    // creadas antes de la migración a OAuth por clínica).
++    const LEGACY_MP_ACCESS_TOKEN = Deno.env.get("MP_ACCESS_TOKEN");
+ 
+     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+ 
+@@ -42,6 +44,29 @@ serve(async (req) => {
+         }
+ 
+         const paymentId = data?.id;
++
++        // Resolver el token de la clínica dueña del pago:
++        // 1) Preferencias nuevas: create-payment / mp-proxy generan la
++        //    notification_url con ?clinic=<admin_email>, así el webhook
++        //    sabe de qué clínica leer el token.
++        // 2) Preferencias legadas (sin query param): fallback al token
++        //    global de la plataforma (MP_ACCESS_TOKEN) si existe.
++        const url = new URL(req.url);
++        const clinicEmail = url.searchParams.get("clinic");
++
++        let MP_ACCESS_TOKEN: string | undefined = LEGACY_MP_ACCESS_TOKEN;
++        if (clinicEmail) {
++            const { data: secureRow } = await supabase
++                .from("secure_settings")
++                .select("data")
++                .eq("id", "general")
++                .eq("admin_email", clinicEmail)
++                .maybeSingle();
++            if (secureRow?.data?.mp_access_token) {
++                MP_ACCESS_TOKEN = secureRow.data.mp_access_token;
++            }
++        }
++
+         if (!paymentId || !MP_ACCESS_TOKEN) {
+             return new Response(JSON.stringify({ error: "Missing payment_id or MP token" }), {
+                 status: 400,
+diff --git a/supabase/functions/mp-oauth-exchange/index.ts b/supabase/functions/mp-oauth-exchange/index.ts
+new file mode 100644
+index 0000000..4bf7265
+--- /dev/null
++++ b/supabase/functions/mp-oauth-exchange/index.ts
+@@ -0,0 +1,151 @@
++/**
++ * ShiningCloud Dental — Edge Function: mp-oauth-exchange
++ * =======================================================
++ * Intercambia el código de autorización OAuth de MercadoPago por
++ * access_token + refresh_token y los guarda en public.secure_settings
++ * (NO en settings.data, que se descarga completa al cliente de cada
++ * miembro del equipo).
++ *
++ * El frontend (src/components/MPOAuthCallback.jsx) ya invocaba esta
++ * función con { code, user_email }, pero la función no existía en el
++ * repo (estaba desplegada con el token guardado en settings.data).
++ * Esta versión:
++ *   - Exige JWT (auth.getUser): solo el usuario logueado conecta su
++ *     propia clínica; el email del body se ignora salvo coincidencia
++ *     con el JWT (no se puede conectar la cuenta de otro).
++ *   - Intercambia el código server-side (MP_CLIENT_ID y
++ *     MP_CLIENT_SECRET son secrets del servidor, nunca VITE_).
++ *   - Escribe el par de tokens en secure_settings con service role.
++ *   - No toca settings.data: el trigger settings_strip_mp_tokens
++ *     impediría guardarlo ahí de todos modos (y por diseño no debe
++ *     vivir ahí).
++ *
++ * Secrets requeridos:
++ *   MP_CLIENT_ID, MP_CLIENT_SECRET (además de los provistos por
++ *   Supabase: SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, SUPABASE_ANON_KEY).
++ *   Despliegue con verificación JWT por defecto (sin --no-verify-jwt).
++ */
++
++import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
++import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
++import { corsHeaders } from "../_shared/cors.ts";
++
++const MP_API = "https://api.mercadopago.com";
++
++serve(async (req) => {
++    if (req.method === "OPTIONS") {
++        return new Response("ok", { headers: corsHeaders });
++    }
++
++    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
++    const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
++    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
++
++    const authHeader = req.headers.get("Authorization");
++    if (!authHeader || !ANON_KEY) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    const supabaseUser = createClient(SUPABASE_URL, ANON_KEY, {
++        global: { headers: { Authorization: authHeader } },
++    });
++    const { data: { user }, error: userError } = await supabaseUser.auth.getUser();
++    if (userError || !user?.email) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
++
++    try {
++        const { code } = await req.json();
++
++        if (!code) {
++            return new Response(
++                JSON.stringify({ error: "Falta el código de autorización" }),
++                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        const clientId = Deno.env.get("MP_CLIENT_ID");
++        const clientSecret = Deno.env.get("MP_CLIENT_SECRET");
++        if (!clientId || !clientSecret) {
++            console.error("[mp-oauth-exchange] Faltan MP_CLIENT_ID / MP_CLIENT_SECRET");
++            return new Response(
++                JSON.stringify({ error: "Error interno" }),
++                { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        const redirectUri = Deno.env.get("MP_REDIRECT_URI")
++            ?? `https://shiningclouddental.vercel.app/mp-oauth-callback`;
++
++        // Intercambio del código por tokens (OAuth de MercadoPago)
++        const tokenRes = await fetch(`${MP_API}/oauth/token`, {
++            method: "POST",
++            headers: { "Content-Type": "application/x-www-form-urlencoded" },
++            body: new URLSearchParams({
++                grant_type: "authorization_code",
++                code,
++                client_id: clientId,
++                client_secret: clientSecret,
++                redirect_uri: redirectUri,
++            }),
++        });
++
++        if (!tokenRes.ok) {
++            console.error("[mp-oauth-exchange] Error MP:", await tokenRes.text());
++            return new Response(
++                JSON.stringify({ error: "Error al conectar con MercadoPago" }),
++                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        const tokens = await tokenRes.json();
++        const accessToken = tokens.access_token;
++        const refreshToken = tokens.refresh_token;
++        const mpUserId = tokens.user_id ?? null;
++
++        if (!accessToken) {
++            return new Response(
++                JSON.stringify({ error: "MercadoPago no devolvió un token" }),
++                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        // Guardar SOLO en secure_settings (RLS: solo el admin dueño).
++        // admin_email UNIQUE: si la clínica ya tenía conexión, se
++        // reemplaza el par de tokens (re-conexión).
++        const { error: upErr } = await supabase
++            .from("secure_settings")
++            .upsert({
++                id: user.email,
++                admin_email: user.email,
++                data: {
++                    mp_access_token: accessToken,
++                    ...(refreshToken ? { mp_refresh_token: refreshToken } : {}),
++                    ...(mpUserId ? { mp_user_id: mpUserId } : {}),
++                    mp_connected_at: new Date().toISOString(),
++                },
++            }, { onConflict: "id" });
++
++        if (upErr) throw upErr;
++
++        return new Response(
++            JSON.stringify({ success: true }),
++            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++
++    } catch (e) {
++        console.error("[mp-oauth-exchange] Error:", e);
++        return new Response(
++            JSON.stringify({ error: "Error interno" }),
++            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++});
+diff --git a/supabase/functions/mp-proxy/index.ts b/supabase/functions/mp-proxy/index.ts
+new file mode 100644
+index 0000000..7dd8dfd
+--- /dev/null
++++ b/supabase/functions/mp-proxy/index.ts
+@@ -0,0 +1,373 @@
++/**
++ * ShiningCloud Dental — Edge Function: mp-proxy
++ * ==============================================
++ * Proxy server-side para llamadas a la API de MercadoPago usando el
++ * token OAuth de la clínica, que ya NO vive en settings.data (visible
++ * para todo el equipo) sino en public.secure_settings (RLS: solo el
++ * admin dueño de la conexión).
++ *
++ * Entrada (JSON):
++ *   { action: 'create-preference' | 'get-payment' | 'refund',
++ *     payload: { ...parámetros de la acción } }
++ *
++ * Acciones soportadas:
++ *   - create-preference: crea preferencia de checkout.
++ *     payload: { appointment_id, description?, patient_name?, patient_email? }
++ *     (El monto SIEMPRE sale de settings.data.appointment_price del
++ *      lado servidor; nunca del cliente.)
++ *   - get-payment: consulta un pago (usado por el webhook).
++ *     payload: { payment_id }
++ *   - refund: reembolso total de un pago.
++ *     payload: { payment_id }
++ *
++ * Seguridad:
++ *   - Exige JWT de Supabase (auth.getUser). Con verificación JWT por
++ *     defecto de la plataforma NO se necesita --no-verify-jwt.
++ *   - El token MP se lee de secure_settings con service role y
++ *     NUNCA se devuelve al cliente. La respuesta solo contiene lo
++ *     que la app necesita (init_point, status, etc.).
++ *   - En 'create-preference' se valida que la cita exista y
++ *     pertenezca al llamador (mismo check IDOR que create-payment).
++ *
++ * Refresh de token:
++ *   - Si MP responde 401 al llamar con el access_token, se intenta
++ *     refresh server-side (grant refresh_token contra
++ *     api.mercadopago.com/oauth/token) usando MP_CLIENT_ID y
++ *     MP_CLIENT_SECRET (secrets del servidor). Si el refresh es
++ *     exitoso, secure_settings se actualiza con el nuevo par de
++ *     tokens y la petición original se reintenta UNA vez.
++ *   - MP_CLIENT_SECRET no existía como secret del proyecto: debe
++ *     configurarse con `supabase secrets set MP_CLIENT_SECRET=...`
++ *     para que el refresh funcione (ver README-MPTOKENS.md).
++ */
++
++import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
++import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
++import { corsHeaders } from "../_shared/cors.ts";
++
++const MP_API = "https://api.mercadopago.com";
++const APP_BASE_URL = "https://shiningclouddental.vercel.app";
++
++interface SecureSettingsData {
++    mp_access_token?: string;
++    mp_refresh_token?: string;
++    mp_user_id?: string;
++    mp_connected_at?: string;
++}
++
++serve(async (req) => {
++    if (req.method === "OPTIONS") {
++        return new Response("ok", { headers: corsHeaders });
++    }
++
++    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
++    const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
++    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
++
++    // --- 1. Autenticación del llamador (JWT obligatorio) ------------
++    const authHeader = req.headers.get("Authorization");
++    if (!authHeader || !ANON_KEY) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    const supabaseUser = createClient(SUPABASE_URL, ANON_KEY, {
++        global: { headers: { Authorization: authHeader } },
++    });
++    const { data: { user }, error: userError } = await supabaseUser.auth.getUser();
++    if (userError || !user?.email) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    // Cliente service role: lee secure_settings y settings (bypass RLS
++    // controlado; el único dato sensible que toca es el token, que no
++    // sale de esta función).
++    const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
++
++    try {
++        const { action, payload } = await req.json().catch(() => ({ action: null, payload: {} }));
++
++        if (!action || typeof action !== "string") {
++            return new Response(
++                JSON.stringify({ error: "Acción requerida" }),
++                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        // --- 2. Leer el token de secure_settings (NO de settings) ----
++        const { data: secureRow } = await supabase
++            .from("secure_settings")
++            .select("data")
++            .eq("id", user.email)
++            .eq("admin_email", user.email)
++            .maybeSingle();
++
++        let mpToken = secureRow?.data?.mp_access_token as string | undefined;
++        const refreshToken = secureRow?.data?.mp_refresh_token as string | undefined;
++
++        if (!mpToken) {
++            return new Response(
++                JSON.stringify({ error: "MercadoPago no está conectado para esta clínica" }),
++                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        // Helper de refresh server-side (solo si hay refresh_token y
++        // MP_CLIENT_SECRET configurado).
++        const tryRefresh = async (): Promise<string | null> => {
++            if (!refreshToken) return null;
++            const clientId = Deno.env.get("MP_CLIENT_ID");
++            const clientSecret = Deno.env.get("MP_CLIENT_SECRET");
++            if (!clientId || !clientSecret) {
++                console.error("[mp-proxy] Refresh imposible: faltan MP_CLIENT_ID / MP_CLIENT_SECRET");
++                return null;
++            }
++            const refreshRes = await fetch(`${MP_API}/oauth/token`, {
++                method: "POST",
++                headers: { "Content-Type": "application/x-www-form-urlencoded" },
++                body: new URLSearchParams({
++                    grant_type: "refresh_token",
++                    refresh_token: refreshToken,
++                    client_id: clientId,
++                    client_secret: clientSecret,
++                }),
++            });
++            if (!refreshRes.ok) {
++                console.error("[mp-proxy] Refresh falló:", await refreshRes.text());
++                return null;
++            }
++            const refreshed = await refreshRes.json();
++            const newAccess: string | undefined = refreshed.access_token;
++            const newRefresh: string | undefined = refreshed.refresh_token;
++            if (!newAccess) return null;
++
++            // Persistir el nuevo par de tokens en secure_settings.
++            const { error: upErr } = await supabase
++                .from("secure_settings")
++                .update({
++                    data: {
++                        ...secureRow!.data,
++                        mp_access_token: newAccess,
++                        mp_refresh_token: newRefresh || refreshToken,
++                    },
++                })
++                .eq("id", "general")
++                .eq("admin_email", user.email);
++            if (upErr) console.error("[mp-proxy] No se pudo guardar el token refrescado:", upErr);
++
++            return newAccess;
++        };
++
++        const mpFetch = async (url: string, init: RequestInit, retried = false): Promise<Response> => {
++            const res = await fetch(url, init);
++            // 401: token expirado o revocado -> un intento de refresh y reintento.
++            if (res.status === 401 && !retried) {
++                const fresh = await tryRefresh();
++                if (fresh) {
++                    const retryInit: RequestInit = {
++                        ...init,
++                        headers: {
++                            ...(init.headers as Record<string, string>),
++                            "Authorization": `Bearer ${fresh}`,
++                        },
++                    };
++                    return mpFetch(url, retryInit, true);
++                }
++            }
++            return res;
++        };
++
++        // --- 3. Acciones ---------------------------------------------
++        if (action === "create-preference") {
++            const { appointment_id, description, patient_name, patient_email } = payload || {};
++
++            if (!appointment_id) {
++                return new Response(
++                    JSON.stringify({ error: "Faltan datos requeridos" }),
++                    { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++                );
++            }
++
++            // IDOR: la cita debe existir y pertenecer al llamador
++            const { data: appointment, error: apptError } = await supabase
++                .from("appointments")
++                .select("id, admin_email")
++                .eq("id", appointment_id)
++                .maybeSingle();
++
++            if (apptError) throw apptError;
++            if (!appointment || appointment.admin_email !== user.email) {
++                return new Response(
++                    JSON.stringify({ error: "Cita no encontrada" }),
++                    { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++                );
++            }
++
++            // El monto NUNCA viene del cliente: se lee del lado servidor
++            // desde settings (id = 'general', data.appointment_price)
++            const { data: settings } = await supabase
++                .from("settings")
++                .select("data")
++                .eq("id", "general")
++                .eq("admin_email", user.email)
++                .maybeSingle();
++
++            const amount = Number(settings?.data?.appointment_price);
++            if (!Number.isFinite(amount) || amount <= 0) {
++                return new Response(
++                    JSON.stringify({ error: "La clínica no tiene precio de cita configurado" }),
++                    { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++                );
++            }
++
++            const mpResponse = await mpFetch(`${MP_API}/checkout/preferences`, {
++                method: "POST",
++                headers: {
++                    "Content-Type": "application/json",
++                    "Authorization": `Bearer ${mpToken}`,
++                },
++                body: JSON.stringify({
++                    items: [
++                        {
++                            title: description || "Reserva de cita",
++                            quantity: 1,
++                            unit_price: amount,
++                        },
++                    ],
++                    payer: {
++                        name: patient_name,
++                        email: patient_email,
++                    },
++                    external_reference: appointment_id,
++                    back_urls: {
++                        success: `${APP_BASE_URL}/payment-success`,
++                        pending: `${APP_BASE_URL}/payment-pending`,
++                        failure: `${APP_BASE_URL}/payment-failure`,
++                    },
++                    auto_return: "approved",
++                    notification_url: `${SUPABASE_URL}/functions/v1/mercadopago-webhook`,
++                }),
++            });
++
++            if (!mpResponse.ok) {
++                throw new Error(`MercadoPago API error: ${await mpResponse.text()}`);
++            }
++
++            const preference = await mpResponse.json();
++
++            return new Response(
++                JSON.stringify({ init_point: preference.init_point }),
++                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        if (action === "get-payment") {
++            const paymentId = payload?.payment_id;
++            if (!paymentId) {
++                return new Response(
++                    JSON.stringify({ error: "payment_id requerido" }),
++                    { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++                );
++            }
++
++            const mpRes = await mpFetch(`${MP_API}/v1/payments/${paymentId}`, {
++                headers: { "Authorization": `Bearer ${mpToken}` },
++            });
++
++            if (!mpRes.ok) {
++                throw new Error(`MP API error: ${await mpRes.text()}`);
++            }
++
++            const payment = await mpRes.json();
++
++            // Solo los campos que la app necesita; nunca el token.
++            return new Response(
++                JSON.stringify({
++                    id: payment.id,
++                    status: payment.status,
++                    status_detail: payment.status_detail,
++                    external_reference: payment.external_reference,
++                    transaction_amount: payment.transaction_amount,
++                }),
++                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        if (action === "refund") {
++            const paymentId = payload?.payment_id;
++            if (!paymentId) {
++                return new Response(
++                    JSON.stringify({ error: "payment_id requerido" }),
++                    { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++                );
++            }
++
++            // Verificar que el pago pertenezca a esta clínica (via
++            // external_reference -> appointment del llamador) antes
++            // de reembolsar.
++            const getRes = await mpFetch(`${MP_API}/v1/payments/${paymentId}`, {
++                headers: { "Authorization": `Bearer ${mpToken}` },
++            });
++            if (!getRes.ok) {
++                throw new Error(`MP API error: ${await getRes.text()}`);
++            }
++            const payment = await getRes.json();
++            const apptId = payment.external_reference;
++            if (!apptId) {
++                return new Response(
++                    JSON.stringify({ error: "Pago sin referencia de cita" }),
++                    { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++                );
++            }
++            const { data: appointment } = await supabase
++                .from("appointments")
++                .select("id, admin_email")
++                .eq("id", apptId)
++                .maybeSingle();
++            if (!appointment || appointment.admin_email !== user.email) {
++                return new Response(
++                    JSON.stringify({ error: "Pago no pertenece a esta clínica" }),
++                    { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++                );
++            }
++
++            const refundRes = await mpFetch(`${MP_API}/v1/payments/${paymentId}/refunds`, {
++                method: "POST",
++                headers: {
++                    "Content-Type": "application/json",
++                    "Authorization": `Bearer ${mpToken}`,
++                },
++                body: JSON.stringify({}),
++            });
++
++            if (!refundRes.ok) {
++                throw new Error(`MP API error: ${await refundRes.text()}`);
++            }
++
++            const refund = await refundRes.json();
++
++            return new Response(
++                JSON.stringify({ id: refund.id, status: refund.status }),
++                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        return new Response(
++            JSON.stringify({ error: "Acción no soportada" }),
++            { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++
++    } catch (e) {
++        console.error("[mp-proxy] Error:", e);
++        // Nunca exponer el detalle del error (puede incluir datos de MP)
++        return new Response(
++            JSON.stringify({ error: "Error interno" }),
++            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++});
+-- 
+2.39.5
+

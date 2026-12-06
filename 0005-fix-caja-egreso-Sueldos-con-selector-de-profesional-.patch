@@ -1,0 +1,71 @@
+From 0805007b2d2162dee8c0254e73eabb753dc17b55 Mon Sep 17 00:00:00 2001
+From: ShiningCloud Dev <dev@shiningcloud.local>
+Date: Sun, 6 Dec 2026 14:19:56 +0000
+Subject: [PATCH 5/8] fix(caja): egreso 'Sueldos' con selector de profesional y
+ doctor_email persistido
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Bug A5: el egreso manual con category='Sueldos' no guardaba
+doctor_email, así que getDentistsCommissions (que filtra egresos
+Sueldos por doctor_email) nunca descontaba esos pagos y el saldo de
+honorarios quedaba inflado.
+
+- Cuando category='Sueldos' aparece un selector de profesional con los
+  dentistas del equipo (team, role='dentist', mismo padrón que usa
+  getDentistsCommissions).
+- El egreso persiste doctor_email (null si no aplica o no se eligió);
+  el reset del formulario incluye el nuevo campo.
+---
+ src/components/FinanceCenter.jsx | 24 ++++++++++++++++++++++--
+ 1 file changed, 22 insertions(+), 2 deletions(-)
+
+diff --git a/src/components/FinanceCenter.jsx b/src/components/FinanceCenter.jsx
+index 1d71485..009142f 100644
+--- a/src/components/FinanceCenter.jsx
++++ b/src/components/FinanceCenter.jsx
+@@ -499,6 +499,24 @@ export default function FinanceCenter({
+                                     </select>
+                                 </div>
+                                 
++                                {newExpense.category === 'Sueldos' && (
++                                    <div className="col-span-1 md:col-span-2 p-5 bg-white border border-[#D9D2C7]/60 rounded-[3px] animate-in zoom-in-95">
++                                        <label className="text-[11px] font-black text-[#46523C] uppercase tracking-widest block mb-3">Profesional que cobra (baja de su saldo de honorarios)</label>
++                                        <select
++                                            className="w-full h-[52px] bg-white border border-[#D9D2C7] rounded-[3px] px-4 text-xs font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
++                                            value={newExpense.doctor_email || ''}
++                                            onChange={e => setNewExpense({ ...newExpense, doctor_email: e.target.value })}
++                                        >
++                                            <option value="">Selecciona profesional...</option>
++                                            {/* A5: getDentistsCommissions concilia con egresos category='Sueldos'
++                                                que lleven doctor_email: sin él el pago no baja el saldo. */}
++                                            {team.filter(m => m.role === 'dentist').map(doc => (
++                                                <option key={doc.email} value={doc.email}>{doc.name || doc.email}</option>
++                                            ))}
++                                        </select>
++                                    </div>
++                                )}
++
+                                 {newExpense.category === 'Laboratorio' && (
+                                     <div className="col-span-1 md:col-span-2 p-5 bg-white border border-[#D9D2C7]/60 rounded-[3px] animate-in zoom-in-95">
+                                         <label className="text-[11px] font-black text-[#46523C] uppercase tracking-widest block mb-3">Vincular a Paciente (Para cálculo de rentabilidad)</label>
+@@ -518,11 +536,13 @@ export default function FinanceCenter({
+                                             if(newExpense.description && newExpense.amount){ 
+                                                 const id = Date.now().toString(); 
+                                                 const autor = session?.user?.email || 'Desconocido';
+-                                                const ex = {...newExpense, id, type: 'expense', amount: Number(newExpense.amount), created_by: autor};
++                                                // A5: persistir doctor_email solo en Sueldos (getDentistsCommissions
++                                                // filtra egresos Sueldos por doctor_email para descontar lo pagado)
++                                                const ex = {...newExpense, id, type: 'expense', amount: Number(newExpense.amount), created_by: autor, doctor_email: newExpense.category === 'Sueldos' ? (newExpense.doctor_email || null) : null};
+                                                 
+                                                 setFinancialRecords([...financialRecords, ex]); 
+                                                 await saveToSupabase('financials', id, ex); 
+-                                                setNewExpense({description:'', amount:'', category:'Insumos', date: getLocalDate(), patientRef:''}); 
++                                                setNewExpense({description:'', amount:'', category:'Insumos', date: getLocalDate(), patientRef:'', doctor_email:''}); 
+                                                 notify("Gasto registrado con éxito"); 
+                                             } 
+                                         }}
+-- 
+2.39.5
+

@@ -1,0 +1,31 @@
+From 780401c95a2d42dc7cda0dde2d13916d920541ea Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Tue, 1 Dec 2026 21:03:52 +0000
+Subject: [PATCH] =?UTF-8?q?sql:=20columna=20tour=5Fcompleted=20en=20clinic?=
+ =?UTF-8?q?=5Fconfig=20(la=20app=20la=20escrib=C3=ADa=20pero=20la=20tabla?=
+ =?UTF-8?q?=20no=20la=20ten=C3=ADa)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .../20261201190000_clinic_config_tour_completed.sql        | 7 +++++++
+ 1 file changed, 7 insertions(+)
+ create mode 100644 supabase/migrations/20261201190000_clinic_config_tour_completed.sql
+
+diff --git a/supabase/migrations/20261201190000_clinic_config_tour_completed.sql b/supabase/migrations/20261201190000_clinic_config_tour_completed.sql
+new file mode 100644
+index 0000000..85ee154
+--- /dev/null
++++ b/supabase/migrations/20261201190000_clinic_config_tour_completed.sql
+@@ -0,0 +1,7 @@
++-- =================================================================
++-- Migración 2026-12-01: columna tour_completed en clinic_config
++-- La app la escribe al guardar el estado del tour de bienvenida
++-- (App.jsx handleTourComplete) pero la tabla no la tenía.
++-- Idempotente.
++-- =================================================================
++ALTER TABLE public.clinic_config ADD COLUMN IF NOT EXISTS tour_completed BOOLEAN DEFAULT FALSE;
+-- 
+2.39.5
+

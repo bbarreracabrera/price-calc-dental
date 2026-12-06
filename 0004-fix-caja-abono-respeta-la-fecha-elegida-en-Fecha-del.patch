@@ -1,0 +1,35 @@
+From d4d787290ca7101f5561082f18a2dedbeb8ebbbc Mon Sep 17 00:00:00 2001
+From: ShiningCloud Dev <dev@shiningcloud.local>
+Date: Sun, 6 Dec 2026 14:19:22 +0000
+Subject: [PATCH 4/8] fix(caja): abono respeta la fecha elegida en 'Fecha del
+ pago'
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Bug A4: el pago se guardaba siempre con getLocalDate() ignorando el
+input de fecha del modal (default hoy, pero el usuario podía elegir
+otra fecha). Ahora se guarda paymentInput.date con fallback a
+getLocalDate() si viniera vacío.
+---
+ src/components/AbonoModal.jsx | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/components/AbonoModal.jsx b/src/components/AbonoModal.jsx
+index b910fe8..03a68f6 100644
+--- a/src/components/AbonoModal.jsx
++++ b/src/components/AbonoModal.jsx
+@@ -91,7 +91,9 @@ export default function AbonoModal({
+                             const newPayment = {
+                                 amount: Number(paymentInput.amount),
+                                 method: paymentInput.method,
+-                                date: getLocalDate(),
++                                // A4: respetar la fecha elegida en "Fecha del pago"
++                                // (default hoy, pero guarda lo que el usuario indicó).
++                                date: paymentInput.date || getLocalDate(),
+                                 receiptNumber: paymentInput.receiptNumber,
+                                 received_by: autor
+                             };
+-- 
+2.39.5
+

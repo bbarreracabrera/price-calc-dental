@@ -1,0 +1,53 @@
+From 8259aa43fd6495d6d8fe76fa3531d68e6e6d90d4 Mon Sep 17 00:00:00 2001
+From: ShiningCloud Dev <dev@shiningcloud.local>
+Date: Sun, 6 Dec 2026 14:17:39 +0000
+Subject: [PATCH 1/8] fix(lab): orden nueva nace status 'sent' (columna +
+ espejo JSONB)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Bug A1: el INSERT de LabWorkModal nacía con status:'recibido' en ambas
+copias, por lo que en LabView:
+- el chip 'Recibido por Lab' aparecía al crear la orden,
+- el botón Recibido quedaba oculto (!isReceivedOrProgress),
+- isLate jamás podía marcar atraso (bucket 'sent' requerido en getLabBucket).
+
+La orden ahora nace 'sent' en la columna y en el espejo data.status
+(useClinicData/useLabData priorizan job.data). El portal del lab no se
+rompe: LabDashboard.normalizeStatus colapsa estados desconocidos
+('sent') a 'recibido' para el kanban.
+---
+ src/components/LabWorkModal.jsx | 9 +++++++--
+ 1 file changed, 7 insertions(+), 2 deletions(-)
+
+diff --git a/src/components/LabWorkModal.jsx b/src/components/LabWorkModal.jsx
+index 150ac1d..026d7e2 100644
+--- a/src/components/LabWorkModal.jsx
++++ b/src/components/LabWorkModal.jsx
+@@ -166,7 +166,11 @@ export default function LabWorkModal({
+             id: labId,
+             lab_email: emailDelLaboratorio,
+             admin_email: clinicOwner,
+-            status: 'recibido',
++            // Nace 'sent' (enviado por la clínica): el chip 'Recibido por Lab' no debe
++            // aparecer al crear, el botón Recibido queda disponible y isLate puede
++            // marcar el atraso (LabView: bucket 'sent'). El portal del lab normaliza
++            // estados desconocidos ('sent') a 'recibido' en LabDashboard.normalizeStatus.
++            status: 'sent',
+             // Legacy: mantener file_url / file_name para compatibilidad con JobDetailModal
+             file_url: firstFile?.path || null,
+             file_name: firstFile?.name || null,
+@@ -181,7 +185,8 @@ export default function LabWorkModal({
+                 created_by: autor,
+                 shade,
+                 notes,
+-                status: 'recibido',
++                // Espejo JSONB de status: useClinicData/useLabData priorizan job.data
++                status: 'sent',
+                 file_count: uploadedFiles.length,
+             },
+         };
+-- 
+2.39.5
+

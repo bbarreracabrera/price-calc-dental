@@ -1,0 +1,322 @@
+From 8bbecb1d3c0f6c22cb59693474b0dcd815e0ba82 Mon Sep 17 00:00:00 2001
+From: ShiningCloud Dev <dev@shiningcloud.local>
+Date: Sun, 6 Dec 2026 07:53:55 +0000
+Subject: [PATCH 4/6] fix(diff-snapshots): mini-diff legible al restaurar
+ snapshots de odontograma y perio con Confirmar/Cancelar
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Nuevo src/utils/diffSnapshots.js con diffPerioSnapshot() y diffOdontogramaSnapshot(): comparan snapshot vs. estado actual y devuelven texto alineado por pieza FDI (1.6, 2.4...) con valores antes → después (sondaje, margen, BOP, supuración, movilidad, furca, placa O'Leary; hallazgos por pieza y cara, plan de tratamiento).
+- restoreSnapshot (App.jsx): muestra el diff en el diálogo de confirmación (Confirmar/Cancelar) antes de aplicar.
+- handleRestoreSnapshot (OdontogramTab.jsx): antes definido pero nunca conectado; ahora se muestra el diff y la tarjeta del historial tiene botón Restaurar. Si no hay diferencias, avisa y no restaura.
+- ConfirmDialog usa whitespace-pre-line, así el diff se lee alineado sin cambios extra.
+---
+ src/App.jsx                      |   6 +-
+ src/components/OdontogramTab.jsx |  26 +++-
+ src/utils/diffSnapshots.js       | 203 +++++++++++++++++++++++++++++++
+ 3 files changed, 228 insertions(+), 7 deletions(-)
+ create mode 100644 src/utils/diffSnapshots.js
+
+diff --git a/src/App.jsx b/src/App.jsx
+index b3b6473..be8e14c 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -47,6 +47,7 @@ import ResetPasswordPage from './components/ResetPasswordPage';
+ 
+ // --- UTILS & HOOKS ---
+ import { uploadLogo, uploadPatientImage } from './utils/uploadHandlers';
++import { diffPerioSnapshot } from './utils/diffSnapshots';
+ import { useVoiceAssistant } from './hooks/useVoiceAssistant';
+ import { useClinicData } from './hooks/useClinicData';
+ import { getVaultItem, setVaultItem, clearVault } from './utils/cryptoVault';
+@@ -526,8 +527,9 @@ const saveToOfflineVault = async (table, id, data) => {
+   };
+ 
+   const restoreSnapshot = async (snap) => {
+-      if(await confirm(`¿Estás seguro de cargar en pantalla la evolución del ${snap.date}?`)) {
+-          const p = getPatient(selectedPatientId);
++      const p = getPatient(selectedPatientId);
++      const diff = diffPerioSnapshot(snap, p.clinical);
++      if (await confirm(diff, { confirmText: 'Aplicar' })) {
+           savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, perio: JSON.parse(JSON.stringify(snap.perio || {})), hygiene: JSON.parse(JSON.stringify(snap.hygiene || {})) }});
+           notify(`Cargando evolución del ${snap.date}`);
+       }
+diff --git a/src/components/OdontogramTab.jsx b/src/components/OdontogramTab.jsx
+index 0176d14..4113715 100644
+--- a/src/components/OdontogramTab.jsx
++++ b/src/components/OdontogramTab.jsx
+@@ -3,6 +3,7 @@ import { Card, Button } from './UIComponents';
+ import { ToothSVG } from './ToothSystem';
+ import { TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED, getLocalDate } from '../constants';
+ import { useDialog } from './DialogProvider';
++import { diffOdontogramaSnapshot } from '../utils/diffSnapshots';
+ import { 
+     Search, PenTool, LayoutGrid, MousePointer2, ArrowUp, ArrowDown, 
+     ArrowLeft, ArrowRight, ArrowLeftRight, X, Check, Circle, 
+@@ -123,7 +124,7 @@ export default function OdontogramTab({
+         const dateStr = getLocalDate() + ' ' + new Date().toLocaleTimeString('es-CL', {hour: '2-digit', minute:'2-digit'});
+         
+         const newSnapshot = {
+-            id: `od_snap_${Date.now()}`,
++            id: `od_snap_${timestamp}`,
+             date: dateStr,
+             timestamp: timestamp,
+             teeth: JSON.parse(JSON.stringify(currentTeeth)), // Copia profunda (Desconectada de referencias)
+@@ -142,9 +143,17 @@ export default function OdontogramTab({
+     };
+ 
+     // --- MAGIA: RESTAURAR EL PASADO AL PRESENTE ---
++    // Muestra primero un mini-diff legible (qué piezas cambian y cómo) y solo
++    // aplica si el dentista confirma. Si no hay diferencias, no hay nada que
++    // restaurar y se lo decimos sin abrir el diálogo de confirmación.
+     const handleRestoreSnapshot = async (snapshot) => {
+-        if (!await confirm(`¿Estás seguro de sobreescribir el odontograma actual con el estado del ${snapshot.date}? Perderás los cambios no guardados de hoy.`)) return;
+-        
++        const diff = diffOdontogramaSnapshot(snapshot, currentTeeth);
++        if (diff.startsWith('Sin diferencias')) {
++            notify('El odontograma actual ya coincide con ese registro; no hay nada que restaurar.', 'info');
++            return;
++        }
++        if (!await confirm(diff, { confirmText: 'Aplicar' })) return;
++
+         savePatientData(selectedPatientId, {
+             ...patient,
+             clinical: {
+@@ -152,7 +161,7 @@ export default function OdontogramTab({
+                 teeth: JSON.parse(JSON.stringify(snapshot.teeth))
+             }
+         });
+-        
++
+         setViewingSnapshotId(null); // Volvemos al presente
+         notify(`Odontograma restaurado al estado del ${snapshot.date}`);
+     };
+@@ -327,7 +336,14 @@ export default function OdontogramTab({
+                             >
+                                 <p className="text-[11px] font-black text-[#241F1B] mb-1 leading-tight">{snap.date}</p>
+                                 <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest">Odontograma: {snap.type}</p>
+-                                
++                                {currentTeeth && (
++                                    <button
++                                        onClick={(e) => { e.stopPropagation(); handleRestoreSnapshot(snap); }}
++                                        className="mt-2 w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-md text-[10px] font-black uppercase tracking-widest bg-white text-[#46523C] border border-[#D9D2C7] hover:bg-[#46523C] hover:text-white transition-all"
++                                    >
++                                        <RotateCcw size={12}/> Restaurar
++                                    </button>
++                                )}
+                             </div>
+                         ))
+                     )}
+diff --git a/src/utils/diffSnapshots.js b/src/utils/diffSnapshots.js
+new file mode 100644
+index 0000000..c2a4e49
+--- /dev/null
++++ b/src/utils/diffSnapshots.js
+@@ -0,0 +1,203 @@
++// ============================================================================
++// DIFF DE SNAPSHOTS — TANDA 1 (fix(diff-snapshots))
++//
++// Helpers puros (sin React) que comparan un snapshot guardado contra el estado
++// actual del paciente y devuelven un texto legible, alineado por pieza dental,
++// para mostrarlo en el diálogo de confirmación ANTES de restaurar. Así el
++// dentista ve exactamente qué va a cambiar (y qué no) antes de confirmar.
++//
++// Consumidores:
++//   · App.jsx → restoreSnapshot (evolución periodontal)
++//   · OdontogramTab.jsx → handleRestoreSnapshot (odontograma)
++//
++// Formato: texto plano con saltos de línea (los diálogos ya renderizan
++// whitespace-pre-line), secciones por pieza, valores "antes → después".
++// ============================================================================
++
++// Etiquetas en español para caras, filas perio y hallazgos de odontograma.
++const FACE_ES = { v: 'Vestibular', l: 'Lingual/Palatino' };
++const FACE_CORTA = { v: 'Vestib.', l: 'Ling./Pal.' };
++
++const STATUS_ES = {
++    missing: 'Ausente',
++    crown: 'Corona',
++    endo: 'Endodoncia',
++    implant: 'Implante',
++    extract: 'Ext. indicada',
++    caries: 'Caries',
++    filled: 'Resina',
++    sealant: 'Sellante',
++    veneer: 'Carilla',
++    extrusion: 'Extrusión',
++    intrusion: 'Intrusión',
++    mesioversion: 'Mesioversión',
++    distoversion: 'Distoversión',
++    diastema: 'Diastema',
++};
++
++const ETIQUETA_FILA = {
++    pd_v: 'Sondaje (Vestib.)', pd_l: 'Sondaje (Ling./Pal.)',
++    mg_v: 'Margen (Vestib.)', mg_l: 'Margen (Ling./Pal.)',
++    bop_v: 'Sangrado (Vestib.)', bop_l: 'Sangrado (Ling./Pal.)',
++    pus_v: 'Supuración (Vestib.)', pus_l: 'Supuración (Ling./Pal.)',
++};
++
++const MOVILIDAD_FURCA_ES = { mobility: 'Movilidad', furcation: 'Furca' };
++
++// Notación FDI con punto (1.6, 5.4, ...) igual que fdiLabel en PerioChart.
++const fdi = (n) => `${Math.floor(n / 10)}.${n % 10}`;
++
++// Número FDI de una pieza, tolerando strings ("11") y números.
++const piezaNum = (n) => parseInt(n, 10);
++
++// Formatea un arreglo de sitios ("", undefined, null → "sin dato"; booleanos → ●/○).
++const fmtSitios = (arr) => {
++    if (!arr) return 'sin dato';
++    const v = arr.map(x => {
++        if (x === true) return '●';
++        if (x === false) return '○';
++        if (x === '' || x === undefined || x === null || x === '-') return '·';
++        return String(x);
++    });
++    return v.length ? v.join(' ') : 'sin dato';
++};
++
++// Arreglos de sitios iguales (booleans y valores numéricos mezclados).
++const mismosSitios = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
++
++// ============================================================================
++// DIFF PERIODONTAL — snapshot.perio + snapshot.hygiene vs. estado actual
++// ============================================================================
++export function diffPerioSnapshot(snapshot, estadoActual) {
++    const snapPerio = snapshot?.perio || {};
++    const snapHyg = snapshot?.hygiene || {};
++    const actPerio = estadoActual?.perio || {};
++    const actHyg = estadoActual?.hygiene || {};
++
++    // Piezas tocadas por cualquiera de las dos versiones.
++    const piezas = [...new Set([
++        ...Object.keys(snapPerio), ...Object.keys(actPerio),
++        ...Object.keys(snapHyg), ...Object.keys(actHyg),
++    ])].map(piezaNum).filter(n => !isNaN(n)).sort((a, b) => a - b);
++
++    const lineas = [];
++    let piezasCambian = 0;
++
++    piezas.forEach(n => {
++        const key = String(n);
++        const sPerio = snapPerio[key] || {};
++        const aPerio = actPerio[key] || {};
++        const sHyg = snapHyg[key] || {};
++        const aHyg = actHyg[key] || {};
++
++        const filas = [];
++
++        // Sitios por cara: sondaje, margen, sangrado, supuración.
++        ['pd_v', 'pd_l', 'mg_v', 'mg_l', 'bop_v', 'bop_l', 'pus_v', 'pus_l'].forEach(campo => {
++            const antes = sPerio[campo];
++            const despues = aPerio[campo];
++            if (!mismosSitios(antes, despues)) {
++                filas.push(`  ${ETIQUETA_FILA[campo]}: ${fmtSitios(antes)} → ${fmtSitios(despues)}`);
++            }
++        });
++
++        // Movilidad y furca por pieza.
++        ['mobility', 'furcation'].forEach(campo => {
++            const antes = sPerio[campo] || 0;
++            const despues = aPerio[campo] || 0;
++            if (antes !== despues) {
++                filas.push(`  ${MOVILIDAD_FURCA_ES[campo]}: grado ${antes} → grado ${despues}`);
++            }
++        });
++
++        // Higiene (O'Leary): caras con placa.
++        const carasConPlaca = (h) => ['v', 'l', 'm', 'd', 'o'].filter(c => h?.[c]).length;
++        const placaAntes = carasConPlaca(sHyg);
++        const placaDespues = carasConPlaca(aHyg);
++        if (placaAntes !== placaDespues) {
++            filas.push(`  Placa (O'Leary): ${placaAntes}/5 caras → ${placaDespues}/5 caras`);
++        }
++
++        if (filas.length) {
++            piezasCambian++;
++            lineas.push(`Pieza ${fdi(n)}`);
++            lineas.push(...filas);
++        }
++    });
++
++    if (!piezasCambian) {
++        return 'Sin diferencias: el estado actual ya coincide con este registro.';
++    }
++
++    const sStats = snapshot?.stats;
++    const encabezado = `Aplicar este registro vuelve la evolución al ${snapshot?.date || 'snapshot'}.\n` +
++        `Piezas con cambios: ${piezasCambian}\n`;
++    const statsLinea = (sStats && typeof sStats.bop === 'number')
++        ? `\nBOP del registro: ${sStats.bop}% · Higiene: ${sStats.plaque ?? '–'}%`
++        : '';
++    return encabezado + statsLinea + '\n\n' + lineas.join('\n');
++}
++
++// ============================================================================
++// DIFF DE ODONTOGRAMA — snapshot.teeth vs. estado actual
++// Compara hallazgos por pieza: estados de pieza completa y caras (V/M/D/O/L).
++// ============================================================================
++const CARAS_ODONT = ['v', 'm', 'd', 'o', 'l'];
++const CARA_ODONT_ES = { v: 'Vestibular', m: 'Mesial', d: 'Distal', o: 'Oclusal', l: 'Lingual/Palatino' };
++
++const statusArr = (t) => Array.isArray(t?.status) ? t.status.filter(Boolean) : (t?.status ? [t.status] : []);
++
++const estadosTexto = (t) => {
++    const arr = statusArr(t);
++    if (!arr.length) return 'sano';
++    return arr.map(s => STATUS_ES[s] || s).join(' + ');
++};
++
++const carasTexto = (t) => {
++    const faces = t?.faces || {};
++    const conHallazgo = CARAS_ODONT.filter(c => faces[c]);
++    if (!conHallazgo.length) return null;
++    return conHallazgo.map(c => `${CARA_ODONT_ES[c]}: ${STATUS_ES[faces[c]] || faces[c]}`).join(', ');
++};
++
++const tratamientoTexto = (t) => {
++    const tr = t?.treatment;
++    if (!tr?.name) return null;
++    return `${tr.name}${tr.status === 'completed' ? ' (realizado)' : tr.status === 'planned' ? ' (planificado)' : ''}`;
++};
++
++export function diffOdontogramaSnapshot(snapshot, currentTeeth) {
++    const snapTeeth = snapshot?.teeth || {};
++    const actual = currentTeeth || {};
++
++    const piezas = [...new Set([...Object.keys(snapTeeth), ...Object.keys(actual)])]
++        .map(piezaNum).filter(n => !isNaN(n)).sort((a, b) => a - b);
++
++    const lineas = [];
++    let piezasCambian = 0;
++
++    piezas.forEach(n => {
++        const key = String(n);
++        const antes = snapTeeth[key] || {};
++        const despues = actual[key] || {};
++
++        const estados = estadosTexto(antes) !== estadosTexto(despues);
++        const caras = (carasTexto(antes) || null) !== (carasTexto(despues) || null);
++        const tratamiento = (tratamientoTexto(antes) || null) !== (tratamientoTexto(despues) || null);
++
++        if (!estados && !caras && !tratamiento) return;
++
++        piezasCambian++;
++        lineas.push(`Pieza ${fdi(n)}`);
++        if (estados) lineas.push(`  Estado: ${estadosTexto(antes)} → ${estadosTexto(despues)}`);
++        if (caras) lineas.push(`  Caras: ${carasTexto(antes) || 'sin hallazgos'} → ${carasTexto(despues) || 'sin hallazgos'}`);
++        if (tratamiento) lineas.push(`  Plan: ${tratamientoTexto(antes) || 'ninguno'} → ${tratamientoTexto(despues) || 'ninguno'}`);
++    });
++
++    if (!piezasCambian) {
++        return 'Sin diferencias: el odontograma actual ya coincide con este registro.';
++    }
++
++    return `Aplicar este registro vuelve el odontograma al ${snapshot?.date || 'snapshot'}.\n` +
++        `Piezas con cambios: ${piezasCambian}\n\n` + lineas.join('\n');
++}
+-- 
+2.39.5
+

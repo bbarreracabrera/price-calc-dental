@@ -1,0 +1,121 @@
+From 22083d2a41f90c42caf3f33c72972aa03d287ae2 Mon Sep 17 00:00:00 2001
+From: ShiningCloud Dev <dev@shiningcloud.local>
+Date: Sun, 6 Dec 2026 14:20:32 +0000
+Subject: [PATCH 6/8] fix(pdf): receta dimensiona caja de indicaciones con
+ splitTextToSize + guard de firmas
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Bug A6 (prescription.js:52-55): el alto de la caja 'Indicaciones
+generales' se estimaba con Math.ceil(len/110)*5, a ojo; con texto
+envuelto real la última línea quedaba montada sobre el borde inferior.
+Se reemplaza por el mismo patrón ya corregido en quote.js:96-99:
+splitTextToSize con el ancho disponible y línea por línea (3.8mm).
+
+Bug A6 (prescription.js:64-73): en recetas llenas el bloque
+firmas + fecha de emisión + nota legal solapaba con g.pieY. Ahora un
+guard abre página nueva antes de dibujarFirmas si y + 54 (alto de
+firma 34 + fecha/nota ~20) no cabe antes del pie, garantizando que
+firma, fecha y nota legal queden juntas y sobre el pie sin montarse.
+
+Incluye scripts/verify-prescription-guard.mjs: verificación pura en
+node que recorre combinaciones de posición inicial y largo de
+indicaciones y afirma que firma/nota nunca invaden pieY.
+---
+ scripts/verify-prescription-guard.mjs | 41 +++++++++++++++++++++++++++
+ src/pdf/documents/prescription.js     | 24 ++++++++++++++--
+ 2 files changed, 63 insertions(+), 2 deletions(-)
+ create mode 100644 scripts/verify-prescription-guard.mjs
+
+diff --git a/scripts/verify-prescription-guard.mjs b/scripts/verify-prescription-guard.mjs
+new file mode 100644
+index 0000000..83680f0
+--- /dev/null
++++ b/scripts/verify-prescription-guard.mjs
+@@ -0,0 +1,41 @@
++// Verificación pura del guard del PDF de receta (A6), sin jsPDF:
++// replica el flujo de la caja de indicaciones + guard de firmas para
++// distintos largos de texto y posiciones iniciales, y afirma que nada
++// se monta sobre el pie (pieY).
++const PIE_Y = 277;         // A4 vertical: 297 - margen.inferior(20)
++const MARGEN_ARRIBA = 20;
++
++function wrapLines(len, charsPerLine) {
++  return Math.max(1, Math.ceil(len / charsPerLine));
++}
++
++function paginaReceta(yInicial, nLineasInd) {
++  let y = yInicial;
++  // caja de indicaciones (splitTextToSize: 10 + nLineas * 3.8)
++  const alto = 10 + nLineasInd * 3.8;
++  if (y + alto > PIE_Y - 45) { y = MARGEN_ARRIBA + 18; } // addPage
++  y += alto + 8;
++  // guard A6: firma (34) + fecha + nota legal (~20) debe caber antes del pie
++  if (y + 54 > PIE_Y - 10) { y = MARGEN_ARRIBA + 18; } // addPage
++  y = Math.max(y, PIE_Y - 55); // dibujarFirmas recibe esto
++  const yLineaFirma = y + 34 - 10;          // línea de firma dentro del bloque
++  const yNotaLegal = y + 34 + 4 + 5;        // fecha y+4... nota legal a +5
++  return { y, yLineaFirma, yNotaLegal, alto };
++}
++
++let fallos = 0;
++for (let y0 = 40; y0 <= 250; y0 += 7) {
++  for (let n = 1; n <= 60; n++) {
++    const r = paginaReceta(y0, n);
++    // tras el guard, el bloque de firma + fecha + nota legal no debe pasar el pie
++    if (r.yNotaLegal > PIE_Y) { fallos++; console.error(`FALLO y0=${y0} n=${n}`, r); }
++    // y el bloque de firma debe caber en la página (dibujarFirmas hace su propio guard)
++    if (r.y + 34 > PIE_Y - 10) { fallos++; console.error(`FIRMA FUERA y0=${y0} n=${n}`, r); }
++  }
++}
++// comparación: el alto estimado antiguo vs nuevo para un texto largo
++const textoLargo = 'x'.repeat(600);
++console.log('líneas nuevas (3.8mm):', wrapLines(600, 96) * 1, 'alto nuevo ≈', (10 + wrapLines(600, 96) * 3.8).toFixed(1), 'mm');
++console.log('alto antiguo (len/110*5):', 10 + Math.ceil(600 / 110) * 5, 'mm');
++console.log(fallos === 0 ? 'OK: guard verificado, sin solape en ninguna combinación' : `FALLOS: ${fallos}`);
++process.exit(fallos === 0 ? 0 : 1);
+diff --git a/src/pdf/documents/prescription.js b/src/pdf/documents/prescription.js
+index 8d9ad95..3bc879b 100644
+--- a/src/pdf/documents/prescription.js
++++ b/src/pdf/documents/prescription.js
+@@ -61,14 +61,34 @@ export function construirReceta({ doc, g, paciente, medicamentos = [], config, f
+   if (indicacionesGenerales) {
+     doc.setFillColor(...C.skySoft);
+     doc.setDrawColor(...C.line);
+-    const alto = 10 + Math.ceil(indicacionesGenerales.length / 110) * 5;
++    // A6: dimensionar la caja midiendo el texto real con splitTextToSize
++    // (mismo patrón ya corregido en quote.js) en lugar de Math.ceil(len/110):
++    // la estimación a ojo dejaba la última línea montada sobre el borde.
++    doc.setFont(FUENTE, 'normal');
++    doc.setFontSize(T.etiqueta);
++    const anchoInd = g.util - 10;
++    const lineasInd = doc.splitTextToSize(indicacionesGenerales, anchoInd);
++    const alto = 10 + lineasInd.length * 3.8;
+     if (y + alto > g.pieY - 45) { doc.addPage(); y = g.margen.arriba + 18; }
+     doc.roundedRect(g.izq, y, g.util, alto, 2, 2, 'FD');
+     texto(doc, 'Indicaciones generales', g.izq + 5, y + 5.5, { size: T.etiqueta, estilo: 'bold' });
+-    texto(doc, indicacionesGenerales, g.izq + 5, y + 10.5, { size: T.etiqueta, color: C.muted, maxWidth: g.util - 10 });
++    let yi = y + 10.5;
++    for (const linea of lineasInd) {
++      texto(doc, linea, g.izq + 5, yi, { size: T.etiqueta, color: C.muted, maxWidth: anchoInd });
++      yi += 3.8;
++    }
+     y += alto + 8;
+   }
+ 
++  // A6: guard de solape — si las indicaciones bajaron demasiado, la firma
++  // (alto 34 + fecha + nota legal ≈ 20) invadiría el pie (pieY). dibujarFirmas
++  // ya abre página nueva si y+alto desborda, pero aquí forzamos el corte antes
++  // para que fecha + nota legal también queden en la página de la firma y no
++  // montadas sobre el pie de la página anterior.
++  if (y + 54 > g.pieY - 10) {
++    doc.addPage();
++    y = g.margen.arriba + 18;
++  }
+   y = dibujarFirmas(doc, g, Math.max(y, g.pieY - 55), [
+     { titulo: 'Firma y timbre del profesional', esProfesional: true },
+   ], { config, alto: 34 });
+-- 
+2.39.5
+

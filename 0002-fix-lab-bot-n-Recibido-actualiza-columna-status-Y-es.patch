@@ -1,0 +1,59 @@
+From bf78d3e0ffb5c18b9dc7349630cb24ba4167b73c Mon Sep 17 00:00:00 2001
+From: ShiningCloud Dev <dev@shiningcloud.local>
+Date: Sun, 6 Dec 2026 14:18:12 +0000
+Subject: [PATCH 2/8] =?UTF-8?q?fix(lab):=20bot=C3=B3n=20Recibido=20actuali?=
+ =?UTF-8?q?za=20columna=20status=20Y=20espejo=20data.status?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Bug A2: LabView (móvil y desktop) actualizaba solo la columna
+status='received' sin tocar data.status. useClinicData (y useLabData)
+priorizan job.data al recargar, así que el estado volvía atrás tras un
+refresh. Ahora ambos botones escriben ambas copias con el mismo patrón
+de LabDashboard.updateJobStatus: { status, data: { ...data, status } }.
+---
+ src/components/LabView.jsx | 16 ++++++++++++++--
+ 1 file changed, 14 insertions(+), 2 deletions(-)
+
+diff --git a/src/components/LabView.jsx b/src/components/LabView.jsx
+index 58d7625..2002ec1 100644
+--- a/src/components/LabView.jsx
++++ b/src/components/LabView.jsx
+@@ -202,9 +202,15 @@ export default function LabView({
+                                     </button>
+                                     {!isReceivedOrProgress && (
+                                         <button onClick={async () => {
++                                            // A2: actualizar columna Y espejo JSONB (useClinicData
++                                            // prioriza job.data al recargar: si solo se toca la columna
++                                            // el estado vuelve atrás). Mismo patrón que LabDashboard.updateJobStatus.
+                                             const updated = { ...work, status: 'received' };
+                                             setLabWorks(labWorks.map(w => w.id === work.id ? updated : w));
+-                                            await supabase.from('lab_works').update({ status: 'received' }).eq('id', work.id);
++                                            await supabase.from('lab_works').update({
++                                                status: 'received',
++                                                data: { ...(work.data || {}), status: 'received' },
++                                            }).eq('id', work.id);
+                                             notify("Trabajo marcado como RECIBIDO");
+                                         }} 
+                                         className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-[#46523C] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all">
+@@ -323,9 +329,15 @@ export default function LabView({
+                                             </button>
+                                             {!isReceivedOrProgress && (
+                                                 <button onClick={async () => {
++                                                    // A2: actualizar columna Y espejo JSONB (mismo patrón
++                                                    // que LabDashboard.updateJobStatus). Ver comentario en la
++                                                    // vista móvil.
+                                                     const updated = { ...work, status: 'received' };
+                                                     setLabWorks(labWorks.map(w => w.id === work.id ? updated : w));
+-                                                    await supabase.from('lab_works').update({ status: 'received' }).eq('id', work.id);
++                                                    await supabase.from('lab_works').update({
++                                                        status: 'received',
++                                                        data: { ...(work.data || {}), status: 'received' },
++                                                    }).eq('id', work.id);
+                                                     notify("Trabajo marcado como RECIBIDO");
+                                                 }} 
+                                                 className="p-2 bg-[#46523C] text-white rounded-[3px] shadow-md hover:-translate-y-0.5 transition-all"
+-- 
+2.39.5
+

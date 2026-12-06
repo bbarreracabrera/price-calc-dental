@@ -1,0 +1,171 @@
+From 6f0ae0ae9d7475cb4e499a1ea980e2436fa25320 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Tue, 24 Nov 2026 04:18:55 +0000
+Subject: [PATCH] =?UTF-8?q?fix(sql):=20especialidades=20con=20ids=20TEXT?=
+ =?UTF-8?q?=20(patients.id=20no=20es=20uuid)=20y=20nombres=20de=20versi?=
+ =?UTF-8?q?=C3=B3n=20de=2014=20d=C3=ADgitos?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- patients.id es TEXT en producción (como lab_works.id): FK y PK
+  de las tablas *_tracking pasan de UUID a TEXT con default
+  gen_random_uuid()::text
+- respaldo desde *_records con guard de excepción para no abortar
+- renombradas a versión 2026112312000X para coincidir con el
+  historial registrado via migration repair
+---
+ scripts/migrar-tokens.mjs                     |  0
+ ...1123120000_specialties_tracking_tables.sql | 95 +++++++++++++++++++
+ ...sql => 20261123120001_specialties_rls.sql} |  0
+ ....sql => 20261123120002_lab_work_files.sql} |  0
+ supabase/migrations/README.md                 |  6 +-
+ ...0261123_01_specialties_tracking_tables.sql |  0
+ 6 files changed, 98 insertions(+), 3 deletions(-)
+ mode change 100644 => 100755 scripts/migrar-tokens.mjs
+ create mode 100644 supabase/migrations/20261123120000_specialties_tracking_tables.sql
+ rename supabase/migrations/{20261123_02_specialties_rls.sql => 20261123120001_specialties_rls.sql} (100%)
+ rename supabase/migrations/{20261123_03_lab_work_files.sql => 20261123120002_lab_work_files.sql} (100%)
+ rename supabase/migrations/{ => archive}/20261123_01_specialties_tracking_tables.sql (100%)
+
+diff --git a/scripts/migrar-tokens.mjs b/scripts/migrar-tokens.mjs
+old mode 100644
+new mode 100755
+diff --git a/supabase/migrations/20261123120000_specialties_tracking_tables.sql b/supabase/migrations/20261123120000_specialties_tracking_tables.sql
+new file mode 100644
+index 0000000..0bfeccb
+--- /dev/null
++++ b/supabase/migrations/20261123120000_specialties_tracking_tables.sql
+@@ -0,0 +1,95 @@
++-- =================================================================
++-- ShiningCloud Dental — Migración 2026-11-23 #1
++-- Tablas de especialidades con el nombre que usa el código
++-- (*_tracking). Idempotente: segura de re-ejecutar.
++--
++-- NOTA DE TIPOS: en este proyecto patients.id es TEXT (no UUID),
++-- igual que lab_works.id. Todas las FK de especialidades usan TEXT.
++--
++-- Historia: SPECIALTIES_TABLES.sql creaba estas tablas como
++-- *_tracking, pero PatientWorkspace y sus 3 tabs consultaban
++-- *_records (tablas inexistentes). Se estandariza el código a
++-- *_tracking; esta migración garantiza que existan con ese nombre.
++-- =================================================================
++
++CREATE EXTENSION IF NOT EXISTS pgcrypto;
++
++-- --- Ortodoncia ---
++CREATE TABLE IF NOT EXISTS public.orthodontics_tracking (
++    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
++    patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
++    treatment_type TEXT,
++    torque_angulation TEXT,
++    archwire_type TEXT,
++    archwire_change_date DATE,
++    elastomers TEXT,
++    activation_notes TEXT,
++    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++    created_by TEXT
++);
++
++-- --- Implantología ---
++CREATE TABLE IF NOT EXISTS public.implantology_tracking (
++    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
++    patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
++    implant_brand TEXT,
++    implant_model TEXT,
++    diameter TEXT,
++    length TEXT,
++    insertion_torque TEXT,
++    placement_date DATE,
++    stage TEXT,
++    abutment_type TEXT,
++    crown_type TEXT,
++    bone_graft BOOLEAN DEFAULT FALSE,
++    bone_graft_notes TEXT,
++    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++    created_by TEXT
++);
++
++-- --- Endodoncia ---
++CREATE TABLE IF NOT EXISTS public.endodontics_tracking (
++    id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
++    patient_id TEXT NOT NULL REFERENCES public.patients(id) ON DELETE CASCADE,
++    tooth_number TEXT,
++    diagnosis TEXT,
++    working_length TEXT,
++    instruments_used TEXT,
++    irrigation_solution TEXT,
++    intracanal_medication TEXT,
++    obturation_material TEXT,
++    radiographic_follow_up BOOLEAN DEFAULT FALSE,
++    notes TEXT,
++    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
++    created_by TEXT
++);
++
++CREATE INDEX IF NOT EXISTS idx_ortho_track_patient    ON public.orthodontics_tracking(patient_id, created_at DESC);
++CREATE INDEX IF NOT EXISTS idx_implanto_track_patient ON public.implantology_tracking(patient_id, created_at DESC);
++CREATE INDEX IF NOT EXISTS idx_endo_track_patient     ON public.endodontics_tracking(patient_id, created_at DESC);
++
++-- Índice que acelera el JOIN de las políticas (patient_id -> admin_email)
++CREATE INDEX IF NOT EXISTS idx_patients_id_admin ON public.patients(id, admin_email);
++
++-- =================================================================
++-- Respaldo si existiera una tabla *_records con datos reales.
++-- Con guard de excepción: si los tipos no coinciden, avisa y sigue,
++-- no aborta toda la migración.
++-- =================================================================
++DO $$
++DECLARE t TEXT;
++BEGIN
++  FOREACH t IN ARRAY ARRAY['orthodontics','implantology','endodontics'] LOOP
++    IF EXISTS (SELECT 1 FROM information_schema.tables
++               WHERE table_schema='public' AND table_name = t || '_records') THEN
++      BEGIN
++        EXECUTE format(
++          'INSERT INTO public.%I_tracking SELECT * FROM public.%I_records ON CONFLICT DO NOTHING;',
++          t, t);
++        RAISE NOTICE 'Migrados datos de %_records a %_tracking', t, t;
++      EXCEPTION WHEN OTHERS THEN
++        RAISE NOTICE 'No se pudo migrar %_records automáticamente (%). Revísala y migra a mano.', t, SQLERRM;
++      END;
++    END IF;
++  END LOOP;
++END $$;
+diff --git a/supabase/migrations/20261123_02_specialties_rls.sql b/supabase/migrations/20261123120001_specialties_rls.sql
+similarity index 100%
+rename from supabase/migrations/20261123_02_specialties_rls.sql
+rename to supabase/migrations/20261123120001_specialties_rls.sql
+diff --git a/supabase/migrations/20261123_03_lab_work_files.sql b/supabase/migrations/20261123120002_lab_work_files.sql
+similarity index 100%
+rename from supabase/migrations/20261123_03_lab_work_files.sql
+rename to supabase/migrations/20261123120002_lab_work_files.sql
+diff --git a/supabase/migrations/README.md b/supabase/migrations/README.md
+index e3b0772..a4b723a 100644
+--- a/supabase/migrations/README.md
++++ b/supabase/migrations/README.md
+@@ -12,14 +12,14 @@ Aplicar en orden, en el SQL Editor de Supabase (o con
+ `supabase db push` cuando el CLI esté vinculado). Todas son
+ idempotentes: seguras de re-ejecutar.
+ 
+-1. `20261123_01_specialties_tracking_tables.sql`
++1. `20261123120000_specialties_tracking_tables.sql`
+    Crea/garantiza orthodontics_tracking, implantology_tracking,
+    endodontics_tracking (nombres que usa el código), índices y
+    respaldo automático si existiera una tabla *_records con datos.
+-2. `20261123_02_specialties_rls.sql`
++2. `20261123120001_specialties_rls.sql`
+    RLS de especialidades + esterilización con my_clinic_admin(),
+    coherente con el sprint 1 (incluye al equipo, no solo al admin).
+-3. `20261123_03_lab_work_files.sql`
++3. `20261123120002_lab_work_files.sql`
+    Tabla de múltiples archivos por trabajo de laboratorio con RLS.
+ 
+ ## Pendiente (próxima sesión)
+diff --git a/supabase/migrations/20261123_01_specialties_tracking_tables.sql b/supabase/migrations/archive/20261123_01_specialties_tracking_tables.sql
+similarity index 100%
+rename from supabase/migrations/20261123_01_specialties_tracking_tables.sql
+rename to supabase/migrations/archive/20261123_01_specialties_tracking_tables.sql
+-- 
+2.39.5
+

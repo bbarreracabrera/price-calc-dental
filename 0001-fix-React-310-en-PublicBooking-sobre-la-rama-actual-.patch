@@ -1,0 +1,42 @@
+From 64bee060221912ce21669444a32837b321b48caf Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Sun, 6 Dec 2026 04:25:19 +0000
+Subject: [PATCH] =?UTF-8?q?fix:=20React=20#310=20en=20PublicBooking=20sobr?=
+ =?UTF-8?q?e=20la=20rama=20actual=20(el=20fix=20anterior=20qued=C3=B3=20en?=
+ =?UTF-8?q?=20commits=20paralelos)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+El useEffect de checkPaymentStatus sigue después del early return
+if(loading) en origin/main. Movido antes del return; duplicado
+eliminado.
+---
+ src/components/PublicBooking.jsx | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/components/PublicBooking.jsx b/src/components/PublicBooking.jsx
+index c1630a3..fb7aeaf 100644
+--- a/src/components/PublicBooking.jsx
++++ b/src/components/PublicBooking.jsx
+@@ -294,7 +294,6 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+         }
+     };
+ 
+-    if (loading) return <div className="h-screen flex items-center justify-center"><p className="animate-pulse font-bold text-[#8A7F74] uppercase tracking-widest">Conectando con la Clínica...</p></div>;
+     useEffect(() => {
+         const checkPaymentStatus = async () => {
+             const pendingApptId = localStorage.getItem('pending_appointment_id');
+@@ -324,6 +323,9 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+         checkPaymentStatus();
+     }, [supabase, notify]);
+ 
++    if (loading) return <div className="h-screen flex items-center justify-center"><p className="animate-pulse font-bold text-[#8A7F74] uppercase tracking-widest">Conectando con la Clínica...</p></div>;
++
++
+     if (!clinicConfig || !adminEmail) return <div className="h-screen flex flex-col items-center justify-center p-6 text-center"><h1 className="text-2xl font-black text-[#241F1B] mb-4">Clínica no encontrada</h1><p className="text-[#5E554E]">Asegúrate de que el enlace sea correcto.</p></div>;
+ 
+     return (
+-- 
+2.39.5
+

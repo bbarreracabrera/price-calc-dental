@@ -1,0 +1,76 @@
+From 8f097fc3da3adb1378c8ba1c26f5e778b6795db0 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Sun, 6 Dec 2026 06:07:54 +0000
+Subject: [PATCH] =?UTF-8?q?fix:=20visor=20DICOM=20negro=20=E2=80=94=20CPU?=
+ =?UTF-8?q?=20fallback=20+=20VOI=20autom=C3=A1tico?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Tras init: detectar WebGL; si no existe, setUseCPURendering(true)
+  (algunos entornos GPU pinta negro); setPreferSizeOverAccuracy(true)
+  evita negro por precisión en imágenes pequeñas/HiDPI
+- Tras setStack: si el VOI del metadata no existe o es degenerado
+  (upper-lower <= 0), computar el VOI desde min/max de voxeles de la
+  imagen (window full-range) y aplicarlo; HUD con el WW/WC real
+---
+ src/components/DicomViewerModal.jsx | 35 +++++++++++++++++++++--------
+ 1 file changed, 26 insertions(+), 9 deletions(-)
+
+diff --git a/src/components/DicomViewerModal.jsx b/src/components/DicomViewerModal.jsx
+index b0df42f..033bbf3 100644
+--- a/src/components/DicomViewerModal.jsx
++++ b/src/components/DicomViewerModal.jsx
+@@ -25,6 +25,14 @@ async function getCornerstone() {
+             await loader.init({ maxWebWorkers: 2 });
+             // El RenderingEngine exige el core inicializado antes de instanciarlo
+             await core.init();
++            // Render CPU como fallback: si WebGL no está o pinta negro,
++            // cornerstone usa el path CPU (más lento pero siempre correcto).
++            try {
++                const c = document.createElement('canvas');
++                const hasWebGL = !!(c.getContext('webgl') || c.getContext('experimental-webgl'));
++                core.setUseCPURendering(!hasWebGL);
++            } catch { core.setUseCPURendering(true); }
++            core.setPreferSizeOverAccuracy(true);
+             window.__dicomLoaderInitialized = true;
+         }
+         cornerstoneCache = { core, loader };
+@@ -94,16 +102,25 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
+                 await viewport.setStack([imageId]);
+                 if (cancelled) return;
+ 
+-                // VOI por defecto: el que cornerstone calculo del metadata
+-                const props = viewport.getProperties();
+-                if (props?.voiRange) {
+-                    initialVoiRef.current = { ...props.voiRange };
+-                    setHud((h) => ({
+-                        ...h,
+-                        ww: Math.round(props.voiRange.upper - props.voiRange.lower),
+-                        wc: Math.round((props.voiRange.upper + props.voiRange.lower) / 2),
+-                    }));
++                // VOI por defecto: el que cornerstone calculó del metadata.
++                // Si el DICOM no trae WindowWidth/WindowCenter (o trae uno
++                // degenerado como 0), la imagen se ve negra: computar el
++                // rango real de voxeles de la imagen y usarlo como VOI.
++                const image = viewport.getImageData?.();
++                const stats = image?.statistics || {};
++                let voi = viewport.getProperties()?.voiRange;
++                if (!voi || (voi.upper - voi.lower) <= 0) {
++                    const vmin = stats.minPixelValue ?? 0;
++                    const vmax = stats.maxPixelValue ?? 1;
++                    voi = { lower: vmin, upper: Math.max(vmax, vmin + 1) };
++                    viewport.setVOI(voi);
+                 }
++                initialVoiRef.current = { ...voi };
++                setHud((h) => ({
++                    ...h,
++                    ww: Math.round(voi.upper - voi.lower),
++                    wc: Math.round((voi.upper + voi.lower) / 2),
++                }));
+                 setHud((h) => ({ ...h, zoom: Math.round(viewport.getZoom() * 100) }));
+                 setStatus('ready');
+             } catch (err) {
+-- 
+2.39.5
+

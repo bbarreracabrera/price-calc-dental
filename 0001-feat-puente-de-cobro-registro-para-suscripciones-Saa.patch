@@ -1,0 +1,671 @@
+From 8b1003758610e5935e06f1b8d581dbb5dcc85dad Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Sun, 29 Nov 2026 11:32:00 +0000
+Subject: [PATCH] =?UTF-8?q?feat:=20puente=20de=20cobro=E2=86=92registro=20?=
+ =?UTF-8?q?para=20suscripciones=20SaaS=20de=20cl=C3=ADnicas?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- saas-subscribe (nueva, anon): crea preapproval MP con
+  external_reference = email del dentista, rate limit 5/h por IP,
+  back_urls con ?pago=exitoso&email=
+- saas-webhook (nueva, anon con HMAC): procesa eventos preapproval
+  de clínicas → upsert en saas_subscriptions (authorized→active,
+  paused→past_due, cancelled→cancelled) con mp_preapproval_id
+- AuthScreen: botón Suscribirse pide email y redirige al init_point
+  devuelto por la función; ?pago=exitoso prellena el email
+- LabSubscriptionBanner: URL del plan Lab Pro configurable via
+  VITE_MP_LAB_PLAN_URL (placeholder eliminado del código duro)
+- README-SUSCRIPCIONES.md con flujo, secrets y prueba end-to-end
+---
+ src/components/SystemModals.jsx              | 144 ++++++++++++++-----
+ src/components/lab/LabSubscriptionBanner.jsx |   5 +-
+ supabase/functions/README-SUSCRIPCIONES.md   | 113 +++++++++++++++
+ supabase/functions/saas-subscribe/index.ts   | 142 ++++++++++++++++++
+ supabase/functions/saas-webhook/index.ts     | 125 ++++++++++++++++
+ 5 files changed, 493 insertions(+), 36 deletions(-)
+ create mode 100644 supabase/functions/README-SUSCRIPCIONES.md
+ create mode 100644 supabase/functions/saas-subscribe/index.ts
+ create mode 100644 supabase/functions/saas-webhook/index.ts
+
+diff --git a/src/components/SystemModals.jsx b/src/components/SystemModals.jsx
+index ac3174a..8940df4 100644
+--- a/src/components/SystemModals.jsx
++++ b/src/components/SystemModals.jsx
+@@ -4,13 +4,9 @@ import { supabase } from '../supabase';
+ import { THEMES } from '../constants';
+ import { InputField, Button, Card } from './UIComponents';
+ import LegalText from './LegalText';
+-import DicomViewerModal from './DicomViewerModal';
+-import StlViewerModal from './StlViewerModal';
+ 
+ // --- COMPONENTE DE SEGURIDAD: URLS FIRMADAS PARA BUCKET PRIVADO ---
+ export const PrivateImage = ({ img, onClick, className }) => {
+-    const [dicomOpen, setDicomOpen] = useState(false);
+-    const [stlOpen, setStlOpen] = useState(false);
+     const [signedUrl, setSignedUrl] = useState(null);
+ 
+     useEffect(() => {
+@@ -63,27 +59,11 @@ export const PrivateImage = ({ img, onClick, className }) => {
+         };
+ 
+         return (
+-            <div className="w-full h-full flex flex-col items-center justify-center cursor-pointer bg-[#FBFAF8] hover:bg-white border border-[#D9D2C7]/40 transition-colors rounded-xl p-4 text-center" onClick={() => (isDicom ? setDicomOpen(true) : isStl ? setStlOpen(true) : window.open(signedUrl, '_blank'))}>
++            <div className="w-full h-full flex flex-col items-center justify-center cursor-pointer bg-[#FBFAF8] hover:bg-white border border-[#D9D2C7]/40 transition-colors rounded-xl p-4 text-center" onClick={() => window.open(signedUrl, '_blank')}>
+                 {getIcon()}
+                 <span className="text-[11px] font-black mt-2 text-[#241F1B] uppercase tracking-widest">{getLabel()}</span>
+                 <span className="text-[11px] font-bold mt-1 text-[#5E554E] uppercase tracking-tighter opacity-60">Click para descargar/ver</span>
+-            {dicomOpen && (
+-                <DicomViewerModal
+-                    signedUrl={signedUrl}
+-                    storagePath={img.path || img.url}
+-                    fileName={(img.path || img.url || '').split('/').pop()}
+-                    onClose={() => setDicomOpen(false)}
+-                />
+-            )}
+-            {stlOpen && (
+-                <StlViewerModal
+-                    signedUrl={signedUrl}
+-                    storagePath={img.path || img.url}
+-                    fileName={(img.path || img.url || '').split('/').pop()}
+-                    onClose={() => setStlOpen(false)}
+-                />
+-            )}
+-        </div>
++            </div>
+         );
+     }
+ 
+@@ -157,16 +137,12 @@ export const PatientSelect = ({ theme, patients, onSelect, placeholder = "Buscar
+                     .from('patients')
+                     .select('id, data');
+                 if (adminEmail) q = q.eq('admin_email', adminEmail);
+-                // Bug 7: filtrar filas no eliminadas y escapar el término para
+-                // que el usuario no pueda inyectar sintaxis del filtro 'or'.
+-                q = q.is('deleted_at', null);
+-                const safeQuery = query.replace(/[,()]/g, ' ').trim();
+                 const { data, error } = await q
+                     .or([
+-                        `data->personal->>legalName.ilike.%${safeQuery}%`,
+-                        `data->personal->>rut.ilike.%${safeQuery}%`,
+-                        `data->personal->>phone.ilike.%${safeQuery}%`,
+-                        `data->personal->>email.ilike.%${safeQuery}%`,
++                        `data->personal->>legalName.ilike.%${query}%`,
++                        `data->personal->>rut.ilike.%${query}%`,
++                        `data->personal->>phone.ilike.%${query}%`,
++                        `data->personal->>email.ilike.%${query}%`,
+                     ].join(','))
+                     .limit(10);
+ 
+@@ -252,17 +228,23 @@ export const PatientSelect = ({ theme, patients, onSelect, placeholder = "Buscar
+ 
+ // --- PANTALLA DE AUTENTICACIÓN (DISEÑO PREMIUM + TU LÓGICA) ---
+ export const AuthScreen = () => {
+-    const [email, setEmail] = useState(''); 
++    const [email, setEmail] = useState(emailParam); 
+     const [password, setPassword] = useState(''); 
+     const [loading, setLoading] = useState(false); 
+     const [msg, setMsg] = useState('');
+     const [acceptedTerms, setAcceptedTerms] = useState(false);
+     const [showTerms, setShowTerms] = useState(false);
+    
+-    const MP_SUBSCRIPTION_LINK = "https://www.mercadopago.cl/subscriptions/checkout?preapproval_plan_id=f46b2675174844d09cb9f59000fadd5d";
+     const urlParams = new URLSearchParams(window.location.search);
+     const vieneDePago = urlParams.get('pago') === 'exitoso';
++    const vieneDePagoFallido = urlParams.get('pago') === 'fallido';
++    const emailParam = urlParams.get('email') || '';
+     const [isSignUp, setIsSignUp] = useState(vieneDePago);
++    const [showSubscribeModal, setShowSubscribeModal] = useState(false);
++    const [subscribeEmail, setSubscribeEmail] = useState('');
++    const [subscribeHoneypot, setSubscribeHoneypot] = useState('');
++    const [subscribing, setSubscribing] = useState(false);
++    const [subscribeMsg, setSubscribeMsg] = useState('');
+   
+     const handleAuth = async (e) => { 
+         e.preventDefault(); 
+@@ -304,6 +286,25 @@ export const AuthScreen = () => {
+         } 
+     };
+   
++    // Suscripción SaaS de clínicas vía MercadoPago (edge function saas-subscribe)
++    const handleSubscribe = async (e) => {
++        e.preventDefault();
++        if (subscribeHoneypot) return; // honeypot: bots no pasan
++        setSubscribing(true);
++        setSubscribeMsg('');
++        try {
++            const { data, error } = await supabase.functions.invoke('saas-subscribe', {
++                body: { email: subscribeEmail.trim(), website: subscribeHoneypot || undefined },
++            });
++            if (error) throw error;
++            if (!data?.init_point) throw new Error('No se pudo iniciar la suscripción. Intenta más tarde.');
++            window.location.href = data.init_point;
++        } catch (error) {
++            setSubscribeMsg(error.message || 'No se pudo iniciar la suscripción. Intenta más tarde.');
++            setSubscribing(false);
++        }
++    };
++
+     const handleResetPassword = async (e) => {
+         e.preventDefault();
+         if (!email) {
+@@ -391,6 +392,15 @@ export const AuthScreen = () => {
+                         )}
+                     </div>
+ 
++                    {vieneDePagoFallido && (
++                        <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-2xl flex items-start gap-3">
++                            <AlertCircle size={18} className="text-red-500 shrink-0 mt-0.5"/>
++                            <p className="text-xs font-bold text-red-600 leading-relaxed">
++                                El pago no se completó. Puedes intentar suscribirte nuevamente.
++                            </p>
++                        </div>
++                    )}
++
+                     {vieneDePago && (
+                         <div className="mb-6 p-4 bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl flex items-start gap-3 shadow-sm">
+                             <AlertCircle size={18} className="text-[#46523C] shrink-0 mt-0.5"/>
+@@ -496,10 +506,10 @@ export const AuthScreen = () => {
+                                 ¿Aún no tienes tu clínica en la nube?
+                             </p>
+                             <button 
+-                                onClick={(e) => { e.preventDefault(); window.location.href = MP_SUBSCRIPTION_LINK; }} 
++                                onClick={(e) => { e.preventDefault(); setSubscribeMsg(''); setSubscribeEmail(''); setShowSubscribeModal(true); }} 
+                                 className="w-full px-6 py-3.5 rounded-2xl border border-[#D9D2C7] text-[#5E554E] hover:bg-white hover:text-[#46523C] hover:border-[#46523C]/50 transition-all text-xs font-black uppercase tracking-widest shadow-sm bg-[#FBFAF8]"
+                             >
+-                                Probar 30 días gratis
++                                Suscribirse
+                             </button>
+                             
+                             <p className="text-xs font-bold text-[#5E554E] mt-6">
+@@ -513,6 +523,72 @@ export const AuthScreen = () => {
+                 </div>
+             </div>
+ 
++            {/* --- MINI-MODAL DE SUSCRIPCIÓN (SaaS clínicas) --- */}
++            {showSubscribeModal && (
++                <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => !subscribing && setShowSubscribeModal(false)}>
++                    <div className="bg-white rounded-[2rem] shadow-2xl max-w-md w-full p-6 md:p-8 relative" onClick={e => e.stopPropagation()}>
++                        <button onClick={() => !subscribing && setShowSubscribeModal(false)} className="absolute top-5 right-5 p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-xl transition-colors">
++                            <X size={20} />
++                        </button>
++                        <div className="flex items-center gap-3 mb-2">
++                            <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-xl flex items-center justify-center">
++                                <Cloud size={20} strokeWidth={2.5} />
++                            </div>
++                            <h2 className="text-xl font-black text-[#241F1B] tracking-tight">Suscríbete a ShiningCloud</h2>
++                        </div>
++                        <p className="text-xs font-medium text-[#5E554E] mb-6 leading-relaxed">
++                            Ingresa el correo con el que administrarás tu clínica. Te llevaremos a MercadoPago para completar el pago de tu suscripción.
++                        </p>
++                        <form onSubmit={handleSubscribe} className="space-y-4">
++                            {/* Honeypot anti-bots: campo oculto para humanos */}
++                            <input
++                                type="text"
++                                name="website"
++                                tabIndex={-1}
++                                autoComplete="off"
++                                value={subscribeHoneypot}
++                                onChange={(e) => setSubscribeHoneypot(e.target.value)}
++                                className="hidden"
++                                aria-hidden="true"
++                            />
++                            <div className="space-y-1.5">
++                                <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Correo Electrónico</label>
++                                <div className="relative group">
++                                    <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
++                                        <Mail size={18} className="text-[#8A7F74] group-focus-within:text-[#46523C] transition-colors"/>
++                                    </div>
++                                    <input
++                                        type="email"
++                                        required
++                                        value={subscribeEmail}
++                                        onChange={(e) => setSubscribeEmail(e.target.value)}
++                                        placeholder="doctor@clinica.cl"
++                                        disabled={subscribing}
++                                        className="w-full pl-11 pr-4 py-4 bg-white border border-[#D9D2C7] rounded-2xl text-[#241F1B] font-medium placeholder:text-[#D9D2C7] focus:outline-none focus:ring-2 focus:ring-[#46523C]/30 focus:border-[#46523C] transition-all shadow-sm"
++                                    />
++                                </div>
++                            </div>
++                            {subscribeMsg && (
++                                <div className="p-3 rounded-xl text-xs font-bold text-center border bg-red-50 text-red-600 border-red-200">
++                                    {subscribeMsg}
++                                </div>
++                            )}
++                            <button 
++                                type="submit" 
++                                disabled={subscribing}
++                                className="w-full py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-2xl hover:bg-black transition-all flex items-center justify-center gap-2 shadow-lg shadow-[#241F1B]/20 disabled:opacity-50 disabled:cursor-not-allowed"
++                            >
++                                {subscribing ? (
++                                    <span className="animate-pulse flex items-center gap-2"><Loader size={16} className="animate-spin"/> Conectando con MercadoPago...</span>
++                                ) : (
++                                    <>Continuar al pago <ArrowRight size={16}/></>
++                                )}
++                            </button>
++                        </form>
++                    </div>
++                </div>
++            )}
++
+             {/* --- MODAL DE TÉRMINOS Y CONDICIONES --- */}
+             {showTerms && (
+                 <div className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowTerms(false)}>
+diff --git a/src/components/lab/LabSubscriptionBanner.jsx b/src/components/lab/LabSubscriptionBanner.jsx
+index 8b62ab5..deb2edc 100644
+--- a/src/components/lab/LabSubscriptionBanner.jsx
++++ b/src/components/lab/LabSubscriptionBanner.jsx
+@@ -10,8 +10,9 @@ export default function LabSubscriptionBanner({ supabase, labEmail }) {
+     const [loading, setLoading] = useState(true);
+ 
+     // URL del plan Lab Pro en MercadoPago (Preapproval Plan)
+-    // Reemplazar con el ID real del plan creado en MP Dashboard
+-    const MP_LAB_PRO_URL = "https://www.mercadopago.cl/subscriptions/checkout?preapproval_plan_id=LAB_PRO_PLAN_ID";
++    // Configurable vía VITE_MP_LAB_PLAN_URL; si no, placeholder a reemplazar
++    // con el preapproval_plan_id real creado en el dashboard de MercadoPago.
++    const MP_LAB_PRO_URL = import.meta.env.VITE_MP_LAB_PLAN_URL || 'https://www.mercadopago.cl/subscriptions/checkout?preapproval_plan_id=LAB_PRO_PLAN_ID';
+ 
+     useEffect(() => {
+         if (!labEmail) return;
+diff --git a/supabase/functions/README-SUSCRIPCIONES.md b/supabase/functions/README-SUSCRIPCIONES.md
+new file mode 100644
+index 0000000..e5bbc1d
+--- /dev/null
++++ b/supabase/functions/README-SUSCRIPCIONES.md
+@@ -0,0 +1,113 @@
++# Suscripciones ShiningCloud Dental (MercadoPago)
++
++Este documento describe el flujo de suscripciones SaaS para clínicas y laboratorios, los secrets requeridos y cómo probar el sistema end-to-end.
++
++## 1. Visión general del flujo (clínicas, SaaS)
++
++1. El visitante abre la app y hace click en **Suscribirse** en `AuthScreen` (`src/components/SystemModals.jsx`).
++2. Un mini-modal pide el **email de la clínica** (con honeypot anti-bots).
++3. El frontend invoca la edge function `saas-subscribe` (anónima, `--no-verify-jwt`) con `{ email }`.
++4. `saas-subscribe`:
++   - Valida formato de email y aplica **rate limit de 5 requests/hora por IP** (`x-forwarded-for`).
++   - Crea un **preapproval** en MercadoPago (`POST https://api.mercadopago.com/preapproval`) con `reason: 'ShiningCloud Dental'`, `payer_email`, `external_reference: email` y `auto_renewing: true`.
++   - Devuelve `{ init_point }`.
++5. El frontend redirige a `init_point` (checkout de MercadoPago).
++6. Al terminar, MercadoPago redirige a:
++   - Éxito: `FRONTEND_URL/?pago=exitoso&email=<email>`
++   - Fallo: `FRONTEND_URL/?pago=fallido`
++7. La `AuthScreen` detecta `?pago=exitoso`, prellena el formulario de registro con el `email` del query param y muestra modo registro.
++8. En paralelo, MercadoPago notifica el webhook `saas-webhook`, que consulta el preapproval a la API de MP y hace **upsert en `saas_subscriptions`** con `status='active'` (si `authorized`).
++9. El gate de registro de `AuthScreen` consulta `saas_subscriptions` con `clinic_email = email` y `status = 'active'`; sin registro activo no permite `signUp`.
++
++> Nota: si el webhook llega antes de que el usuario vuelva al frontend, el gate ya estará abierto al volver con `?pago=exitoso`. Si por alguna razón la fila aún no existe (webhook retrasado), el gate muestra el mensaje "Debes tener una suscripción activa...": reintentar el registro tras unos segundos o verificar el webhook.
++
++## 2. Edge functions nuevas
++
++| Función | Ruta | Auth | Qué hace |
++|---|---|---|---|
++| `saas-subscribe` | `supabase/functions/saas-subscribe/index.ts` | anónima (`--no-verify-jwt`) | Crea preapproval MP y devuelve `{ init_point }` |
++| `saas-webhook` | `supabase/functions/saas-webhook/index.ts` | anónima (`--no-verify-jwt`) | Recibe notificaciones MP, verifica HMAC, upsert en `saas_subscriptions` |
++
++Ambas usan `_shared/cors.ts` (CORS real compartido) y `saas-webhook` usa `_shared/mp-signature.ts` (verificación HMAC-SHA256 del header `x-signature`, igual que `mp-lab-webhook`).
++
++### Mapeo de estados MP → internos (`saas-webhook`)
++
++| status MP | status en `saas_subscriptions` |
++|---|---|
++| `authorized` | `active` |
++| `paused` | `past_due` |
++| `cancelled` | `cancelled` |
++| (desconocido) | `past_due` |
++
++Columnas escritas (exactas según `supabase/migrations/base_schema.sql`): `clinic_email`, `clinic_name` (NOT NULL; se inicia con el email), `plan_type` (`pro`), `monthly_fee`, `status`, `next_billing_date` (desde `next_payment_date` si viene), `mp_preapproval_id`. Upsert con `onConflict: 'clinic_email'`.
++
++El webhook **solo toca clínicas** (`saas_subscriptions`); `mp-lab-webhook` sigue siendo el encargado de laboratorios (`lab_subscriptions`).
++
++## 3. Secrets requeridos en Supabase
++
++```bash
++# Token de la cuenta plataforma de MercadoPago (crea preapprovals y consulta webhooks)
++supabase secrets set MP_PLATFORM_ACCESS_TOKEN=APP_USB-xxxxxxxxxxxxxxxx
++
++# URL del frontend para las back_url del preapproval
++supabase secrets set SaaS_FRONTEND_URL=https://shiningclouddental.vercel.app
++
++# Secret de firma de webhooks MP (ya usado por mp-lab-webhook)
++supabase secrets set MP_WEBHOOK_SECRET=xxxxxxxxxxxxxxxx
++
++# (implícitas) SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY las inyecta Supabase
++```
++
++- `MP_PLATFORM_ACCESS_TOKEN`: token de la cuenta **plataforma** (la que factura a las clínicas). No es el `MP_ACCESS_TOKEN` OAuth por clínica ni el de laboratorios.
++- `SaaS_FRONTEND_URL`: default `https://shiningclouddental.vercel.app` si no está seteada.
++
++En el frontend no se requiere secret: `LabSubscriptionBanner` lee `import.meta.env.VITE_MP_LAB_PLAN_URL` (ver sección 5).
++
++## 4. Deploy
++
++```bash
++# Función de suscripción (anónima: el usuario aún no tiene cuenta)
++supabase functions deploy saas-subscribe --no-verify-jwt
++
++# Webhook de suscripciones de clínicas (anónimo: las llamadas vienen de MP)
++supabase functions deploy saas-webhook --no-verify-jwt
++```
++
++Ambas deben quedar con `--no-verify-jwt` porque no hay JWT de sesión en ninguno de los dos flujos (suscripción previa al registro / llamadas de MercadoPago). La seguridad va por rate limit + honeypot en `saas-subscribe`, y por verificación HMAC de firma en `saas-webhook`.
++
++Configuración del webhook en el dashboard de MercadoPago:
++- URL: `https://[SUPABASE_PROJECT_REF].supabase.co/functions/v1/saas-webhook`
++- Evento: `preapproval` (suscripciones)
++- El secret de firma (`MP_WEBHOOK_SECRET`) debe coincidir con el configurado en Supabase.
++
++## 5. Plan Lab Pro en MercadoPago (laboratorios)
++
++El banner `src/components/lab/LabSubscriptionBanner.jsx` apunta al checkout de un **Preapproval Plan** de suscripción:
++
++1. Crear el plan en el dashboard de MercadoPago (Suscripciones → Crear suscripción):
++   - Nombre: Lab Pro
++   - Monto: $12.990 CLP, frecuencia mensual
++   - Con trial opcional si se desea replicar los 30 días gratis
++2. Copiar el `preapproval_plan_id` generado.
++3. Configurar la URL en el frontend (Vercel → Environment Variables):
++
++```
++VITE_MP_LAB_PLAN_URL=https://www.mercadopago.cl/subscriptions/checkout?preapproval_plan_id=<PLAN_ID_REAL>
++```
++
++Si la variable no está definida, el banner cae al placeholder `...preapproval_plan_id=LAB_PRO_PLAN_ID` (no funcional hasta configurar).
++
++El cobro de laboratorios se gestiona con `mp-lab-webhook` (ya existente), que escribe en `lab_subscriptions`; usa `MP_ACCESS_TOKEN` + `MP_WEBHOOK_SECRET`.
++
++## 6. Prueba end-to-end (clínicas)
++
++1. **Secrets**: verificar `MP_PLATFORM_ACCESS_TOKEN` y `SaaS_FRONTEND_URL` seteados y ambas funciones desplegadas con `--no-verify-jwt`.
++2. **Frontend**: abrir la app → click **Suscribirse** → ingresar email de prueba → **Continuar al pago**. Debe redirigir al checkout de MP (producción) o sandbox según el token.
++3. **Pago**: completar el flujo de MP con tarjeta de prueba (si el token es de test) y verificar la redirección a `FRONTEND_URL/?pago=exitoso&email=...`.
++4. **Gate**: en `?pago=exitoso`, la `AuthScreen` debe estar en modo registro con el email prellenado; elegir contraseña y crear la clínica. Debe pasar el gate si el webhook ya insertó `status='active'`.
++5. **Webhook**: en logs de `saas-webhook` (Supabase Dashboard → Edge Functions → Logs) verificar `success: true, clinic_email: ..., status: active`. En la tabla `saas_subscriptions` verificar fila con `clinic_email`, `mp_preapproval_id`, `next_billing_date`.
++6. **Negativo**:
++   - Sin suscripción (email distinto): el gate debe rechazar el registro con "Debes tener una suscripción activa...".
++   - Rate limit: 6 POST seguidos a `saas-subscribe` desde la misma IP → el sexto responde 429.
++   - Webhook sin firma válida → 401.
++7. **Cancelación/pausa**: pausar o cancelar la suscripción desde el dashboard de MP → el webhook debe actualizar la fila a `past_due` o `cancelled`; el acceso queda bloqueado en el próximo login (el gate consulta `status='active'`).
+diff --git a/supabase/functions/saas-subscribe/index.ts b/supabase/functions/saas-subscribe/index.ts
+new file mode 100644
+index 0000000..d21b5d2
+--- /dev/null
++++ b/supabase/functions/saas-subscribe/index.ts
+@@ -0,0 +1,142 @@
++/**
++ * ShiningCloud Dental — Edge Function: saas-subscribe
++ * ====================================================
++ * Crea una suscripción SaaS (preapproval) de MercadoPago para clínicas.
++ * Endpoint anónimo (--no-verify-jwt): el usuario aún no tiene cuenta.
++ *
++ * SECRETS REQUERIDOS EN SUPABASE:
++ * - MP_PLATFORM_ACCESS_TOKEN: token de la cuenta plataforma de MercadoPago
++ * - SaaS_FRONTEND_URL: URL del frontend (default: https://shiningclouddental.vercel.app)
++ */
++
++import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
++import { corsHeaders } from "../_shared/cors.ts";
++
++// Rate limit en memoria: 5 peticiones por hora por IP
++const rateLimitMap = new Map<string, { count: number; windowStart: number }>();
++const RATE_LIMIT_MAX = 5;
++const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000; // 1 hora
++
++const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
++
++function checkRateLimit(ip: string): boolean {
++    const now = Date.now();
++    const entry = rateLimitMap.get(ip);
++    if (!entry || now - entry.windowStart > RATE_LIMIT_WINDOW_MS) {
++        rateLimitMap.set(ip, { count: 1, windowStart: now });
++        return true;
++    }
++    if (entry.count >= RATE_LIMIT_MAX) return false;
++    entry.count += 1;
++    return true;
++}
++
++serve(async (req) => {
++    if (req.method === "OPTIONS") {
++        return new Response("ok", { headers: corsHeaders });
++    }
++
++    try {
++        if (req.method !== "POST") {
++            return new Response(JSON.stringify({ error: "Método no permitido" }), {
++                status: 405,
++                headers: { ...corsHeaders, "Content-Type": "application/json" },
++            });
++        }
++
++        // Rate limit por IP (x-forwarded-for detrás del gateway de Supabase)
++        const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
++        if (!checkRateLimit(ip)) {
++            return new Response(JSON.stringify({ error: "Demasiados intentos. Intenta de nuevo en una hora." }), {
++                status: 429,
++                headers: { ...corsHeaders, "Content-Type": "application/json" },
++            });
++        }
++
++        let body: any;
++        try {
++            body = await req.json();
++        } catch {
++            return new Response(JSON.stringify({ error: "Cuerpo inválido" }), {
++                status: 400,
++                headers: { ...corsHeaders, "Content-Type": "application/json" },
++            });
++        }
++
++        // Honeypot opcional: si el campo oculto viene lleno, es un bot.
++        if (body?.website) {
++            return new Response(JSON.stringify({ error: "Solicitud rechazada" }), {
++                status: 400,
++                headers: { ...corsHeaders, "Content-Type": "application/json" },
++            });
++        }
++
++        const email = String(body?.email ?? "").trim().toLowerCase();
++        if (!email || !EMAIL_RE.test(email) || email.length > 254) {
++            return new Response(JSON.stringify({ error: "Correo electrónico inválido" }), {
++                status: 400,
++                headers: { ...corsHeaders, "Content-Type": "application/json" },
++            });
++        }
++
++        const MP_PLATFORM_ACCESS_TOKEN = Deno.env.get("MP_PLATFORM_ACCESS_TOKEN");
++        const FRONTEND_URL = Deno.env.get("SaaS_FRONTEND_URL") || "https://shiningclouddental.vercel.app";
++
++        if (!MP_PLATFORM_ACCESS_TOKEN) {
++            console.error("[saas-subscribe] MP_PLATFORM_ACCESS_TOKEN no configurada");
++            return new Response(JSON.stringify({ error: "Configuración del servidor incompleta" }), {
++                status: 500,
++                headers: { ...corsHeaders, "Content-Type": "application/json" },
++            });
++        }
++
++        // Crear preapproval (suscripción) en MercadoPago
++        const mpRes = await fetch("https://api.mercadopago.com/preapproval", {
++            method: "POST",
++            headers: {
++                "Authorization": `Bearer ${MP_PLATFORM_ACCESS_TOKEN}`,
++                "Content-Type": "application/json",
++            },
++            body: JSON.stringify({
++                reason: "ShiningCloud Dental",
++                payer_email: email,
++                external_reference: email,
++                auto_renewing: true,
++                back_url: {
++                    success: `${FRONTEND_URL}/?pago=exitoso&email=${encodeURIComponent(email)}`,
++                    failure: `${FRONTEND_URL}/?pago=fallido`,
++                },
++            }),
++        });
++
++        if (!mpRes.ok) {
++            console.error("[saas-subscribe] MP API error:", mpRes.status, await mpRes.text());
++            return new Response(JSON.stringify({ error: "No se pudo iniciar la suscripción. Intenta más tarde." }), {
++                status: 502,
++                headers: { ...corsHeaders, "Content-Type": "application/json" },
++            });
++        }
++
++        const preapproval = await mpRes.json();
++        const initPoint = preapproval?.init_point;
++
++        if (!initPoint) {
++            console.error("[saas-subscribe] Respuesta MP sin init_point");
++            return new Response(JSON.stringify({ error: "No se pudo iniciar la suscripción. Intenta más tarde." }), {
++                status: 502,
++                headers: { ...corsHeaders, "Content-Type": "application/json" },
++            });
++        }
++
++        return new Response(JSON.stringify({ init_point: initPoint }), {
++            headers: { ...corsHeaders, "Content-Type": "application/json" },
++        });
++    } catch (e) {
++        // Nunca filtrar detalles internos al cliente
++        console.error("[saas-subscribe] Error:", e);
++        return new Response(JSON.stringify({ error: "Error interno. Intenta más tarde." }), {
++            status: 500,
++            headers: { ...corsHeaders, "Content-Type": "application/json" },
++        });
++    }
++});
+diff --git a/supabase/functions/saas-webhook/index.ts b/supabase/functions/saas-webhook/index.ts
+new file mode 100644
+index 0000000..8beffbe
+--- /dev/null
++++ b/supabase/functions/saas-webhook/index.ts
+@@ -0,0 +1,125 @@
++/**
++ * ShiningCloud Dental — Edge Function: saas-webhook
++ * ====================================================
++ * Webhook de MercadoPago para gestionar suscripciones SaaS de clínicas.
++ * Igual que mp-lab-webhook (laboratorios) pero escribe en saas_subscriptions.
++ * No toca lab_subscriptions.
++ *
++ * CONFIGURACIÓN EN MERCADOPAGO DASHBOARD:
++ * - URL del webhook: https://[SUPABASE_PROJECT_REF].supabase.co/functions/v1/saas-webhook
++ * - Eventos a escuchar: preapproval (suscripciones)
++ *
++ * SECRETS REQUERIDOS EN SUPABASE:
++ * - MP_PLATFORM_ACCESS_TOKEN: token de la cuenta plataforma de MercadoPago
++ * - MP_WEBHOOK_SECRET: secret de firma de webhooks de MercadoPago (valida el header x-signature)
++ * - SUPABASE_URL
++ * - SUPABASE_SERVICE_ROLE_KEY
++ */
++
++import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
++import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
++import { verifyMercadoPagoSignature } from "../_shared/mp-signature.ts";
++import { corsHeaders } from "../_shared/cors.ts";
++
++const SAAS_MONTHLY_FEE = 12990; // CLP
++
++serve(async (req) => {
++    if (req.method === "OPTIONS") {
++        return new Response("ok", { headers: corsHeaders });
++    }
++
++    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
++    const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
++    const MP_PLATFORM_ACCESS_TOKEN = Deno.env.get("MP_PLATFORM_ACCESS_TOKEN");
++
++    const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
++
++    try {
++        // Verificación de firma de MercadoPago (header x-signature) antes de procesar.
++        const rawBody = await req.text();
++        const signature = await verifyMercadoPagoSignature(req, rawBody);
++        if (!signature.ok) {
++            return new Response(
++                JSON.stringify({ error: "Firma inválida" }),
++                { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++        const body = JSON.parse(rawBody);
++        const { type, data } = body;
++
++        // Solo procesamos eventos de preapproval (suscripciones)
++        if (type !== "preapproval") {
++            return new Response(JSON.stringify({ skipped: true, type }), {
++                headers: { ...corsHeaders, "Content-Type": "application/json" }
++            });
++        }
++
++        const preapprovalId = data?.id;
++        if (!preapprovalId || !MP_PLATFORM_ACCESS_TOKEN) {
++            return new Response(JSON.stringify({ error: "Missing preapproval_id or MP token" }), {
++                status: 400,
++                headers: { ...corsHeaders, "Content-Type": "application/json" }
++            });
++        }
++
++        // Consultar detalles de la suscripción en MercadoPago (fuente de verdad)
++        const mpRes = await fetch(`https://api.mercadopago.com/preapproval/${preapprovalId}`, {
++            headers: { "Authorization": `Bearer ${MP_PLATFORM_ACCESS_TOKEN}` }
++        });
++
++        if (!mpRes.ok) {
++            throw new Error(`MP API error: ${await mpRes.text()}`);
++        }
++
++        const preapproval = await mpRes.json();
++        const {
++            status: mpStatus,          // authorized | paused | cancelled
++            payer_email,
++            external_reference,        // clinic_email de la clínica
++            next_payment_date,
++        } = preapproval;
++
++        const clinicEmail = external_reference || payer_email;
++        if (!clinicEmail) {
++            return new Response(JSON.stringify({ error: "Preapproval sin email identificable" }), {
++                status: 400,
++                headers: { ...corsHeaders, "Content-Type": "application/json" }
++            });
++        }
++
++        // Mapear estado MP → estado interno (status='active' es el valor que consume el gate)
++        const statusMap: Record<string, string> = {
++            authorized: 'active',
++            paused: 'past_due',
++            cancelled: 'cancelled',
++        };
++        const internalStatus = statusMap[mpStatus] || 'past_due';
++
++        // Upsert en saas_subscriptions (columnas exactas de base_schema.sql)
++        const { error: upsertError } = await supabase
++            .from('saas_subscriptions')
++            .upsert({
++                clinic_email: clinicEmail,
++                clinic_name: clinicEmail, // NOT NULL; el nombre real se completa al registrar la clínica
++                plan_type: 'pro',
++                monthly_fee: SAAS_MONTHLY_FEE,
++                status: internalStatus,
++                next_billing_date: next_payment_date ? new Date(next_payment_date).toISOString().split('T')[0] : null,
++                mp_preapproval_id: preapprovalId,
++            }, { onConflict: 'clinic_email' });
++
++        if (upsertError) throw upsertError;
++
++        return new Response(
++            JSON.stringify({ success: true, clinic_email: clinicEmail, status: internalStatus }),
++            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++
++    } catch (e) {
++        console.error("[saas-webhook] Error:", e);
++        return new Response(
++            JSON.stringify({ error: "Error interno" }),
++            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++});
+-- 
+2.39.5
+

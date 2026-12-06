@@ -1,11 +1,18 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { Loader, Search, Cloud, Lock, Mail, ArrowRight, FileText, ShieldCheck, Sparkles, AlertCircle, Check, X } from 'lucide-react';
 import { supabase } from '../supabase';
 import { THEMES } from '../constants';
 import { InputField, Button, Card } from './UIComponents';
 import LegalText from './LegalText';
-import DicomViewerModal from './DicomViewerModal';
-import StlViewerModal from './StlViewerModal';
+
+// Visores DICOM/STL fuera del chunk principal: se descargan solo al abrir un estudio (carga diferida)
+const DicomViewerModal = lazy(() => import('./DicomViewerModal'));
+const StlViewerModal = lazy(() => import('./StlViewerModal'));
+const ViewerFallback = () => (
+    <div className="fixed inset-0 z-[299] bg-black/70 flex items-center justify-center">
+        <Loader className="animate-spin text-[#D3A9A0]" size={28} />
+    </div>
+);
 
 // --- COMPONENTE DE SEGURIDAD: URLS FIRMADAS PARA BUCKET PRIVADO ---
 export const PrivateImage = ({ img, onClick, className }) => {
@@ -68,20 +75,24 @@ export const PrivateImage = ({ img, onClick, className }) => {
                 <span className="text-[11px] font-black mt-2 text-[#241F1B] uppercase tracking-widest">{getLabel()}</span>
                 <span className="text-[11px] font-bold mt-1 text-[#5E554E] uppercase tracking-tighter opacity-60">Click para descargar/ver</span>
             {dicomOpen && (
-                <DicomViewerModal
-                    signedUrl={signedUrl}
-                    storagePath={img.path || img.url}
-                    fileName={(img.path || img.url || '').split('/').pop()}
-                    onClose={() => setDicomOpen(false)}
-                />
+                <Suspense fallback={<ViewerFallback />}>
+                    <DicomViewerModal
+                        signedUrl={signedUrl}
+                        storagePath={img.path || img.url}
+                        fileName={(img.path || img.url || '').split('/').pop()}
+                        onClose={() => setDicomOpen(false)}
+                    />
+                </Suspense>
             )}
             {stlOpen && (
-                <StlViewerModal
-                    signedUrl={signedUrl}
-                    storagePath={img.path || img.url}
-                    fileName={(img.path || img.url || '').split('/').pop()}
-                    onClose={() => setStlOpen(false)}
-                />
+                <Suspense fallback={<ViewerFallback />}>
+                    <StlViewerModal
+                        signedUrl={signedUrl}
+                        storagePath={img.path || img.url}
+                        fileName={(img.path || img.url || '').split('/').pop()}
+                        onClose={() => setStlOpen(false)}
+                    />
+                </Suspense>
             )}
         </div>
         );

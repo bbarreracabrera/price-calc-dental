@@ -1,0 +1,1056 @@
+From 5708fdecb4ee93ce9ffb8eb4ba0ba93a3b00732e Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Tue, 1 Dec 2026 10:29:20 +0000
+Subject: [PATCH] =?UTF-8?q?perf:=20code=20splitting=20del=20bundle=20princ?=
+ =?UTF-8?q?ipal;=20fix=20React=20#310=20en=20reserva=20p=C3=BAblica?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- PublicBooking: useEffect de checkPaymentStatus antes del early
+  return if(loading) — la paginación de hooks cambió entre renders
+  y rompía la página de reserva (error #310 en producción)
+- App.jsx: lazy de 11 componentes (landings, PublicBooking,
+  WelcomeTour, ImportPatientsModal, AddItemModal, LoadPackModal,
+  OnboardingModal) + generatePDF como import dinámico
+- PatientWorkspace: 16 pestañas lazy con Suspense compartido
+- UIComponents: SimpleLineChart delega a MiniChart lazy (recharts
+  fuera del main); MiniChart.jsx nuevo
+- Bundle principal: 2.432,45 kB → 578,32 kB (-76%); jsPDF, xlsx,
+  qrcode, joyride y recharts ahora en chunks bajo demanda
+---
+ README-PERF.md                      |  52 ++++
+ package-lock.json                   | 421 +++++++++++++++++++++++++++-
+ package.json                        |   1 +
+ src/App.jsx                         |  81 +++---
+ src/components/MiniChart.jsx        |  28 ++
+ src/components/PatientWorkspace.jsx |  47 ++--
+ src/components/PublicBooking.jsx    |   5 +-
+ src/components/UIComponents.jsx     |  29 +-
+ vite.config.js                      |   2 +
+ 9 files changed, 585 insertions(+), 81 deletions(-)
+ create mode 100644 README-PERF.md
+ create mode 100644 src/components/MiniChart.jsx
+
+diff --git a/README-PERF.md b/README-PERF.md
+new file mode 100644
+index 0000000..7a96e3b
+--- /dev/null
++++ b/README-PERF.md
+@@ -0,0 +1,52 @@
++# README-PERF — Code splitting del bundle principal
++
++Fecha: 2026-12-01 · Build: Node 20.18.1 · `npm run build` (Vite 7) · build OK en ~14 s
++
++## Qué se lazy-cargó (React.lazy + Suspense)
++
++1. **App.jsx**
++   - Rutas públicas y pantallas fuera del flujo autenticado: `LandingPage`, `PublicBooking`, `LandingPRA`, `LandingCariogram`, `LandingLaboratorios`, `PrivacyPolicy`.
++   - Modales condicionales: `AddItemModal`, `LoadPackModal`, `OnboardingModal` (render condicional `modal === 'x' && <Suspense><Comp/></Suspense>`), `ImportPatientsModal` y `WelcomeTour` (siempre montados, envueltos en un `Suspense fallback={null}`).
++   - `generatePDF` pasó de import estático a **import dinámico dentro del callback** (`await import('./utils/pdfGenerator')` en `handleGeneratePDF`, que ya era async-compatible): jsPDF/html2canvas ya no pesan en el arranque.
++   - `LabDashboard` ya era lazy (no cambió).
++2. **PatientWorkspace.jsx**: las 16 pestañas de la ficha (`PatientPersonalTab`, `PatientAnamnesisTab`, `OdontogramTab`, `PerioTab`, `PatientEvolutionTab`, `PatientConsentTab`, `PatientImagesTab`, `ActiveQuotesTab`, `PRATab`, `CariogramTab`, `OrthodonticsTrackingTab`, `ImplantologyTrackingTab`, `EndodonticsTrackingTab`, `DSDTab`, `PatientSummaryTab`, `AlertasMedicas`) van lazy con **un solo Suspense compartido** en el contenedor de contenido (`fallback={<FormSkeleton />}`). El panel lateral de evolución y `AlertasMedicas` (fuera del contenedor) tienen boundaries propias con `fallback={null}`.
++3. **UIComponents.jsx**: `SimpleLineChart` dejó de importar recharts directamente; ahora es un wrapper sobre `MiniChart` (`lazy(() => import('./MiniChart'))` + `Suspense`). El gráfico vive en `src/components/MiniChart.jsx` (nuevo), y recharts sale del bundle inicial (solo `DashboardView` lo usa, vía `AuthScreen` y demás en el main).
++4. **SystemModals.jsx: NO tocado.** Los exports `PrivateImage`, `TermsScreen`, `PatientSelect` y `AuthScreen` quedan intactos para no romper a sus consumidores.
++
++## Antes / después (chunk principal, sin gzip)
++
++| Métrica | Antes | Después | Delta |
++|---|---|---|---|
++| `index-*.js` (main) | 2.432,45 kB | **592,20 kB** | **−1.840,25 kB (−75,7 %)** |
++| Objetivo < 1,5 MB | — | Cumplido (0,59 MB) | — |
++
++Medición exacta: baseline `index-BOSCNbfg.js` = 2.432.446 bytes; final `index-CL471eZs.js` = 592,20 kB.
++
++## Chunks nuevos más pesados (top 8 relevantes)
++
++| Chunk | Tamaño | gzip |
++|---|---|---|
++| pdfGenerator (jsPDF) | 441,26 kB | 144,22 kB |
++| xlsx (ImportPatients) | 424,38 kB | 141,59 kB |
++| AddItemModal | 383,92 kB | 113,69 kB |
++| MiniChart (recharts) | 350,22 kB | 104,58 kB |
++| html2canvas.esm | 201,04 kB | 47,43 kB |
++| index.es (jspdf) | 158,63 kB | 52,93 kB |
++| WelcomeTour (react-joyride) | 78,58 kB | 26,98 kB |
++| PerioTab | 34,80 kB | 11,65 kB |
++
++`PatientWorkspace` bajó de 268 kB a 23,31 kB: ahora es solo el shell de la ficha; cada pestaña es su propio chunk.
++
++## Riesgos y notas
++
++- **Delay la primera vez**: abrir por primera vez un modal/pestaña lazy descarga su chunk (xlsx ~424 kB, recharts ~350 kB, jsPDF ~441 kB). En 3G puede sentirse ~1 s; las siguientes veces es cache. El fallback de pestañas (`FormSkeleton`) evita el flash vacío; los modales usan `fallback={null}`.
++- **PWA/Service worker**: el precache de `vite-plugin-pwa` incluye los 103 assets (3.463 kB totales), así que en usuarios recurrentes el "primer delay" desaparece tras la primera visita. `maximumFileSizeToCacheInBytes` ya está en 5 MB.
++- Si un modal lazy tarda en condiciones de red mala, se puede migrar el fallback a un placeholder del propio modal.
++
++## Fix #310 (incluido en esta tanda)
++
++**Síntoma**: error "Rendered more hooks than during the previous render" en la reserva pública.
++
++**Causa**: en `PublicBooking.jsx` el `useEffect` de `checkPaymentStatus` estaba declarado **después** del early return `if (loading) return ...`. En el primer render `loading === true` y React solo registra 1 hook; al terminar la carga, el render registra el hook extra, cambiando el orden/número de hooks entre renders (violación de las reglas de hooks → crash).
++
++**Fix**: el `useEffect` se movió arriba del early return, junto al `useEffect` de `fetchClinicData` (~línea 38), con comentario explicativo. Comportamiento sin cambios: solo orden de declaración.
+diff --git a/package-lock.json b/package-lock.json
+index 4873a15..b7f4d5c 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -39,6 +39,7 @@
+         "eslint-plugin-react-refresh": "^0.4.24",
+         "globals": "^16.5.0",
+         "postcss": "^8.5.6",
++        "rollup-plugin-visualizer": "^7.3.0",
+         "tailwindcss": "^3.4.17",
+         "vite": "^7.3.1",
+         "vite-plugin-pwa": "^1.2.0",
+@@ -3600,6 +3601,19 @@
+         "url": "https://github.com/sponsors/epoberezkin"
+       }
+     },
++    "node_modules/ansi-regex": {
++      "version": "6.6.0",
++      "resolved": "https://registry.npmjs.org/ansi-regex/-/ansi-regex-6.6.0.tgz",
++      "integrity": "sha512-XZ5apbzreCbXSKwPjJstu8R0zOi247w3XYwWxtwBXgpZrCyc1Ka7p9/xY0A9/diMewmHbEKz+FIraWaEWjlN5g==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/ansi-regex?sponsor=1"
++      }
++    },
+     "node_modules/ansi-styles": {
+       "version": "4.3.0",
+       "resolved": "https://registry.npmjs.org/ansi-styles/-/ansi-styles-4.3.0.tgz",
+@@ -3923,6 +3937,22 @@
+       "dev": true,
+       "license": "MIT"
+     },
++    "node_modules/bundle-name": {
++      "version": "4.1.1",
++      "resolved": "https://registry.npmjs.org/bundle-name/-/bundle-name-4.1.1.tgz",
++      "integrity": "sha512-DdH81/zPLVS11EUgWq3tEu/xn+EzljlMYooDNdzWEnFha3R3NBMpMV1UqYIpjYHV/SgpFKMIX1Oh7o06SjM/oA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "run-applescript": "^7.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/call-bind": {
+       "version": "1.0.9",
+       "resolved": "https://registry.npmjs.org/call-bind/-/call-bind-1.0.9.tgz",
+@@ -4101,6 +4131,39 @@
+         "node": ">= 6"
+       }
+     },
++    "node_modules/cliui": {
++      "version": "9.0.1",
++      "resolved": "https://registry.npmjs.org/cliui/-/cliui-9.0.1.tgz",
++      "integrity": "sha512-k7ndgKhwoQveBL+/1tqGJYNz097I7WOvwbmmU2AR5+magtbjPWQTS1C5vzGkBC8Ym8UWRzfKUzUUqFLypY4Q+w==",
++      "dev": true,
++      "license": "ISC",
++      "dependencies": {
++        "string-width": "^7.2.0",
++        "strip-ansi": "^7.1.0",
++        "wrap-ansi": "^9.0.0"
++      },
++      "engines": {
++        "node": ">=20"
++      }
++    },
++    "node_modules/cliui/node_modules/string-width": {
++      "version": "7.2.0",
++      "resolved": "https://registry.npmjs.org/string-width/-/string-width-7.2.0.tgz",
++      "integrity": "sha512-tsaTIkKW9b4N+AEj+SVA+WhJzV7/zMhcSu78mLKWSk7cXMOSHsBKFWUs0fWwq8QyK3MgJBQRX6Gbi4kYbdvGkQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "emoji-regex": "^10.3.0",
++        "get-east-asian-width": "^1.0.0",
++        "strip-ansi": "^7.1.0"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/clsx": {
+       "version": "2.1.1",
+       "resolved": "https://registry.npmjs.org/clsx/-/clsx-2.1.1.tgz",
+@@ -4519,6 +4582,36 @@
+         "node": ">=0.10.0"
+       }
+     },
++    "node_modules/default-browser": {
++      "version": "5.5.1",
++      "resolved": "https://registry.npmjs.org/default-browser/-/default-browser-5.5.1.tgz",
++      "integrity": "sha512-m1pAzaJgZ/gssEqlOhJkPJp8Xly7QyW6xcrkUa2KKcDeDSEMP7X8xipU3snUcfisTQx0w1AGae+9UtJSfVnXGw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "bundle-name": "^4.1.0",
++        "default-browser-id": "^5.0.0"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
++    "node_modules/default-browser-id": {
++      "version": "5.0.1",
++      "resolved": "https://registry.npmjs.org/default-browser-id/-/default-browser-id-5.0.1.tgz",
++      "integrity": "sha512-x1VCxdX4t+8wVfd1so/9w+vQ4vx7lKd2Qp5tDRutErwmR85OgmfX7RlLRMWafRMY7hbEiXIbudNrjOAPa/hL8Q==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/define-data-property": {
+       "version": "1.1.4",
+       "resolved": "https://registry.npmjs.org/define-data-property/-/define-data-property-1.1.4.tgz",
+@@ -4537,6 +4630,19 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/define-lazy-prop": {
++      "version": "3.0.0",
++      "resolved": "https://registry.npmjs.org/define-lazy-prop/-/define-lazy-prop-3.0.0.tgz",
++      "integrity": "sha512-N+MeXYoqr3pOgn8xfyRPREN7gHakLYjhsHhWGT3fWAiL4IkAt0iDw14QiiEm2bE30c5XX5q0FtAA3CK5f9/BUg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/define-properties": {
+       "version": "1.2.1",
+       "resolved": "https://registry.npmjs.org/define-properties/-/define-properties-1.2.1.tgz",
+@@ -4621,6 +4727,13 @@
+       "integrity": "sha512-9tfDXhJ4RKFNerfjdCcZfufu49vg620741MNs26a9+bhLThdB+plgMeou98CAaHu/WATj2iHOOHTp1hWtABj2A==",
+       "license": "ISC"
+     },
++    "node_modules/emoji-regex": {
++      "version": "10.6.0",
++      "resolved": "https://registry.npmjs.org/emoji-regex/-/emoji-regex-10.6.0.tgz",
++      "integrity": "sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A==",
++      "dev": true,
++      "license": "MIT"
++    },
+     "node_modules/es-abstract": {
+       "version": "1.24.2",
+       "resolved": "https://registry.npmjs.org/es-abstract/-/es-abstract-1.24.2.tgz",
+@@ -5410,6 +5523,29 @@
+         "node": ">=6.9.0"
+       }
+     },
++    "node_modules/get-caller-file": {
++      "version": "2.0.5",
++      "resolved": "https://registry.npmjs.org/get-caller-file/-/get-caller-file-2.0.5.tgz",
++      "integrity": "sha512-DyFP3BM/3YHTQOCUL/w0OZHR0lpKeGrxotcHWcqNEdnltqFwXVfhEBQ94eIo34AfQpo0rGki4cyIiftY06h2Fg==",
++      "dev": true,
++      "license": "ISC",
++      "engines": {
++        "node": "6.* || 8.* || >= 10.*"
++      }
++    },
++    "node_modules/get-east-asian-width": {
++      "version": "1.7.0",
++      "resolved": "https://registry.npmjs.org/get-east-asian-width/-/get-east-asian-width-1.7.0.tgz",
++      "integrity": "sha512-XjH1AECxf0giL2V1aU8vKyRR2ppRUb5c0EvT7zuJTokQ74bNo52zOtghqdWIqrhUD79fo3x0WfKZdOqxF6LG1Q==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/get-intrinsic": {
+       "version": "1.3.0",
+       "resolved": "https://registry.npmjs.org/get-intrinsic/-/get-intrinsic-1.3.0.tgz",
+@@ -6023,6 +6159,22 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/is-docker": {
++      "version": "3.0.0",
++      "resolved": "https://registry.npmjs.org/is-docker/-/is-docker-3.0.0.tgz",
++      "integrity": "sha512-eljcgEDlEns/7AXFosB5K/2nCM4P7FQPkGc/DWLy5rmFEWvZayGrik1d9/QIY5nJ4f9YsVvBkA6kJpHn9rISdQ==",
++      "dev": true,
++      "license": "MIT",
++      "bin": {
++        "is-docker": "cli.js"
++      },
++      "engines": {
++        "node": "^12.20.0 || ^14.13.1 || >=16.0.0"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/is-extglob": {
+       "version": "2.1.1",
+       "resolved": "https://registry.npmjs.org/is-extglob/-/is-extglob-2.1.1.tgz",
+@@ -6082,6 +6234,38 @@
+         "node": ">=0.10.0"
+       }
+     },
++    "node_modules/is-in-ssh": {
++      "version": "1.0.0",
++      "resolved": "https://registry.npmjs.org/is-in-ssh/-/is-in-ssh-1.0.0.tgz",
++      "integrity": "sha512-jYa6Q9rH90kR1vKB6NM7qqd1mge3Fx4Dhw5TVlK1MUBqhEOuCagrEHMevNuCcbECmXZ0ThXkRm+Ymr51HwEPAw==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=20"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
++    "node_modules/is-inside-container": {
++      "version": "1.0.0",
++      "resolved": "https://registry.npmjs.org/is-inside-container/-/is-inside-container-1.0.0.tgz",
++      "integrity": "sha512-KIYLCCJghfHZxqjYBE7rEy0OBuTd5xCHS7tHVgvCLkx7StIoaxwNW3hCALgEUjFfeRk+MG/Qxmp/vtETEF3tRA==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "is-docker": "^3.0.0"
++      },
++      "bin": {
++        "is-inside-container": "cli.js"
++      },
++      "engines": {
++        "node": ">=14.16"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/is-lite": {
+       "version": "2.0.0",
+       "resolved": "https://registry.npmjs.org/is-lite/-/is-lite-2.0.0.tgz",
+@@ -6326,6 +6510,22 @@
+         "url": "https://github.com/sponsors/ljharb"
+       }
+     },
++    "node_modules/is-wsl": {
++      "version": "3.1.1",
++      "resolved": "https://registry.npmjs.org/is-wsl/-/is-wsl-3.1.1.tgz",
++      "integrity": "sha512-e6rvdUCiQCAuumZslxRJWR/Doq4VpPR82kqclvcS0efgt430SlGIk05vdCN58+VrzgtIcfNODjozVielycD4Sw==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "is-inside-container": "^1.0.0"
++      },
++      "engines": {
++        "node": ">=16"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/isarray": {
+       "version": "2.0.5",
+       "resolved": "https://registry.npmjs.org/isarray/-/isarray-2.0.5.tgz",
+@@ -6846,6 +7046,27 @@
+         "wrappy": "1"
+       }
+     },
++    "node_modules/open": {
++      "version": "11.0.4",
++      "resolved": "https://registry.npmjs.org/open/-/open-11.0.4.tgz",
++      "integrity": "sha512-++Zlftm0kVLPmzC06t6epuWmcRMDbI4z5P3NNX979WA/k23+NtSOynEGzsVfZwguKw2mi5umVgnBlJQMwRz4Pg==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "default-browser": "^5.5.1",
++        "define-lazy-prop": "^3.0.0",
++        "is-in-ssh": "^1.0.0",
++        "is-inside-container": "^1.0.0",
++        "powershell-utils": "^0.2.1",
++        "wsl-utils": "^1.0.0"
++      },
++      "engines": {
++        "node": ">=20"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/optionator": {
+       "version": "0.9.4",
+       "resolved": "https://registry.npmjs.org/optionator/-/optionator-0.9.4.tgz",
+@@ -7015,9 +7236,9 @@
+       "license": "ISC"
+     },
+     "node_modules/picomatch": {
+-      "version": "4.0.4",
+-      "resolved": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.4.tgz",
+-      "integrity": "sha512-QP88BAKvMam/3NxH6vj2o21R6MjxZUAd6nlwAS/pnGvN9IVLocLHxGYIzFhg6fUQ+5th6P4dv4eW9jX3DSIj7A==",
++      "version": "4.0.7",
++      "resolved": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz",
++      "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA==",
+       "dev": true,
+       "license": "MIT",
+       "engines": {
+@@ -7211,6 +7432,19 @@
+       "integrity": "sha512-1NNCs6uurfkVbeXG4S8JFT9t19m45ICnif8zWLd5oPSZ50QnwMfK+H3jv408d4jw/7Bttv5axS5IiHoLaVNHeQ==",
+       "license": "MIT"
+     },
++    "node_modules/powershell-utils": {
++      "version": "0.2.1",
++      "resolved": "https://registry.npmjs.org/powershell-utils/-/powershell-utils-0.2.1.tgz",
++      "integrity": "sha512-C+y9x90UElAddDZmV4qOx9W53B61PO7cIqWz2dQsWlwswuq4mr8NEwytdGKboYbQlGZ3awrkTeNvcZiZNHnQ8A==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=20"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/prelude-ls": {
+       "version": "1.2.1",
+       "resolved": "https://registry.npmjs.org/prelude-ls/-/prelude-ls-1.2.1.tgz",
+@@ -7697,6 +7931,50 @@
+         "fsevents": "~2.3.2"
+       }
+     },
++    "node_modules/rollup-plugin-visualizer": {
++      "version": "7.3.0",
++      "resolved": "https://registry.npmjs.org/rollup-plugin-visualizer/-/rollup-plugin-visualizer-7.3.0.tgz",
++      "integrity": "sha512-m0NuTHu7vRzNVEQexWaj8BqXNBl9Jhj2OGbD7zW5qfXzxMAEUH/nlyIjcpfwchk3gbD1dTBq0Z18AjTWm9Feow==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "@jridgewell/trace-mapping": "^0.3.31",
++        "open": "^11.0.0",
++        "picomatch": "^4.0.5",
++        "yargs": "^18.1.0"
++      },
++      "bin": {
++        "rollup-plugin-visualizer": "dist/bin/cli.js"
++      },
++      "engines": {
++        "node": ">=22"
++      },
++      "peerDependencies": {
++        "rolldown": "1.x || ^1.0.0-beta || ^1.0.0-rc",
++        "rollup": "2.x || 3.x || 4.x"
++      },
++      "peerDependenciesMeta": {
++        "rolldown": {
++          "optional": true
++        },
++        "rollup": {
++          "optional": true
++        }
++      }
++    },
++    "node_modules/run-applescript": {
++      "version": "7.1.0",
++      "resolved": "https://registry.npmjs.org/run-applescript/-/run-applescript-7.1.0.tgz",
++      "integrity": "sha512-DPe5pVFaAsinSaV6QjQ6gdiedWDcRCbUuiQfQa2wmWV7+xC9bGulGI8+TdRmoFkAPaBXk8CrAbnlY2ISniJ47Q==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=18"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/run-parallel": {
+       "version": "1.2.0",
+       "resolved": "https://registry.npmjs.org/run-parallel/-/run-parallel-1.2.0.tgz",
+@@ -8111,6 +8389,23 @@
+         "node": ">= 0.4"
+       }
+     },
++    "node_modules/string-width": {
++      "version": "8.3.0",
++      "resolved": "https://registry.npmjs.org/string-width/-/string-width-8.3.0.tgz",
++      "integrity": "sha512-ZbmZM0JCihQN91dWnxoipT2KOEyHqEyfRXUyjuRhW8b/xnqPDoq4gWEVApTVa9db2wN8mmoikgFBbjh71+cGeQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "get-east-asian-width": "^1.5.0",
++        "strip-ansi": "^7.1.2"
++      },
++      "engines": {
++        "node": ">=20"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/string.prototype.matchall": {
+       "version": "4.0.12",
+       "resolved": "https://registry.npmjs.org/string.prototype.matchall/-/string.prototype.matchall-4.0.12.tgz",
+@@ -8213,6 +8508,22 @@
+         "node": ">=4"
+       }
+     },
++    "node_modules/strip-ansi": {
++      "version": "7.2.0",
++      "resolved": "https://registry.npmjs.org/strip-ansi/-/strip-ansi-7.2.0.tgz",
++      "integrity": "sha512-yDPMNjp4WyfYBkHnjIRLfca1i6KMyGCtsVgoKe/z1+6vukgaENdgGBZt+ZmKPc4gavvEZ5OgHfHdrazhgNyG7w==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "ansi-regex": "^6.2.2"
++      },
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/strip-ansi?sponsor=1"
++      }
++    },
+     "node_modules/strip-comments": {
+       "version": "2.0.1",
+       "resolved": "https://registry.npmjs.org/strip-comments/-/strip-comments-2.0.1.tgz",
+@@ -9328,6 +9639,55 @@
+         "workbox-core": "7.4.1"
+       }
+     },
++    "node_modules/wrap-ansi": {
++      "version": "9.0.2",
++      "resolved": "https://registry.npmjs.org/wrap-ansi/-/wrap-ansi-9.0.2.tgz",
++      "integrity": "sha512-42AtmgqjV+X1VpdOfyTGOYRi0/zsoLqtXQckTmqTeybT+BDIbM/Guxo7x3pE2vtpr1ok6xRqM9OpBe+Jyoqyww==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "ansi-styles": "^6.2.1",
++        "string-width": "^7.0.0",
++        "strip-ansi": "^7.1.0"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/wrap-ansi?sponsor=1"
++      }
++    },
++    "node_modules/wrap-ansi/node_modules/ansi-styles": {
++      "version": "6.2.3",
++      "resolved": "https://registry.npmjs.org/ansi-styles/-/ansi-styles-6.2.3.tgz",
++      "integrity": "sha512-4Dj6M28JB+oAH8kFkTLUo+a2jwOFkuqb3yucU0CANcRRUbxS0cP0nZYCGjcc3BNXwRIsUVmDGgzawme7zvJHvg==",
++      "dev": true,
++      "license": "MIT",
++      "engines": {
++        "node": ">=12"
++      },
++      "funding": {
++        "url": "https://github.com/chalk/ansi-styles?sponsor=1"
++      }
++    },
++    "node_modules/wrap-ansi/node_modules/string-width": {
++      "version": "7.2.0",
++      "resolved": "https://registry.npmjs.org/string-width/-/string-width-7.2.0.tgz",
++      "integrity": "sha512-tsaTIkKW9b4N+AEj+SVA+WhJzV7/zMhcSu78mLKWSk7cXMOSHsBKFWUs0fWwq8QyK3MgJBQRX6Gbi4kYbdvGkQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "emoji-regex": "^10.3.0",
++        "get-east-asian-width": "^1.0.0",
++        "strip-ansi": "^7.1.0"
++      },
++      "engines": {
++        "node": ">=18"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/wrappy": {
+       "version": "1.0.2",
+       "resolved": "https://registry.npmjs.org/wrappy/-/wrappy-1.0.2.tgz",
+@@ -9354,6 +9714,23 @@
+         }
+       }
+     },
++    "node_modules/wsl-utils": {
++      "version": "1.0.1",
++      "resolved": "https://registry.npmjs.org/wsl-utils/-/wsl-utils-1.0.1.tgz",
++      "integrity": "sha512-c16PKLIRxBYpR3jSWsdS7SFp0COm5SOQdiFjY818dYFHJbMGuLBszpF07LBWmOS1uzrHa9VGdynsEgoeKy0oOQ==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "is-wsl": "^3.1.0",
++        "powershell-utils": "^0.2.0"
++      },
++      "engines": {
++        "node": ">=20"
++      },
++      "funding": {
++        "url": "https://github.com/sponsors/sindresorhus"
++      }
++    },
+     "node_modules/wslink": {
+       "version": "2.5.0",
+       "resolved": "https://registry.npmjs.org/wslink/-/wslink-2.5.0.tgz",
+@@ -9398,6 +9775,16 @@
+         "node": ">=20.0"
+       }
+     },
++    "node_modules/y18n": {
++      "version": "5.0.8",
++      "resolved": "https://registry.npmjs.org/y18n/-/y18n-5.0.8.tgz",
++      "integrity": "sha512-0pfFzegeDWJHJIAmTLRP2DwHjdF5s7jo9tuztdQxAhINCdvS+3nGINqPd00AphqJR/0LhANUS6/+7SCb98YOfA==",
++      "dev": true,
++      "license": "ISC",
++      "engines": {
++        "node": ">=10"
++      }
++    },
+     "node_modules/yallist": {
+       "version": "3.1.1",
+       "resolved": "https://registry.npmjs.org/yallist/-/yallist-3.1.1.tgz",
+@@ -9421,6 +9808,34 @@
+         "url": "https://github.com/sponsors/eemeli"
+       }
+     },
++    "node_modules/yargs": {
++      "version": "18.2.0",
++      "resolved": "https://registry.npmjs.org/yargs/-/yargs-18.2.0.tgz",
++      "integrity": "sha512-9OpKOLeaoNFecEp7P6iYbzze/5CqWoH7N3SMs/6y1XF4nMvFMspEGZzJ6uFi9MmQwXhyzqYoSEKO3tvA3Z/o2w==",
++      "dev": true,
++      "license": "MIT",
++      "dependencies": {
++        "cliui": "^9.0.1",
++        "escalade": "^3.1.1",
++        "get-caller-file": "^2.0.5",
++        "string-width": "^8.2.1",
++        "y18n": "^5.0.5",
++        "yargs-parser": "^22.0.0"
++      },
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=23"
++      }
++    },
++    "node_modules/yargs-parser": {
++      "version": "22.0.0",
++      "resolved": "https://registry.npmjs.org/yargs-parser/-/yargs-parser-22.0.0.tgz",
++      "integrity": "sha512-rwu/ClNdSMpkSrUb+d6BRsSkLUq1fmfsY6TOpYzTwvwkg1/NRG85KBy3kq++A8LKQwX6lsu+aWad+2khvuXrqw==",
++      "dev": true,
++      "license": "ISC",
++      "engines": {
++        "node": "^20.19.0 || ^22.12.0 || >=23"
++      }
++    },
+     "node_modules/yocto-queue": {
+       "version": "0.1.0",
+       "resolved": "https://registry.npmjs.org/yocto-queue/-/yocto-queue-0.1.0.tgz",
+diff --git a/package.json b/package.json
+index 7c09383..c2ae3ab 100644
+--- a/package.json
++++ b/package.json
+@@ -41,6 +41,7 @@
+     "eslint-plugin-react-refresh": "^0.4.24",
+     "globals": "^16.5.0",
+     "postcss": "^8.5.6",
++    "rollup-plugin-visualizer": "^7.3.0",
+     "tailwindcss": "^3.4.17",
+     "vite": "^7.3.1",
+     "vite-plugin-pwa": "^1.2.0",
+diff --git a/src/App.jsx b/src/App.jsx
+index d58f3cc..89eff5f 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -14,14 +14,25 @@ import {
+ 
+ // --- COMPONENTS & VIEWS ---
+ import { AuthScreen, TermsScreen } from './components/SystemModals';
+-import LandingPage from "./components/LandingPage";
+ import { useRealtimeNotifications } from './hooks/useRealtimeNotifications';
+ import Sidebar from './components/Sidebar';
+-import PublicBooking from './components/PublicBooking';
+ import NetworkMonitor from './components/NetworkMonitor';
+ import LoadingScreen from './components/LoadingScreen';
+ import MainViewManager from './components/MainViewManager';
+ const LabDashboard     = lazy(() => import('./components/LabDashboard'));
++// --- CARGA DIFERIDA (code splitting) ---
++// Rutas públicas y modales condicionales van lazy para no pesar en el bundle inicial.
++const LandingPage = lazy(() => import('./components/LandingPage'));
++const PublicBooking = lazy(() => import('./components/PublicBooking'));
++const LandingPRA = lazy(() => import('./components/public/LandingPRA'));
++const LandingCariogram = lazy(() => import('./components/public/LandingCariogram'));
++const LandingLaboratorios = lazy(() => import('./components/LandingLaboratorios'));
++const PrivacyPolicy = lazy(() => import('./components/PrivacyPolicy'));
++const WelcomeTour = lazy(() => import('./components/WelcomeTour'));
++const ImportPatientsModal = lazy(() => import('./components/ImportPatientsModal'));
++const AddItemModal = lazy(() => import('./components/AddItemModal'));
++const LoadPackModal = lazy(() => import('./components/LoadPackModal'));
++const OnboardingModal = lazy(() => import('./components/OnboardingModal'));
+ 
+ // --- MODALS ---
+ import ToothModal from './components/ToothModal';
+@@ -29,22 +40,12 @@ import ApptModal from './components/ApptModal';
+ import AbonoModal from './components/AbonoModal';
+ import CatalogModal from './components/CatalogModal';
+ import LabWorkModal from './components/LabWorkModal';
+-import AddItemModal from './components/AddItemModal';
+-import LoadPackModal from './components/LoadPackModal';
+-import OnboardingModal from './components/OnboardingModal';
+ import { useDialog } from './components/DialogProvider';
+ import MPOAuthCallback from './components/MPOAuthCallback';
+ import CancelBooking from './components/CancelBooking';
+ import ResetPasswordPage from './components/ResetPasswordPage';
+-import WelcomeTour from './components/WelcomeTour';
+-import PrivacyPolicy from './components/PrivacyPolicy';
+-import LandingPRA from './components/public/LandingPRA';
+-import LandingLaboratorios from './components/LandingLaboratorios';
+-import LandingCariogram from './components/public/LandingCariogram';
+-import ImportPatientsModal from './components/ImportPatientsModal';
+ 
+ // --- UTILS & HOOKS ---
+-import { generatePDF } from './utils/pdfGenerator';
+ import { uploadLogo, uploadPatientImage } from './utils/uploadHandlers';
+ import { useVoiceAssistant } from './hooks/useVoiceAssistant';
+ import { useClinicData } from './hooks/useClinicData';
+@@ -582,7 +583,11 @@ const saveToOfflineVault = async (table, id, data) => {
+   const handleImageUploadWrapper = useCallback((file) => {
+       uploadPatientImage(file, { selectedPatientId, setUploading, getPatient, activeFolder, savePatientData, notify, logAction });
+   }, [selectedPatientId, getPatient, activeFolder, savePatientData, logAction]);
+-  const handleGeneratePDF = useCallback((type, data = null) => generatePDF(type, data, { themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, notify, logAction, session }), [themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, logAction, session]);
++  // generatePDF va por import dinámico: jsPDF y html2canvas salen del bundle inicial.
++  const handleGeneratePDF = useCallback(async (type, data = null) => {
++      const { generatePDF } = await import('./utils/pdfGenerator');
++      return generatePDF(type, data, { themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, notify, logAction, session });
++  }, [themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, notify, logAction, session]);
+   const saveToSupabaseWrapper = useCallback((t, id, d) => saveToSupabase(t, id, d), [clinicOwner, session]);
+ 
+   const handleOnboardingSave = async (form) => {
+@@ -787,7 +792,9 @@ const saveToOfflineVault = async (table, id, data) => {
+       return (
+           <div className="min-h-screen bg-[#FBFAF8] text-[#241F1B] font-sans selection:bg-[#D3A9A0] selection:text-white flex flex-col">
+               <Toaster position="bottom-center" />
+-              <PublicBooking clinicId={publicClinicId} supabase={supabase} notify={notify} />
++              <Suspense fallback={null}>
++                  <PublicBooking clinicId={publicClinicId} supabase={supabase} notify={notify} />
++              </Suspense>
+           </div>
+       );
+   }
+@@ -809,19 +816,19 @@ const saveToOfflineVault = async (table, id, data) => {
+   }
+ 
+   if (window.location.pathname === '/calculadora-periodontal') {
+-    return <LandingPRA />;
++    return <Suspense fallback={null}><LandingPRA /></Suspense>;
+   }
+ 
+   if (window.location.pathname === '/calculadora-caries') {
+-    return <LandingCariogram />;
++    return <Suspense fallback={null}><LandingCariogram /></Suspense>;
+   }
+ 
+   if (window.location.pathname === '/privacidad') {
+-    return <PrivacyPolicy />;
++    return <Suspense fallback={null}><PrivacyPolicy /></Suspense>;
+   }
+ 
+   if (window.location.pathname === '/laboratorios') {
+-    return <LandingLaboratorios onLoginClick={() => setShowLogin(true)} />;
++    return <Suspense fallback={null}><LandingLaboratorios onLoginClick={() => setShowLogin(true)} /></Suspense>;
+   }
+ 
+   if (!session && linkError) {
+@@ -857,7 +864,7 @@ const saveToOfflineVault = async (table, id, data) => {
+   }
+ 
+   if (!session) {
+-      if (!showLogin) return <LandingPage onLoginClick={() => setShowLogin(true)} />;
++      if (!showLogin) return <Suspense fallback={null}><LandingPage onLoginClick={() => setShowLogin(true)} /></Suspense>;
+       return (
+           <div className="min-h-screen flex bg-[#FBFAF8] text-[#2A2421] transition-all duration-500 font-sans">
+               <button onClick={() => setShowLogin(false)} className="absolute top-6 left-6 z-50 text-[#5C544D] hover:text-[#2A2421] flex items-center gap-2 font-bold text-sm transition-colors bg-white px-4 py-2 rounded-xl shadow-sm border border-stone-200">
+@@ -952,8 +959,8 @@ const saveToOfflineVault = async (table, id, data) => {
+       {modal === 'abono' && selectedFinancialRecord && <AbonoModal themeMode={themeMode} selectedFinancialRecord={selectedFinancialRecord} setModal={setModal} paymentInput={paymentInput} setPaymentInput={setPaymentInput} financialRecords={financialRecords} setFinancialRecords={setFinancialRecords} saveToSupabase={saveToSupabase} notify={notify} session={session} team={team} />}      
+       {modal === 'catalogItem' && <CatalogModal themeMode={themeMode} newCatalogItem={newCatalogItem} setNewCatalogItem={setNewCatalogItem} catalog={catalog} setCatalog={setCatalog} setModal={setModal} clinicOwner={clinicOwner} notify={notify} saveToSupabase={saveToSupabase} />}
+       {modal === 'labWork' && (<LabWorkModal themeMode={themeMode} newLabWork={newLabWork} setNewLabWork={setNewLabWork} patientRecords={patientRecords} setModal={setModal} clinicOwner={clinicOwner} labWorks={labWorks} setLabWorks={setLabWorks} supabase={supabase} notify={notify} catalog={catalog} financialRecords={financialRecords} setFinancialRecords={setFinancialRecords} session={session} laboratories={config.laboratories || []} />)}
+-      {modal === 'addItem' && <AddItemModal themeMode={themeMode} newItem={newItem} setNewItem={setNewItem} setModal={setModal} inventory={inventory} setInventory={setInventory} saveToSupabase={saveToSupabaseWrapper} supabase={supabase} notify={notify} session={session} />}       
+-      {modal === 'loadPack' && <LoadPackModal themeMode={themeMode} setModal={setModal} protocols={protocols} setProtocols={setProtocols} sessionData={sessionData} setSessionData={setSessionData} supabase={supabase} notify={notify} />}
++      {modal === 'addItem' && <Suspense fallback={null}><AddItemModal themeMode={themeMode} newItem={newItem} setNewItem={setNewItem} setModal={setModal} inventory={inventory} setInventory={setInventory} saveToSupabase={saveToSupabaseWrapper} supabase={supabase} notify={notify} session={session} /></Suspense>}       
++      {modal === 'loadPack' && <Suspense fallback={null}><LoadPackModal themeMode={themeMode} setModal={setModal} protocols={protocols} setProtocols={setProtocols} sessionData={sessionData} setSessionData={setSessionData} supabase={supabase} notify={notify} /></Suspense>}
+       
+       {selectedImg && (
+           <div className="fixed inset-0 z-[200] bg-[#2A2421]/90 backdrop-blur-md flex flex-col items-center justify-center p-4 cursor-pointer" onClick={()=>setSelectedImg(null)}>
+@@ -963,23 +970,25 @@ const saveToOfflineVault = async (table, id, data) => {
+       )}
+ 
+       {clinicOwner && config.name === 'Profesional' && (
+-          <OnboardingModal onSave={handleOnboardingSave} />
++          <Suspense fallback={null}><OnboardingModal onSave={handleOnboardingSave} /></Suspense>
+       )}
+ 
+-      <ImportPatientsModal
+-          isOpen={showImportModal}
+-          onClose={() => setShowImportModal(false)}
+-          session={session}
+-          clinicOwner={clinicOwner}
+-          onSuccess={() => window.location.reload()}
+-      />
+-
+-      <WelcomeTour
+-          run={runTour}
+-          onComplete={handleTourComplete}
+-          setActiveTab={setActiveTab}
+-          setMobileMenuOpen={setMobileMenuOpen}
+-      />
++      <Suspense fallback={null}>
++          <ImportPatientsModal
++              isOpen={showImportModal}
++              onClose={() => setShowImportModal(false)}
++              session={session}
++              clinicOwner={clinicOwner}
++              onSuccess={() => window.location.reload()}
++          />
++
++          <WelcomeTour
++              run={runTour}
++              onComplete={handleTourComplete}
++              setActiveTab={setActiveTab}
++              setMobileMenuOpen={setMobileMenuOpen}
++          />
++      </Suspense>
+     </div>
+   );
+ }
+diff --git a/src/components/MiniChart.jsx b/src/components/MiniChart.jsx
+new file mode 100644
+index 0000000..d536f70
+--- /dev/null
++++ b/src/components/MiniChart.jsx
+@@ -0,0 +1,28 @@
++// MiniChart.jsx
++// Gráfico de ingresos del Dashboard. Vive en su propio chunk para que
++// recharts no pese en el bundle inicial (ver UIComponents.jsx / SimpleLineChart).
++import { ResponsiveContainer, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, Line } from 'recharts';
++
++export default function MiniChart({ data }) {
++    return (
++        <ResponsiveContainer width="100%" height={250}>
++            <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
++                <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
++                <XAxis dataKey="name" stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} fontWeight="600" />
++                <YAxis stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value/1000}k`} fontWeight="600" />
++                <Tooltip
++                    contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #f3f4f6', borderRadius: '16px', fontSize: '13px', fontWeight: 'bold', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }}
++                    itemStyle={{ color: '#9CA3AF' }}
++                />
++                <Line
++                    type="monotone"
++                    dataKey="ingresos"
++                    stroke="#46523C"
++                    strokeWidth={4}
++                    dot={{ r: 4, fill: '#ffffff', stroke: '#9CA3AF', strokeWidth: 2 }}
++                    activeDot={{ r: 7, fill: '#9CA3AF', stroke: '#ffffff', strokeWidth: 3, boxShadow: '0 0 10px rgba(156,163,175,0.5)' }}
++                />
++            </LineChart>
++        </ResponsiveContainer>
++    );
++}
+diff --git a/src/components/PatientWorkspace.jsx b/src/components/PatientWorkspace.jsx
+index defb722..30f2a21 100644
+--- a/src/components/PatientWorkspace.jsx
++++ b/src/components/PatientWorkspace.jsx
+@@ -1,4 +1,4 @@
+-import { useEffect, useMemo, useRef, useState, useCallback } from 'react';
++import { lazy, Suspense, useEffect, useMemo, useRef, useState, useCallback } from 'react';
+ import {
+   ArrowLeft, User, FileQuestion, Activity, FileBarChart, FileText, FileSignature,
+   ImageIcon, Mic, Calculator, Heart, Stethoscope, FolderOpen, Plus, MessageCircle,
+@@ -9,24 +9,29 @@ import {
+ import { supabase as supabaseClient } from '../supabase';
+ import { formatRUT } from '../constants';
+ 
+-import PatientPersonalTab from './PatientPersonalTab';
+-import PatientAnamnesisTab from './PatientAnamnesisTab';
+-import OdontogramTab from './OdontogramTab';
+-import PerioTab from './PerioTab';
+-import PatientEvolutionTab from './PatientEvolutionTab';
+-import PatientConsentTab from './PatientConsentTab';
+-import PatientImagesTab from './PatientImagesTab';
+-import ActiveQuotesTab from './ActiveQuotesTab';
+-import PRATab from './PRATab';
+-import CariogramTab from './CariogramTab';
+-import OrthodonticsTrackingTab from './OrthodonticsTrackingTab';
+-import ImplantologyTrackingTab from './ImplantologyTrackingTab';
+-import EndodonticsTrackingTab from './EndodonticsTrackingTab';
+-import DSDTab from './DSDTab';
+-import PatientSummaryTab from './PatientSummaryTab';
+-import AlertasMedicas from './AlertasMedicas';
+ import { PatientCardSkeleton, FormSkeleton } from './SkeletonLoaders';
+ 
++// --- PESTAÑAS CON CARGA DIFERIDA ---
++// Cada pestaña de la ficha se code-splittea: el bundle inicial no arrastra
++// odontograma, periodontograma, DSD ni el resto. Un solo Suspense compartido
++// envuelve el contenedor de contenido.
++const PatientPersonalTab = lazy(() => import('./PatientPersonalTab'));
++const PatientAnamnesisTab = lazy(() => import('./PatientAnamnesisTab'));
++const OdontogramTab = lazy(() => import('./OdontogramTab'));
++const PerioTab = lazy(() => import('./PerioTab'));
++const PatientEvolutionTab = lazy(() => import('./PatientEvolutionTab'));
++const PatientConsentTab = lazy(() => import('./PatientConsentTab'));
++const PatientImagesTab = lazy(() => import('./PatientImagesTab'));
++const ActiveQuotesTab = lazy(() => import('./ActiveQuotesTab'));
++const PRATab = lazy(() => import('./PRATab'));
++const CariogramTab = lazy(() => import('./CariogramTab'));
++const OrthodonticsTrackingTab = lazy(() => import('./OrthodonticsTrackingTab'));
++const ImplantologyTrackingTab = lazy(() => import('./ImplantologyTrackingTab'));
++const EndodonticsTrackingTab = lazy(() => import('./EndodonticsTrackingTab'));
++const DSDTab = lazy(() => import('./DSDTab'));
++const PatientSummaryTab = lazy(() => import('./PatientSummaryTab'));
++const AlertasMedicas = lazy(() => import('./AlertasMedicas'));
++
+ // ============================================================================
+ // FICHA DEL PACIENTE
+ // ----------------------------------------------------------------------------
+@@ -403,7 +408,7 @@ export default function PatientWorkspace({
+ 
+         {/* Las alertas viven aquí arriba, fuera del área de contenido: se ven
+             desde las cinco secciones y no solo desde una. */}
+-        <AlertasMedicas p={p} onEditar={() => irA('anamnesis')} />
++        <Suspense fallback={null}><AlertasMedicas p={p} onEditar={() => irA('anamnesis')} /></Suspense>
+ 
+         <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 lg:mx-0 lg:flex-wrap lg:px-0 lg:pb-0">
+           <span className="flex shrink-0 items-center gap-1 pr-1 text-2xs font-extrabold uppercase tracking-wider text-muted">
+@@ -581,7 +586,9 @@ export default function PatientWorkspace({
+           )}
+ 
+           <div key={patientTab} className="animate-in fade-in duration-150">
+-            {contenido[patientTab] || contenido.resumen}
++            <Suspense fallback={<FormSkeleton />}>
++              {contenido[patientTab] || contenido.resumen}
++            </Suspense>
+           </div>
+         </main>
+       </div>
+@@ -606,7 +613,7 @@ export default function PatientWorkspace({
+               </button>
+             </header>
+             <div className="flex-1 overflow-y-auto p-5 custom-scrollbar">
+-              <PatientEvolutionTab {...propsBase} newEvolution={newEvolution} setNewEvolution={setNewEvolution} />
++              <Suspense fallback={null}><PatientEvolutionTab {...propsBase} newEvolution={newEvolution} setNewEvolution={setNewEvolution} /></Suspense>
+             </div>
+           </aside>
+         </>
+diff --git a/src/components/PublicBooking.jsx b/src/components/PublicBooking.jsx
+index de60fa6..02bfcd1 100644
+--- a/src/components/PublicBooking.jsx
++++ b/src/components/PublicBooking.jsx
+@@ -290,7 +290,9 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+         }
+     };
+ 
+-    if (loading) return <div className="h-screen flex items-center justify-center"><p className="animate-pulse font-bold text-[#8A7F74] uppercase tracking-widest">Conectando con la Clínica...</p></div>;
++    // FIX #310: este useEffect debe declararse ANTES del early return `if (loading)`.
++    // Declararlo después hacía que el orden de hooks cambiara entre renders
++    // (error "Rendered more hooks than during the previous render").
+     useEffect(() => {
+         const checkPaymentStatus = async () => {
+             const pendingApptId = localStorage.getItem('pending_appointment_id');
+@@ -320,6 +322,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
+         checkPaymentStatus();
+     }, [supabase, notify]);
+ 
++    if (loading) return <div className="h-screen flex items-center justify-center"><p className="animate-pulse font-bold text-[#8A7F74] uppercase tracking-widest">Conectando con la Clínica...</p></div>;
+     if (!clinicConfig || !adminEmail) return <div className="h-screen flex flex-col items-center justify-center p-6 text-center"><h1 className="text-2xl font-black text-[#241F1B] mb-4">Clínica no encontrada</h1><p className="text-[#5E554E]">Asegúrate de que el enlace sea correcto.</p></div>;
+ 
+     return (
+diff --git a/src/components/UIComponents.jsx b/src/components/UIComponents.jsx
+index eae5769..4c6903d 100644
+--- a/src/components/UIComponents.jsx
++++ b/src/components/UIComponents.jsx
+@@ -1,5 +1,4 @@
+-import React, { useRef, useState, useEffect } from 'react';
+-import { ResponsiveContainer, LineChart, CartesianGrid, XAxis, YAxis, Tooltip, Line } from 'recharts';
++import React, { lazy, Suspense, useRef, useState, useEffect } from 'react';
+ import { BarChart2, Trash2 } from 'lucide-react';
+ 
+ // --- TARJETA BASE ---
+@@ -180,6 +179,10 @@ export const SignaturePad = ({ onSignatureChange }) => {
+ };
+ 
+ // --- GRÁFICO FINANCIERO ---
++// Gráfico financiero con carga diferida: recharts solo entra al bundle cuando
++// DashboardView monta la gráfica (único consumidor de SimpleLineChart).
++const MiniChart = lazy(() => import('./MiniChart'));
++
+ export const SimpleLineChart = ({ data }) => {
+     if (!data || data.length === 0 || data.every(d => !d.ingresos || d.ingresos === 0)) {
+         return (
+@@ -192,25 +195,9 @@ export const SimpleLineChart = ({ data }) => {
+     }
+ 
+     return (
+-        <ResponsiveContainer width="100%" height={250}>
+-            <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+-                <CartesianGrid strokeDasharray="3 3" stroke="#f3f4f6" vertical={false} />
+-                <XAxis dataKey="name" stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} fontWeight="600" />
+-                <YAxis stroke="#9ca3af" fontSize={11} tickLine={false} axisLine={false} tickFormatter={(value) => `$${value/1000}k`} fontWeight="600" />
+-                <Tooltip 
+-                    contentStyle={{ backgroundColor: '#ffffff', border: '1px solid #f3f4f6', borderRadius: '16px', fontSize: '13px', fontWeight: 'bold', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }} 
+-                    itemStyle={{ color: '#9CA3AF' }} 
+-                />
+-                <Line 
+-                    type="monotone" 
+-                    dataKey="ingresos" 
+-                    stroke="#46523C"
+-                    strokeWidth={4} 
+-                    dot={{ r: 4, fill: '#ffffff', stroke: '#9CA3AF', strokeWidth: 2 }} 
+-                    activeDot={{ r: 7, fill: '#9CA3AF', stroke: '#ffffff', strokeWidth: 3, boxShadow: '0 0 10px rgba(156,163,175,0.5)' }} 
+-                />
+-            </LineChart>
+-        </ResponsiveContainer>
++        <Suspense fallback={null}>
++            <MiniChart data={data} />
++        </Suspense>
+     );
+ };
+ 
+diff --git a/vite.config.js b/vite.config.js
+index 6422c21..c3e9b34 100644
+--- a/vite.config.js
++++ b/vite.config.js
+@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
+ import { fileURLToPath, URL } from 'node:url'
+ import react from '@vitejs/plugin-react'
+ import { VitePWA } from 'vite-plugin-pwa'
++import { visualizer } from 'rollup-plugin-visualizer'
+ 
+ export default defineConfig({
+   // Cornerstone dicom-image-loader crea su worker con { type: 'module' };
+@@ -30,6 +31,7 @@ export default defineConfig({
+   },
+   plugins: [
+     react(),
++    process.env.ANALYZE === '1' && visualizer({ filename: 'dist/stats.html', gzipSize: true, brotliSize: true, template: 'sunburst' }),
+     VitePWA({
+       registerType: 'autoUpdate',
+       injectRegister: 'auto',
+-- 
+2.39.5
+

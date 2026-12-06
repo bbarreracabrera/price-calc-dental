@@ -1,0 +1,1042 @@
+From 154af3c8662f41bc84f80122835e23b8dd6ab3dc Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Tue, 1 Dec 2026 22:04:04 +0000
+Subject: [PATCH] =?UTF-8?q?redise=C3=B1o=20T2-A:=20vistas=20de=20mayor=20u?=
+ =?UTF-8?q?so=20al=20est=C3=A1ndar=20boutique-cl=C3=ADnico?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Contenido estándar aplicado por T2-A (headers eyebrow, filas
+regladas en Dashboard/Finanzas/Plan, chips, states, móvil) +
+esquinas cuadradas del sistema (rounded-[3px], hairlines #D9D2C7
+sólidas, sin sombras decorativas ni hover-lift), conservando
+rounded-full para dots/avatares. 5 vistas: Dashboard, Agenda,
+Pacientes, Caja, Plan de tratamiento. Sin cambios de lógica.
+---
+ src/components/AgendaView.jsx      | 54 ++++++++++-----------
+ src/components/DashboardView.jsx   | 76 +++++++++++++++---------------
+ src/components/FinanceCenter.jsx   | 76 +++++++++++++++---------------
+ src/components/MainViewManager.jsx | 12 ++---
+ src/components/QuoteView.jsx       | 46 +++++++++---------
+ 5 files changed, 132 insertions(+), 132 deletions(-)
+
+diff --git a/src/components/AgendaView.jsx b/src/components/AgendaView.jsx
+index e68a26f..aa6c9a0 100644
+--- a/src/components/AgendaView.jsx
++++ b/src/components/AgendaView.jsx
+@@ -113,13 +113,13 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+         return (
+             <div className="flex flex-col h-full min-h-0 animate-in fade-in pb-4">
+                 <div className="flex flex-col md:flex-row justify-between md:items-end gap-6 pb-6 mb-4 border-b border-[#D9D2C7]/50 shrink-0">
+-                    <div className="h-20 w-80 bg-[#D9D2C7]/20 animate-pulse rounded-2xl"></div>
+-                    <div className="h-12 w-48 bg-[#D9D2C7]/20 animate-pulse rounded-xl"></div>
++                    <div className="h-20 w-80 bg-[#D9D2C7]/20 animate-pulse rounded-[3px]"></div>
++                    <div className="h-12 w-48 bg-[#D9D2C7]/20 animate-pulse rounded-[3px]"></div>
+                 </div>
+                 <div className="grid grid-cols-1 md:grid-cols-7 gap-4 h-full">
+                     {Array.from({ length: 7 }).map((_, i) => (
+                         <div key={i} className="space-y-4">
+-                            <div className="h-8 bg-[#D9D2C7]/10 animate-pulse rounded-lg"></div>
++                            <div className="h-8 bg-[#D9D2C7]/10 animate-pulse rounded-[3px]"></div>
+                             {Array.from({ length: 3 }).map((_, j) => (
+                                 <AppointmentCardSkeleton key={j} />
+                             ))}
+@@ -262,7 +262,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+         if (!actions.length) return null;
+         return (
+             <div
+-                className={`absolute top-1 right-1 z-40 flex flex-wrap justify-end items-center gap-1 rounded-2xl border border-[#D9D2C7] bg-white/95 backdrop-blur-sm p-1 shadow-lg transition-opacity ${
++                className={`absolute top-1 right-1 z-40 flex flex-wrap justify-end items-center gap-1 rounded-[3px] border border-[#D9D2C7] bg-white/95 backdrop-blur-sm p-1 shadow-lg transition-opacity ${
+                     open
+                         ? 'opacity-100'
+                         : 'opacity-0 group-hover:opacity-100 focus-within:opacity-100 pointer-events-none group-hover:pointer-events-auto focus-within:pointer-events-auto'
+@@ -271,7 +271,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+             >
+                 {actions.map(a => {
+                     const Icon = a.icon;
+-                    const cls = `h-11 w-11 md:h-8 md:w-8 flex items-center justify-center rounded-xl text-[#5E554E] hover:bg-[#46523C]/10 hover:text-[#46523C] transition-colors shrink-0`;
++                    const cls = `h-11 w-11 md:h-8 md:w-8 flex items-center justify-center rounded-[3px] text-[#5E554E] hover:bg-[#46523C]/10 hover:text-[#46523C] transition-colors shrink-0`;
+                     if (a.href) {
+                         return (
+                             <a
+@@ -312,7 +312,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+                 e.stopPropagation();
+                 setActionBarOpenId(actionBarOpenId === appt.id ? null : appt.id);
+             }}
+-            className={`h-11 w-11 md:h-8 md:w-8 flex items-center justify-center rounded-xl transition-colors shrink-0 ${
++            className={`h-11 w-11 md:h-8 md:w-8 flex items-center justify-center rounded-[3px] transition-colors shrink-0 ${
+                 actionBarOpenId === appt.id ? 'text-[#46523C] bg-[#46523C]/10' : 'text-[#8A7F74] hover:bg-[#46523C]/10'
+             }`}
+         >
+@@ -340,7 +340,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+ 
+                         {/* El filtro por dentista ahora está disponible en ambas vistas */}
+                         {viewMode === 'week' && (
+-                        <div className="flex items-center bg-white border border-[#D9D2C7] rounded-xl px-3 py-1 shadow-sm mt-2 md:mt-0 w-fit">
++                        <div className="flex items-center bg-white border border-[#D9D2C7] rounded-[3px] px-3 py-1 shadow-sm mt-2 md:mt-0 w-fit">
+                             <Filter size={14} className="text-[#8A7F74] mr-2"/>
+                             <select
+                                 className="bg-transparent text-[11px] font-bold text-[#241F1B] outline-none cursor-pointer"
+@@ -360,7 +360,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+                 <div className="flex flex-col items-end gap-4">
+                     <div className="flex flex-wrap items-center justify-end gap-4">
+ 
+-                        <div className="hidden lg:flex gap-4 text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-white px-5 py-3 rounded-2xl border border-[#D9D2C7]/50 shadow-sm">
++                        <div className="hidden lg:flex gap-4 text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-white px-5 py-3 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm">
+                             <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#D9D2C7]"></div>Agendado</span>
+                             <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#46523C]"></div>Confirmado</span>
+                             <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-amber-400"></div>Espera</span>
+@@ -369,16 +369,16 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+                         </div>
+ 
+                         {/* Vista toggle */}
+-                        <div className="flex gap-1 bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl p-1">
++                        <div className="flex gap-1 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] p-1">
+                             <button
+                                 onClick={() => setViewMode('week')}
+-                                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all ${viewMode === 'week' ? 'bg-[#241F1B] text-white shadow-sm' : 'text-[#241F1B] hover:bg-[#D9D2C7]/30'}`}
++                                className={`px-3 py-1.5 rounded-[3px] text-[11px] font-black transition-all ${viewMode === 'week' ? 'bg-[#241F1B] text-white shadow-sm' : 'text-[#241F1B] hover:bg-[#D9D2C7]/30'}`}
+                             >
+                                 Semana
+                             </button>
+                             <button
+                                 onClick={() => { setViewMode('day'); setSelectedDay(new Date()); }}
+-                                className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all ${viewMode === 'day' ? 'bg-[#241F1B] text-white shadow-sm' : 'text-[#241F1B] hover:bg-[#D9D2C7]/30'}`}
++                                className={`px-3 py-1.5 rounded-[3px] text-[11px] font-black transition-all ${viewMode === 'day' ? 'bg-[#241F1B] text-white shadow-sm' : 'text-[#241F1B] hover:bg-[#D9D2C7]/30'}`}
+                             >
+                                 Día
+                             </button>
+@@ -386,26 +386,26 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+ 
+                         {/* Navegación */}
+                         {viewMode === 'week' ? (
+-                            <div className="flex items-center p-1.5 bg-white rounded-2xl border border-[#D9D2C7]/60 shadow-sm">
+-                                <button onClick={() => { const d = new Date(currentDate); d.setDate(d.getDate() - 7); setCurrentDate(d); }} className="p-2 rounded-xl hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
++                            <div className="flex items-center p-1.5 bg-white rounded-[3px] border border-[#D9D2C7]/60 shadow-sm">
++                                <button onClick={() => { const d = new Date(currentDate); d.setDate(d.getDate() - 7); setCurrentDate(d); }} className="p-2 rounded-[3px] hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
+                                     <ChevronLeft size={18}/>
+                                 </button>
+                                 <button onClick={() => setCurrentDate(new Date())} className="px-5 py-2 text-[11px] font-black uppercase tracking-widest text-[#241F1B] hover:text-[#46523C] transition-all">
+                                     Hoy
+                                 </button>
+-                                <button onClick={() => { const d = new Date(currentDate); d.setDate(d.getDate() + 7); setCurrentDate(d); }} className="p-2 rounded-xl hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
++                                <button onClick={() => { const d = new Date(currentDate); d.setDate(d.getDate() + 7); setCurrentDate(d); }} className="p-2 rounded-[3px] hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
+                                     <ChevronRight size={18}/>
+                                 </button>
+                             </div>
+                         ) : (
+-                            <div className="flex items-center p-1.5 bg-white rounded-2xl border border-[#D9D2C7]/60 shadow-sm">
+-                                <button onClick={() => navigateDay(-1)} className="p-2 rounded-xl hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
++                            <div className="flex items-center p-1.5 bg-white rounded-[3px] border border-[#D9D2C7]/60 shadow-sm">
++                                <button onClick={() => navigateDay(-1)} className="p-2 rounded-[3px] hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
+                                     <ChevronLeft size={18}/>
+                                 </button>
+                                 <button onClick={() => setSelectedDay(new Date())} className="px-5 py-2 text-[11px] font-black uppercase tracking-widest text-[#241F1B] hover:text-[#46523C] transition-all">
+                                     Hoy
+                                 </button>
+-                                <button onClick={() => navigateDay(1)} className="p-2 rounded-xl hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
++                                <button onClick={() => navigateDay(1)} className="p-2 rounded-[3px] hover:bg-[#FBFAF8] text-[#5E554E] hover:text-[#241F1B] transition-colors">
+                                     <ChevronRight size={18}/>
+                                 </button>
+                             </div>
+@@ -417,7 +417,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+                                 date: viewMode === 'day' ? selectedDayStr : '',
+                                 time: '', duration: 60, status: 'agendado', id: null
+                             })}
+-                            className="flex items-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#1a1512] transition-all shadow-lg shadow-[#241F1B]/20 hover:-translate-y-0.5"
++                            className="flex items-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-all shadow-none "
+                         >
+                             <Plus size={16}/> Agendar
+                         </button>
+@@ -434,7 +434,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+                     aria-label="Buscar citas"
+                     value={agendaSearch} 
+                     onChange={e=>setAgendaSearch(e.target.value)} 
+-                    className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
++                    className="w-full p-4 pl-14 rounded-[3px] bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#46523C] transition-colors shadow-sm"
+                 />
+                 {agendaSearch && (
+                     <button aria-label="Limpiar búsqueda" onClick={() => setAgendaSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+@@ -443,7 +443,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+ 
+             {/* --- VISTA SEMANA --- */}
+             {viewMode === 'week' && (
+-                <div className="flex-1 overflow-hidden rounded-[2rem] border border-[#D9D2C7]/60 bg-white shadow-xl relative" style={{ boxShadow: '0 10px 40px -10px rgba(0,0,0,0.05)' }}>
++                <div className="flex-1 overflow-hidden rounded-[3px] border border-[#D9D2C7]/60 bg-white shadow-pop relative" style={{ boxShadow: '0 10px 40px -10px rgba(0,0,0,0.05)' }}>
+ 
+                     {/* Aviso cuando la búsqueda activa no arroja resultados */}
+                     {agendaSearch && filteredAppts.length === 0 && (
+@@ -511,7 +511,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+                                                 return (
+                                                     <div
+                                                         key={appt.id || index}
+-                                                        className={`absolute left-1.5 right-1.5 rounded-xl border-l-[4px] flex flex-col justify-between cursor-pointer transition-all hover:-translate-y-[2px] hover:z-30 p-2 z-10 ${barOpen ? 'z-30' : ''} ${statusColors[appt.status || 'agendado']}`}
++                                                        className={`absolute left-1.5 right-1.5 rounded-[3px] border-l-[4px] flex flex-col justify-between cursor-pointer transition-all hover:-translate-y-[2px] hover:z-30 p-2 z-10 ${barOpen ? 'z-30' : ''} ${statusColors[appt.status || 'agendado']}`}
+                                                         onClick={(e) => { e.stopPropagation(); handleCardClick(appt); }}
+                                                         style={{
+                                                             top: `calc(${topOffset}% + 2px)`,
+@@ -575,7 +575,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+ 
+             {/* --- VISTA DÍA: COLUMNAS POR PROFESIONAL --- */}
+             {viewMode === 'day' && (
+-                <div className="flex-1 overflow-hidden rounded-[2rem] border border-[#D9D2C7]/60 bg-white shadow-xl" style={{ boxShadow: '0 10px 40px -10px rgba(0,0,0,0.05)' }}>
++                <div className="flex-1 overflow-hidden rounded-[3px] border border-[#D9D2C7]/60 bg-white shadow-pop" style={{ boxShadow: '0 10px 40px -10px rgba(0,0,0,0.05)' }}>
+                 <div className="h-full overflow-auto custom-scrollbar">
+                     {dentists.length === 0 ? (
+                         <div className="flex items-center justify-center h-full text-[#5E554E] font-bold text-sm p-12 text-center">
+@@ -638,7 +638,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+                                                         <div
+                                                             key={appt.id || idx}
+                                                             onClick={(e) => { e.stopPropagation(); handleCardClick(appt); }}
+-                                                            className={`absolute inset-x-1 rounded-xl p-2 cursor-pointer z-10 hover:z-20 transition-all hover:-translate-y-px ${barOpen ? 'z-30' : ''}`}
++                                                            className={`absolute inset-x-1 rounded-[3px] p-2 cursor-pointer z-10 hover:z-20 transition-all  ${barOpen ? 'z-30' : ''}`}
+                                                             style={{
+                                                                 top: `calc(${topOffset}% + 2px)`,
+                                                                 height: `calc(${heightPercent}% - 4px)`,
+@@ -698,7 +698,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+                                             date: selectedDayStr,
+                                             time: '09:00', duration: 60, status: 'agendado', id: null
+                                         })}
+-                                        className="mt-3 px-4 py-2 bg-[#241F1B] text-white text-xs font-bold rounded-xl hover:bg-[#1a1512] transition-colors"
++                                        className="mt-3 px-4 py-2 bg-[#241F1B] text-white text-xs font-bold rounded-[3px] hover:bg-[#1a1512] transition-colors"
+                                     >
+                                         + Agendar primera cita
+                                     </button>
+@@ -726,7 +726,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+                         onClick={() => setHistoryFor(null)}
+                     >
+                         <div
+-                            className="w-full sm:max-w-md bg-white rounded-t-[2rem] sm:rounded-[2rem] border border-[#D9D2C7]/50 shadow-2xl max-h-[85vh] flex flex-col animate-in slide-in-from-bottom"
++                            className="w-full sm:max-w-md bg-white rounded-t-[2rem] sm:rounded-[3px] border border-[#D9D2C7]/50 shadow-pop max-h-[85vh] flex flex-col animate-in slide-in-from-bottom"
+                             onClick={(e) => e.stopPropagation()}
+                         >
+                             <div className="flex justify-between items-center border-b border-[#D9D2C7]/40 p-5 shrink-0">
+@@ -750,9 +750,9 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
+                                     <button
+                                         key={a.id}
+                                         onClick={() => { setHistoryFor(null); onOpenModal(a); }}
+-                                        className="w-full text-left flex items-center gap-3 p-3 rounded-2xl border border-[#D9D2C7]/40 hover:bg-[#FBFAF8] transition-colors"
++                                        className="w-full text-left flex items-center gap-3 p-3 rounded-[3px] border border-[#D9D2C7]/40 hover:bg-[#FBFAF8] transition-colors"
+                                     >
+-                                        <div className="px-3 py-2 rounded-xl bg-[#46523C]/5 border border-[#46523C]/10 text-[#46523C] font-black text-sm shrink-0">
++                                        <div className="px-3 py-2 rounded-[3px] bg-[#46523C]/5 border border-[#46523C]/10 text-[#46523C] font-black text-sm shrink-0">
+                                             {(a.date || '').split('-').reverse().join('/')}
+                                         </div>
+                                         <div className="min-w-0 flex-1">
+diff --git a/src/components/DashboardView.jsx b/src/components/DashboardView.jsx
+index e1d1258..c996b2f 100644
+--- a/src/components/DashboardView.jsx
++++ b/src/components/DashboardView.jsx
+@@ -16,11 +16,11 @@ export default function DashboardView({
+     if (isLoading) {
+         return (
+             <div className="space-y-8 animate-in fade-in custom-scrollbar pb-10">
+-                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-3xl p-2">
+-                    <div className="h-16 w-64 bg-[#D9D2C7]/20 animate-pulse rounded-2xl"></div>
++                <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-[3px] p-2">
++                    <div className="h-16 w-64 bg-[#D9D2C7]/20 animate-pulse rounded-[3px]"></div>
+                     <div className="flex gap-3">
+-                        <div className="h-12 w-32 bg-[#D9D2C7]/20 animate-pulse rounded-xl"></div>
+-                        <div className="h-12 w-40 bg-[#D9D2C7]/20 animate-pulse rounded-xl"></div>
++                        <div className="h-12 w-32 bg-[#D9D2C7]/20 animate-pulse rounded-[3px]"></div>
++                        <div className="h-12 w-40 bg-[#D9D2C7]/20 animate-pulse rounded-[3px]"></div>
+                     </div>
+                 </div>
+                 <DashboardSkeleton />
+@@ -49,7 +49,7 @@ export default function DashboardView({
+         <div className="space-y-8 animate-in fade-in custom-scrollbar pb-10">
+             
+             {/* --- ENCABEZADO BOUTIQUE --- */}
+-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-3xl p-2">
++            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-[3px] p-2">
+                 <div>
+                     <div className="flex items-center gap-2 mb-2">
+                         <Calendar size={14} className="text-[#8A7F74]"/>
+@@ -58,10 +58,10 @@ export default function DashboardView({
+                     <h1 className="text-4xl font-black text-[#241F1B] tracking-tighter">Hola, {config.name.split(' ')[0]}</h1>
+                 </div>
+                 <div className="flex gap-3">
+-                    <button onClick={() => openApptModal ? openApptModal() : setModal('appt')} className="px-5 py-3 rounded-xl border border-[#D9D2C7] bg-white text-[#46523C] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:border-[#46523C]/50 transition-all flex items-center gap-2 shadow-sm" title="Agendar cita (A)">
++                    <button onClick={() => openApptModal ? openApptModal() : setModal('appt')} className="px-5 py-3 rounded-[3px] border border-[#D9D2C7] bg-white text-[#46523C] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:border-[#46523C]/50 transition-all flex items-center gap-2 shadow-sm" title="Agendar cita (A)">
+                         <CalendarClock size={16}/> Agendar
+                     </button>
+-                    <button onClick={()=>{setActiveTab('ficha'); setSelectedPatientId(null);}} className="px-5 py-3 rounded-xl bg-[#241F1B] text-white text-[11px] font-black uppercase tracking-widest hover:bg-[#1a1512] transition-all flex items-center gap-2 shadow-lg shadow-[#241F1B]/20 hover:-translate-y-0.5" title="Nuevo paciente (N)">
++                    <button onClick={()=>{setActiveTab('ficha'); setSelectedPatientId(null);}} className="px-5 py-3 rounded-[3px] bg-[#241F1B] text-white text-[11px] font-black uppercase tracking-widest hover:bg-[#1a1512] transition-all flex items-center gap-2 shadow-none " title="Nuevo paciente (N)">
+                         <Plus size={16}/> Nuevo Paciente
+                     </button>
+                 </div>
+@@ -71,9 +71,9 @@ export default function DashboardView({
+             {userRole === 'admin' && (
+                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+                     {/* Tarjeta Recaudado */}
+-                    <Card className="rounded-[2rem] border border-[#D9D2C7]/50 bg-white shadow-sm hover:shadow-md transition-shadow p-6">
++                    <Card className="rounded-[3px] border border-[#D9D2C7]/50 bg-white shadow-sm hover:shadow-md transition-shadow p-6">
+                         <div className="flex justify-between mb-6 items-start">
+-                            <div className="p-3 bg-[#46523C]/10 rounded-2xl text-[#46523C]"><DollarSign size={24} strokeWidth={2.5}/></div>
++                            <div className="p-3 bg-[#46523C]/10 rounded-[3px] text-[#46523C]"><DollarSign size={24} strokeWidth={2.5}/></div>
+                             <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-3 py-1 rounded-full border border-[#D9D2C7]/50">Ingresos</span>
+                         </div>
+                         <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">${totalCollected.toLocaleString()}</h2>
+@@ -81,9 +81,9 @@ export default function DashboardView({
+                     </Card>
+                     
+                     {/* Tarjeta Gastos */}
+-                    <Card className="rounded-[2rem] border border-[#D9D2C7]/50 bg-white shadow-sm hover:shadow-md transition-shadow p-6">
++                    <Card className="rounded-[3px] border border-[#D9D2C7]/50 bg-white shadow-sm hover:shadow-md transition-shadow p-6">
+                         <div className="flex justify-between mb-6 items-start">
+-                            <div className="p-3 bg-[#D3A9A0]/20 rounded-2xl text-[#D3A9A0]"><TrendingDown size={24} strokeWidth={2.5}/></div>
++                            <div className="p-3 bg-[#D3A9A0]/20 rounded-[3px] text-[#D3A9A0]"><TrendingDown size={24} strokeWidth={2.5}/></div>
+                             <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-3 py-1 rounded-full border border-[#D9D2C7]/50">Egresos</span>
+                         </div>
+                         <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">${totalExpenses.toLocaleString()}</h2>
+@@ -91,7 +91,7 @@ export default function DashboardView({
+                     </Card>
+                     
+                     {/* Tarjeta Utilidad (Con Brillo) */}
+-                    <div className={`col-span-1 md:col-span-2 relative overflow-hidden text-white shadow-2xl rounded-[2rem] p-8 group transition-colors duration-500 ${netProfit >= 0 ? 'bg-[#241F1B] shadow-[#241F1B]/20' : 'bg-red-600 shadow-red-600/20'}`}>
++                    <div className={`col-span-1 md:col-span-2 relative overflow-hidden text-white shadow-pop rounded-[3px] p-8 group transition-colors duration-500 ${netProfit >= 0 ? 'bg-[#241F1B] shadow-[#241F1B]/20' : 'bg-red-600 shadow-red-600/20'}`}>
+                         <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, #D9D2C7 1px, transparent 0)', backgroundSize: '24px 24px' }}></div>
+                         <div className="absolute -right-10 -bottom-10 opacity-5 text-[#D9D2C7] transform group-hover:scale-110 group-hover:rotate-12 transition-transform duration-700">
+                             <DollarSign size={200} strokeWidth={1}/>
+@@ -113,10 +113,10 @@ export default function DashboardView({
+             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 md:gap-6">
+                 
+                 {/* Panel de Alertas Clínicas e Inventario */}
+-                <Card className="p-6 rounded-[2rem] border border-[#D9D2C7]/50 shadow-sm bg-white">
++                <Card className="p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
+                     <div className="flex justify-between items-end mb-6 border-b border-[#D9D2C7]/50 pb-4">
+                         <div className="flex items-center gap-4">
+-                            <div className={`p-3 rounded-2xl shadow-sm border ${hasExpired ? 'bg-red-50 text-red-600 border-red-200' : hasNearExpiry ? 'bg-amber-50 text-amber-500 border-amber-200' : 'bg-[#FBFAF8] text-[#D3A9A0] border-[#D9D2C7]'}`}>
++                            <div className={`p-3 rounded-[3px] shadow-sm border ${hasExpired ? 'bg-red-50 text-red-600 border-red-200' : hasNearExpiry ? 'bg-amber-50 text-amber-500 border-amber-200' : 'bg-[#FBFAF8] text-[#D3A9A0] border-[#D9D2C7]'}`}>
+                                 <AlertTriangle size={24} className={hasExpired ? "animate-pulse" : ""}/>
+                             </div>
+                             <div>
+@@ -128,7 +128,7 @@ export default function DashboardView({
+                     
+                     <div className="space-y-3 max-h-[300px] overflow-y-auto custom-scrollbar pr-2">
+                         {noAlerts ? (
+-                            <div className="p-4 bg-[#FBFAF8] rounded-xl border border-[#D9D2C7]/50 text-center flex flex-col items-center gap-2">
++                            <div className="p-4 bg-[#FBFAF8] rounded-[3px] border border-[#D9D2C7]/50 text-center flex flex-col items-center gap-2">
+                                 <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-[#46523C] shadow-sm"><Box size={18}/></div>
+                                 <p className="text-xs font-bold text-[#46523C]">Stock saludable. Sin vencimientos.</p>
+                             </div>
+@@ -136,13 +136,13 @@ export default function DashboardView({
+                             <>
+                                 {/* 1. Vencidos (Rojo) */}
+                                 {expirationAlerts?.expired?.map((item, idx) => (
+-                                    <div key={`exp-${idx}`} className="flex justify-between items-center p-3 rounded-xl bg-red-50 border border-red-200">
++                                    <div key={`exp-${idx}`} className="flex justify-between items-center p-3 rounded-[3px] bg-red-50 border border-red-200">
+                                         <span className="text-sm font-bold text-red-800 flex items-center gap-2">
+                                             <AlertCircle size={14} className="text-red-500"/>
+                                             {item.name}
+                                         </span>
+                                         <div className="text-right">
+-                                            <span className="text-[11px] font-black text-white bg-red-500 px-2 py-0.5 rounded-md uppercase tracking-widest shadow-sm">
++                                            <span className="text-[11px] font-black text-white bg-red-500 px-2 py-0.5 rounded-[3px] uppercase tracking-widest shadow-sm">
+                                                 VENCIDO
+                                             </span>
+                                             <p className="text-[11px] font-bold text-red-400 uppercase tracking-widest mt-1">
+@@ -154,7 +154,7 @@ export default function DashboardView({
+ 
+                                 {/* 2. Por Vencer (Amarillo) */}
+                                 {expirationAlerts?.near?.map((item, idx) => (
+-                                    <div key={`near-${idx}`} className="flex justify-between items-center p-3 rounded-xl bg-amber-50 border border-amber-200">
++                                    <div key={`near-${idx}`} className="flex justify-between items-center p-3 rounded-[3px] bg-amber-50 border border-amber-200">
+                                         <span className="text-sm font-bold text-amber-800 flex items-center gap-2">
+                                             <Clock size={14} className="text-amber-500"/>
+                                             {item.name}
+@@ -172,7 +172,7 @@ export default function DashboardView({
+ 
+                                 {/* 3. Stock Bajo (Naranjo) */}
+                                 {lowStockItems?.map((item, idx) => (
+-                                    <div key={`low-${idx}`} className="flex justify-between items-center p-3 rounded-xl bg-[#FBFAF8] border border-[#D9D2C7]/80">
++                                    <div key={`low-${idx}`} className="flex justify-between items-center p-3 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7]/80">
+                                         <span className="text-sm font-bold text-[#5E554E] flex items-center gap-2">
+                                             <Box size={14} className="text-[#8A7F74]"/>
+                                             {item.name}
+@@ -190,16 +190,16 @@ export default function DashboardView({
+                             </>
+                         )}
+                     </div>
+-                    <button onClick={() => setActiveTab('inventory')} className="mt-4 w-full py-3 bg-white border border-[#D9D2C7] rounded-xl text-[11px] font-black uppercase tracking-widest text-[#241F1B] hover:bg-[#FBFAF8] transition-all flex items-center justify-center gap-2">
++                    <button onClick={() => setActiveTab('inventory')} className="mt-4 w-full py-3 bg-white border border-[#D9D2C7] rounded-[3px] text-[11px] font-black uppercase tracking-widest text-[#241F1B] hover:bg-[#FBFAF8] transition-all flex items-center justify-center gap-2">
+                         Ir al Inventario <ArrowRight size={14}/>
+                     </button>
+                 </Card>
+ 
+                 {/* Panel de Resumen de Laboratorio */}
+-                <Card className="p-6 rounded-[2rem] border border-[#D9D2C7]/50 shadow-sm bg-white">
++                <Card className="p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
+                     <div className="flex justify-between items-end mb-6 border-b border-[#D9D2C7]/50 pb-4">
+                         <div className="flex items-center gap-4">
+-                            <div className="p-3 bg-[#FBFAF8] text-[#46523C] rounded-2xl border border-[#D9D2C7] shadow-sm"><FlaskConical size={24}/></div>
++                            <div className="p-3 bg-[#FBFAF8] text-[#46523C] rounded-[3px] border border-[#D9D2C7] shadow-sm"><FlaskConical size={24}/></div>
+                             <div>
+                                 <h3 className="font-black text-[#241F1B] text-xl tracking-tight">Laboratorio</h3>
+                                 <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Próximas Entregas</p>
+@@ -209,18 +209,18 @@ export default function DashboardView({
+                     
+                     <div className="space-y-3">
+                         {pendingLabWorks.length === 0 ? (
+-                            <div className="p-4 bg-[#FBFAF8] rounded-xl border border-[#D9D2C7]/50 text-center">
++                            <div className="p-4 bg-[#FBFAF8] rounded-[3px] border border-[#D9D2C7]/50 text-center">
+                                 <p className="text-xs font-bold text-[#5E554E]">No hay trabajos pendientes.</p>
+                             </div>
+                         ) : (
+                             pendingLabWorks.map((work, idx) => (
+-                                <div key={idx} className="flex justify-between items-center p-3 rounded-xl bg-white border border-[#D9D2C7]/50 hover:border-[#46523C] transition-colors">
++                                <div key={idx} className="flex justify-between items-center p-3 rounded-[3px] bg-white border border-[#D9D2C7]/50 hover:border-[#46523C] transition-colors">
+                                     <div>
+                                         <p className="text-sm font-black text-[#241F1B]">{work.patientName}</p>
+                                         <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest mt-1">{work.workType} - {work.labName}</p>
+                                     </div>
+                                     <div className="text-right flex flex-col items-end">
+-                                        <span className="bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-md">
++                                        <span className="bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-[3px]">
+                                             {work.status}
+                                         </span>
+                                         <p className="text-[11px] font-bold text-[#241F1B] mt-1">Llega: {work.expectedDate}</p>
+@@ -237,10 +237,10 @@ export default function DashboardView({
+             {userRole === 'admin' && (
+                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                     {/* Gráfico de Líneas */}
+-                    <Card className="md:col-span-2 flex flex-col p-6 rounded-[2rem] border border-[#D9D2C7]/50 shadow-sm bg-white">
++                    <Card className="md:col-span-2 flex flex-col p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
+                         <div className="flex justify-between items-end mb-8 border-b border-[#D9D2C7]/50 pb-4">
+                             <div className="flex items-center gap-4">
+-                                <div className="p-3 bg-[#FBFAF8] text-[#8A7F74] rounded-2xl border border-[#D9D2C7] shadow-sm"><BarChart2 size={24}/></div>
++                                <div className="p-3 bg-[#FBFAF8] text-[#8A7F74] rounded-[3px] border border-[#D9D2C7] shadow-sm"><BarChart2 size={24}/></div>
+                                 <div>
+                                     <h3 className="font-black text-[#241F1B] text-xl tracking-tight">Crecimiento de Ingresos</h3>
+                                     <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Últimos 6 meses</p>
+@@ -253,7 +253,7 @@ export default function DashboardView({
+                     </Card>
+ 
+                     {/* Gráfico de Pie (Mini Resumen Boutique) */}
+-                    <Card className="flex flex-col justify-center items-center text-center p-8 bg-[#FBFAF8] border border-[#D9D2C7]/50 rounded-[2rem] shadow-inner">
++                    <Card className="flex flex-col justify-center items-center text-center p-8 bg-[#FBFAF8] border border-[#D9D2C7]/50 rounded-[3px] shadow-inner">
+                         <div className="w-24 h-24 bg-white rounded-full shadow-md flex items-center justify-center mb-6 border border-[#D9D2C7]/50 relative">
+                             <div className="absolute inset-0 rounded-full border-4 border-t-[#46523C] border-r-[#D3A9A0] border-b-[#D9D2C7] border-l-[#FBFAF8]"></div>
+                             <PieChart size={32} className="text-[#241F1B]"/>
+@@ -280,7 +280,7 @@ export default function DashboardView({
+                             <p className="text-xs text-[#5E554E] mt-4 font-bold">Aún no hay datos suficientes</p>
+                         )}
+                         
+-                        <button onClick={() => { setActiveTab('history'); setFinanceTab('ingresos'); }} className="mt-8 w-full py-3.5 bg-white border border-[#D9D2C7] rounded-xl text-[11px] font-black uppercase tracking-widest text-[#46523C] hover:bg-[#46523C] hover:text-white hover:border-[#46523C] transition-all flex items-center justify-center gap-2 shadow-sm">
++                        <button onClick={() => { setActiveTab('history'); setFinanceTab('ingresos'); }} className="mt-8 w-full py-3.5 bg-white border border-[#D9D2C7] rounded-[3px] text-[11px] font-black uppercase tracking-widest text-[#46523C] hover:bg-[#46523C] hover:text-white hover:border-[#46523C] transition-all flex items-center justify-center gap-2 shadow-sm">
+                             Centro Financiero <ArrowRight size={14}/>
+                         </button>
+                     </Card>
+@@ -293,7 +293,7 @@ export default function DashboardView({
+                 {/* Agenda */}
+                 <div className="lg:col-span-2 space-y-4">
+                     <div className="flex items-center gap-3 border-b border-[#D9D2C7]/50 pb-4">
+-                        <div className="p-2 bg-[#FBFAF8] rounded-xl border border-[#D9D2C7]/50"><Clock className="text-[#241F1B]" size={20} strokeWidth={2.5}/></div>
++                        <div className="p-2 bg-[#FBFAF8] rounded-[3px] border border-[#D9D2C7]/50"><Clock className="text-[#241F1B]" size={20} strokeWidth={2.5}/></div>
+                         <div>
+                             <h3 className="font-black text-2xl text-[#241F1B] tracking-tight">Agenda de Hoy</h3>
+                             <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Pacientes Programados</p>
+@@ -302,20 +302,20 @@ export default function DashboardView({
+                     
+                     <div className="space-y-3 pt-2">
+                         {todaysAppointments.length === 0 ? (
+-                            <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5">
++                            <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center gap-5">
+                                 <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><CalendarClock className="text-[#D9D2C7]" size={32}/></div>
+                                 <div>
+                                     <h4 className="font-black text-[#241F1B] text-lg">Tu agenda está libre</h4>
+                                     <p className="text-xs text-[#5E554E] mt-2 font-bold">No tienes pacientes agendados para el día de hoy.</p>
+                                 </div>
+-                                <button onClick={()=>setModal('appt')} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
++                                <button onClick={()=>setModal('appt')} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-[3px] hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
+                                     Agendar Primera Cita
+                                 </button>
+                             </div>
+                         ) : (
+                             todaysAppointments.map(a => (
+-                                <div key={a.id} className="flex items-center gap-5 p-4 rounded-2xl bg-white border border-[#D9D2C7]/50 shadow-sm hover:shadow-md hover:border-[#D3A9A0] transition-all cursor-pointer group">
+-                                    <div className="px-5 py-3 rounded-xl font-black text-[#46523C] bg-[#46523C]/5 border border-[#46523C]/10 text-xl tracking-tighter">
++                                <div key={a.id} className="flex items-center gap-5 p-4 rounded-[3px] bg-white border border-[#D9D2C7]/50 shadow-sm hover:shadow-md hover:border-[#D3A9A0] transition-all cursor-pointer group">
++                                    <div className="px-5 py-3 rounded-[3px] font-black text-[#46523C] bg-[#46523C]/5 border border-[#46523C]/10 text-xl tracking-tighter">
+                                         {a.time}
+                                     </div>
+                                     <div className="flex-1">
+@@ -339,25 +339,25 @@ export default function DashboardView({
+                     </div>
+                     
+                     <div className="grid grid-cols-2 gap-4 pt-2">
+-                        <button onClick={()=>setModal('appt')} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#46523C] text-[#241F1B] hover:text-white rounded-[2rem] border border-[#D9D2C7]/50 transition-all shadow-sm group">
++                        <button onClick={()=>setModal('appt')} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#46523C] text-[#241F1B] hover:text-white rounded-[3px] border border-[#D9D2C7]/50 transition-all shadow-sm group">
+                             <div className="w-12 h-12 rounded-full bg-[#FBFAF8] group-hover:bg-white/20 flex items-center justify-center transition-colors"><CalendarClock size={20}/></div>
+                             <span className="text-[11px] font-black uppercase tracking-widest">Agendar</span>
+                         </button>
+                         
+-                        <button onClick={()=>{setActiveTab('ficha'); setSelectedPatientId(null);}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#241F1B] text-[#241F1B] hover:text-white rounded-[2rem] border border-[#D9D2C7]/50 transition-all shadow-sm group">
++                        <button onClick={()=>{setActiveTab('ficha'); setSelectedPatientId(null);}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#241F1B] text-[#241F1B] hover:text-white rounded-[3px] border border-[#D9D2C7]/50 transition-all shadow-sm group">
+                             <div className="w-12 h-12 rounded-full bg-[#FBFAF8] group-hover:bg-white/20 flex items-center justify-center transition-colors"><User size={20}/></div>
+                             <span className="text-[11px] font-black uppercase tracking-widest">Paciente</span>
+                         </button>
+                         
+                         {userRole !== 'dentist' && (
+-                            <button onClick={()=>{setActiveTab('quote'); setQuoteMode('calc');}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#D3A9A0] text-[#241F1B] hover:text-white rounded-[2rem] border border-[#D9D2C7]/50 transition-all shadow-sm group">
++                            <button onClick={()=>{setActiveTab('quote'); setQuoteMode('calc');}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#D3A9A0] text-[#241F1B] hover:text-white rounded-[3px] border border-[#D9D2C7]/50 transition-all shadow-sm group">
+                                 <div className="w-12 h-12 rounded-full bg-[#FBFAF8] group-hover:bg-white/20 flex items-center justify-center transition-colors"><Calculator size={20}/></div>
+                                 <span className="text-[11px] font-black uppercase tracking-widest">Cotizar</span>
+                             </button>
+                         )}
+                         
+                         {(userRole === 'admin' || userRole === 'assistant') && (
+-                            <button onClick={()=>{setActiveTab('history');}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#5E554E] text-[#241F1B] hover:text-white rounded-[2rem] border border-[#D9D2C7]/50 transition-all shadow-sm group">
++                            <button onClick={()=>{setActiveTab('history');}} className="flex flex-col items-center justify-center gap-3 p-6 bg-white hover:bg-[#5E554E] text-[#241F1B] hover:text-white rounded-[3px] border border-[#D9D2C7]/50 transition-all shadow-sm group">
+                                 <div className="w-12 h-12 rounded-full bg-[#FBFAF8] group-hover:bg-white/20 flex items-center justify-center transition-colors"><Wallet size={20}/></div>
+                                 <span className="text-[11px] font-black uppercase tracking-widest">Caja</span>
+                             </button>
+diff --git a/src/components/FinanceCenter.jsx b/src/components/FinanceCenter.jsx
+index f9456f0..1d71485 100644
+--- a/src/components/FinanceCenter.jsx
++++ b/src/components/FinanceCenter.jsx
+@@ -167,13 +167,13 @@ export default function FinanceCenter({
+                     </div>
+                     <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter">Centro Financiero</h2>
+                 </div>
+-                <button onClick={exportToExcel} className="flex items-center gap-2 px-5 py-3 bg-white border border-[#D9D2C7] hover:bg-[#FBFAF8] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl transition-all shadow-sm">
++                <button onClick={exportToExcel} className="flex items-center gap-2 px-5 py-3 bg-white border border-[#D9D2C7] hover:bg-[#FBFAF8] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-[3px] transition-all shadow-sm">
+                     <FileSpreadsheet size={16}/> Exportar Excel
+                 </button>
+             </div>
+ 
+             {/* --- NAVEGACIÓN --- */}
+-            <div className="flex flex-wrap bg-[#FBFAF8] p-1.5 rounded-2xl border border-[#D9D2C7]/60 shadow-inner shrink-0 gap-1 md:gap-0">
++            <div className="flex flex-wrap bg-[#FBFAF8] p-1.5 rounded-[3px] border border-[#D9D2C7]/60 shadow-inner shrink-0 gap-1 md:gap-0">
+                 {[
+                     { id: 'resumen', label: 'Resumen', color: 'bg-[#241F1B]' },
+                     { id: 'ingresos', label: 'Ingresos y Caja', color: 'bg-[#46523C]' },
+@@ -184,7 +184,7 @@ export default function FinanceCenter({
+                     <button 
+                         key={tab.id}
+                         onClick={() => setFinanceTab(tab.id)}
+-                        className={`flex-1 min-w-[120px] py-3 px-2 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all ${
++                        className={`flex-1 min-w-[120px] py-3 px-2 rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all ${
+                             financeTab === tab.id 
+                             ? `${tab.color} text-white shadow-md` 
+                             : 'text-[#5E554E] hover:text-[#241F1B]'
+@@ -208,14 +208,14 @@ export default function FinanceCenter({
+                         <div className="flex justify-end">
+                             <button 
+                                 onClick={() => setShowProfitability(!showProfitability)}
+-                                className="flex items-center gap-2 px-4 py-2 bg-[#46523C]/10 text-[#46523C] rounded-xl text-[11px] font-black uppercase tracking-widest hover:bg-[#46523C]/20 transition-all"
++                                className="flex items-center gap-2 px-4 py-2 bg-[#46523C]/10 text-[#46523C] rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:bg-[#46523C]/20 transition-all"
+                             >
+                                 <TrendingDown size={14}/> {showProfitability ? 'Ver Resumen' : 'Análisis de Rentabilidad'}
+                             </button>
+                         </div>
+ 
+                         {showProfitability && (
+-                            <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-[2.5rem] p-8 animate-in zoom-in-95">
++                            <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] p-8 animate-in zoom-in-95">
+                                 <h3 className="text-xl font-black text-[#241F1B] mb-6 flex items-center gap-2">
+                                     <Calculator className="text-[#D3A9A0]"/> Rentabilidad por Tratamiento
+                                 </h3>
+@@ -229,7 +229,7 @@ export default function FinanceCenter({
+                                             return acc;
+                                         }, {});
+                                         return Object.entries(stats).sort((a,b) => b[1].income - a[1].income).map(([name, data]) => (
+-                                            <div key={name} className="flex items-center justify-between p-4 bg-white rounded-2xl border border-[#D9D2C7]/40">
++                                            <div key={name} className="flex items-center justify-between p-4 bg-white rounded-[3px] border border-[#D9D2C7]/40">
+                                                 <div>
+                                                     <p className="font-bold text-[#241F1B]">{name}</p>
+                                                     <p className="text-[11px] text-[#5E554E] font-black uppercase tracking-widest">{data.count} atenciones</p>
+@@ -250,7 +250,7 @@ export default function FinanceCenter({
+                             <select
+                                 defaultValue="quarter"
+                                 onChange={handlePresetChange}
+-                                className="px-4 py-2.5 border border-[#D9D2C7] rounded-2xl bg-[#FBFAF8] text-[#241F1B] text-xs font-bold focus:outline-none focus:border-[#8A7F74]"
++                                className="px-4 py-2.5 border border-[#D9D2C7] rounded-[3px] bg-[#FBFAF8] text-[#241F1B] text-xs font-bold focus:outline-none focus:border-[#8A7F74]"
+                             >
+                                 {FINANCE_PRESETS.map(p => (
+                                     <option key={p.key} value={p.key}>{p.label}</option>
+@@ -277,32 +277,32 @@ export default function FinanceCenter({
+                         </div>
+ 
+                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+-                            <Card className="rounded-[2rem] border border-[#D9D2C7]/50 p-6 flex flex-col justify-between bg-white">
++                            <Card className="rounded-[3px] border border-[#D9D2C7]/50 p-6 flex flex-col justify-between bg-white">
+                                 <div className="flex justify-between items-start mb-4">
+-                                    <div className="p-3 bg-[#46523C]/10 text-[#46523C] rounded-2xl"><ArrowUpRight size={20}/></div>
++                                    <div className="p-3 bg-[#46523C]/10 text-[#46523C] rounded-[3px]"><ArrowUpRight size={20}/></div>
+                                     <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Recaudado</span>
+                                 </div>
+                                 <h2 className="text-3xl font-black text-[#241F1B] tracking-tighter">${filteredCollected.toLocaleString()}</h2>
+                             </Card>
+ 
+-                            <Card className="rounded-[2rem] border border-[#D9D2C7]/50 p-6 flex flex-col justify-between bg-white">
++                            <Card className="rounded-[3px] border border-[#D9D2C7]/50 p-6 flex flex-col justify-between bg-white">
+                                 <div className="flex justify-between items-start mb-4">
+-                                    <div className="p-3 bg-red-50 text-red-500 rounded-2xl"><ArrowDownRight size={20}/></div>
++                                    <div className="p-3 bg-red-50 text-red-500 rounded-[3px]"><ArrowDownRight size={20}/></div>
+                                     <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Egresos Totales</span>
+                                 </div>
+                                 <h2 className="text-3xl font-black text-[#241F1B] tracking-tighter">${filteredExpenses.toLocaleString()}</h2>
+                             </Card>
+ 
+-                            <Card className="rounded-[2rem] border border-[#D9D2C7]/50 p-6 flex flex-col justify-between bg-white">
++                            <Card className="rounded-[3px] border border-[#D9D2C7]/50 p-6 flex flex-col justify-between bg-white">
+                                 <div className="flex justify-between items-start mb-4">
+-                                    <div className="p-3 bg-amber-50 text-amber-500 rounded-2xl"><Plus size={20}/></div>
++                                    <div className="p-3 bg-amber-50 text-amber-500 rounded-[3px]"><Plus size={20}/></div>
+                                     <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Deuda Pacientes</span>
+                                 </div>
+                                 <h2 className="text-3xl font-black text-[#241F1B] tracking-tighter">${totalDebt.toLocaleString()}</h2>
+                             </Card>
+                         </div>
+ 
+-                        <div className={`relative overflow-hidden rounded-[2.5rem] py-12 text-center shadow-2xl transition-all duration-500 ${
++                        <div className={`relative overflow-hidden rounded-[3px] py-12 text-center shadow-pop transition-all duration-500 ${
+                             filteredProfit >= 0 ? 'bg-[#241F1B] text-white' : 'bg-red-600 text-white'
+                         }`}>
+                             <div className="absolute inset-0 opacity-10" style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '32px 32px' }}></div>
+@@ -320,8 +320,8 @@ export default function FinanceCenter({
+                             <h3 className="font-black text-[#241F1B] text-lg tracking-tight mb-4">Ingresos por método de pago</h3>
+                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+                                 {methodBreakdown.map(({ key, Icon, total, count, pct }) => (
+-                                    <Card key={key} className={`rounded-[2rem] border p-5 flex flex-col gap-3 bg-white transition-all ${count === 0 ? 'border-[#D9D2C7]/30 opacity-40' : 'border-[#D9D2C7]/60'}`}>
+-                                        <div className="p-3 bg-[#FBFAF8] rounded-2xl w-fit">
++                                    <Card key={key} className={`rounded-[3px] border p-5 flex flex-col gap-3 bg-white transition-all ${count === 0 ? 'border-[#D9D2C7]/30 opacity-40' : 'border-[#D9D2C7]/60'}`}>
++                                        <div className="p-3 bg-[#FBFAF8] rounded-[3px] w-fit">
+                                             <Icon size={20} className="text-[#8A7F74]"/>
+                                         </div>
+                                         <div>
+@@ -346,7 +346,7 @@ export default function FinanceCenter({
+                             const sinBoleta = incomeRecords.filter(h => !h.boleta_emitida);
+                             if (sinBoleta.length === 0) return null;
+                             return (
+-                                <div className="flex items-center gap-3 p-4 bg-amber-50 rounded-2xl border border-amber-200">
++                                <div className="flex items-center gap-3 p-4 bg-amber-50 rounded-[3px] border border-amber-200">
+                                     <FileText size={18} className="text-amber-500 shrink-0" />
+                                     <div>
+                                         <p className="font-black text-amber-800 text-sm">{sinBoleta.length} {sinBoleta.length === 1 ? 'pago sin boleta' : 'pagos sin boleta'}</p>
+@@ -356,13 +356,13 @@ export default function FinanceCenter({
+                             );
+                         })()}
+                         {incomeRecords.length === 0 ? (
+-                            <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-5">
++                            <div className="p-10 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center gap-5">
+                                 <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><Wallet className="text-[#D3A9A0]" size={32}/></div>
+                                 <div>
+                                     <h4 className="font-black text-[#241F1B] text-lg">Sin registros de ingresos</h4>
+                                     <p className="text-xs text-[#5E554E] mt-2 font-bold max-w-sm">Registra el primer pago desde la ficha de un paciente y aparecerá aquí con su detalle de abonos.</p>
+                                 </div>
+-                                <button onClick={()=>setFinanceTab('resumen')} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-xl hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
++                                <button onClick={()=>setFinanceTab('resumen')} className="mt-2 px-6 py-3 bg-white border border-[#D9D2C7] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-[3px] hover:bg-[#241F1B] hover:text-white transition-all shadow-sm">
+                                     Ver Resumen Financiero
+                                 </button>
+                             </div>
+@@ -371,9 +371,9 @@ export default function FinanceCenter({
+                                 const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
+                                 const pending = (h.total || 0) - paid;
+                                 return (
+-                                    <div key={h.id} onClick={()=>onOpenAbonoModal(h, pending)} className="group flex justify-between items-center p-6 bg-white rounded-3xl border border-[#D9D2C7]/40 hover:border-[#46523C]/50 hover:shadow-lg transition-all cursor-pointer">
++                                    <div key={h.id} onClick={()=>onOpenAbonoModal(h, pending)} className="group flex justify-between items-center p-6 bg-white rounded-[3px] border border-[#D9D2C7]/40 hover:border-[#46523C]/50 hover:shadow-lg transition-all cursor-pointer">
+                                         <div className="flex items-center gap-5">
+-                                            <div className={`w-12 h-12 rounded-2xl flex items-center justify-center font-black ${pending <= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
++                                            <div className={`w-12 h-12 rounded-[3px] flex items-center justify-center font-black ${pending <= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
+                                                 {h.patientName.charAt(0)}
+                                             </div>
+                                             <div>
+@@ -400,7 +400,7 @@ export default function FinanceCenter({
+                                                         const patient = Object.values(patientRecords).find(p => p?.personal?.legalName === h.patientName);
+                                                         setBoletaModal({ open: true, payment: h, patient: patient || null });
+                                                     }}
+-                                                    className={`shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] font-black uppercase tracking-widest flex items-center gap-1 transition-all border ${
++                                                    className={`shrink-0 px-2.5 py-1.5 rounded-[3px] text-[11px] font-black uppercase tracking-widest flex items-center gap-1 transition-all border ${
+                                                         h.boleta_emitida
+                                                             ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                                                             : 'bg-[#FBFAF8] text-[#241F1B] border-[#D9D2C7] hover:border-[#46523C] hover:bg-[#46523C]/5'
+@@ -422,7 +422,7 @@ export default function FinanceCenter({
+                 {/* --- TAB 3: DEUDORES --- */}
+                 {financeTab === 'deudores' && (
+                     <div className="space-y-6 animate-in slide-in-from-bottom">
+-                        <div className="p-8 bg-red-50 rounded-[2rem] border border-red-100 flex flex-col md:flex-row justify-between items-center gap-4">
++                        <div className="p-8 bg-red-50 rounded-[3px] border border-red-100 flex flex-col md:flex-row justify-between items-center gap-4">
+                             <div>
+                                 <h3 className="text-red-600 font-black text-xl tracking-tight">Planilla de Morosidad</h3>
+                                 <p className="text-xs text-red-400 font-bold uppercase tracking-widest mt-1">Pacientes con saldos pendientes por cobrar</p>
+@@ -441,7 +441,7 @@ export default function FinanceCenter({
+                                 const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
+                                 const pending = (h.total || 0) - paid; 
+                                 return (
+-                                    <div key={h.id} className="p-6 bg-white rounded-3xl border border-red-100 hover:shadow-md transition-all flex flex-col md:flex-row justify-between items-center gap-6">
++                                    <div key={h.id} className="p-6 bg-white rounded-[3px] border border-red-100 hover:shadow-md transition-all flex flex-col md:flex-row justify-between items-center gap-6">
+                                         <div className="flex items-center gap-4 w-full md:w-auto">
+                                             <div className="w-12 h-12 rounded-full bg-red-50 flex items-center justify-center text-red-500 font-black"><User size={20}/></div>
+                                             <div>
+@@ -459,7 +459,7 @@ export default function FinanceCenter({
+                                                     const patientId = h.patientId || Object.keys(patientRecords).find(k => patientRecords[k]?.personal?.legalName === h.patientName);
+                                                     sendWhatsApp(getPatientPhone(patientId, h.patientName), `Hola ${h.patientName}, nos comunicamos de la Clínica. Le recordamos amablemente que su ficha registra un saldo pendiente de $${pending.toLocaleString()}. ¿Desea que le enviemos los datos de pago?`);
+                                                 }} 
+-                                                className="flex items-center gap-2 px-6 py-3 bg-[#46523C] hover:bg-[#36402F] text-white text-[11px] font-black uppercase tracking-widest rounded-xl shadow-lg shadow-[#46523C]/20 transition-all"
++                                                className="flex items-center gap-2 px-6 py-3 bg-[#46523C] hover:bg-[#36402F] text-white text-[11px] font-black uppercase tracking-widest rounded-[3px] shadow-lg shadow-[#46523C]/20 transition-all"
+                                             >
+                                                 <MessageCircle size={16}/> Cobrar
+                                             </button>
+@@ -474,7 +474,7 @@ export default function FinanceCenter({
+                 {/* --- TAB 4: GASTOS --- */}
+                 {financeTab === 'gastos' && (
+                     <div className="space-y-8 animate-in slide-in-from-bottom">
+-                        <Card className="rounded-[2.5rem] border border-[#D9D2C7]/60 p-8 bg-[#FBFAF8] shadow-inner">
++                        <Card className="rounded-[3px] border border-[#D9D2C7]/60 p-8 bg-[#FBFAF8] shadow-inner">
+                             <h3 className="font-black text-[#241F1B] text-xl mb-6 flex items-center gap-2">
+                                 <Plus className="text-[#8A7F74]"/> Registrar Nuevo Egreso
+                             </h3>
+@@ -486,7 +486,7 @@ export default function FinanceCenter({
+                                 <div className="space-y-1">
+                                     <label className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest ml-2">Categoría</label>
+                                     <select 
+-                                        className="w-full h-[52px] bg-white border border-[#D9D2C7] rounded-2xl px-4 text-xs font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
++                                        className="w-full h-[52px] bg-white border border-[#D9D2C7] rounded-[3px] px-4 text-xs font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                         value={newExpense.category} 
+                                         onChange={e=>setNewExpense({...newExpense, category:e.target.value})}
+                                     >
+@@ -500,7 +500,7 @@ export default function FinanceCenter({
+                                 </div>
+                                 
+                                 {newExpense.category === 'Laboratorio' && (
+-                                    <div className="col-span-1 md:col-span-2 p-5 bg-white border border-[#D9D2C7]/60 rounded-3xl animate-in zoom-in-95">
++                                    <div className="col-span-1 md:col-span-2 p-5 bg-white border border-[#D9D2C7]/60 rounded-[3px] animate-in zoom-in-95">
+                                         <label className="text-[11px] font-black text-[#46523C] uppercase tracking-widest block mb-3">Vincular a Paciente (Para cálculo de rentabilidad)</label>
+                                         <PatientSelect theme={themeMode} patients={patientRecords} onSelect={(p) => setNewExpense({...newExpense, patientRef: p.personal.legalName})} placeholder="Busca el paciente del trabajo de lab..." adminEmail={adminEmail} />
+                                         {newExpense.patientRef && <p className="text-[11px] mt-3 font-black text-white bg-[#46523C] inline-flex items-center gap-2 px-3 py-1.5 rounded-full shadow-sm">✓ Asociado a: {newExpense.patientRef}</p>}
+@@ -526,7 +526,7 @@ export default function FinanceCenter({
+                                                 notify("Gasto registrado con éxito"); 
+                                             } 
+                                         }}
+-                                        className="w-full h-[52px] bg-[#241F1B] text-white font-black uppercase text-[11px] tracking-[0.2em] rounded-2xl hover:bg-[#1a1512] transition-all flex items-center justify-center gap-2 shadow-lg"
++                                        className="w-full h-[52px] bg-[#241F1B] text-white font-black uppercase text-[11px] tracking-[0.2em] rounded-[3px] hover:bg-[#1a1512] transition-all flex items-center justify-center gap-2 shadow-lg"
+                                     >
+                                         <Plus size={18}/> Guardar Egreso
+                                     </button>
+@@ -541,7 +541,7 @@ export default function FinanceCenter({
+                                 placeholder="Buscar egreso por descripción, categoría o autor..." 
+                                 value={expenseSearch} 
+                                 onChange={e=>setExpenseSearch(e.target.value)} 
+-                                className="w-full p-4 pl-14 rounded-2xl bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
++                                className="w-full p-4 pl-14 rounded-[3px] bg-white border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm"
+                             />
+                             {expenseSearch && (
+                                 <button onClick={() => setExpenseSearch('')} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#8A7F74] hover:text-[#241F1B] transition-colors"><X size={16}/></button>
+@@ -549,7 +549,7 @@ export default function FinanceCenter({
+                         </div>
+                         <div className="grid gap-3">
+                             {filteredEgressList.length === 0 ? (
+-                            <div className="col-span-full p-8 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center gap-4">
++                            <div className="col-span-full p-8 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center gap-4">
+                                 <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><TrendingDown className="text-[#D3A9A0]" size={26}/></div>
+                                 <div>
+                                     <h4 className="font-black text-[#241F1B]">Sin egresos registrados</h4>
+@@ -558,9 +558,9 @@ export default function FinanceCenter({
+                             </div>
+                         ) : (
+                                 filteredEgressList.map(ex => (
+-                                    <div key={ex.id} className="flex justify-between items-center p-5 rounded-3xl bg-white border border-[#D9D2C7]/40 hover:shadow-md transition-all group">
++                                    <div key={ex.id} className="flex justify-between items-center p-5 rounded-[3px] bg-white border border-[#D9D2C7]/40 hover:shadow-md transition-all group">
+                                         <div className="flex items-center gap-4">
+-                                            <div className={`p-3 rounded-2xl ${ex.category==='Laboratorio' ? 'bg-[#46523C]/10 text-[#46523C]' : 'bg-[#FBFAF8] text-[#8A7F74]'}`}>
++                                            <div className={`p-3 rounded-[3px] ${ex.category==='Laboratorio' ? 'bg-[#46523C]/10 text-[#46523C]' : 'bg-[#FBFAF8] text-[#8A7F74]'}`}>
+                                                 {ex.category==='Laboratorio' ? <Box size={20}/> : <TrendingDown size={20}/>}
+                                             </div>
+                                             <div>
+@@ -591,7 +591,7 @@ export default function FinanceCenter({
+                                                         console.error('Error eliminando egreso:', err.message);
+                                                     }
+                                                 }}
+-                                                className="p-2.5 rounded-xl text-[#5E554E] hover:text-red-500 hover:bg-red-50 transition-all opacity-0 group-hover:opacity-100"
++                                                className="p-2.5 rounded-[3px] text-[#5E554E] hover:text-red-500 hover:bg-red-50 transition-all opacity-0 group-hover:opacity-100"
+                                             >
+                                                 <Trash2 size={18}/>
+                                             </button>
+@@ -606,7 +606,7 @@ export default function FinanceCenter({
+                 {/* --- PESTAÑA: HONORARIOS (CON BOTÓN DE LIQUIDACIÓN MÁGICA) --- */}
+                 {financeTab === 'honorarios' && (
+                     <div className="space-y-6 animate-in slide-in-from-bottom">
+-                        <div className="p-8 bg-indigo-50 rounded-[2rem] border border-indigo-100 flex flex-col justify-center items-center text-center gap-2 mb-6">
++                        <div className="p-8 bg-indigo-50 rounded-[3px] border border-indigo-100 flex flex-col justify-center items-center text-center gap-2 mb-6">
+                             <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-500 mb-2">
+                                 <Calculator size={32} />
+                             </div>
+@@ -623,7 +623,7 @@ export default function FinanceCenter({
+                                 </div>
+                             ) : (
+                                 getDentistsCommissions().map(doc => (
+-                                    <Card key={doc.email} className="rounded-3xl border border-[#D9D2C7]/60 bg-white p-6 shadow-sm hover:border-indigo-200 hover:shadow-lg transition-all flex flex-col justify-between">
++                                    <Card key={doc.email} className="rounded-[3px] border border-[#D9D2C7]/60 bg-white p-6 shadow-sm hover:border-indigo-200 hover:shadow-lg transition-all flex flex-col justify-between">
+                                         <div className="flex justify-between items-start border-b border-[#D9D2C7]/40 pb-4 mb-4">
+                                             <div>
+                                                 <h4 className="font-black text-xl text-[#241F1B] capitalize">Dr. {doc.name.split(' ')[0]}</h4>
+@@ -674,14 +674,14 @@ export default function FinanceCenter({
+                                                             notify(`Honorarios liquidados con éxito`);
+                                                         }
+                                                     }}
+-                                                    className="w-full mt-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black text-[11px] uppercase tracking-widest transition-all shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2"
++                                                    className="w-full mt-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-[3px] font-black text-[11px] uppercase tracking-widest transition-all shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2"
+                                                 >
+                                                     <Wallet size={16}/> Liquidar Saldo
+                                                 </button>
+                                             )}
+ 
+                                             {doc.aPagar === 0 && (
+-                                                <div className="w-full mt-4 py-3 bg-emerald-50 text-emerald-500 rounded-xl font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 border border-emerald-100">
++                                                <div className="w-full mt-4 py-3 bg-emerald-50 text-emerald-500 rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 border border-emerald-100">
+                                                     <CheckCircle2 size={16}/> Pagos al Día
+                                                 </div>
+                                             )}
+diff --git a/src/components/MainViewManager.jsx b/src/components/MainViewManager.jsx
+index db991e6..850ec0e 100644
+--- a/src/components/MainViewManager.jsx
++++ b/src/components/MainViewManager.jsx
+@@ -54,8 +54,8 @@ export default function MainViewManager(props) {
+ 
+     return (
+         <main className={`flex-1 flex flex-col p-3 sm:p-4 md:p-6 lg:p-8 min-h-0 overflow-y-auto transition-all duration-300 ${isWorkspaceActive ? 'md:ml-20' : 'md:ml-20 lg:ml-64'}`}>
+-            <div className="md:hidden flex items-center justify-between mb-6 bg-white p-4 rounded-2xl shadow-sm border border-stone-100">
+-                <button onClick={() => setMobileMenuOpen(true)} className={`p-2 rounded-xl bg-[#FBFAF8] text-[#5C544D]`}><Menu /></button>
++            <div className="md:hidden flex items-center justify-between mb-6 bg-white p-4 rounded-[3px] shadow-sm border border-stone-100">
++                <button onClick={() => setMobileMenuOpen(true)} className={`p-2 rounded-[3px] bg-[#FBFAF8] text-[#5C544D]`}><Menu /></button>
+                 <span className="font-black text-lg tracking-tight">ShiningCloud <span className="text-[#8A7F74]">Dental</span></span>
+                 <div className="w-8"></div>
+             </div>
+@@ -69,7 +69,7 @@ export default function MainViewManager(props) {
+                             <Shield size={48} className="text-[#8A7F74] mb-4 opacity-60" />
+                             <h2 className="text-xl font-black text-[#241F1B] mb-2">Acceso restringido</h2>
+                             <p className="text-sm text-[#5E554E] mb-6 max-w-xs">Este panel está reservado para administradores del sistema.</p>
+-                            <button onClick={() => setActiveTab('dashboard')} className="px-5 py-2.5 bg-[#241F1B] text-white rounded-2xl font-bold text-sm hover:bg-black transition-colors">
++                            <button onClick={() => setActiveTab('dashboard')} className="px-5 py-2.5 bg-[#241F1B] text-white rounded-[3px] font-bold text-sm hover:bg-black transition-colors">
+                                 Volver al inicio
+                             </button>
+                         </div>
+@@ -95,7 +95,7 @@ export default function MainViewManager(props) {
+                         <div className="flex gap-2">
+                             <button
+                                 onClick={() => setShowImportModal(true)}
+-                                className="shrink-0 flex items-center gap-2 px-4 py-3 bg-accent-soft border border-accent/25 rounded-2xl text-xs font-extrabold text-accent hover:bg-accent hover:text-white transition-colors whitespace-nowrap"
++                                className="shrink-0 flex items-center gap-2 px-4 py-3 bg-accent-soft border border-accent/25 rounded-[3px] text-xs font-extrabold text-accent hover:bg-accent hover:text-white transition-colors whitespace-nowrap"
+                                 title="Traer pacientes desde Dentalink, Reservo, AgendaPro, Excel o fichas en papel"
+                             >
+                                 <Upload size={14} /> Traer pacientes
+@@ -140,7 +140,7 @@ export default function MainViewManager(props) {
+                                 </Card>
+                             ))}
+                             {filteredPatientKeys.length === 0 && patientSearchQuery.length >= 2 && (
+-                                <div className="text-center py-10 bg-[#FBFAF8] border border-dashed border-[#D9D2C7] rounded-3xl">
++                                <div className="text-center py-10 bg-[#FBFAF8] border border-dashed border-[#D9D2C7] rounded-[3px]">
+                                     <p className="text-sm font-bold text-[#5E554E]">No se encontraron pacientes con "{patientSearchQuery}"</p>
+                                 </div>
+                             )}
+@@ -149,7 +149,7 @@ export default function MainViewManager(props) {
+                             <button
+                                 onClick={loadMorePatients}
+                                 disabled={patientsLoading}
+-                                className="w-full py-3 bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl text-sm font-black text-[#241F1B] hover:bg-[#D9D2C7]/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
++                                className="w-full py-3 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] text-sm font-black text-[#241F1B] hover:bg-[#D9D2C7]/30 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                             >
+                                 {patientsLoading ? 'Cargando...' : `Cargar más (${totalPatients - Object.keys(patientRecords).length} restantes)`}
+                             </button>
+diff --git a/src/components/QuoteView.jsx b/src/components/QuoteView.jsx
+index 1820128..1882df8 100644
+--- a/src/components/QuoteView.jsx
++++ b/src/components/QuoteView.jsx
+@@ -166,28 +166,28 @@ export default function QuoteView({
+                 </div>
+                 <button
+                     onClick={handleClearPlan}
+-                    className="px-5 py-3 rounded-xl border border-[#D9D2C7] bg-white text-[#5E554E] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:text-[#241F1B] transition-all shadow-sm"
++                    className="px-5 py-3 rounded-[3px] border border-[#D9D2C7] bg-white text-[#5E554E] text-[11px] font-black uppercase tracking-widest hover:bg-[#FBFAF8] hover:text-[#241F1B] transition-all shadow-sm"
+                 >
+                     Limpiar Plan
+                 </button>
+             </div>
+ 
+             {!sessionData.patientId && quoteItems.length > 0 && (
+-                <div className="flex items-center gap-3 px-5 py-4 bg-amber-50 border border-amber-200 rounded-2xl text-amber-800 animate-in fade-in">
++                <div className="flex items-center gap-3 px-5 py-4 bg-amber-50 border border-amber-200 rounded-[3px] text-amber-800 animate-in fade-in">
+                     <span className="text-lg shrink-0">⚠️</span>
+                     <p className="text-sm font-bold">Selecciona un paciente antes de guardar el plan de tratamiento.</p>
+                 </div>
+             )}
+ 
+             {savedSuccess && (
+-                <div className="bg-[#46523C]/10 border border-[#46523C]/30 rounded-2xl p-4 flex items-center justify-between animate-in fade-in">
++                <div className="bg-[#46523C]/10 border border-[#46523C]/30 rounded-[3px] p-4 flex items-center justify-between animate-in fade-in">
+                     <div className="flex items-center gap-2">
+                         <Check size={20} className="text-[#46523C]" />
+                         <p className="text-sm font-bold text-[#241F1B]">Plan guardado correctamente</p>
+                     </div>
+                     <button
+                         onClick={() => { setSavedSuccess(false); setActiveTab('history'); }}
+-                        className="px-4 py-2 bg-[#46523C] text-white text-xs font-bold rounded-xl hover:bg-[#36402F] transition-colors"
++                        className="px-4 py-2 bg-[#46523C] text-white text-xs font-bold rounded-[3px] hover:bg-[#36402F] transition-colors"
+                     >
+                         Ver en Caja →
+                     </button>
+@@ -197,7 +197,7 @@ export default function QuoteView({
+             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+ 
+                 {/* PANEL IZQUIERDO */}
+-                <Card className="lg:col-span-7 space-y-6 rounded-3xl border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
++                <Card className="lg:col-span-7 space-y-6 rounded-[3px] border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
+ 
+                     <div>
+                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">1. Seleccionar Paciente</label>
+@@ -225,7 +225,7 @@ export default function QuoteView({
+                             <div className="relative group">
+                                 <div className="absolute left-4 top-1/2 -translate-y-1/2 text-[#8A7F74]"><Layers size={18}/></div>
+                                 <select
+-                                    className="w-full outline-none font-black text-sm py-4 pl-12 pr-4 rounded-2xl border border-[#D9D2C7] bg-[#D3A9A0]/10 text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all cursor-pointer appearance-none"
++                                    className="w-full outline-none font-black text-sm py-4 pl-12 pr-4 rounded-[3px] border border-[#D9D2C7] bg-[#D3A9A0]/10 text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all cursor-pointer appearance-none"
+                                     value={currentPhase}
+                                     onChange={e => setNewQuoteItem({...newQuoteItem, phase: e.target.value})}
+                                 >
+@@ -240,7 +240,7 @@ export default function QuoteView({
+                                 <div className="md:col-span-3 relative" ref={dropdownRef}>
+                                     <input
+                                         ref={searchInputRef} // <--- REF AGREGADO
+-                                        className="w-full outline-none font-bold text-sm p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
++                                        className="w-full outline-none font-bold text-sm p-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                         placeholder="Busca en tu arancel..."
+                                         value={newQuoteItem.name}
+                                         autoComplete="off"
+@@ -254,7 +254,7 @@ export default function QuoteView({
+                                     />
+ 
+                                     {dropdownOpen && (
+-                                        <div className="absolute z-50 top-full mt-1 w-full bg-white border border-[#D9D2C7] rounded-2xl shadow-xl overflow-hidden">
++                                        <div className="absolute z-50 top-full mt-1 w-full bg-white border border-[#D9D2C7] rounded-[3px] shadow-pop overflow-hidden">
+                                             {/* Indicador de categoría activa */}
+                                             {activeCategory && (
+                                                 <div className="px-4 py-2.5 flex items-center justify-between bg-[#46523C]/10 border-b border-[#46523C]/20">
+@@ -320,7 +320,7 @@ export default function QuoteView({
+                                 <div className="md:col-span-1">
+                                     <input
+                                         type="number"
+-                                        className="w-full outline-none font-black text-sm p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
++                                        className="w-full outline-none font-black text-sm p-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                         placeholder="$"
+                                         value={newQuoteItem.price}
+                                         onChange={e => setNewQuoteItem({...newQuoteItem, price: e.target.value})}
+@@ -334,7 +334,7 @@ export default function QuoteView({
+                                 </div>
+                                 <button
+                                     onClick={handleAddItem} // <--- REUTILIZA LA MISMA FUNCIÓN
+-                                    className="md:col-span-1 bg-[#241F1B] text-white rounded-2xl p-4 hover:bg-[#46523C] transition-all shadow-lg flex items-center justify-center"
++                                    className="md:col-span-1 bg-[#241F1B] text-white rounded-[3px] p-4 hover:bg-[#46523C] transition-all shadow-lg flex items-center justify-center"
+                                 >
+                                     <Plus size={20} />
+                                 </button>
+@@ -344,10 +344,10 @@ export default function QuoteView({
+ 
+                 {/* PANEL DERECHO: VISTA PREVIA DEL PLAN */}
+                 <div className="lg:col-span-5 flex flex-col gap-6">
+-                    <Card className="rounded-3xl border border-[#D9D2C7]/60 bg-[#FBFAF8] p-8 shadow-inner flex-1">
++                    <Card className="rounded-[3px] border border-[#D9D2C7]/60 bg-[#FBFAF8] p-8 shadow-inner flex-1">
+                         <div className="flex items-center justify-between mb-8">
+                             <h3 className="text-xl font-black text-[#241F1B] tracking-tight">Vista Previa</h3>
+-                            <div className="bg-white px-4 py-2 rounded-xl border border-[#D9D2C7] shadow-sm">
++                            <div className="bg-white px-4 py-2 rounded-[3px] border border-[#D9D2C7] shadow-sm">
+                                 <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-0.5 text-center">Inversión Total</p>
+                                 <p className="text-xl font-black text-[#46523C] leading-none">
+                                     ${quoteItems.reduce((acc, item) => acc + Number(item.price || 0), 0).toLocaleString()}
+@@ -356,7 +356,7 @@ export default function QuoteView({
+                         </div>
+ 
+                         {quoteItems.length === 0 ? (
+-                            <div className="h-64 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[2rem] text-center flex flex-col items-center justify-center gap-3">
++                            <div className="h-64 border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] text-center flex flex-col items-center justify-center gap-3">
+                                 <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-sm border border-[#D9D2C7]/50"><Calculator size={30} className="text-[#D3A9A0]"/></div>
+                                 <div>
+                                     <h4 className="font-black text-[#241F1B] text-lg">Tu plan está vacío</h4>
+@@ -370,7 +370,7 @@ export default function QuoteView({
+                                         <h4 className="text-[11px] font-black uppercase tracking-[0.2em] text-[#D3A9A0] border-b border-[#D3A9A0]/30 pb-1">{phase}</h4>
+                                         <div className="space-y-2">
+                                             {items.map(item => (
+-                                                <div key={item.id} className="flex items-center justify-between bg-white p-4 rounded-2xl border border-[#D9D2C7]/40 group hover:border-[#D3A9A0] transition-all">
++                                                <div key={item.id} className="flex items-center justify-between bg-white p-4 rounded-[3px] border border-[#D9D2C7]/40 group hover:border-[#D3A9A0] transition-all">
+                                                     <div className="flex-1 min-w-0 pr-4">
+                                                         <p className="text-sm font-bold text-[#241F1B] truncate">{item.name}</p>
+                                                         {item.tooth && <span className="text-[11px] font-black text-[#5E554E] uppercase">Pieza: {item.tooth}</span>}
+@@ -401,7 +401,7 @@ export default function QuoteView({
+                                     patientName: sessionData.patientName || 'Paciente',
+                                     total: quoteItems.reduce((acc, item) => acc + Number(item.price || 0), 0)
+                                 })}
+-                                className="flex items-center justify-center gap-2 py-4 bg-white border border-[#D9D2C7] text-[#241F1B] rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-[#FBFAF8] transition-all shadow-sm"
++                                className="flex items-center justify-center gap-2 py-4 bg-white border border-[#D9D2C7] text-[#241F1B] rounded-[3px] font-black text-[11px] uppercase tracking-widest hover:bg-[#FBFAF8] transition-all shadow-sm"
+                             >
+                                 <Printer size={18} /> Imprimir
+                             </button>
+@@ -433,7 +433,7 @@ export default function QuoteView({
+                                         setIsSavingPlan(false);
+                                     }
+                                 }}
+-                                className="flex items-center justify-center gap-2 py-4 bg-[#46523C] text-white rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-[#36402F] transition-all shadow-lg shadow-[#46523C]/20"
++                                className="flex items-center justify-center gap-2 py-4 bg-[#46523C] text-white rounded-[3px] font-black text-[11px] uppercase tracking-widest hover:bg-[#36402F] transition-all shadow-lg shadow-[#46523C]/20"
+                             >
+                                 <CheckCircle size={18} /> Guardar Plan
+                             </button>
+@@ -445,10 +445,10 @@ export default function QuoteView({
+             {/* Modal Nuevo Paciente */}
+             {newPatModal.open && (
+                 <div className="fixed inset-0 bg-black/40 backdrop-blur-md z-[200] flex items-center justify-center p-4">
+-                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md border border-[#D9D2C7]/60 animate-in fade-in zoom-in-95">
++                    <div className="bg-white rounded-[3px] shadow-pop w-full max-w-md border border-[#D9D2C7]/60 animate-in fade-in zoom-in-95">
+                         <div className="p-8 space-y-6">
+                             <div className="flex items-center gap-3">
+-                                <div className="p-3 bg-[#46523C]/10 text-[#46523C] rounded-2xl"><User size={24}/></div>
++                                <div className="p-3 bg-[#46523C]/10 text-[#46523C] rounded-[3px]"><User size={24}/></div>
+                                 <div>
+                                     <h3 className="text-xl font-black text-[#241F1B]">Nuevo Paciente</h3>
+                                     <p className="text-xs font-bold text-[#5E554E] uppercase tracking-widest">Creación Rápida</p>
+@@ -460,7 +460,7 @@ export default function QuoteView({
+                                     <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2">Nombre Completo</label>
+                                     <input
+                                         type="text"
+-                                        className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
++                                        className="w-full p-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                         value={newPatModal.name}
+                                         onChange={e => setNewPatModal({...newPatModal, name: e.target.value})}
+                                     />
+@@ -470,7 +470,7 @@ export default function QuoteView({
+                                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2">RUT (Opcional)</label>
+                                         <input
+                                             type="text"
+-                                            className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
++                                            className="w-full p-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                             value={newPatModal.rut}
+                                             onChange={e => setNewPatModal({...newPatModal, rut: formatRUT(e.target.value)})}
+                                         />
+@@ -479,7 +479,7 @@ export default function QuoteView({
+                                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2">Teléfono</label>
+                                         <input
+                                             type="text"
+-                                            className="w-full p-4 rounded-2xl border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
++                                            className="w-full p-4 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-sm font-bold outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                             value={newPatModal.phone}
+                                             onChange={e => setNewPatModal({...newPatModal, phone: e.target.value})}
+                                         />
+@@ -490,13 +490,13 @@ export default function QuoteView({
+                             <div className="flex gap-3 pt-2">
+                                 <button
+                                     onClick={() => setNewPatModal({ open: false, name: '', rut: '', phone: '' })}
+-                                    className="flex-1 py-4 text-[#5E554E] font-black text-[11px] uppercase tracking-widest hover:bg-[#FBFAF8] rounded-2xl transition-all"
++                                    className="flex-1 py-4 text-[#5E554E] font-black text-[11px] uppercase tracking-widest hover:bg-[#FBFAF8] rounded-[3px] transition-all"
+                                 >
+                                     Cancelar
+                                 </button>
+                                 <button
+                                     onClick={handleCreateNewPatient}
+-                                    className="flex-1 py-4 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-2xl hover:bg-[#46523C] transition-all shadow-lg"
++                                    className="flex-1 py-4 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#46523C] transition-all shadow-lg"
+                                 >
+                                     Crear Paciente
+                                 </button>
+-- 
+2.39.5
+

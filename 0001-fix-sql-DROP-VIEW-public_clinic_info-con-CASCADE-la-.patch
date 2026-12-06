@@ -1,0 +1,48 @@
+From 3ca881c762d24eea98e724677237a6aef053db97 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Sat, 28 Nov 2026 15:00:20 +0000
+Subject: [PATCH] =?UTF-8?q?fix(sql):=20DROP=20VIEW=20public=5Fclinic=5Finf?=
+ =?UTF-8?q?o=20con=20CASCADE=20(la=20pol=C3=ADtica=20de=20patients=20depen?=
+ =?UTF-8?q?d=C3=ADa=20de=20ella)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+---
+ .../20261128130000_mp_tokens_isolation.sql    | 20 ++++++++++++++++++-
+ 1 file changed, 19 insertions(+), 1 deletion(-)
+
+diff --git a/supabase/migrations/20261128130000_mp_tokens_isolation.sql b/supabase/migrations/20261128130000_mp_tokens_isolation.sql
+index 3fa52d6..9c25ad4 100644
+--- a/supabase/migrations/20261128130000_mp_tokens_isolation.sql
++++ b/supabase/migrations/20261128130000_mp_tokens_isolation.sql
+@@ -205,7 +205,25 @@ END $$;
+ -- definición explícita vuelve a cerrar el contrato sin depender del
+ -- estado de la instalación: mp_user_id es dato interno y no tiene
+ -- razón para llegar a la landing pública.
+-DROP VIEW IF EXISTS public.public_clinic_info;
++-- CASCADE: la vista sostiene la política de insert anónimo de
++-- patients (public_insert_patients_v2), que este hardening elimina.
++-- El CASCADE la dropea junto con la vista; la migración de booking
++-- (20261128120000) además deja negaciones explícitas para anon.
++DROP VIEW IF EXISTS public.public_clinic_info CASCADE;
++
++-- Blindaje tras el CASCADE: recrear la vista necesita que ninguna
++-- política dependa de ella; si existiera otra, avisarlo (no fallar)
++DO $cleanup$
++BEGIN
++    IF EXISTS (
++        SELECT 1 FROM pg_policy pol
++        WHERE pol.polqual::text LIKE '%public_clinic_info%'
++           OR pol.polwithcheck::text LIKE '%public_clinic_info%'
++    ) THEN
++        RAISE NOTICE 'Quedan políticas que dependen de public_clinic_info; revisarlas a mano';
++    END IF;
++END
++$cleanup$;
+ CREATE VIEW public.public_clinic_info WITH (security_invoker = false) AS
+ SELECT
+     s.admin_email,
+-- 
+2.39.5
+

@@ -1,0 +1,130 @@
+From 20ac04218811e0a05f1220851de93c1c53eb315e Mon Sep 17 00:00:00 2001
+From: ShiningCloud Dev <dev@shiningcloud.local>
+Date: Sun, 6 Dec 2026 14:18:51 +0000
+Subject: [PATCH 3/8] fix(lab): lab_work_files al esquema real
+ (original_name/storage_path/mime_type) + bucket correcto
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Bug A3: la clínica insertaba file_name/file_path/content_type y el
+portal leía original_name/storage_path/mime_type, pero ninguna de esas
+columnas existe: el esquema real (base_schema.sql, dump de producción;
+la migración 20261123120002 es CREATE TABLE IF NOT EXISTS sobre una
+tabla ya existente con el esquema nuevo) define original_name,
+storage_path, file_size, mime_type, upload_source y deleted_at.
+
+- LabWorkModal: INSERT de la clínica y lectura de archivos guardados
+  alineadas al esquema real (upload_source:'clinic'); remove() del
+  storage usaba file.file_path (siempre undefined) → file.storage_path.
+- JobDetailModal: INSERT del portal también usaba file_name/file_path/
+  content_type (fallaba igual) → esquema real con upload_source:'lab'.
+- JobDetailModal: getSecureUrl('lab_works',...) → getSecureUrl(
+  'lab-work-files',...): el bucket real donde se sube todo es
+  'lab-work-files' (LabWorkModal, JobDetailModal y LabFileGallery).
+
+No requiere migración: no se agregan columnas (no se toca producción).
+---
+ src/components/LabWorkModal.jsx       | 24 ++++++++++++++++--------
+ src/components/lab/JobDetailModal.jsx | 15 ++++++++++-----
+ 2 files changed, 26 insertions(+), 13 deletions(-)
+
+diff --git a/src/components/LabWorkModal.jsx b/src/components/LabWorkModal.jsx
+index 026d7e2..a101a1f 100644
+--- a/src/components/LabWorkModal.jsx
++++ b/src/components/LabWorkModal.jsx
+@@ -47,7 +47,9 @@ export default function LabWorkModal({
+         setLoadingSavedFiles(true);
+         supabase
+             .from('lab_work_files')
+-            .select('id, file_name, file_path, file_size, content_type, created_at')
++            // Esquema real de la tabla (base_schema.sql): original_name/storage_path/
++            // mime_type. Las columnas file_name/file_path/content_type NO existen.
++            .select('id, original_name, storage_path, file_size, mime_type, upload_source, created_at')
+             .eq('lab_work_id', newLabWork.id)
+             .is('deleted_at', null)
+             .order('created_at', { ascending: true })
+@@ -70,7 +72,7 @@ export default function LabWorkModal({
+                 .eq('id', file.id);
+             if (dbError) throw dbError;
+ 
+-            const { error: storageError } = await supabase.storage.from('lab-work-files').remove([file.file_path]);
++            const { error: storageError } = await supabase.storage.from('lab-work-files').remove([file.storage_path]);
+             if (storageError) {
+                 console.error('No se pudo borrar el objeto del storage:', storageError);
+                 notify('Archivo ocultado, pero no se pudo borrar del almacenamiento.');
+@@ -197,12 +199,17 @@ export default function LabWorkModal({
+ 
+         // 2. Registrar cada archivo en lab_work_files (tabla de auditoría y multi-archivo)
+         if (uploadedFiles.length > 0) {
++            // Esquema real de lab_work_files (base_schema.sql): original_name,
++            // storage_path, mime_type y upload_source. Las columnas file_name/
++            // file_path/content_type que se usaban antes NO existen en la tabla,
++            // así que los adjuntos de la clínica fallaban (y llegaban null al lab).
+             const fileRecords = uploadedFiles.map(f => ({
+                 lab_work_id: labId,
+-                file_name: f.name,
+-                file_path: f.path,
++                original_name: f.name,
++                storage_path: f.path,
+                 file_size: f.size,
+-                content_type: f.mimeType || 'application/octet-stream',
++                mime_type: f.mimeType || 'application/octet-stream',
++                upload_source: 'clinic',
+                 created_by: autor
+             }));
+             const { error: filesError } = await supabase.from('lab_work_files').insert(fileRecords);
+@@ -330,11 +337,12 @@ export default function LabWorkModal({
+                             </div>
+                             <LabFileGallery
+                                 files={savedFiles.map(f => ({
++                                    // Esquema real: original_name/storage_path/mime_type
+                                     id: f.id,
+-                                    path: f.file_path,
+-                                    name: f.file_name,
++                                    path: f.storage_path,
++                                    name: f.original_name,
+                                     size: f.file_size,
+-                                    mimeType: f.content_type,
++                                    mimeType: f.mime_type,
+                                 }))}
+                                 loading={loadingSavedFiles}
+                                 emptyText="Sin archivos"
+diff --git a/src/components/lab/JobDetailModal.jsx b/src/components/lab/JobDetailModal.jsx
+index d6d28ab..d3bcfea 100644
+--- a/src/components/lab/JobDetailModal.jsx
++++ b/src/components/lab/JobDetailModal.jsx
+@@ -50,9 +50,10 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
+     const currentIdx = STATUS_FLOW.indexOf(job.status);
+     const nextStatus = currentIdx >= 0 && currentIdx < STATUS_FLOW.length - 1 ? STATUS_FLOW[currentIdx + 1] : null;
+ 
+-    // Abrir archivo con signed URL (expiración 1h)
++    // Abrir archivo con signed URL (expiración 1h). Bucket real de lab:
++    // 'lab-work-files' (ver LabWorkModal.jsx y LabFileGallery.jsx), no 'lab_works'.
+     const handleOpenFile = async (file) => {
+-        const url = await getSecureUrl('lab_works', file.storage_path, 3600);
++        const url = await getSecureUrl('lab-work-files', file.storage_path, 3600);
+         if (url) window.open(url, '_blank');
+         else alert('No se pudo generar el acceso seguro. Intenta nuevamente.');
+     };
+@@ -83,10 +84,14 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
+ 
+             const { error: insertError } = await supabase.from('lab_work_files').insert([{
+                 lab_work_id: job.id,
+-                file_name: file.name,
+-                file_path: filePath,
++                // Esquema real de lab_work_files (base_schema.sql): original_name,
++                // storage_path, mime_type, upload_source. (Los nombres file_name/
++                // file_path/content_type no existen en la tabla y hacían fallar
++                // también los uploads del portal.)
++                original_name: file.name,
++                storage_path: filePath,
+                 file_size: file.size,
+-                content_type: file.type || 'application/octet-stream',
++                mime_type: file.type || 'application/octet-stream',
+                 upload_source: 'lab',
+                 created_by: session.user.email,
+             }]);
+-- 
+2.39.5
+

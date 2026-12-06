@@ -1,0 +1,53 @@
+From 0f0bd3993509e237d05269ba88650c955ea80041 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Sat, 28 Nov 2026 14:35:48 +0000
+Subject: [PATCH] fix: init del core de cornerstone antes del RenderingEngine;
+ conteos de especialidades a *_tracking
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- DicomViewerModal: el RenderingEngine exige core.init(); solo se
+  inicializaba el loader de dicom-image-loader
+- PatientWorkspace: los conteos de las tabs de especialidades
+  consultaban *_records, que la migración 20261124120000 eliminó
+---
+ src/components/DicomViewerModal.jsx | 4 +++-
+ src/components/PatientWorkspace.jsx | 6 +++---
+ 2 files changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/src/components/DicomViewerModal.jsx b/src/components/DicomViewerModal.jsx
+index 6f4d793..514ea20 100644
+--- a/src/components/DicomViewerModal.jsx
++++ b/src/components/DicomViewerModal.jsx
+@@ -22,7 +22,9 @@ async function getCornerstone() {
+         ]);
+         // init una sola vez global (flag en window para sobrevivir a HMR)
+         if (!window.__dicomLoaderInitialized) {
+-            loader.init({ maxWebWorkers: 2 });
++            await loader.init({ maxWebWorkers: 2 });
++            // El RenderingEngine exige el core inicializado antes de instanciarlo
++            await core.init();
+             window.__dicomLoaderInitialized = true;
+         }
+         cornerstoneCache = { core, loader };
+diff --git a/src/components/PatientWorkspace.jsx b/src/components/PatientWorkspace.jsx
+index f55944e..defb722 100644
+--- a/src/components/PatientWorkspace.jsx
++++ b/src/components/PatientWorkspace.jsx
+@@ -81,9 +81,9 @@ const PESTANAS = [
+ ];
+ 
+ const ESPECIALIDADES = [
+-  { clave: 'ortodoncia',    tabla: 'orthodontics_records', tab: 'orthodontics', label: 'Ortodoncia' },
+-  { clave: 'implantologia', tabla: 'implantology_records', tab: 'implantology', label: 'Implantología' },
+-  { clave: 'endodoncia',    tabla: 'endodontics_records',  tab: 'endodontics',  label: 'Endodoncia' },
++  { clave: 'ortodoncia',    tabla: 'orthodontics_tracking', tab: 'orthodontics', label: 'Ortodoncia' },
++  { clave: 'implantologia', tabla: 'implantology_tracking', tab: 'implantology', label: 'Implantología' },
++  { clave: 'endodoncia',    tabla: 'endodontics_tracking',  tab: 'endodontics',  label: 'Endodoncia' },
+ ];
+ 
+ export default function PatientWorkspace({
+-- 
+2.39.5
+

@@ -1,67 +1,111 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2, AlertCircle, RotateCcw, Box, Grid3x3, MousePointer2 } from 'lucide-react';
+import { X, Loader2, AlertCircle, RotateCcw, Box, Grid3x3, Ruler, Camera, Scissors, Info } from 'lucide-react';
+import { parseStl, splitJaws, dist3, boundsOf } from '../utils/stlCore';
 
 /**
- * StlViewerModal
- * Visor de modelos STL 3D con three.js (carga diferida: import() dinamico en el primer uso).
- * Props: { file?: File|Blob, signedUrl?: string, storagePath?: string (path en bucket patient-images),
- *          fileName?: string, onClose: () => void }
+ * StlViewerModal (rediseño exocad)
+ * Visor STL 3D dental con three.js: fondo #241F1B, luz 3-puntos + sombras,
+ * material esmalte #F2EFE9 con clearcoat + matcap procedural (sin assets externos),
+ * vistas preset con lerp, grid 10mm + ejes, medición 2 puntos por raycasting (mm),
+ * clipping planes X/Y/Z con sliders, wireframe, opacidad, clustering de arcadas
+ * (malla única -> jawMode null), HUD con dimensiones y triángulos,
+ * captura PNG a la ficha y destroy completo.
+ *
+ * Props: { file?: File|Blob, signedUrl?: string, storagePath?: string, fileName?: string, onClose: () => void }
  */
 
-// --- Singleton de modulo: three + loaders se importan una sola vez ---
-let threeCache = null;
+const VIEWS = [
+    { id: 'occlusal-upper', label: 'Oclusal sup' },
+    { id: 'occlusal-lower', label: 'Oclusal inf' },
+    { id: 'frontal', label: 'Frontal' },
+    { id: 'lateral-left', label: 'Lat izq' },
+    { id: 'lateral-right', label: 'Lat der' },
+    { id: 'open-bite', label: 'Mordida' },
+];
 
-async function getThree() {
-    if (!threeCache) {
-        const [THREE, { STLLoader }, { OrbitControls }] = await Promise.all([
-            import('three'),
-            import('three/examples/jsm/loaders/STLLoader.js'),
-            import('three/examples/jsm/controls/OrbitControls.js'),
-        ]);
-        threeCache = { THREE, STLLoader, OrbitControls };
+const CLIP_AXES = [
+    { id: 'x', label: 'X', invLabel: 'X inv' },
+    { id: 'y', label: 'Y', invLabel: 'Y inv' },
+    { id: 'z', label: 'Z', invLabel: 'Z inv' },
+];
+
+const ESMALTE = 0xF2EFE9;
+const FONDO = 0x241F1B;
+
+function deliverCapture(dataUrl) {
+    if (typeof window.__scUploadBridge === 'function') {
+        try {
+            if (window.__scUploadBridge(dataUrl)) return true;
+        } catch { /* cae al respaldo */ }
     }
-    return threeCache;
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `captura-stl-${Date.now()}.png`;
+    a.click();
+    return false;
+}
+
+// Matcap procedural: gradiente radial claro->sombra pintado en canvas (sin assets externos)
+function makeMatcapTexture(THREE) {
+    const size = 256;
+    const cv = document.createElement('canvas');
+    cv.width = size; cv.height = size;
+    const ctx = cv.getContext('2d');
+    const g = ctx.createRadialGradient(size * 0.38, size * 0.32, size * 0.05, size * 0.5, size * 0.5, size * 0.72);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.35, '#e9e4dc');
+    g.addColorStop(0.7, '#b9b2a6');
+    g.addColorStop(1, '#6d675e');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
 }
 
 export default function StlViewerModal({ file, signedUrl, storagePath, fileName, onClose }) {
-    const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
+    const [status, setStatus] = useState('loading'); // loading | ready | error
     const [errorMsg, setErrorMsg] = useState('');
-    const [hud, setHud] = useState({ triangles: 0, wireframe: false });
+    const [activeView, setActiveView] = useState(null);
+    const [hud, setHud] = useState({ triangles: 0, dims: null, jawMode: null, wireframe: false, opacity: 1 });
+    const [wireframe, setWireframe] = useState(false);
+    const [opacity, setOpacity] = useState(1);
+    const [showGrid, setShowGrid] = useState(true);
+    const [measureMode, setMeasureMode] = useState(false);
+    const [measurements, setMeasurements] = useState([]); // { a:[x,y,z], b:[x,y,z], mm }
+    const [pendingPoint, setPendingPoint] = useState(null);
+    const [clips, setClips] = useState({ x: { on: false, inv: false, t: 1 }, y: { on: false, inv: false, t: 1 }, z: { on: false, inv: false, t: 1 } });
+    const [capturing, setCapturing] = useState(false);
+    const [toast, setToast] = useState('');
+    const [busy, setBusy] = useState(false);
 
     const containerRef = useRef(null);
-    const sceneRef = useRef(null); // { renderer, scene, camera, controls, mesh, animationId, resizeObserver }
+    const stageRef = useRef(null);
+    const threeRef = useRef(null); // { renderer, scene, camera, controls, ... } no reactivo
+    const clipsRef = useRef(clips);
+    const measureModeRef = useRef(measureMode);
+    const showGridRef = useRef(showGrid);
+    const pendingPointRef = useRef(null);
 
-    // --- Wireframe toggle ---
-    const toggleWireframe = useCallback(() => {
-        const s = sceneRef.current;
-        if (!s?.mesh) return;
-        const next = !s.mesh.material.wireframe;
-        s.mesh.material.wireframe = next;
-        setHud((h) => ({ ...h, wireframe: next }));
+    const showToast = useCallback((msg) => {
+        setToast(msg);
+        window.clearTimeout(showToast._t);
+        showToast._t = window.setTimeout(() => setToast(''), 2000);
     }, []);
 
-    // --- Reset: camara al encuadre inicial ---
-    const handleReset = useCallback(() => {
-        const s = sceneRef.current;
-        if (!s) return;
-        s.camera.position.copy(s.homePosition);
-        s.camera.up.copy(s.homeUp);
-        s.controls.target.copy(s.homeTarget);
-        s.controls.update();
-    }, []);
-
-    // --- Efecto principal: fetch + parse + render 3D ---
+    // =====================================================================
+    // CARGA + ESCENA
+    // =====================================================================
     useEffect(() => {
         let cancelled = false;
-        let cleanupFn = null;
-
+        let cleanup = null;
         const run = async () => {
             try {
                 setStatus('loading');
                 setErrorMsg('');
+                setBusy(true);
 
-                // 1) Obtener el archivo (File directo, blob desde signedUrl, o path de storage resuelto a URL firmada)
                 let fileObj = file;
                 let url = signedUrl;
                 if (!fileObj && !url && storagePath) {
@@ -76,107 +120,199 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 }
                 if (!fileObj) throw new Error('No hay archivo ni URL firmada disponible.');
 
-                // 2) Import dinamico de three (primer uso solamente)
-                const { THREE, STLLoader, OrbitControls } = await getThree();
+                const buffer = await fileObj.arrayBuffer();
+                if (cancelled) return;
+                const parsed = parseStl(buffer);
+                if (!parsed.count) throw new Error('El STL no contiene geometría (0 triángulos).');
                 if (cancelled) return;
 
-                // 3) Parsear STL (ArrayBuffer, soporta binario y ASCII)
-                const buffer = await fileObj.arrayBuffer();
-                const loader = new STLLoader();
-                let geometry;
-                try {
-                    geometry = loader.parse(buffer);
-                } catch (e) {
-                    throw new Error('El archivo no es un STL valido o esta corrupto.');
-                }
-                if (!geometry || !geometry.attributes || !geometry.attributes.position || geometry.attributes.position.count === 0) {
-                    throw new Error('El STL no contiene geometria (0 triangulos).');
-                }
-                if (cancelled) { geometry.dispose(); return; }
+                // Clustering de arcadas (chunked con yield para no congelar la UI)
+                await new Promise((r) => setTimeout(r, 30));
+                if (cancelled) return;
+                const jaws = splitJaws(parsed.triangles, parsed.count);
 
-                const triangles = geometry.index ? geometry.index.count / 3 : geometry.attributes.position.count / 3;
+                const { THREE, OrbitControls } = await importThree();
+                if (cancelled) return;
 
-                // 4) Escena
                 const container = containerRef.current;
                 const width = container.clientWidth || 800;
                 const height = container.clientHeight || 600;
 
                 const scene = new THREE.Scene();
-                scene.background = new THREE.Color(0x0a0a0a);
+                scene.background = new THREE.Color(FONDO);
 
-                const camera = new THREE.PerspectiveCamera(50, width / height, 0.1, 10000);
+                const camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100000);
 
-                const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+                const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, preserveDrawingBuffer: true });
                 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
                 renderer.setSize(width, height);
                 renderer.outputColorSpace = THREE.SRGBColorSpace;
+                renderer.toneMapping = THREE.ACESFilmicToneMapping;
+                renderer.toneMappingExposure = 1.05;
+                renderer.shadowMap.enabled = true;
+                renderer.shadowMap.type = THREE.PCFSoftShadowMap;
                 container.appendChild(renderer.domElement);
 
-                // Auto-centrado: bounding box -> centro y escala de camara
-                geometry.computeBoundingBox();
-                const bbox = geometry.boundingBox;
-                const center = new THREE.Vector3();
-                bbox.getCenter(center);
-                const size = new THREE.Vector3();
-                bbox.getSize(size);
-                const maxDim = Math.max(size.x, size.y, size.z) || 1;
-                const dist = maxDim * 2.2;
+                // Auto-centrado
+                const b = boundsOf(parsed.triangles, parsed.count);
+                const center = new THREE.Vector3((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
+                const size = new THREE.Vector3(b.size[0], b.size[1], b.size[2]);
+                const maxDim = Math.max(b.size[0], b.size[1], b.size[2]) || 1;
+                const dist = maxDim * 2.4;
 
-                const homeTarget = center.clone();
-                const homePosition = new THREE.Vector3(center.x + dist * 0.7, center.y + dist * 0.6, center.z + dist * 0.9);
-                const homeUp = new THREE.Vector3(0, 1, 0); // eje Y del modelo hacia arriba (util en dental)
-                camera.position.copy(homePosition);
-                camera.up.copy(homeUp);
-                camera.near = dist / 100;
-                camera.far = dist * 100;
+                camera.position.set(center.x + dist * 0.55, center.y + dist * 0.35, center.z + dist * 0.95);
+                camera.up.set(0, 1, 0);
+                camera.near = dist / 200;
+                camera.far = dist * 60;
                 camera.updateProjectionMatrix();
 
-                // Luz: ambiente suave + direccional principal + relleno
-                const ambient = new THREE.AmbientLight(0xffffff, 0.55);
-                const key = new THREE.DirectionalLight(0xffffff, 1.4);
-                key.position.set(1, 1.5, 1).multiplyScalar(maxDim * 3);
-                const fill = new THREE.DirectionalLight(0xffffff, 0.5);
-                fill.position.set(-1, -0.5, -1).multiplyScalar(maxDim * 3);
-                scene.add(ambient, key, fill);
+                // Luz 3-puntos + sombras
+                const ambient = new THREE.HemisphereLight(0xfff6ec, 0x2a2420, 0.75);
+                scene.add(ambient);
+                const key = new THREE.DirectionalLight(0xffffff, 2.2);
+                key.position.set(center.x + maxDim * 1.5, center.y + maxDim * 2.2, center.z + maxDim * 1.8);
+                key.castShadow = true;
+                key.shadow.mapSize.set(2048, 2048);
+                key.shadow.camera.left = -maxDim * 2;
+                key.shadow.camera.right = maxDim * 2;
+                key.shadow.camera.top = maxDim * 2;
+                key.shadow.camera.bottom = -maxDim * 2;
+                key.shadow.camera.near = 0.1;
+                key.shadow.camera.far = maxDim * 8;
+                key.shadow.bias = -0.0005;
+                scene.add(key);
+                const fill = new THREE.DirectionalLight(0xdfe8f5, 0.7);
+                fill.position.set(center.x - maxDim * 1.5, center.y + maxDim * 0.6, center.z - maxDim * 1.2);
+                scene.add(fill);
+                const rim = new THREE.DirectionalLight(0xffe4d0, 0.9);
+                rim.position.set(center.x - maxDim * 0.4, center.y - maxDim * 1.8, center.z - maxDim * 1.4);
+                scene.add(rim);
 
-                // Malla: material gris dental
-                const material = new THREE.MeshStandardMaterial({
-                    color: 0xB8B2A8,
-                    metalness: 0.1,
-                    roughness: 0.55,
-                    wireframe: false,
-                });
-                const mesh = new THREE.Mesh(geometry, material);
-                scene.add(mesh);
-
-                // Grid sutil opcional bajo el modelo
-                const grid = new THREE.GridHelper(
-                    maxDim * 4,
-                    20,
-                    new THREE.Color(0x5E554E),
-                    new THREE.Color(0x2a2a2a)
+                // Suelo receptor de sombras
+                const floorY = b.min[1] - maxDim * 0.01;
+                const floor = new THREE.Mesh(
+                    new THREE.PlaneGeometry(maxDim * 8, maxDim * 8),
+                    new THREE.ShadowMaterial({ opacity: 0.35 })
                 );
-                grid.position.set(center.x, bbox.min.y - maxDim * 0.02, center.z);
-                scene.add(grid);
+                floor.rotation.x = -Math.PI / 2;
+                floor.position.set(center.x, floorY, center.z);
+                floor.receiveShadow = true;
+                scene.add(floor);
 
-                // Controles orbitales: rotar arrastre izq, pan clic derecho, zoom rueda
+                // Materiales: esmalte clearcoat + matcap procedural
+                const matcap = makeMatcapTexture(THREE);
+                const material = new THREE.MeshPhysicalMaterial({
+                    color: ESMALTE,
+                    roughness: 0.32,
+                    metalness: 0.02,
+                    clearcoat: 0.65,
+                    clearcoatRoughness: 0.25,
+                    envMapIntensity: 0.6,
+                });
+                const matcapMaterial = new THREE.MeshMatcapMaterial({ matcap: matcap, color: 0xffffff });
+
+                // Mallas (una o dos arcadas)
+                const meshGroup = new THREE.Group();
+                scene.add(meshGroup);
+                const meshes = [];
+                const makeMesh = (triIdxArray) => {
+                    // Submalla por índices de triángulos -> BufferGeometry no indexada
+                    const n = triIdxArray ? triIdxArray.length : parsed.count;
+                    const pos = new Float32Array(n * 9);
+                    const tri = parsed.triangles;
+                    for (let t = 0; t < n; t++) {
+                        const src = (triIdxArray ? triIdxArray[t] : t) * 9;
+                        pos.set(tri.subarray(src, src + 9), t * 9);
+                    }
+                    const geo = new THREE.BufferGeometry();
+                    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+                    geo.computeVertexNormals();
+                    geo.computeBoundingBox();
+                    geo.computeBoundingSphere();
+                    const mesh = new THREE.Mesh(geo, material);
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                    meshGroup.add(mesh);
+                    meshes.push(mesh);
+                    return mesh;
+                };
+                let jawMode = null;
+                if (jaws.jawMode === 'split') {
+                    makeMesh(jaws.upper.tris);
+                    makeMesh(jaws.lower.tris);
+                    jawMode = 'split';
+                } else {
+                    makeMesh(null);
+                }
+
+                // Grid 10mm + ejes (alineado al bounding box, celda de 10mm asumiendo STL en mm)
+                const gridGroup = new THREE.Group();
+                const buildGrid = () => {
+                    gridGroup.clear();
+                    if (!showGridRef.current) return;
+                    const divX = Math.max(1, Math.round(size.x / 10));
+                    const divZ = Math.max(1, Math.round(size.z / 10));
+                    const grid = new THREE.GridHelper(
+                        Math.max(size.x, size.z),
+                        Math.max(divX, divZ),
+                        new THREE.Color(0x8a8177),
+                        new THREE.Color(0x3a332e)
+                    );
+                    // GridHelper es cuadrado: usar la división media para celdas ~10mm
+                    grid.position.set(center.x, floorY, center.z);
+                    gridGroup.add(grid);
+                    // Ejes RGB en el centro
+                    const axes = new THREE.AxesHelper(Math.max(8, maxDim * 0.15));
+                    axes.position.set(center.x, floorY + 0.1, center.z);
+                    gridGroup.add(axes);
+                };
+                buildGrid();
+                scene.add(gridGroup);
+
+                // Controles orbitales
                 const controls = new OrbitControls(camera, renderer.domElement);
-                controls.target.copy(homeTarget);
+                controls.target.copy(center);
                 controls.enableDamping = true;
                 controls.dampingFactor = 0.08;
                 controls.screenSpacePanning = true;
                 controls.minDistance = maxDim * 0.2;
-                controls.maxDistance = maxDim * 10;
+                controls.maxDistance = maxDim * 12;
+                controls.mouseButtons = {
+                    LEFT: THREE.MOUSE.ROTATE,
+                    MIDDLE: THREE.MOUSE.DOLLY,
+                    RIGHT: THREE.MOUSE.PAN,
+                };
                 controls.update();
 
-                // ResizeObserver para el canvas
-                const resizeObserver = new ResizeObserver(() => {
-                    if (!container.clientWidth || !container.clientHeight) return;
-                    camera.aspect = container.clientWidth / container.clientHeight;
-                    camera.updateProjectionMatrix();
-                    renderer.setSize(container.clientWidth, container.clientHeight);
-                });
-                resizeObserver.observe(container);
+                // Clipping planes (global, aplicado a los materiales)
+                const clipPlanes = {
+                    x: new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0),
+                    y: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0),
+                    z: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0),
+                };
+                const syncClips = () => {
+                    const active = [];
+                    const c = clipsRef.current;
+                    for (const axis of ['x', 'y', 'z']) {
+                        const s = c[axis];
+                        if (!s.on) continue;
+                        const plane = clipPlanes[axis];
+                        const neg = s.inv ? -1 : 1;
+                        plane.normal.set(axis === 'x' ? -neg : 0, axis === 'y' ? -neg : 0, axis === 'z' ? -neg : 0);
+                        // t en [0,1]: 0 = borde min, 1 = borde max. Con normal invertida apuntando "hacia dentro",
+                        // constant = -(posición del plano a lo largo de la normal)
+                        const min = b.min[axis === 'x' ? 0 : axis === 'y' ? 1 : 2];
+                        const maxV = b.max[axis === 'x' ? 0 : axis === 'y' ? 1 : 2];
+                        const pos = min + (maxV - min) * s.t;
+                        plane.constant = -pos * neg;
+                        active.push(plane);
+                    }
+                    material.clippingPlanes = active;
+                    material.clipShadows = true;
+                    matcapMaterial.clippingPlanes = active;
+                    matcapMaterial.clipShadows = true;
+                };
+                syncClips();
 
                 // Loop de render
                 let animationId = 0;
@@ -187,137 +323,494 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 };
                 animate();
 
-                sceneRef.current = {
-                    renderer, scene, camera, controls, mesh, grid,
-                    animationId, resizeObserver, geometry, material,
-                    homePosition, homeTarget, homeUp,
+                // Resize
+                const ro = new ResizeObserver(() => {
+                    if (!container.clientWidth || !container.clientHeight) return;
+                    camera.aspect = container.clientWidth / container.clientHeight;
+                    camera.updateProjectionMatrix();
+                    renderer.setSize(container.clientWidth, container.clientHeight);
+                });
+                ro.observe(container);
+
+                // Medición por raycasting (click en modo medir)
+                const raycaster = new THREE.Raycaster();
+                const onClick = (e) => {
+                    if (!measureModeRef.current) return;
+                    const rect = renderer.domElement.getBoundingClientRect();
+                    const ndc = new THREE.Vector2(
+                        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+                        -((e.clientY - rect.top) / rect.height) * 2 + 1
+                    );
+                    raycaster.setFromCamera(ndc, camera);
+                    const hits = raycaster.intersectObjects(meshes, false);
+                    if (!hits.length) return;
+                    const p = [hits[0].point.x, hits[0].point.y, hits[0].point.z];
+                    const pend = pendingPointRef.current;
+                    if (pend) {
+                        const mm = dist3(pend.p[0], pend.p[1], pend.p[2], p[0], p[1], p[2]);
+                        setMeasurements((ms) => [...ms, { a: pend.p, b: p, mm }]);
+                        pendingPointRef.current = null;
+                        setPendingPoint(null);
+                    } else {
+                        pendingPointRef.current = { p };
+                        setPendingPoint({ p });
+                    }
                 };
+                renderer.domElement.addEventListener('click', onClick);
 
-                if (cancelled) { cleanupFn?.(); return; }
-                setHud({ triangles, wireframe: false });
+                // Marcadores 3D de medición (esferas + línea, refrescados al cambiar estado)
+                const measureGroup = new THREE.Group();
+                scene.add(measureGroup);
+                const markerGeo = new THREE.SphereGeometry(maxDim * 0.008, 12, 12);
+                const markerMat = new THREE.MeshBasicMaterial({ color: 0x7FC8A9 });
+                const lineMat = new THREE.LineBasicMaterial({ color: 0x7FC8A9 });
+
+                threeRef.current = {
+                    THREE,
+                    renderer, scene, camera, controls,
+                    meshes, meshGroup, gridGroup, buildGrid,
+                    material, matcapMaterial,
+                    clipPlanes, syncClips, bounds: b, center, maxDim,
+                    animationId: 0, resizeObserver: ro,
+                    measureGroup, markerGeo, markerMat, lineMat,
+                    homePosition: camera.position.clone(),
+                    homeTarget: center.clone(),
+                };
+                // reenganchar animate a la ref (animationId real)
+                threeRef.current.animationId = animationId;
+
+                if (cancelled) { cleanup?.(); return; }
+                setHud({
+                    triangles: parsed.count,
+                    dims: { x: b.size[0], y: b.size[1], z: b.size[2] },
+                    jawMode,
+                    wireframe: false,
+                    opacity: 1,
+                });
                 setStatus('ready');
+                setBusy(false);
 
-                // Cleanup: dispose completo al cerrar
-                cleanupFn = () => {
+                cleanup = () => {
                     cancelAnimationFrame(animationId);
-                    resizeObserver.disconnect();
+                    ro.disconnect();
                     controls.dispose();
-                    geometry.dispose();
+                    renderer.domElement.removeEventListener('click', onClick);
+                    for (const m of meshes) { m.geometry.dispose(); }
                     material.dispose();
-                    scene.remove(mesh, grid, ambient, key, fill);
-                    grid.dispose();
+                    matcapMaterial.dispose();
+                    matcap.dispose();
+                    markerGeo.dispose();
+                    markerMat.dispose();
+                    lineMat.dispose();
+                    scene.remove(meshGroup, gridGroup, measureGroup, floor, ambient, key, fill, rim);
+                    floor.geometry.dispose();
+                    floor.material.dispose();
                     renderer.dispose();
                     if (renderer.domElement && renderer.domElement.parentNode === container) {
                         container.removeChild(renderer.domElement);
                     }
-                    sceneRef.current = null;
+                    threeRef.current = null;
                 };
             } catch (err) {
+                console.error('[StlViewerModal]', err);
                 if (!cancelled) {
-                    console.error('STL viewer error:', err);
-                    setErrorMsg(err?.message || 'Error desconocido al cargar el modelo STL.');
+                    setErrorMsg(err?.message?.includes('URL') || err?.message?.includes('descargar') || err?.message?.includes('firmada')
+                        ? err.message
+                        : (err?.message || 'No se pudo abrir el modelo STL. Puede estar corrupto o vacío.'));
                     setStatus('error');
+                    setBusy(false);
                 }
             }
         };
-
         run();
-
-        return () => {
-            cancelled = true;
-            cleanupFn?.();
-        };
+        return () => { cancelled = true; cleanup?.(); };
     }, [file, signedUrl, storagePath]);
 
-    // Esc para cerrar
+    // Marcadores de medición: sincronizar el grupo 3D con el estado React
     useEffect(() => {
-        const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
+        const s = threeRef.current;
+        const THREE = s?.THREE;
+        if (!s || !THREE) return;
+        // limpiar geometrías de líneas anteriores
+        for (const child of [...s.measureGroup.children]) {
+            if (child.isLine) child.geometry.dispose();
+            s.measureGroup.remove(child);
+        }
+        const pts = measurements.flatMap((m) => [m.a, m.b]);
+        if (pendingPointRef.current) pts.push(pendingPointRef.current.p);
+        for (const p of pts) {
+            const sph = new THREE.Mesh(s.markerGeo, s.markerMat);
+            sph.position.set(p[0], p[1], p[2]);
+            s.measureGroup.add(sph);
+        }
+        for (const m of measurements) {
+            const g = new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(m.a[0], m.a[1], m.a[2]),
+                new THREE.Vector3(m.b[0], m.b[1], m.b[2]),
+            ]);
+            s.measureGroup.add(new THREE.Line(g, s.lineMat));
+        }
+    }, [measurements, pendingPoint]);
+
+    // =====================================================================
+    // VISTAS PRESET CON LERP
+    // =====================================================================
+    const flyTo = useCallback((viewId) => {
+        const s = threeRef.current;
+        if (!s) return;
+        const { camera, controls, center, maxDim, bounds } = s;
+        const d = maxDim * 2.2;
+        const bmin = bounds.min, bmax = bounds.max;
+        let pos;
+        const up = { x: 0, y: 1, z: 0 };
+        switch (viewId) {
+            case 'occlusal-upper':
+                pos = new (camera.position.constructor)(center.x, bmax[1] + d * 0.9, center.z);
+                break;
+            case 'occlusal-lower':
+                pos = new (camera.position.constructor)(center.x, bmin[1] - d * 0.9, center.z);
+                break;
+            case 'frontal':
+                pos = new (camera.position.constructor)(center.x, center.y, center.z + d);
+                break;
+            case 'lateral-left':
+                pos = new (camera.position.constructor)(center.x - d, center.y, center.z);
+                break;
+            case 'lateral-right':
+                pos = new (camera.position.constructor)(center.x + d, center.y, center.z);
+                break;
+            case 'open-bite':
+                pos = new (camera.position.constructor)(center.x + d * 0.45, center.y + d * 0.5, center.z + d * 0.85);
+                break;
+            default:
+                pos = camera.position.clone();
+        }
+        // up vector por vista: oclusales miran el plano oclusal
+        const targetUp = (viewId === 'occlusal-upper')
+            ? { x: 0, y: 0, z: -1 }
+            : (viewId === 'occlusal-lower')
+                ? { x: 0, y: 0, z: 1 }
+                : up;
+        lerpCamera(s, pos, controls.target.clone(), targetUp);
+        setActiveView(viewId);
+    }, []);
+
+    // Lerp suave de cámara + target + up (~350ms)
+    const lerpCamera = useCallback((s, toPos, toTarget, toUp) => {
+        cancelAnimationFrame(s.lerpRaf);
+        const startPos = s.camera.position.clone();
+        const startTarget = s.controls.target.clone();
+        const startUp = s.camera.up.clone();
+        const endUp = new (s.camera.up.constructor)(toUp.x, toUp.y, toUp.z);
+        const t0 = performance.now();
+        const DUR = 380;
+        const step = () => {
+            const k = Math.min(1, (performance.now() - t0) / DUR);
+            const e = 1 - Math.pow(1 - k, 3); // easeOutCubic
+            s.camera.position.lerpVectors(startPos, toPos, e);
+            s.controls.target.lerpVectors(startTarget, toTarget, e);
+            s.camera.up.lerpVectors(startUp, endUp, e);
+            s.controls.update();
+            if (k < 1) s.lerpRaf = requestAnimationFrame(step);
+        };
+        step();
+    }, []);
+
+    // =====================================================================
+    // ACCIONES
+    // =====================================================================
+    const toggleWireframe = useCallback(() => {
+        const s = threeRef.current;
+        if (!s) return;
+        const next = !s.material.wireframe;
+        s.material.wireframe = next;
+        s.matcapMaterial.wireframe = next;
+        setWireframe(next);
+        setHud((h) => ({ ...h, wireframe: next }));
+    }, []);
+
+    const changeOpacity = useCallback((v) => {
+        const s = threeRef.current;
+        if (!s) return;
+        const val = parseFloat(v);
+        s.material.transparent = val < 1;
+        s.material.opacity = val;
+        s.matcapMaterial.transparent = val < 1;
+        s.matcapMaterial.opacity = val;
+        setOpacity(val);
+    }, []);
+
+    const toggleGrid = useCallback(() => {
+        const s = threeRef.current;
+        if (!s) return;
+        const next = !showGridRef.current;
+        showGridRef.current = next;
+        setShowGrid(next);
+        s.buildGrid();
+        s.gridGroup.visible = next;
+    }, []);
+
+    const setClip = useCallback((axis, patch) => {
+        setClips((c) => {
+            const next = { ...c, [axis]: { ...c[axis], ...patch } };
+            clipsRef.current = next;
+            threeRef.current?.syncClips();
+            return next;
+        });
+    }, []);
+
+    const handleReset = useCallback(() => {
+        const s = threeRef.current;
+        if (!s) return;
+        lerpCamera(s, s.homePosition, s.homeTarget, { x: 0, y: 1, z: 0 });
+        setActiveView(null);
+        setMeasurements([]);
+        pendingPointRef.current = null;
+        setPendingPoint(null);
+    }, [lerpCamera]);
+
+    const handleCapture = useCallback(async () => {
+        const s = threeRef.current;
+        if (!s || capturing) return;
+        setCapturing(true);
+        try {
+            // El canvas WebGL se captura directo (preserveDrawingBuffer: true)
+            const canvas = s.renderer.domElement;
+            const dataUrl = canvas.toDataURL('image/png');
+            const ok = deliverCapture(dataUrl);
+            showToast(ok ? 'Captura enviada a la ficha' : 'Captura descargada (sin ficha activa)');
+        } catch (err) {
+            console.error('[StlViewerModal captura]', err);
+            showToast('No se pudo capturar la imagen');
+        } finally {
+            setCapturing(false);
+        }
+    }, [capturing, showToast]);
+
+    // =====================================================================
+    // TECLADO
+    // =====================================================================
+    useEffect(() => {
+        const onKey = (e) => {
+            if (e.key === 'Escape') {
+                if (measureModeRef.current) { setMeasureMode(false); measureModeRef.current = false; }
+                else onClose?.();
+                return;
+            }
+            if (e.key === 'm' || e.key === 'M') { setMeasureMode((v) => { measureModeRef.current = !v; return !v; }); return; }
+            if (e.key === 'r' || e.key === 'R') { handleReset(); return; }
+        };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    }, [onClose, handleReset]);
+
+    // =====================================================================
+    // RENDER
+    // =====================================================================
+    const isReady = status === 'ready';
+
+    const viewBtn = (v) => (
+        <button
+            key={v.id}
+            onClick={() => flyTo(v.id)}
+            className={`px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${activeView === v.id ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
+        >
+            {v.label}
+        </button>
+    );
+
+    const fmtMm = (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(1));
 
     return createPortal(
-        <div className="fixed inset-0 z-[300] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 md:p-6 animate-in fade-in duration-150" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
-            <div className="w-full max-w-6xl h-full max-h-[92vh] bg-[#FBFAF8] border border-[#D9D2C7] rounded-3xl shadow-2xl flex flex-col overflow-hidden">
-                {/* Header */}
-                <div className="flex items-center justify-between px-5 py-3 border-b border-[#D9D2C7] bg-white/60 shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-[#46523C] text-white flex items-center justify-center shrink-0">
-                            <Box size={16} />
+        <div
+            className="fixed inset-0 z-[300] bg-black/90 flex items-center justify-center p-1 md:p-4 animate-in fade-in duration-150"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
+        >
+            <div className="w-full max-w-[1500px] h-full max-h-[96vh] bg-[#241F1B] border border-[#3a332e] rounded-xl shadow-2xl flex flex-col overflow-hidden relative">
+                {/* Toolbar */}
+                <div className="flex items-center justify-between gap-2 px-2 py-1.5 bg-[#1B1714] border-b border-[#3a332e] shrink-0 overflow-x-auto">
+                    <div className="flex items-center gap-1 min-w-0">
+                        <div className="w-7 h-7 rounded-[3px] bg-[#D3A9A0] text-[#241F1B] flex items-center justify-center shrink-0">
+                            <Box size={14} />
                         </div>
-                        <div className="min-w-0">
-                            <p className="text-[11px] font-black uppercase tracking-widest text-[#241F1B] truncate">Visor 3D STL</p>
-                            <p className="text-[11px] font-bold text-[#5E554E] truncate">{fileName || 'Modelo 3D'}</p>
-                        </div>
+                        <span className="text-[11px] font-black uppercase tracking-widest text-white mr-2 hidden xl:inline truncate max-w-[200px]">{fileName || 'Modelo 3D'}</span>
+                        <div className="w-px h-5 bg-[#3a332e] mx-0.5 shrink-0" />
+                        {VIEWS.map(viewBtn)}
+                        <div className="w-px h-5 bg-[#3a332e] mx-0.5 shrink-0" />
+                        <button
+                            onClick={() => { setMeasureMode((v) => { measureModeRef.current = !v; return !v; }); }}
+                            title="Medir entre 2 puntos de la superficie (M)"
+                            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${measureMode ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
+                        >
+                            <Ruler size={13} /> <span className="hidden lg:inline">Medir</span>
+                        </button>
+                        <button
+                            onClick={toggleWireframe}
+                            title="Wireframe"
+                            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${wireframe ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
+                        >
+                            <Grid3x3 size={13} /> <span className="hidden lg:inline">Wire</span>
+                        </button>
+                        <button
+                            onClick={toggleGrid}
+                            title="Grid 10mm + ejes"
+                            className={`px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${showGrid ? 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10' : 'text-white/25 hover:text-white'}`}
+                        >
+                            Grid
+                        </button>
+                        {measurements.length > 0 && (
+                            <button onClick={() => { setMeasurements([]); pendingPointRef.current = null; setPendingPoint(null); }} className="px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#7FC8A9]/80 hover:text-[#7FC8A9] hover:bg-white/10 shrink-0">
+                                Borrar med.
+                            </button>
+                        )}
                     </div>
-                    <button onClick={onClose} className="p-2 rounded-xl border border-[#D9D2C7] text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] transition-colors" aria-label="Cerrar visor">
-                        <X size={18} />
-                    </button>
-                </div>
-
-                <div className="flex-1 flex flex-col md:flex-row min-h-0">
-                    {/* Sidebar de controles */}
-                    <div className="w-full md:w-60 shrink-0 border-b md:border-b-0 md:border-r border-[#D9D2C7] p-4 flex md:flex-col gap-3 overflow-y-auto">
-                        <div className="flex md:flex-col gap-2 flex-1">
-                            <button onClick={toggleWireframe} disabled={status !== 'ready'} className={`flex-1 md:flex-none py-3 px-3 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all flex items-center justify-center gap-2 disabled:opacity-50 ${hud.wireframe ? 'bg-[#241F1B] text-white border-[#241F1B]' : 'bg-transparent text-[#5E554E] border-[#D9D2C7] hover:bg-white'}`}>
-                                <Grid3x3 size={14} /> Wireframe
-                            </button>
-                            <button onClick={handleReset} disabled={status !== 'ready'} className="flex-1 md:flex-none py-3 px-3 rounded-xl text-[11px] font-black uppercase tracking-widest border border-[#D9D2C7] text-[#5E554E] hover:bg-white transition-all flex items-center justify-center gap-2 disabled:opacity-50">
-                                <RotateCcw size={14} /> Reset
-                            </button>
-                            <button onClick={onClose} className="flex-1 md:flex-none py-3 px-3 rounded-xl text-[11px] font-black uppercase tracking-widest border border-[#D9D2C7] text-[#5E554E] hover:bg-white transition-all flex items-center justify-center gap-2">
-                                <X size={14} /> Cerrar
-                            </button>
-                        </div>
-
-                        {/* Lecturas HUD */}
-                        {status === 'ready' && (
-                            <div className="flex md:block gap-2 md:gap-0 md:mt-4 md:space-y-2 text-[11px] font-bold text-[#5E554E] uppercase tracking-tight">
-                                <div className="md:flex md:justify-between md:gap-4 border md:border-0 border-[#D9D2C7] rounded-xl md:rounded-none px-3 py-2 md:p-0">
-                                    <span className="text-[#5E554E]/60">Triangulos</span><span className="text-[#241F1B]">{hud.triangles.toLocaleString('es-CL')}</span>
-                                </div>
-                                <div className="md:flex md:justify-between md:gap-4 border md:border-0 border-[#D9D2C7] rounded-xl md:rounded-none px-3 py-2 md:p-0">
-                                    <span className="text-[#5E554E]/60">Modo</span><span className="text-[#241F1B]">{hud.wireframe ? 'Wireframe' : 'Solido'}</span>
-                                </div>
-                            </div>
-                        )}
-
-                        <p className="hidden md:block mt-auto text-[10px] leading-relaxed text-[#5E554E]/70 font-medium">
-                            Arrastra con el clic izquierdo para rotar, clic derecho para desplazar, rueda para zoom.
-                        </p>
-                    </div>
-
-                    {/* Area 3D */}
-                    <div className="flex-1 relative bg-[#0a0a0a] min-h-[300px] md:min-h-0">
-                        <div ref={containerRef} className="absolute inset-0" style={{ touchAction: 'none' }} />
-
-                        {status === 'loading' && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white">
-                                <Loader2 size={32} className="animate-spin text-white/80" />
-                                <p className="text-[11px] font-black uppercase tracking-widest text-white/70">Cargando modelo 3D...</p>
-                            </div>
-                        )}
-
-                        {status === 'error' && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center p-8">
-                                <AlertCircle size={32} className="text-red-400" />
-                                <p className="text-sm font-black text-white uppercase tracking-widest">Error al abrir el archivo</p>
-                                <p className="text-[12px] text-white/60 max-w-xs font-medium">{errorMsg}</p>
-                            </div>
-                        )}
-
-                        {status === 'ready' && (
-                            <div className="absolute bottom-3 right-4 pointer-events-none select-none">
-                                <MousePointer2 size={12} className="inline mr-1 text-white/40" />
-                                <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">
-                                    Arrastra: Rotar · Clic der.: Pan · Rueda: Zoom
-                                </span>
-                            </div>
-                        )}
+                    <div className="flex items-center gap-1 shrink-0">
+                        <button onClick={handleCapture} disabled={!isReady || capturing} title="Captura PNG a la ficha" className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/70 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-40 shrink-0">
+                            {capturing ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />} <span className="hidden md:inline">Captura</span>
+                        </button>
+                        <button onClick={handleReset} title="Reset (R)" className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/70 hover:text-white hover:bg-white/10 transition-colors shrink-0">
+                            <RotateCcw size={13} /> <span className="hidden md:inline">Reset</span>
+                        </button>
+                        <button onClick={onClose} className="p-1.5 rounded-[3px] text-[#D9D2C7]/70 hover:text-white hover:bg-white/10 transition-colors shrink-0" aria-label="Cerrar visor">
+                            <X size={18} />
+                        </button>
                     </div>
                 </div>
+
+                <div className="flex-1 flex min-h-0">
+                    {/* Área 3D + panel de clipping */}
+                    <div className="flex-1 min-w-0 flex flex-col">
+                        <div ref={stageRef} className="flex-1 min-h-0 relative">
+                            <div ref={containerRef} className="absolute inset-0" style={{ touchAction: 'none' }} />
+
+                            {status === 'loading' && (
+                                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[#D9D2C7]">
+                                    <Loader2 size={32} className="animate-spin text-[#D3A9A0]" />
+                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7]/70">
+                                        {busy ? 'Analizando malla...' : 'Cargando modelo 3D...'}
+                                    </p>
+                                </div>
+                            )}
+                            {status === 'error' && (
+                                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center p-8">
+                                    <AlertCircle size={32} className="text-red-400" />
+                                    <p className="text-sm font-black text-white uppercase tracking-widest">Error al abrir el archivo</p>
+                                    <p className="text-[12px] text-white/60 max-w-sm font-medium">{errorMsg}</p>
+                                </div>
+                            )}
+                            {isReady && measureMode && (
+                                <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-black/70 border border-[#3a332e] text-[10px] font-black uppercase tracking-widest text-[#7FC8A9] pointer-events-none">
+                                    {pendingPoint ? 'Click en el segundo punto' : 'Click en el primer punto de la superficie'}
+                                </div>
+                            )}
+                            {isReady && (
+                                <div className="absolute bottom-2 left-3 pointer-events-none select-none flex flex-col gap-0.5">
+                                    {measurements.slice(-4).map((m, i) => (
+                                        <span key={i} className="text-[10px] font-black text-[#7FC8A9] uppercase tracking-widest">{m.mm.toFixed(1)} mm</span>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        {/* Barra de clipping planes */}
+                        <div className="shrink-0 border-t border-[#3a332e] bg-[#1B1714] px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+                            <div className="flex items-center gap-1.5">
+                                <Scissors size={12} className="text-[#D3A9A0]" />
+                                <span className="text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/60">Sección</span>
+                            </div>
+                            {CLIP_AXES.map(({ id, label }) => (
+                                <div key={id} className="flex items-center gap-1.5">
+                                    <button
+                                        onClick={() => setClip(id, { on: !clips[id].on })}
+                                        className={`px-1.5 py-0.5 rounded-[3px] text-[10px] font-black tracking-widest transition-colors ${clips[id].on ? 'bg-[#46523C] text-white' : 'text-[#D9D2C7]/50 hover:text-white border border-[#3a332e]'}`}
+                                    >
+                                        {label}
+                                    </button>
+                                    {clips[id].on && (
+                                        <>
+                                            <input
+                                                type="range"
+                                                min={0}
+                                                max={1}
+                                                step={0.01}
+                                                value={clips[id].t}
+                                                onChange={(e) => setClip(id, { t: parseFloat(e.target.value) })}
+                                                className="w-24 accent-[#D3A9A0] h-1"
+                                            />
+                                            <button
+                                                onClick={() => setClip(id, { inv: !clips[id].inv })}
+                                                title="Invertir lado de corte"
+                                                className={`px-1.5 py-0.5 rounded-[3px] text-[9px] font-black tracking-widest ${clips[id].inv ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/50 border border-[#3a332e] hover:text-white'}`}
+                                            >
+                                                inv
+                                            </button>
+                                        </>
+                                    )}
+                                </div>
+                            ))}
+                            <div className="flex items-center gap-2 ml-auto">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/60">Opacidad</span>
+                                <input
+                                    type="range" min={0.1} max={1} step={0.05}
+                                    value={opacity}
+                                    onChange={(e) => changeOpacity(e.target.value)}
+                                    className="w-24 accent-[#D3A9A0] h-1"
+                                />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Sidebar HUD */}
+                    <div className="w-52 shrink-0 border-l border-[#3a332e] bg-[#1B1714] p-3 overflow-y-auto hidden md:block">
+                        <div className="flex items-center gap-2 mb-3">
+                            <Info size={13} className="text-[#D3A9A0]" />
+                            <span className="text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/80">Modelo</span>
+                        </div>
+                        {hud.dims && (
+                            <div className="space-y-1.5 text-[10px] font-bold text-[#D9D2C7]/80">
+                                <p><span className="text-white/40">Dimensiones:</span> {fmtMm(hud.dims.x)}×{fmtMm(hud.dims.y)}×{fmtMm(hud.dims.z)} mm</p>
+                                <p><span className="text-white/40">Triángulos:</span> {hud.triangles.toLocaleString('es-CL')}</p>
+                                <p><span className="text-white/40">Arcadas:</span> {hud.jawMode === 'split' ? 'Superior + inferior detectadas' : 'Malla única'}</p>
+                                {measurements.length > 0 && (
+                                    <div className="pt-2">
+                                        <p className="text-white/40 uppercase tracking-widest mb-1">Mediciones</p>
+                                        {measurements.slice().reverse().slice(0, 8).map((m, i) => (
+                                            <p key={i} className="text-[#7FC8A9]">{m.mm.toFixed(2)} mm</p>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        <div className="h-px bg-[#3a332e] my-3" />
+                        <div className="space-y-1 text-[9px] font-bold text-[#D9D2C7]/40 uppercase tracking-wider leading-relaxed">
+                            <p>Arrastre izq: rotar</p>
+                            <p>Clic der: pan · Rueda: zoom</p>
+                            <p>M: medir · R: reset</p>
+                            <p>Esc: salir de medir / cerrar</p>
+                        </div>
+                    </div>
+                </div>
+
+                {toast && (
+                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-black/80 border border-[#3a332e] text-[10px] font-black uppercase tracking-widest text-[#D3A9A0] pointer-events-none whitespace-nowrap">
+                        {toast}
+                    </div>
+                )}
             </div>
         </div>,
         document.body
     );
+}
+
+// three.js se importa dinámicamente una sola vez por sesión (singleton de módulo)
+let threeCache = null;
+async function importThree() {
+    if (!threeCache) {
+        const [THREE, { OrbitControls }] = await Promise.all([
+            import('three'),
+            import('three/examples/jsm/controls/OrbitControls.js'),
+        ]);
+        threeCache = { THREE, OrbitControls };
+    }
+    return threeCache;
 }

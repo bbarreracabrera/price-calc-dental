@@ -1,0 +1,47 @@
+From d160384be196d03b7d7d35ff8aecc29139efb03a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Sun, 6 Dec 2026 05:47:01 +0000
+Subject: [PATCH] fix(sql): comando del cron sin 3909 anidados (el SQL Editor
+ los consume)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+El job expire-pending-bookings se programa con el comando como
+texto entre comillas simples, dentro de un DO con etiqueta $outer$.
+Verificado en producción: función creada + job cada 15 min.
+---
+ supabase/migrations/20261206120000_pending_expiration.sql | 8 +++++---
+ 1 file changed, 5 insertions(+), 3 deletions(-)
+
+diff --git a/supabase/migrations/20261206120000_pending_expiration.sql b/supabase/migrations/20261206120000_pending_expiration.sql
+index c4d2cd0..96f0a65 100644
+--- a/supabase/migrations/20261206120000_pending_expiration.sql
++++ b/supabase/migrations/20261206120000_pending_expiration.sql
+@@ -57,7 +57,9 @@ COMMENT ON FUNCTION public.expire_pending_appointments() IS
+ -- extensión ya está disponible en el proyecto. Se desprograma y reprograma
+ -- el job con el mismo nombre dentro de un bloque con guard de excepción:
+ -- re-ejecutar la migración NUNCA deja jobs duplicados (patrón IF NOT EXISTS).
+-DO $$
++-- El SQL Editor consume los bloques $$ anidados: el comando del job
++-- se construye como texto con comillas simples dobladas, sin $$.
++DO $outer$
+ BEGIN
+     IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'pg_cron') THEN
+         BEGIN
+@@ -68,10 +70,10 @@ BEGIN
+         PERFORM cron.schedule(
+             'expire-pending-bookings',
+             '*/15 * * * *',
+-            $$SELECT public.expire_pending_appointments()$$
++            'SELECT public.expire_pending_appointments()'
+         );
+     ELSE
+         RAISE NOTICE 'pg_cron no está disponible: programar expire_pending_appointments() manualmente cada 15 min';
+     END IF;
+ END;
+-$$;
++$outer$;
+-- 
+2.39.5
+

@@ -1,0 +1,69 @@
+From af0cbd1b715d975274f03ecb92fb9eba4f3b92db Mon Sep 17 00:00:00 2001
+From: ShiningCloud Dev <dev@shiningcloud.local>
+Date: Sun, 6 Dec 2026 14:21:06 +0000
+Subject: [PATCH 7/8] fix(lab): guard obliga a elegir laboratorio antes de
+ guardar la orden
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Bug A7: handleSave aceptaba labName vacío; el insert quedaba con
+lab_email null y el trabajo jamás aparecía en el portal del lab
+(useLabData filtra por lab_email). Ahora el submit exige labName,
+marca el campo 'Laboratorio de Destino' en rojo y muestra el error
+inline; el error se limpia al elegir un laboratorio.
+---
+ src/components/LabWorkModal.jsx | 20 +++++++++++++++++++-
+ 1 file changed, 19 insertions(+), 1 deletion(-)
+
+diff --git a/src/components/LabWorkModal.jsx b/src/components/LabWorkModal.jsx
+index a101a1f..1ab8f99 100644
+--- a/src/components/LabWorkModal.jsx
++++ b/src/components/LabWorkModal.jsx
+@@ -86,6 +86,7 @@ export default function LabWorkModal({
+     };
+     const [uploading, setUploading] = useState(false);
+     const [uploadingIndex, setUploadingIndex] = useState(null);
++    const [labNameError, setLabNameError] = useState(false);
+ 
+     // Campos clínicos
+     const [shade, setShade] = useState("");
+@@ -152,6 +153,14 @@ export default function LabWorkModal({
+             notify("Completa paciente, tipo de trabajo y fecha de entrega.");
+             return;
+         }
++        // A7: sin labName el insert queda con lab_email null y el trabajo jamás
++        // aparece en el portal (useLabData filtra por lab_email). Validación
++        // obligatoria con error inline en el campo.
++        if (!newLabWork.labName) {
++            setLabNameError(true);
++            return;
++        }
++        setLabNameError(false);
+ 
+         const labId = newLabWork.id || `lab_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+         let nuevosRegistrosFinancieros = [...financialRecords];
+@@ -284,10 +293,19 @@ export default function LabWorkModal({
+                         </div>
+                         <div>
+                             <label className={labelClass}>Laboratorio de Destino</label>
+-                            <select className={inputClass} value={newLabWork.labName || ""} onChange={e => setNewLabWork({...newLabWork, labName: e.target.value})}>
++                            <select
++                                className={`${inputClass} ${labNameError ? '!border-red-400 ring-4 ring-red-100' : ''}`}
++                                value={newLabWork.labName || ""}
++                                onChange={e => { setNewLabWork({...newLabWork, labName: e.target.value}); if (labNameError) setLabNameError(false); }}
++                            >
+                                 <option value="">Seleccionar del Directorio...</option>
+                                 {laboratories.map((lab, idx) => <option key={idx} value={lab.name}>{lab.name}</option>)}
+                             </select>
++                            {labNameError && (
++                                <p className="text-[11px] font-black text-red-500 mt-1.5 ml-2">
++                                    Selecciona el laboratorio de destino: sin él la orden nunca llega al portal del laboratorio.
++                                </p>
++                            )}
+                         </div>
+                     </div>
+                     
+-- 
+2.39.5
+

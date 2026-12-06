@@ -1,32 +1,43 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2, AlertCircle, RotateCcw, Move, Contrast, MousePointer2, FileImage } from 'lucide-react';
+import { X, Loader2, AlertCircle, RotateCcw, Contrast, Move, Ruler, Camera, Layers, Info } from 'lucide-react';
+import {
+    buildDicomVolume, extractAxial, extractCoronal, extractSagittal,
+    applyWindowLUT, distanceMm, PRESETS, CLAMP,
+} from '../utils/dicomCore';
 
 /**
- * DicomViewerModal
- * Visor DICOM con cornerstone (carga diferida: import() dinamico en el primer uso).
- * Props: { file?: File|Blob, signedUrl?: string, storagePath?: string (path en bucket patient-images),
- *          fileName?: string, onClose: () => void }
+ * DicomViewerModal (rediseño CBCTHub/OHIF)
+ * Visor DICOM/CBCT con MPR por reconstrucción CPU propia (dicom-parser + canvas 2D,
+ * sin WebGL/RenderingEngine en el camino crítico). Cornerstone wadouri queda como
+ * respaldo para transfer syntax comprimidos y stack 2D.
+ *
+ * Cubre el caso real del CBCT multi-frame: N cortes (frames), frame 0 vacío
+ * (JUMP automático al primer frame con contenido, media de voxels > 0), HU con
+ * slope/intercept (12 bits en 16), presets de ventana, W/L por arrastre,
+ * medición en mm con PixelSpacing, crosshair sincronizado en los 3 planos,
+ * info del estudio y captura PNG a la ficha vía window.__scUploadBridge.
+ *
+ * Props: { file?: File|Blob, signedUrl?: string, storagePath?: string, fileName?: string, onClose: () => void }
  */
 
-const CLAMP = (v, min, max) => Math.min(max, Math.max(min, v));
+const PLANES = [
+    { key: 'ax', label: 'Axial', axisLabel: 'Z' },
+    { key: 'co', label: 'Coronal', axisLabel: 'Y' },
+    { key: 'sa', label: 'Sagital', axisLabel: 'X' },
+];
 
-// --- Singletons de modulo: cornerstone se importa una sola vez e init corre una sola vez ---
+// --- Singleton de módulo: cornerstone (solo respaldo) se importa una sola vez ---
 let cornerstoneCache = null;
-
 async function getCornerstone() {
     if (!cornerstoneCache) {
         const [core, loader] = await Promise.all([
             import('@cornerstonejs/core'),
             import('@cornerstonejs/dicom-image-loader'),
         ]);
-        // init una sola vez global (flag en window para sobrevivir a HMR)
         if (!window.__dicomLoaderInitialized) {
             await loader.init({ maxWebWorkers: 2 });
-            // El RenderingEngine exige el core inicializado antes de instanciarlo
             await core.init();
-            // Render CPU como fallback: si WebGL no está o pinta negro,
-            // cornerstone usa el path CPU (más lento pero siempre correcto).
             try {
                 const c = document.createElement('canvas');
                 const hasWebGL = !!(c.getContext('webgl') || c.getContext('experimental-webgl'));
@@ -40,28 +51,84 @@ async function getCornerstone() {
     return cornerstoneCache;
 }
 
+// Captura PNG de un nodo DOM (mismo patrón que PerioTab: html-to-image)
+async function captureNode(node) {
+    const { toPng } = await import('html-to-image');
+    if (document.fonts?.ready) { try { await document.fonts.ready; } catch { /* noop */ } }
+    return toPng(node, { pixelRatio: 2, backgroundColor: '#161311' });
+}
+
+function deliverCapture(dataUrl) {
+    if (typeof window.__scUploadBridge === 'function') {
+        try {
+            if (window.__scUploadBridge(dataUrl)) return true;
+        } catch { /* cae al respaldo */ }
+    }
+    const a = document.createElement('a');
+    a.href = dataUrl;
+    a.download = `captura-dicom-${Date.now()}.png`;
+    a.click();
+    return false;
+}
+
 export default function DicomViewerModal({ file, signedUrl, storagePath, fileName, onClose }) {
-    const [status, setStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
+    const [status, setStatus] = useState('loading'); // loading | ready | fallback-loading | fallback-ready | error
     const [errorMsg, setErrorMsg] = useState('');
-    const [hud, setHud] = useState({ zoom: 100, ww: 0, wc: 0 });
-    const [mode, setMode] = useState('wl'); // 'wl' (brillo/contraste) | 'pan' (desplazar)
+    const [notice, setNotice] = useState('');
+    const [tool, setTool] = useState('wl'); // wl | pan | measure
+    const [presetId, setPresetId] = useState('auto');
+    const [window_, setWindow] = useState({ wc: 500, ww: 2500 });
+    const [invert, setInvert] = useState(false);
+    const [slices, setSlices] = useState({ ax: 0, co: 0, sa: 0 });
+    const [focused, setFocused] = useState('ax');
+    const [meta, setMeta] = useState(null);
+    const [measurements, setMeasurements] = useState({ ax: [], co: [], sa: [] });
+    const [capturing, setCapturing] = useState(false);
+    const [toast, setToast] = useState('');
 
-    const containerRef = useRef(null);
-    const engineRef = useRef(null);
-    const viewportRef = useRef(null);
-    const dragRef = useRef(null); // estado del arrastre activo
-    const initialVoiRef = useRef(null);
+    const volumeRef = useRef(null);      // resultado de buildDicomVolume
+    const panelsRef = useRef(null);      // estado de render por panel (canvas, buffers, zoom/pan)
+    const stageRef = useRef(null);       // contenedor capturable (MPR o fallback)
+    const fallbackElRef = useRef(null);  // div del modo respaldo
+    const fallbackVpRef = useRef(null);  // viewport cornerstone del respaldo
+    const pendingFileRef = useRef(null); // File para el modo respaldo
+    const pendingMeasureRef = useRef(null); // { panel, a:{u,v} } medición en curso
+    const liveRafRef = useRef(0);
 
-    // --- Efecto principal: fetch + decodificacion + render ---
+    const showToast = useCallback((msg) => {
+        setToast(msg);
+        window.clearTimeout(showToast._t);
+        showToast._t = window.setTimeout(() => setToast(''), 2000);
+    }, []);
+
+    const applyPresetValues = useCallback((built, id) => {
+        const preset = PRESETS.find((p) => p.id === id);
+        if (!preset) return;
+        let wc, ww;
+        if (preset.auto === 'percentile') {
+            wc = (built.autoRange.lower + built.autoRange.upper) / 2;
+            ww = Math.max(1, built.autoRange.upper - built.autoRange.lower);
+        } else if (preset.auto === 'full') {
+            wc = (built.fullRange.lower + built.fullRange.upper) / 2;
+            ww = Math.max(1, built.fullRange.upper - built.fullRange.lower);
+        } else {
+            wc = preset.wc; ww = preset.ww;
+        }
+        setWindow({ wc: Math.round(wc), ww: Math.round(ww) });
+        setPresetId(id);
+    }, []);
+
+    // =====================================================================
+    // CARGA: fetch + parse + decisión CPU-MPR vs respaldo cornerstone
+    // =====================================================================
     useEffect(() => {
         let cancelled = false;
-
         const run = async () => {
             try {
                 setStatus('loading');
                 setErrorMsg('');
+                setNotice('');
 
-                // 1) Obtener el archivo (File directo, blob desde signedUrl, o path de storage resuelto a URL firmada)
                 let fileObj = file;
                 let url = signedUrl;
                 if (!fileObj && !url && storagePath) {
@@ -75,59 +142,42 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                     fileObj = await res.blob();
                 }
                 if (!fileObj) throw new Error('No hay archivo ni URL firmada disponible.');
-                if (!fileObj.name) {
-                    const safeName = (fileName || 'imagen.dcm').split('?')[0];
-                    fileObj = new File([fileObj], safeName, { type: 'application/dicom' });
+
+                const bytes = new Uint8Array(await fileObj.arrayBuffer());
+                const built = buildDicomVolume(bytes);
+                if (cancelled) return;
+
+                if (built.ok) {
+                    volumeRef.current = built;
+                    setMeta({
+                        dims: built.dims,
+                        spacing: built.spacing,
+                        info: built.info,
+                        huMin: built.huMin,
+                        huMax: built.huMax,
+                    });
+                    applyPresetValues(built, 'auto');
+                    // JUMP al primer frame con contenido (el frame 0 suele venir vacío)
+                    const z0 = built.firstContentFrame;
+                    setSlices({ ax: z0, co: Math.floor(built.dims.y / 2), sa: Math.floor(built.dims.x / 2) });
+                    setStatus('ready');
+                    if (z0 > 0) setNotice(`Salto automático: ${z0} ${z0 === 1 ? 'corte' : 'cortes'} iniciales sin contenido`);
+                    return;
                 }
 
-                // 2) Import dinamico de cornerstone (primer uso solamente)
-                const { core, loader } = await getCornerstone();
-                if (cancelled) return;
-
-                // 3) Render
-                const engineId = 'dicomViewerModalEngine';
-                const viewportId = 'dicomViewerModalViewport';
-                engineRef.current = new core.RenderingEngine(engineId);
-                engineRef.current.enableElement({
-                    viewportId,
-                    element: containerRef.current,
-                    type: core.Enums.ViewportType.STACK,
-                });
-                if (cancelled) return;
-
-                const viewport = engineRef.current.getViewport(viewportId);
-                viewportRef.current = viewport;
-
-                const imageId = loader.wadouri.fileManager.add(fileObj);
-                await viewport.setStack([imageId]);
-                if (cancelled) return;
-
-                // VOI por defecto: el que cornerstone calculó del metadata.
-                // Si el DICOM no trae WindowWidth/WindowCenter (o trae uno
-                // degenerado como 0), la imagen se ve negra: computar el
-                // rango real de voxeles de la imagen y usarlo como VOI.
-                const image = viewport.getImageData?.();
-                const stats = image?.statistics || {};
-                let voi = viewport.getProperties()?.voiRange;
-                if (!voi || (voi.upper - voi.lower) <= 0) {
-                    const vmin = stats.minPixelValue ?? 0;
-                    const vmax = stats.maxPixelValue ?? 1;
-                    voi = { lower: vmin, upper: Math.max(vmax, vmin + 1) };
-                    viewport.setVOI(voi);
+                if (built.compressed) {
+                    // Respaldo: cornerstone wadouri (decodifica comprimidos vía codecs)
+                    pendingFileRef.current = fileObj;
+                    setNotice('DICOM comprimido: vista 2D (sin MPR)');
+                    setStatus('fallback-loading');
+                    return;
                 }
-                initialVoiRef.current = { ...voi };
-                setHud((h) => ({
-                    ...h,
-                    ww: Math.round(voi.upper - voi.lower),
-                    wc: Math.round((voi.upper + voi.lower) / 2),
-                }));
-                setHud((h) => ({ ...h, zoom: Math.round(viewport.getZoom() * 100) }));
-                setStatus('ready');
+                throw new Error('DICOM no soportado o sin pixel data legible.');
             } catch (err) {
                 console.error('[DicomViewerModal]', err);
                 if (!cancelled) {
                     setErrorMsg(
-                        err?.message === 'No hay archivo ni URL firmada disponible.' || err?.message?.includes('descargar')
+                        err?.message?.includes('URL') || err?.message?.includes('descargar') || err?.message?.includes('firmada')
                             ? err.message
                             : 'No se pudo abrir el archivo DICOM. Puede estar corrupto o usar una transferencia no soportada.'
                     );
@@ -135,188 +185,668 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                 }
             }
         };
-
         run();
-
         return () => {
             cancelled = true;
-            try {
-                engineRef.current?.destroy?.();
-            } catch { /* noop */ }
-            engineRef.current = null;
-            viewportRef.current = null;
-            dragRef.current = null;
+            volumeRef.current = null;
+            pendingFileRef.current = null;
+            pendingMeasureRef.current = null;
         };
-    }, [file, signedUrl, storagePath, fileName]);
+    }, [file, signedUrl, storagePath, fileName, applyPresetValues]);
 
-    // --- Rueda: zoom ---
+    // =====================================================================
+    // MODO RESPALDO: cornerstone stack 2D (multi-frame con ?frame=N, 1-based)
+    // =====================================================================
     useEffect(() => {
-        const el = containerRef.current;
-        if (!el || status !== 'ready') return;
-        const onWheel = (e) => {
-            e.preventDefault();
-            const vp = viewportRef.current;
-            if (!vp) return;
-            const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
-            const z = CLAMP(vp.getZoom() * factor, 0.05, 20);
-            vp.setZoom(z);
-            setHud((h) => ({ ...h, zoom: Math.round(z * 100) }));
+        if (status !== 'fallback-loading') return;
+        let cancelled = false;
+        let cleanup = null;
+        const mount = async () => {
+            try {
+                const fileObj = pendingFileRef.current;
+                if (!fileObj || !fallbackElRef.current) throw new Error('sin contenedor');
+                const { core, loader } = await getCornerstone();
+                if (cancelled) return;
+
+                const baseId = loader.wadouri.fileManager.add(fileObj);
+                // ¿multi-frame? -> imageIds con ?frame=N (1-based)
+                let nFrames = 1;
+                try {
+                    const md = loader.wadouri.metaData ?? cornerstoneCache?.loader?.wadouri?.metaData;
+                    const mf = md?.get?.('multiFrameModule', baseId);
+                    nFrames = Number(mf?.numberOfFrames) || 1;
+                } catch { nFrames = 1; }
+                const imageIds = nFrames > 1
+                    ? Array.from({ length: nFrames }, (_, f) => `${baseId}?frame=${f + 1}`)
+                    : [baseId];
+
+                const engine = new core.RenderingEngine('dicomViewerFallbackEngine');
+                engine.enableElement({
+                    viewportId: 'dicomViewerFallbackVP',
+                    element: fallbackElRef.current,
+                    type: core.Enums.ViewportType.STACK,
+                });
+                const vp = engine.getViewport('dicomViewerFallbackVP');
+                fallbackVpRef.current = vp;
+                await vp.setStack(imageIds);
+                if (cancelled) return;
+
+                // VOI de respaldo si el archivo no trae ventana válida
+                let voi = vp.getProperties?.()?.voiRange;
+                if (!voi || (voi.upper - voi.lower) <= 0) {
+                    voi = { lower: -1000, upper: 3095 };
+                    vp.setProperties({ voiRange: { ...voi } });
+                }
+                setWindow({ wc: Math.round((voi.upper + voi.lower) / 2), ww: Math.round(voi.upper - voi.lower) });
+                setMeta({
+                    dims: { x: 0, y: 0, z: nFrames },
+                    spacing: null,
+                    info: { seriesDescription: 'Vista 2D (archivo comprimido)' },
+                    huMin: null, huMax: null,
+                });
+                setSlices({ ax: 0, co: 0, sa: 0 });
+                setStatus('fallback-ready');
+
+                // Rueda: avanzar/retroceder corte
+                const el = fallbackElRef.current;
+                const onWheel = (e) => {
+                    e.preventDefault();
+                    const cur = vp.getCurrentImageIdIndex?.() ?? 0;
+                    const next = CLAMP(cur + (e.deltaY > 0 ? 1 : -1), 0, imageIds.length - 1);
+                    if (next === cur) return;
+                    try { vp.setCurrentImageIdIndex(next); } catch { vp.scroll?.(next - cur); }
+                    setSlices((s) => ({ ...s, ax: next }));
+                };
+                // Arrastre: W/L
+                let drag = null;
+                const onDown = (e) => {
+                    e.currentTarget.setPointerCapture?.(e.pointerId);
+                    drag = { x: e.clientX, y: e.clientY, ...(() => { const v = vp.getProperties?.()?.voiRange || voi; return { w: v.upper - v.lower, c: (v.upper + v.lower) / 2 }; })() };
+                };
+                const onMove = (e) => {
+                    if (!drag) return;
+                    const dx = e.clientX - drag.x;
+                    const dy = e.clientY - drag.y;
+                    const ww = CLAMP(drag.w + dx * 3, 1, 20000);
+                    const wc = drag.c - dy * 3;
+                    vp.setProperties({ voiRange: { lower: wc - ww / 2, upper: wc + ww / 2 } });
+                    setWindow({ wc: Math.round(wc), ww: Math.round(ww) });
+                };
+                const onUp = () => { drag = null; };
+                el.addEventListener('wheel', onWheel, { passive: false });
+                el.addEventListener('pointerdown', onDown);
+                el.addEventListener('pointermove', onMove);
+                el.addEventListener('pointerup', onUp);
+                el.addEventListener('pointercancel', onUp);
+
+                cleanup = () => {
+                    el.removeEventListener('wheel', onWheel);
+                    el.removeEventListener('pointerdown', onDown);
+                    el.removeEventListener('pointermove', onMove);
+                    el.removeEventListener('pointerup', onUp);
+                    el.removeEventListener('pointercancel', onUp);
+                    try { engine.destroy?.(); } catch { /* noop */ }
+                    fallbackVpRef.current = null;
+                };
+            } catch (err) {
+                console.error('[DicomViewerModal fallback]', err);
+                if (!cancelled) {
+                    setErrorMsg('No se pudo abrir el DICOM comprimido. Prueba descargando el archivo y abriéndolo localmente.');
+                    setStatus('error');
+                }
+            }
         };
-        el.addEventListener('wheel', onWheel, { passive: false });
-        return () => el.removeEventListener('wheel', onWheel);
+        mount();
+        return () => { cancelled = true; cleanup?.(); };
     }, [status]);
 
-    // --- Arrastre: W/L o Pan (pointer events, mouse + touch) ---
-    const onPointerDown = useCallback((e) => {
-        const vp = viewportRef.current;
-        if (!vp) return;
-        e.currentTarget.setPointerCapture?.(e.pointerId);
-        const props = vp.getProperties();
-        const voi = props?.voiRange || initialVoiRef.current || { lower: 0, upper: 0 };
-        dragRef.current = {
-            x: e.clientX,
-            y: e.clientY,
-            mode,
-            voiStart: voi,
-            panStart: vp.getPan ? vp.getPan() : [0, 0],
+    // =====================================================================
+    // ESTADO DE RENDER POR PANEL (MPR CPU)
+    // =====================================================================
+    useEffect(() => {
+        if (status !== 'ready') return;
+        const built = volumeRef.current;
+        if (!built) return;
+        const { dims } = built;
+        const mkPanel = (w, h) => ({
+            w, h,
+            src: new Float32Array(w * h),
+            off: document.createElement('canvas'),
+            imgData: null,
+            canvas: null,
+            zoom: 1, panX: 0, panY: 0, drag: null, transform: null,
+        });
+        panelsRef.current = {
+            ax: mkPanel(dims.x, dims.y),
+            co: mkPanel(dims.x, dims.z),
+            sa: mkPanel(dims.y, dims.z),
         };
-    }, [mode]);
+        return () => { panelsRef.current = null; };
+    }, [status]);
 
-    const onPointerMove = useCallback((e) => {
-        const d = dragRef.current;
-        const vp = viewportRef.current;
-        if (!d || !vp) return;
+    const setPanelCanvas = useCallback((key, el) => {
+        if (panelsRef.current?.[key]) panelsRef.current[key].canvas = el;
+    }, []);
+
+    // =====================================================================
+    // DIBUJO
+    // =====================================================================
+    const drawPanel = useCallback((key) => {
+        const built = volumeRef.current;
+        const p = panelsRef.current?.[key];
+        if (!built || !p || !p.canvas) return;
+        const { volume, dims } = built;
+
+        const ext = key === 'ax'
+            ? extractAxial(volume, dims, slices.ax, p.src)
+            : key === 'co'
+                ? extractCoronal(volume, dims, slices.co, p.src)
+                : extractSagittal(volume, dims, slices.sa, p.src);
+        const w = ext.w, h = ext.h;
+
+        if (p.off.width !== w || p.off.height !== h) {
+            p.off.width = w; p.off.height = h;
+            p.imgData = p.off.getContext('2d').createImageData(w, h);
+        }
+        applyWindowLUT(p.src, w * h, p.imgData.data, window_.wc, window_.ww, invert);
+        p.off.getContext('2d').putImageData(p.imgData, 0, 0);
+
+        const canvas = p.canvas;
+        const dpr = window.devicePixelRatio || 1;
+        const cw = canvas.clientWidth || 300;
+        const ch = canvas.clientHeight || 300;
+        if (canvas.width !== Math.round(cw * dpr) || canvas.height !== Math.round(ch * dpr)) {
+            canvas.width = Math.round(cw * dpr);
+            canvas.height = Math.round(ch * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.imageSmoothingEnabled = false;
+        ctx.fillStyle = '#000000';
+        ctx.fillRect(0, 0, cw, ch);
+
+        const fit = Math.min(cw / w, ch / h);
+        const scale = fit * p.zoom;
+        const dw = w * scale, dh = h * scale;
+        const dx = (cw - dw) / 2 + p.panX;
+        const dy = (ch - dh) / 2 + p.panY;
+        ctx.drawImage(p.off, dx, dy, dw, dh);
+        p.transform = { dx, dy, scale, cw, ch };
+
+        // Crosshair sincronizado: voxel compartido (x=slices.sa, y=slices.co, z=slices.ax)
+        ctx.lineWidth = 1;
+        const drawCross = (u, v) => {
+            const px = dx + (u + 0.5) * scale;
+            const py = dy + (v + 0.5) * scale;
+            ctx.strokeStyle = 'rgba(211, 169, 160, 0.8)';
+            ctx.beginPath();
+            ctx.moveTo(px - 16, py); ctx.lineTo(px - 5, py);
+            ctx.moveTo(px + 5, py); ctx.lineTo(px + 16, py);
+            ctx.moveTo(px, py - 16); ctx.lineTo(px, py - 5);
+            ctx.moveTo(px, py + 5); ctx.lineTo(px, py + 16);
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(211, 169, 160, 0.12)';
+            ctx.beginPath();
+            ctx.moveTo(0, py); ctx.lineTo(cw, py);
+            ctx.moveTo(px, 0); ctx.lineTo(px, ch);
+            ctx.stroke();
+        };
+        if (key === 'ax') drawCross(slices.sa, slices.co);
+        else if (key === 'co') drawCross(slices.sa, slices.ax);
+        else drawCross(slices.co, slices.ax);
+
+        // Mediciones
+        const drawSeg = (a, b, label) => {
+            const ax = dx + (a.u + 0.5) * scale;
+            const ay = dy + (a.v + 0.5) * scale;
+            const bx = dx + (b.u + 0.5) * scale;
+            const by = dy + (b.v + 0.5) * scale;
+            ctx.strokeStyle = '#7FC8A9';
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+            ctx.fillStyle = '#7FC8A9';
+            for (const [px, py] of [[ax, ay], [bx, by]]) {
+                ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+            }
+            const mx = (ax + bx) / 2, my = (ay + by) / 2;
+            ctx.font = 'bold 12px ui-sans-serif, system-ui, sans-serif';
+            const tw = ctx.measureText(label).width + 10;
+            ctx.fillStyle = 'rgba(11, 10, 9, 0.85)';
+            ctx.fillRect(mx - tw / 2, my - 22, tw, 17);
+            ctx.fillStyle = '#7FC8A9';
+            ctx.fillText(label, mx - tw / 2 + 5, my - 9);
+        };
+        for (const m of (measurements[key] || [])) drawSeg(m.a, m.b, `${m.mm.toFixed(1)} mm`);
+        const pend = pendingMeasureRef.current;
+        if (pend && pend.panel === key) {
+            const px = dx + (pend.a.u + 0.5) * scale;
+            const py = dy + (pend.a.v + 0.5) * scale;
+            ctx.fillStyle = '#D3A9A0';
+            ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+        }
+    }, [slices, window_, invert, measurements]);
+
+    useEffect(() => {
+        if (status !== 'ready') return;
+        const raf = requestAnimationFrame(() => {
+            drawPanel('ax'); drawPanel('co'); drawPanel('sa');
+        });
+        const onResize = () => { drawPanel('ax'); drawPanel('co'); drawPanel('sa'); };
+        window.addEventListener('resize', onResize);
+        return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); };
+    }, [status, drawPanel]);
+
+    // =====================================================================
+    // INTERACCIÓN POR PANEL
+    // =====================================================================
+    const voxelFromEvent = useCallback((key, e) => {
+        const p = panelsRef.current?.[key];
+        if (!p || !p.transform) return null;
+        const rect = p.canvas.getBoundingClientRect();
+        const t = p.transform;
+        const u = (e.clientX - rect.left - t.dx) / t.scale - 0.5;
+        const v = (e.clientY - rect.top - t.dy) / t.scale - 0.5;
+        if (u < -2 || v < -2 || u > p.w + 1 || v > p.h + 1) return null;
+        return { u, v };
+    }, []);
+
+    const onPanelWheel = useCallback((key, e) => {
+        if (status !== 'ready') return;
+        const p = panelsRef.current?.[key];
+        if (!p) return;
+        e.preventDefault();
+        if (e.shiftKey) {
+            const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+            p.zoom = CLAMP(p.zoom * factor, 0.3, 12);
+            drawPanel(key);
+            return;
+        }
+        const dims = volumeRef.current.dims;
+        const maxIdx = key === 'ax' ? dims.z - 1 : key === 'co' ? dims.y - 1 : dims.z - 1;
+        const cur = key === 'ax' ? slices.ax : key === 'co' ? slices.co : slices.sa;
+        const next = CLAMP(cur + (e.deltaY > 0 ? 1 : -1), 0, maxIdx);
+        if (next !== cur) {
+            setSlices((s) => ({ ...s, [key]: next }));
+            setFocused(key);
+        }
+    }, [status, slices, drawPanel]);
+
+    const onPanelPointerDown = useCallback((key, e) => {
+        if (status !== 'ready') return;
+        const p = panelsRef.current?.[key];
+        if (!p) return;
+        e.currentTarget.setPointerCapture?.(e.pointerId);
+        p.drag = { x: e.clientX, y: e.clientY, mode: tool, panX: p.panX, panY: p.panY, moved: false };
+        if (tool === 'wl') {
+            p.drag.startW = window_.ww;
+            p.drag.startC = window_.wc;
+        }
+    }, [status, tool, window_]);
+
+    const onPanelPointerMove = useCallback((key, e) => {
+        const p = panelsRef.current?.[key];
+        const d = p?.drag;
+        if (!p || !d) return;
         const dx = e.clientX - d.x;
         const dy = e.clientY - d.y;
-
+        if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true;
         if (d.mode === 'wl') {
-            // Ancho: dx ; Centro: dy invertido (estilo convencional de visores medicos)
-            const startW = d.voiStart.upper - d.voiStart.lower;
-            const startC = (d.voiStart.upper + d.voiStart.lower) / 2;
-            const ww = CLAMP(startW + dx * 2, 1, 20000);
-            const wc = startC - dy * 2;
-            vp.setProperties({ voiRange: { lower: wc - ww / 2, upper: wc + ww / 2 } });
-            setHud((h) => ({ ...h, ww: Math.round(ww), wc: Math.round(wc) }));
-        } else {
-            vp.setPan([d.panStart[0] + dx, d.panStart[1] + dy]);
+            const ww = CLAMP(d.startW + dx * 3, 1, 20000);
+            const wc = d.startC - dy * 3;
+            cancelAnimationFrame(liveRafRef.current);
+            liveRafRef.current = requestAnimationFrame(() => {
+                setWindow({ wc: Math.round(wc), ww: Math.round(ww) });
+                setPresetId('custom');
+            });
+            drawPanel(key);
+        } else if (d.mode === 'pan') {
+            p.panX = d.panX + dx;
+            p.panY = d.panY + dy;
+            drawPanel(key);
         }
-    }, []);
+    }, [drawPanel]);
 
-    const onPointerUp = useCallback(() => { dragRef.current = null; }, []);
+    const onPanelPointerUp = useCallback((key, e) => {
+        const p = panelsRef.current?.[key];
+        const d = p?.drag;
+        if (!p || !d) return;
+        p.drag = null;
+        if (d.moved) return; // fue arrastre, no click
 
-    // --- Reset: camara + VOI inicial ---
+        const pt = voxelFromEvent(key, e);
+        if (!pt) return;
+        const dims = volumeRef.current.dims;
+        const cu = CLAMP(Math.round(pt.u), 0, (key === 'sa' ? dims.y : dims.x) - 1);
+        const cv = CLAMP(Math.round(pt.v), 0, (key === 'ax' ? dims.y : dims.z) - 1);
+        // Click: mover el crosshair (cada plano aporta sus 2 coordenadas)
+        setSlices((s) => {
+            if (key === 'ax') return { ...s, sa: cu, co: cv };
+            if (key === 'co') return { ...s, sa: cu, ax: cv };
+            return { ...s, co: cu, ax: cv };
+        });
+        setFocused(key);
+
+        if (tool === 'measure') {
+            const point2D = { u: pt.u, v: pt.v };
+            const pend = pendingMeasureRef.current;
+            if (pend && pend.panel === key) {
+                const mm = distanceMm(point2D.u - pend.a.u, point2D.v - pend.a.v, volumeRef.current.spacing, key);
+                setMeasurements((ms) => ({ ...ms, [key]: [...ms[key], { a: pend.a, b: point2D, mm }] }));
+                pendingMeasureRef.current = null;
+            } else {
+                pendingMeasureRef.current = { panel: key, a: point2D };
+            }
+            // redibujar para mostrar el punto pendiente
+            requestAnimationFrame(() => drawPanel(key));
+        }
+    }, [tool, voxelFromEvent, drawPanel]);
+
+    // =====================================================================
+    // ACCIONES
+    // =====================================================================
+    const applyPreset = useCallback((id) => {
+        if (status === 'ready') {
+            applyPresetValues(volumeRef.current, id);
+        } else if (status === 'fallback-ready') {
+            const preset = PRESETS.find((p) => p.id === id);
+            if (!preset) return;
+            const vp = fallbackVpRef.current;
+            if (preset.auto) { showToast('Preset automático disponible solo con MPR'); return; }
+            if (vp) {
+                vp.setProperties({ voiRange: { lower: preset.wc - preset.ww / 2, upper: preset.wc + preset.ww / 2 } });
+                setWindow({ wc: preset.wc, ww: preset.ww });
+            }
+            setPresetId(id);
+        }
+    }, [status, applyPresetValues, showToast]);
+
     const handleReset = useCallback(() => {
-        const vp = viewportRef.current;
-        if (!vp) return;
-        vp.resetCamera();
-        if (initialVoiRef.current) {
-            vp.setProperties({ voiRange: { ...initialVoiRef.current } });
-            const { lower, upper } = initialVoiRef.current;
-            setHud((h) => ({ ...h, ww: Math.round(upper - lower), wc: Math.round((upper + lower) / 2) }));
+        const panels = panelsRef.current;
+        if (panels) {
+            for (const key of ['ax', 'co', 'sa']) {
+                if (panels[key]) { panels[key].zoom = 1; panels[key].panX = 0; panels[key].panY = 0; }
+            }
         }
-        setHud((h) => ({ ...h, zoom: Math.round(vp.getZoom() * 100) }));
+        setInvert(false);
+        setMeasurements({ ax: [], co: [], sa: [] });
+        pendingMeasureRef.current = null;
+        const built = volumeRef.current;
+        if (built) {
+            applyPresetValues(built, 'auto');
+            setSlices({ ax: built.firstContentFrame, co: Math.floor(built.dims.y / 2), sa: Math.floor(built.dims.x / 2) });
+        } else if (fallbackVpRef.current) {
+            try { fallbackVpRef.current.resetCamera(); } catch { /* noop */ }
+        }
+    }, [applyPresetValues]);
+
+    const handleCapture = useCallback(async () => {
+        if (!stageRef.current || capturing) return;
+        setCapturing(true);
+        try {
+            const dataUrl = await captureNode(stageRef.current);
+            const ok = deliverCapture(dataUrl);
+            showToast(ok ? 'Captura enviada a la ficha' : 'Captura descargada (sin ficha activa)');
+        } catch (err) {
+            console.error('[DicomViewerModal captura]', err);
+            showToast('No se pudo capturar la imagen');
+        } finally {
+            setCapturing(false);
+        }
+    }, [capturing, showToast]);
+
+    const clearMeasurements = useCallback(() => {
+        setMeasurements({ ax: [], co: [], sa: [] });
+        pendingMeasureRef.current = null;
     }, []);
 
-    // Esc para cerrar
+    // =====================================================================
+    // TECLADO
+    // =====================================================================
     useEffect(() => {
-        const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };
+        const onKey = (e) => {
+            if (e.key === 'Escape') { onClose?.(); return; }
+            if (e.key === 'i' || e.key === 'I') { setInvert((v) => !v); return; }
+            if (e.key === 'r' || e.key === 'R') { handleReset(); return; }
+            if (status !== 'ready') return;
+            const dims = volumeRef.current?.dims;
+            if (!dims) return;
+            const maxIdx = focused === 'ax' ? dims.z - 1 : focused === 'co' ? dims.y - 1 : dims.z - 1;
+            const step = e.shiftKey ? 10 : 1;
+            let delta = 0;
+            if (e.key === 'ArrowDown' || e.key === 'ArrowRight') delta = step;
+            else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') delta = -step;
+            if (delta) {
+                e.preventDefault();
+                setSlices((s) => ({ ...s, [focused]: CLAMP(s[focused] + delta, 0, maxIdx) }));
+            }
+        };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose]);
+    }, [onClose, handleReset, status, focused]);
+
+    // =====================================================================
+    // SLIDER DEL PANEL ENFOCADO
+    // =====================================================================
+    const sliceValue = focused === 'ax' ? slices.ax : focused === 'co' ? slices.co : slices.sa;
+    const sliceMax = useMemo(() => {
+        const d = meta?.dims;
+        if (!d || status !== 'ready') return 0;
+        return focused === 'ax' ? d.z - 1 : focused === 'co' ? d.y - 1 : d.z - 1;
+    }, [meta, focused, status]);
+    const setFocusedSlice = useCallback((v) => {
+        setSlices((s) => ({ ...s, [focused]: CLAMP(v, 0, Math.max(0, sliceMax)) }));
+    }, [focused, sliceMax]);
+
+    const isFallback = status === 'fallback-ready' || status === 'fallback-loading';
+    const hasMeasurements = (measurements.ax.length + measurements.co.length + measurements.sa.length) > 0 || !!pendingMeasureRef.current;
+
+    // =====================================================================
+    // RENDER
+    // =====================================================================
+    const toolBtn = (id, icon, label, title) => (
+        <button
+            onClick={() => { setTool(id); pendingMeasureRef.current = null; }}
+            title={title}
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${tool === id ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
+        >
+            {icon} <span className="hidden lg:inline">{label}</span>
+        </button>
+    );
 
     return createPortal(
-        <div className="fixed inset-0 z-[300] bg-black/80 backdrop-blur-sm flex items-center justify-center p-2 md:p-6 animate-in fade-in duration-150" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}>
-            <div className="w-full max-w-6xl h-full max-h-[92vh] bg-[#FBFAF8] border border-[#D9D2C7] rounded-3xl shadow-2xl flex flex-col overflow-hidden">
-                {/* Header */}
-                <div className="flex items-center justify-between px-5 py-3 border-b border-[#D9D2C7] bg-white/60 shrink-0">
-                    <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-xl bg-[#46523C] text-white flex items-center justify-center shrink-0">
-                            <FileImage size={16} />
+        <div
+            className="fixed inset-0 z-[300] bg-black/90 flex items-center justify-center p-1 md:p-4 animate-in fade-in duration-150"
+            onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }}
+        >
+            <div className="w-full max-w-[1500px] h-full max-h-[96vh] bg-[#161311] border border-[#3a332e] rounded-xl shadow-2xl flex flex-col overflow-hidden relative">
+                {/* Toolbar oscura estilo OHIF */}
+                <div className="flex items-center justify-between gap-2 px-2 py-1.5 bg-[#241F1B] border-b border-[#3a332e] shrink-0 overflow-x-auto">
+                    <div className="flex items-center gap-1 min-w-0">
+                        <div className="w-7 h-7 rounded-[3px] bg-[#D3A9A0] text-[#241F1B] flex items-center justify-center shrink-0">
+                            <Layers size={14} />
                         </div>
-                        <div className="min-w-0">
-                            <p className="text-[11px] font-black uppercase tracking-widest text-[#241F1B] truncate">Visor DICOM</p>
-                            <p className="text-[11px] font-bold text-[#5E554E] truncate">{fileName || 'Imagen radiológica'}</p>
-                        </div>
+                        <span className="text-[11px] font-black uppercase tracking-widest text-white mr-2 hidden xl:inline truncate max-w-[240px]">{fileName || 'Estudio DICOM'}</span>
+                        <div className="w-px h-5 bg-[#3a332e] mx-0.5 shrink-0" />
+                        {toolBtn('wl', <Contrast size={13} />, 'W/L', 'Arrastre horizontal: ancho (W), vertical: centro (L)')}
+                        {toolBtn('pan', <Move size={13} />, 'Pan', 'Arrastra para desplazar')}
+                        {toolBtn('measure', <Ruler size={13} />, 'Medir', 'Click en 2 puntos para medir en mm')}
+                        <div className="w-px h-5 bg-[#3a332e] mx-0.5 shrink-0" />
+                        {PRESETS.map((p) => (
+                            <button
+                                key={p.id}
+                                onClick={() => applyPreset(p.id)}
+                                title={p.auto ? 'Ventana automática' : `WC ${p.wc} / WW ${p.ww}`}
+                                className={`px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${presetId === p.id ? 'bg-[#46523C] text-white' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
+                            >
+                                {p.label}
+                            </button>
+                        ))}
+                        <button
+                            onClick={() => setInvert((v) => !v)}
+                            title="Invertir escala de grises (I)"
+                            className={`px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${invert ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
+                        >
+                            Inv
+                        </button>
+                        {hasMeasurements && status === 'ready' && (
+                            <button onClick={clearMeasurements} title="Borrar mediciones" className="px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#7FC8A9]/80 hover:text-[#7FC8A9] hover:bg-white/10 transition-colors shrink-0">
+                                Borrar med.
+                            </button>
+                        )}
                     </div>
-                    <button onClick={onClose} className="p-2 rounded-xl border border-[#D9D2C7] text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] transition-colors" aria-label="Cerrar visor">
-                        <X size={18} />
-                    </button>
+                    <div className="flex items-center gap-1 shrink-0">
+                        <button onClick={handleCapture} disabled={status === 'loading' || status === 'fallback-loading' || status === 'error' || capturing} title="Captura PNG a la ficha" className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/70 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-40 shrink-0">
+                            {capturing ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />} <span className="hidden md:inline">Captura</span>
+                        </button>
+                        <button onClick={handleReset} title="Reset (R)" className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/70 hover:text-white hover:bg-white/10 transition-colors shrink-0">
+                            <RotateCcw size={13} /> <span className="hidden md:inline">Reset</span>
+                        </button>
+                        <button onClick={onClose} className="p-1.5 rounded-[3px] text-[#D9D2C7]/70 hover:text-white hover:bg-white/10 transition-colors shrink-0" aria-label="Cerrar visor">
+                            <X size={18} />
+                        </button>
+                    </div>
                 </div>
 
-                <div className="flex-1 flex flex-col md:flex-row min-h-0">
-                    {/* Sidebar de controles */}
-                    <div className="w-full md:w-60 shrink-0 border-b md:border-b-0 md:border-r border-[#D9D2C7] p-4 flex md:flex-col gap-3 overflow-y-auto">
-                        <div className="flex md:flex-col gap-2 flex-1">
-                            <button onClick={() => setMode('wl')} className={`flex-1 md:flex-none py-3 px-3 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all flex items-center justify-center gap-2 ${mode === 'wl' ? 'bg-[#241F1B] text-white border-[#241F1B]' : 'bg-transparent text-[#5E554E] border-[#D9D2C7] hover:bg-white'}`}>
-                                <Contrast size={14} /> Brillo / Contraste
-                            </button>
-                            <button onClick={() => setMode('pan')} className={`flex-1 md:flex-none py-3 px-3 rounded-xl text-[11px] font-black uppercase tracking-widest border transition-all flex items-center justify-center gap-2 ${mode === 'pan' ? 'bg-[#241F1B] text-white border-[#241F1B]' : 'bg-transparent text-[#5E554E] border-[#D9D2C7] hover:bg-white'}`}>
-                                <Move size={14} /> Desplazar
-                            </button>
-                            <button onClick={handleReset} className="flex-1 md:flex-none py-3 px-3 rounded-xl text-[11px] font-black uppercase tracking-widest border border-[#D9D2C7] text-[#5E554E] hover:bg-white transition-all flex items-center justify-center gap-2">
-                                <RotateCcw size={14} /> Reset
-                            </button>
+                <div className="flex-1 flex min-h-0">
+                    {/* Área de paneles */}
+                    <div className="flex-1 min-w-0 flex flex-col p-1.5 gap-1.5">
+                        <div ref={stageRef} className="flex-1 min-h-0 relative">
+                            {(status === 'loading' || status === 'fallback-loading') && (
+                                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[#D9D2C7]">
+                                    <Loader2 size={32} className="animate-spin text-[#D3A9A0]" />
+                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7]/70">Cargando estudio DICOM...</p>
+                                </div>
+                            )}
+                            {status === 'error' && (
+                                <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center p-8">
+                                    <AlertCircle size={32} className="text-red-400" />
+                                    <p className="text-sm font-black text-white uppercase tracking-widest">Error al abrir el archivo</p>
+                                    <p className="text-[12px] text-white/60 max-w-sm font-medium">{errorMsg}</p>
+                                </div>
+                            )}
+                            {isFallback && (
+                                <div
+                                    ref={fallbackElRef}
+                                    className={`absolute inset-0 ${status === 'fallback-ready' ? 'cursor-grab active:cursor-grabbing' : ''}`}
+                                    style={{ touchAction: 'none' }}
+                                />
+                            )}
+                            {status === 'ready' && (
+                                <div className="absolute inset-0 grid grid-rows-1 md:grid-cols-3 gap-1.5">
+                                    {PLANES.map(({ key, label }) => {
+                                        const d = meta?.dims;
+                                        const cur = key === 'ax' ? slices.ax : key === 'co' ? slices.co : slices.sa;
+                                        const max = !d ? 1 : key === 'ax' ? d.z - 1 : key === 'co' ? d.y - 1 : d.z - 1;
+                                        return (
+                                            <div
+                                                key={key}
+                                                className={`relative bg-black rounded-[3px] overflow-hidden min-h-[140px] ${focused === key ? 'ring-1 ring-[#D3A9A0]/70' : ''}`}
+                                                onMouseDown={() => setFocused(key)}
+                                            >
+                                                <canvas
+                                                    ref={(el) => setPanelCanvas(key, el)}
+                                                    className={`absolute inset-0 w-full h-full ${tool === 'pan' ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair'}`}
+                                                    style={{ touchAction: 'none' }}
+                                                    onWheel={(e) => onPanelWheel(key, e)}
+                                                    onPointerDown={(e) => onPanelPointerDown(key, e)}
+                                                    onPointerMove={(e) => onPanelPointerMove(key, e)}
+                                                    onPointerUp={(e) => onPanelPointerUp(key, e)}
+                                                    onPointerCancel={() => { const p = panelsRef.current?.[key]; if (p) p.drag = null; }}
+                                                />
+                                                <div className="absolute top-1.5 left-2 pointer-events-none select-none">
+                                                    <span className="text-[10px] font-black uppercase tracking-widest text-[#D3A9A0]/90">{label}</span>
+                                                    <span className="text-[10px] font-bold text-white/50 ml-2">{cur + 1}/{max + 1}</span>
+                                                </div>
+                                                <div className="absolute bottom-1.5 left-2 pointer-events-none select-none text-[9px] font-bold text-white/40 uppercase tracking-widest">
+                                                    WW {window_.ww} · WC {window_.wc}{invert ? ' · INV' : ''}
+                                                </div>
+                                                {measurements[key]?.length > 0 && (
+                                                    <button
+                                                        onMouseDown={(e) => e.stopPropagation()}
+                                                        onClick={() => setMeasurements((ms) => ({ ...ms, [key]: [] }))}
+                                                        className="absolute top-1.5 right-2 px-2 py-0.5 rounded-[3px] bg-black/60 text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-white"
+                                                    >
+                                                        Borrar
+                                                    </button>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
 
-                        {/* Lecturas HUD */}
-                        {status === 'ready' && (
-                            <div className="flex md:block gap-2 md:gap-0 md:mt-4 md:space-y-2 text-[11px] font-bold text-[#5E554E] uppercase tracking-tight">
-                                <div className="md:flex md:justify-between md:gap-4 border md:border-0 border-[#D9D2C7] rounded-xl md:rounded-none px-3 py-2 md:p-0">
-                                    <span className="text-[#5E554E]/60">Zoom</span><span className="text-[#241F1B]">{hud.zoom}%</span>
-                                </div>
-                                <div className="md:flex md:justify-between md:gap-4 border md:border-0 border-[#D9D2C7] rounded-xl md:rounded-none px-3 py-2 md:p-0">
-                                    <span className="text-[#5E554E]/60">Ancho (WW)</span><span className="text-[#241F1B]">{hud.ww}</span>
-                                </div>
-                                <div className="md:flex md:justify-between md:gap-4 border md:border-0 border-[#D9D2C7] rounded-xl md:rounded-none px-3 py-2 md:p-0">
-                                    <span className="text-[#5E554E]/60">Centro (WC)</span><span className="text-[#241F1B]">{hud.wc}</span>
-                                </div>
-                            </div>
-                        )}
-
-                        <p className="hidden md:block mt-auto text-[10px] leading-relaxed text-[#5E554E]/70 font-medium">
-                            {mode === 'wl'
-                                ? 'Arrastra sobre la imagen: horizontal ajusta el brillo (ancho), vertical el contraste (centro). Rueda para zoom.'
-                                : 'Arrastra para mover la imagen. Rueda para zoom.'}
-                        </p>
-                    </div>
-
-                    {/* Área de imagen */}
-                    <div className="flex-1 relative bg-[#241F1B] min-h-[300px] md:min-h-0">
-                        <div
-                            ref={containerRef}
-                            className={`absolute inset-0 ${status === 'ready' ? (mode === 'pan' ? 'cursor-grab active:cursor-grabbing' : 'cursor-crosshair') : ''}`}
-                            onPointerDown={status === 'ready' ? onPointerDown : undefined}
-                            onPointerMove={status === 'ready' ? onPointerMove : undefined}
-                            onPointerUp={status === 'ready' ? onPointerUp : undefined}
-                            onPointerCancel={status === 'ready' ? onPointerUp : undefined}
-                            style={{ touchAction: 'none' }}
-                        />
-
-                        {status === 'loading' && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white">
-                                <Loader2 size={32} className="animate-spin text-white/80" />
-                                <p className="text-[11px] font-black uppercase tracking-widest text-white/70">Cargando imagen DICOM...</p>
-                            </div>
-                        )}
-
-                        {status === 'error' && (
-                            <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center p-8">
-                                <AlertCircle size={32} className="text-red-400" />
-                                <p className="text-sm font-black text-white uppercase tracking-widest">Error al abrir el archivo</p>
-                                <p className="text-[12px] text-white/60 max-w-xs font-medium">{errorMsg}</p>
-                            </div>
-                        )}
-
-                        {status === 'ready' && (
-                            <div className="absolute bottom-3 right-4 pointer-events-none select-none">
-                                <MousePointer2 size={12} className="inline mr-1 text-white/40" />
-                                <span className="text-[10px] font-bold text-white/40 uppercase tracking-widest">
-                                    {mode === 'wl' ? 'Arrastra: W/L · Rueda: Zoom' : 'Arrastra: Pan · Rueda: Zoom'}
+                        {/* Slider de corte del panel enfocado */}
+                        {(status === 'ready' || status === 'fallback-ready') && (
+                            <div className="flex items-center gap-2 px-1 shrink-0">
+                                <span className="text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/60 shrink-0 w-16">
+                                    {focused === 'ax' ? 'Axial' : focused === 'co' ? 'Coronal' : 'Sagital'}
                                 </span>
+                                <input
+                                    type="range"
+                                    min={0}
+                                    max={Math.max(0, sliceMax)}
+                                    value={Math.min(sliceValue, sliceMax)}
+                                    onChange={(e) => setFocusedSlice(parseInt(e.target.value, 10))}
+                                    className="flex-1 accent-[#D3A9A0] h-1"
+                                    disabled={sliceMax === 0}
+                                />
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={Math.max(0, sliceMax)}
+                                    value={sliceValue}
+                                    onChange={(e) => setFocusedSlice(parseInt(e.target.value || '0', 10))}
+                                    className="w-16 bg-[#241F1B] border border-[#3a332e] rounded-[3px] text-[11px] font-bold text-white text-center px-1 py-0.5 focus:outline-none focus:border-[#D3A9A0]"
+                                    disabled={sliceMax === 0}
+                                />
                             </div>
                         )}
                     </div>
+
+                    {/* Sidebar info del estudio */}
+                    <div className="w-56 shrink-0 border-l border-[#3a332e] bg-[#1B1714] p-3 overflow-y-auto hidden md:block">
+                        <div className="flex items-center gap-2 mb-3">
+                            <Info size={13} className="text-[#D3A9A0]" />
+                            <span className="text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/80">Estudio</span>
+                        </div>
+                        {meta ? (
+                            <div className="space-y-1.5 text-[10px] font-bold text-[#D9D2C7]/80">
+                                {meta.info?.patientName && <p><span className="text-white/40">Paciente:</span> {meta.info.patientName}</p>}
+                                {meta.info?.studyDate && <p><span className="text-white/40">Fecha:</span> {meta.info.studyDate}</p>}
+                                {meta.info?.modality && <p><span className="text-white/40">Modalidad:</span> {meta.info.modality}</p>}
+                                {meta.info?.seriesDescription && <p><span className="text-white/40">Serie:</span> {meta.info.seriesDescription}</p>}
+                                {meta.info?.manufacturer && <p><span className="text-white/40">Equipo:</span> {meta.info.manufacturer}</p>}
+                                {meta.info?.kvp != null && <p><span className="text-white/40">kVp/mAs:</span> {meta.info.kvp}{meta.info.mas != null ? `/${meta.info.mas}` : ''}</p>}
+                                <div className="h-px bg-[#3a332e] my-2" />
+                                {status === 'ready' && meta.dims && (
+                                    <>
+                                        <p><span className="text-white/40">Volumen:</span> {meta.dims.x}×{meta.dims.y}×{meta.dims.z}</p>
+                                        {meta.spacing && <p><span className="text-white/40">Voxel mm:</span> {meta.spacing.x.toFixed(2)}×{meta.spacing.y.toFixed(2)}×{meta.spacing.z.toFixed(2)}</p>}
+                                        <p><span className="text-white/40">Rango HU:</span> {Math.round(meta.huMin ?? 0)} … {Math.round(meta.huMax ?? 0)}</p>
+                                        <p><span className="text-white/40">FOV mm:</span> {meta.spacing ? `${Math.round(meta.dims.x * meta.spacing.x)}×${Math.round(meta.dims.y * meta.spacing.y)}` : '-'}</p>
+                                    </>
+                                )}
+                            </div>
+                        ) : (
+                            <p className="text-[10px] font-bold text-[#D9D2C7]/40">Cargando metadatos...</p>
+                        )}
+                        <div className="h-px bg-[#3a332e] my-3" />
+                        <div className="space-y-1 text-[9px] font-bold text-[#D9D2C7]/40 uppercase tracking-wider leading-relaxed">
+                            <p>Rueda: corte · Shift+rueda: zoom</p>
+                            <p>Arrastre: {tool === 'pan' ? 'pan' : tool === 'measure' ? 'click 2 puntos' : 'W/L'}</p>
+                            <p>Click: mueve crosshair</p>
+                            <p>I: invertir · R: reset · Esc: cerrar</p>
+                            <p>Flechas: corte (Shift ×10)</p>
+                        </div>
+                    </div>
                 </div>
+
+                {(notice || toast) && (
+                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-black/80 border border-[#3a332e] text-[10px] font-black uppercase tracking-widest text-[#D3A9A0] pointer-events-none whitespace-nowrap">
+                        {toast || notice}
+                    </div>
+                )}
             </div>
         </div>,
         document.body

@@ -611,6 +611,31 @@ const saveToOfflineVault = async (table, id, data) => {
   const handleImageUploadWrapper = useCallback((file, category) => {
       uploadPatientImage(file, { selectedPatientId, setUploading, getPatient, activeFolder, category, savePatientData, notify, logAction });
   }, [selectedPatientId, getPatient, activeFolder, savePatientData, logAction]);
+
+  // Puente visor DICOM/STL -> ficha: los visores (DicomViewerModal/StlViewerModal) llaman
+  // window.__scUploadBridge(dataUrl) con la captura PNG para guardarla como imagen de la
+  // ficha del paciente activo (mismo camino que uploadPatientImage). Efecto nulo si no hay paciente.
+  useEffect(() => {
+      if (!selectedPatientId) return;
+      window.__scUploadBridge = (dataUrl) => {
+          if (!dataUrl || !dataUrl.startsWith('data:image/png')) return false;
+          try {
+              const byteStr = atob(dataUrl.split(',')[1]);
+              const bytes = new Uint8Array(byteStr.length);
+              for (let i = 0; i < byteStr.length; i++) bytes[i] = byteStr.charCodeAt(i);
+              const blob = new Blob([bytes], { type: 'image/png' });
+              const ext = 'png';
+              const name = `captura-visor-${Date.now()}.${ext}`;
+              const file = new File([blob], name, { type: 'image/png' });
+              handleImageUploadWrapper(file, 'captura-visor');
+              return true;
+          } catch (err) {
+              console.error('[scUploadBridge]', err);
+              return false;
+          }
+      };
+      return () => { delete window.__scUploadBridge; };
+  }, [selectedPatientId, handleImageUploadWrapper]);
   // generatePDF va por import dinámico: jsPDF y html2canvas salen del bundle inicial.
   const handleGeneratePDF = useCallback(async (type, data = null) => {
       const { generatePDF } = await import('./utils/pdfGenerator');

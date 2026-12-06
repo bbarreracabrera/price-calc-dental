@@ -1,0 +1,2049 @@
+From ad9ff48c6db916f57ba8135fd5407fdc1688ea30 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Tue, 24 Nov 2026 11:20:41 +0000
+Subject: [PATCH] =?UTF-8?q?feat:=20integraci=C3=B3n=20nocturna=20=E2=80=94?=
+ =?UTF-8?q?=20seguridad,=20SQL=20pasada=202,=20n=C3=BAcleo,=20PDFs=20y=20f?=
+ =?UTF-8?q?usiones?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Seguridad: create-payment con JWT+precio server, invite-lab con JWT,
+  send-email Edge Function (key Resend fuera del cliente), webhooks MP
+  con HMAC (helper mp-signature), send-reminders sin fuga de emails,
+  errores genéricos en todas las funciones
+- SQL: migración 20261124120000 (drops *_records + views públicas
+  public_clinic_info/public_appointments_availability con lista blanca),
+  RLS especialidades sin sterilization_cycles, README actualizado
+- Núcleo: 19 fixes (AgendaView hooks, TOKEN_REFRESHED, dictado por voz,
+  conflictos de agenda, DSD espejado/FDI, FinanceCenter || 0,
+  PatientSelect deleted_at + sanitización, soft delete esterilización,
+  SettingsView, NetworkMonitor, QuoteView, tour, LabDashboard fecha,
+  atajos, carga paralela, notify en useClinicData, catálogo por lotes,
+  useMemo)
+- PDFs: membrete maxWidth, caja condiciones por alto real, nota legal
+  con guard de página, firma con aspect ratio, folio con UUID,
+  dibujarCajaPaciente con y real
+- Fusión: SystemModals con fix PatientSelect + wiring DICOM/STL
+
+Build verificado con Node 20.18.1: main 2469.66 kB
+---
+ package-lock.json                             |  27 +---
+ scripts/migrar-tokens.mjs                     |   0
+ src/App.jsx                                   |  79 +++++++----
+ src/components/AgendaView.jsx                 |  10 +-
+ src/components/CatalogView.jsx                |  65 ++++++---
+ src/components/FinanceCenter.jsx              |  14 +-
+ src/components/LabDashboard.jsx               |   5 +-
+ src/components/NetworkMonitor.jsx             |   5 +-
+ src/components/PatientWorkspace.jsx           |   6 +-
+ src/components/QuoteView.jsx                  |   7 +
+ src/components/SettingsView.jsx               |  10 +-
+ src/components/SterilizationView.jsx          |   8 +-
+ src/components/SystemModals.jsx               |  14 +-
+ src/hooks/useClinicData.js                    |  70 ++++------
+ src/hooks/useVoiceAssistant.js                |   7 +-
+ src/pdf/documents/consent.js                  |  26 +++-
+ src/pdf/documents/perio.js                    |   4 +-
+ src/pdf/documents/prescription.js             |   4 +-
+ src/pdf/documents/quote.js                    |  26 ++--
+ src/pdf/documents/record.js                   |   4 +-
+ src/pdf/layout.js                             |  37 +++--
+ src/utils/appointmentAutomation.js            |  16 ++-
+ src/utils/dsdProportions.js                   |  47 ++++---
+ src/utils/emailService.js                     |  45 +++---
+ supabase/functions/README-SEGURIDAD.md        | 100 +++++++++++++
+ supabase/functions/_shared/mp-signature.ts    |  64 +++++++++
+ supabase/functions/create-payment/index.ts    |  68 ++++++++-
+ supabase/functions/invite-lab/index.ts        |  73 +++++++++-
+ .../functions/mercadopago-webhook/index.ts    |  16 ++-
+ supabase/functions/mp-lab-webhook/index.ts    |  17 ++-
+ supabase/functions/send-email/index.ts        | 132 ++++++++++++++++++
+ supabase/functions/send-reminders/index.ts    |  32 ++++-
+ 32 files changed, 810 insertions(+), 228 deletions(-)
+ mode change 100644 => 100755 scripts/migrar-tokens.mjs
+ create mode 100644 supabase/functions/README-SEGURIDAD.md
+ create mode 100644 supabase/functions/_shared/mp-signature.ts
+ create mode 100644 supabase/functions/send-email/index.ts
+
+diff --git a/package-lock.json b/package-lock.json
+index 0eac173..4873a15 100644
+--- a/package-lock.json
++++ b/package-lock.json
+@@ -93,7 +93,6 @@
+       "integrity": "sha512-CGOfOJqWjg2qW/Mb6zNsDm+u5vFQ8DxXfbM09z69p5Z6+mE1ikP2jUXw+j42Pf1XTYED2Rni5f95npYeuwMDQA==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@babel/code-frame": "^7.29.0",
+         "@babel/generator": "^7.29.0",
+@@ -1633,6 +1632,7 @@
+       "version": "1.0.3",
+       "resolved": "https://registry.npmjs.org/@cornerstonejs/calculate-suv/-/calculate-suv-1.0.3.tgz",
+       "integrity": "sha512-2SwVJKzC1DzyxdxJtCht9dhTND2GFjLwhhkDyyC7vJq5tIgbhxgPk1CSwovO1pxmoybAXzjOxnaubllxLgoT+w==",
++      "peer": true,
+       "engines": {
+         "node": ">=10"
+       }
+@@ -1681,7 +1681,6 @@
+       "version": "5.19.4",
+       "resolved": "https://registry.npmjs.org/@cornerstonejs/core/-/core-5.19.4.tgz",
+       "integrity": "sha512-dW695g+Ggnn7eqh0FIbYY89/7cva29wLbrygLsTnhsT6e8IzxUubqSxAq5inOqAn4sfq0jfjBWgmAUfURcPGTA==",
+-      "peer": true,
+       "dependencies": {
+         "@cornerstonejs/utils": "5.19.4",
+         "@kitware/vtk.js": "36.4.1",
+@@ -2612,6 +2611,7 @@
+       "version": "2.8.0",
+       "resolved": "https://registry.npmjs.org/@msgpack/msgpack/-/msgpack-2.8.0.tgz",
+       "integrity": "sha512-h9u4u/jiIRKbq25PM+zymTyW6bhTzELvOoUd+AvYriWOAKpLGnIamaET3pnHYoI5iYphAHBI4ayx0MehR+VVPQ==",
++      "peer": true,
+       "engines": {
+         "node": ">= 10"
+       }
+@@ -3474,7 +3474,6 @@
+       "resolved": "https://registry.npmjs.org/@types/react/-/react-19.2.14.tgz",
+       "integrity": "sha512-ilcTH/UniCkMdtexkoCN0bI7pMcJDvmQFPvuPvmEaYA/NSfFTAgdUSLAoVjaRJm7+6PvcM+q1zYOwS4wTYMF9w==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "csstype": "^3.2.2"
+       }
+@@ -3550,7 +3549,6 @@
+       "integrity": "sha512-NZyJarBfL7nWwIq+FDL6Zp/yHEhePMNnnJ0y3qfieCrmNvYct8uvtiV41UvlSe6apAfk0fY1FbWx+NwfmpvtTg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "bin": {
+         "acorn": "bin/acorn"
+       },
+@@ -3750,7 +3748,6 @@
+         }
+       ],
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "browserslist": "^4.28.1",
+         "caniuse-lite": "^1.0.30001766",
+@@ -3905,7 +3902,6 @@
+         }
+       ],
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "baseline-browser-mapping": "^2.9.0",
+         "caniuse-lite": "^1.0.30001759",
+@@ -4283,8 +4279,7 @@
+       "version": "3.2.3",
+       "resolved": "https://registry.npmjs.org/csstype/-/csstype-3.2.3.tgz",
+       "integrity": "sha512-z1HGKcYy2xA8AGQfwrn0PAy+PB7X/GSj3UVJW9qKyn43xWa+gl5nXmU4qqLMRzWVLFC8KusUX8T/0kCiOYpAIQ==",
+-      "license": "MIT",
+-      "peer": true
++      "license": "MIT"
+     },
+     "node_modules/d3-array": {
+       "version": "3.2.4",
+@@ -4842,7 +4837,6 @@
+       "integrity": "sha512-LEyamqS7W5HB3ujJyvi0HQK/dtVINZvd5mAAp9eT5S/ujByGjiZLCzPcHVzuXbpJDJF/cxwHlfceVUDZ2lnSTw==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@eslint-community/eslint-utils": "^4.8.0",
+         "@eslint-community/regexpp": "^4.12.1",
+@@ -6386,7 +6380,6 @@
+       "integrity": "sha512-/imKNG4EbWNrVjoNC/1H5/9GFy+tqjGBHCaSsN+P2RnPqjsLmv6UD3Ej+Kj8nBWaRAwyk7kK5ZUc+OEatnTR3A==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "bin": {
+         "jiti": "bin/jiti.js"
+       }
+@@ -6485,7 +6478,6 @@
+       "resolved": "https://registry.npmjs.org/jspdf/-/jspdf-4.2.1.tgz",
+       "integrity": "sha512-YyAXyvnmjTbR4bHQRLzex3CuINCDlQnBqoSYyjJwTP2x9jDLuKDzy7aKUl0hgx3uhcl7xzg32agn5vlie6HIlQ==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@babel/runtime": "^7.28.6",
+         "fast-png": "^6.2.0",
+@@ -7288,7 +7280,6 @@
+       "resolved": "https://registry.npmjs.org/react/-/react-19.2.4.tgz",
+       "integrity": "sha512-9nfp2hYpCwOjAN+8TZFGhtWEwgvWHXqESH8qT89AT/lWklpLON22Lc8pEtnpsZz7VmawabSU0gCjnj8aC0euHQ==",
+       "license": "MIT",
+-      "peer": true,
+       "engines": {
+         "node": ">=0.10.0"
+       }
+@@ -7298,7 +7289,6 @@
+       "resolved": "https://registry.npmjs.org/react-dom/-/react-dom-19.2.4.tgz",
+       "integrity": "sha512-AXJdLo8kgMbimY95O2aKQqsz2iWi9jMgKJhRBAxECE4IFxfcazB2LmzloIoibJI3C12IlY20+KFaLv+71bUJeQ==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "scheduler": "^0.27.0"
+       },
+@@ -7337,8 +7327,7 @@
+       "version": "19.2.7",
+       "resolved": "https://registry.npmjs.org/react-is/-/react-is-19.2.7.tgz",
+       "integrity": "sha512-kZFnouyVv7eP/Phmrlo9FK+zcAdriZJvzxXHF1Sl1P377WSGe2G/JxVolhTrB/jeV47lKImhNUsijjHAAbcl/A==",
+-      "license": "MIT",
+-      "peer": true
++      "license": "MIT"
+     },
+     "node_modules/react-joyride": {
+       "version": "3.1.0",
+@@ -7367,7 +7356,6 @@
+       "resolved": "https://registry.npmjs.org/react-redux/-/react-redux-9.2.0.tgz",
+       "integrity": "sha512-ROY9fvHhwOD9ySfrF0wmvu//bKCQ6AeZZq1nJNtbDC+kk5DuSuNX/n6YWYF/SYy7bSba4D4FSz8DJeKY/S/r+g==",
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "@types/use-sync-external-store": "^0.0.6",
+         "use-sync-external-store": "^1.4.0"
+@@ -7477,8 +7465,7 @@
+       "version": "5.0.1",
+       "resolved": "https://registry.npmjs.org/redux/-/redux-5.0.1.tgz",
+       "integrity": "sha512-M9/ELqF6fy8FwmkpnF0S3YKOqMyoWJ4+CS5Efg2ct3oY9daQvd/Pc71FpGZsVsbl3Cpb+IIcjBDUnnyBdQbq4w==",
+-      "license": "MIT",
+-      "peer": true
++      "license": "MIT"
+     },
+     "node_modules/redux-thunk": {
+       "version": "3.1.0",
+@@ -8380,7 +8367,6 @@
+       "integrity": "sha512-vzCjQO/rgUuK9sf8VJZvjqiqiHFaZLnOiimmUuOKODxWL8mm/xua7viT7aqX7dgPY60otQjUotzFMmCB4VdmqQ==",
+       "dev": true,
+       "license": "BSD-2-Clause",
+-      "peer": true,
+       "dependencies": {
+         "@jridgewell/source-map": "^0.3.3",
+         "acorn": "^8.15.0",
+@@ -8824,7 +8810,6 @@
+       "integrity": "sha512-Bby3NOsna2jsjfLVOHKes8sGwgl4TT0E6vvpYgnAYDIF/tie7MRaFthmKuHx1NSXjiTueXH3do80FMQgvEktRg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "esbuild": "^0.27.0",
+         "fdir": "^6.5.0",
+@@ -9175,7 +9160,6 @@
+       "integrity": "sha512-PlXPeEWMXMZ7sPYOHqmDyCJzcfNrUr3fGNKtezX14ykXOEIvyK81d+qydx89KY5O71FKMPaQ2vBfBFI5NHR63A==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "dependencies": {
+         "fast-deep-equal": "^3.1.3",
+         "fast-uri": "^3.0.1",
+@@ -9456,7 +9440,6 @@
+       "integrity": "sha512-rftlrkhHZOcjDwkGlnUtZZkvaPHCsDATp4pGpuOOMDaTdDDXF91wuVDJoWoPsKX/3YPQ5fHuF3STjcYyKr+Qhg==",
+       "dev": true,
+       "license": "MIT",
+-      "peer": true,
+       "funding": {
+         "url": "https://github.com/sponsors/colinhacks"
+       }
+diff --git a/scripts/migrar-tokens.mjs b/scripts/migrar-tokens.mjs
+old mode 100644
+new mode 100755
+diff --git a/src/App.jsx b/src/App.jsx
+index d58f3cc..3b86c54 100644
+--- a/src/App.jsx
++++ b/src/App.jsx
+@@ -210,16 +210,21 @@ export default function App() {
+           setSession(session);
+       });
+ 
+-      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
++      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, newSession) => {
+           if (event === 'PASSWORD_RECOVERY') setIsInRecovery(true);
+-          setSession(session);
+-
+-          if (!session) {
+-              clearVault();
+-              setClinicOwner('');
+-              setUserRole('admin');
+-              setTeam([]);
+-          }
++          // Bug 2: INITIAL_SESSION y los TOKEN_REFRESHED repetidos disparaban el
++          // efecto de carga en cada emisión. Solo actualizamos si el usuario cambió.
++          if (event === 'INITIAL_SESSION') return;
++          setSession(prev => {
++              if (prev?.user?.id === newSession?.user?.id && prev?.access_token === newSession?.access_token) return prev;
++              if (!newSession) {
++                  clearVault();
++                  setClinicOwner('');
++                  setUserRole('admin');
++                  setTeam([]);
++              }
++              return newSession;
++          });
+       });
+ 
+       return () => subscription.unsubscribe();
+@@ -269,7 +274,7 @@ export default function App() {
+   } = useClinicData({
+       session, setTeam, setUserRole, setClinicOwner, setConfigLocal,
+       setPatientRecords, setAppointments, setFinancialRecords,
+-      setProtocols, setInventory, setCatalog, setLabWorks
++      setProtocols, setInventory, setCatalog, setLabWorks, notify
+   });
+ 
+   // Migrar cola offline de texto plano al vault cifrado (ejecución única por sesión)
+@@ -425,7 +430,9 @@ const saveToOfflineVault = async (table, id, data) => {
+     if (!userId) return;
+     console.warn(`Modo Offline: Guardando en bóveda cifrada [Tabla: ${table}]`);
+     const queue = await getVaultItem('offline_queue', userId) || [];
+-    queue.push({ table, id, data, timestamp: new Date().toISOString() });
++    // Bug 11: fijar el admin_email dueño al ENCOLAR (el email de la sesión al
++    // sincronizar después puede ser otro usuario y corrompería la fila).
++    queue.push({ table, id, data, timestamp: new Date().toISOString(), admin_email: clinicOwner || session?.user?.email });
+     await setVaultItem('offline_queue', queue, userId);
+ };
+   
+@@ -576,7 +583,18 @@ const saveToOfflineVault = async (table, id, data) => {
+       }
+   };
+   
+-  const { isListening, voiceStatus, isPerioVoiceActive, voiceFeedback, toggleVoice, startPerioDictation, voiceConfirmationEnabled, toggleVoiceConfirmation } = useVoiceAssistant({ notify, setToothModalData, setPerioData, goToAdjacentTooth, setSelectedToothId, odontogramType, getPatient, selectedPatientId, savePatientData, patientTab, activeTab, toothModalData });
++  // Bug 3: el dictado por voz debe leer el estado actual del ToothModal en el
++  // momento de procesar el comando, no la captura del render en que se armó el
++  // objeto de props. Un getter con ref evita el estado pisado y no reintroduce
++  // el problema de la identidad del objeto props (latestProps).
++  const toothModalStateRef = useRef(toothModalData);
++  useEffect(() => { toothModalStateRef.current = toothModalData; }, [toothModalData]);
++  const voiceAssistantProps = useMemo(() => ({
++      notify, setToothModalData, setPerioData, goToAdjacentTooth, setSelectedToothId,
++      odontogramType, getPatient, selectedPatientId, savePatientData, patientTab,
++      activeTab, getToothModalState: () => toothModalStateRef.current,
++  }), [notify, goToAdjacentTooth, setSelectedToothId, odontogramType, getPatient, selectedPatientId, savePatientData, patientTab, activeTab]);
++  const { isListening, voiceStatus, isPerioVoiceActive, voiceFeedback, toggleVoice, startPerioDictation, voiceConfirmationEnabled, toggleVoiceConfirmation } = useVoiceAssistant(voiceAssistantProps);
+ 
+   const handleLogoUploadWrapper = useCallback((e) => uploadLogo(e, { setUploading, notify, clinicOwner, session, config, setConfigLocal, saveToSupabase }), [clinicOwner, session, config]);
+   const handleImageUploadWrapper = useCallback((file) => {
+@@ -620,14 +638,22 @@ const saveToOfflineVault = async (table, id, data) => {
+   const netProfit = useMemo(() => totalCollected - totalExpenses, [totalCollected, totalExpenses]);
+   const totalDebt = useMemo(
+       () => incomeRecords.reduce((acc, rec) => {
+-          const paid = (rec.payments || []).reduce((s, p) => s + Number(p.amount), 0) + (rec.paid && !rec.payments ? rec.paid : 0);
++          const paid = (rec.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0) + ((rec.paid && !rec.payments ? rec.paid : 0) || 0);
+           const pending = (rec.total || 0) - paid;
+           return acc + (pending > 0 ? pending : 0);
+       }, 0),
+       [incomeRecords]
+   );
+   
+-  const todaysAppointments = appointments.filter(a => a.date === getLocalDate()).sort((a,b) => a.time.localeCompare(b.time));
++  // Bug 19: memoizado y sin mutar el arreglo filtrado (el .sort directo
++  // ordenaba el mismo array que alimenta otros cálculos).
++  const todaysAppointments = useMemo(() => {
++      if (!appointments) return [];
++      return appointments
++          .filter(a => a.date === getLocalDate())
++          .slice()
++          .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
++  }, [appointments]);
+ 
+   const openApptModal = useCallback((apptData = {}) => {
+     const now = new Date();
+@@ -673,14 +699,16 @@ const saveToOfflineVault = async (table, id, data) => {
+                 }, 150);
+                 break;
+             case 'a': openApptModal(); break;
+-            case 'p': setActiveTab('ficha'); break;
+-            case 'g': setActiveTab('agenda'); break;
+-            case 'f': setActiveTab('history'); break;
++            // Bug 15: p/g/f solo cuando no hay ficha de paciente abierta;
++            // con la ficha abierta esas teclas le pertenecen a PatientWorkspace.
++            case 'p': if (selectedPatientId === null) setActiveTab('ficha'); break;
++            case 'g': if (selectedPatientId === null) setActiveTab('agenda'); break;
++            case 'f': if (selectedPatientId === null) setActiveTab('history'); break;
+         }
+     };
+     window.addEventListener('keydown', handleKeyDown);
+     return () => window.removeEventListener('keydown', handleKeyDown);
+-  }, [openApptModal]);
++  }, [openApptModal, selectedPatientId]);
+   const filteredInventory = useMemo(() => { if(!inventorySearch) return inventory; return inventory.filter(i => i.name.toLowerCase().includes(inventorySearch.toLowerCase())); }, [inventory, inventorySearch]);
+   
+   const chartData = useMemo(() => {
+@@ -759,18 +787,21 @@ const saveToOfflineVault = async (table, id, data) => {
+       if (!config?.name || config.name === 'Profesional') return;
+       if (config?.tour_completed === true) return;
+ 
+-      const timer = setTimeout(async () => {
+-          const updatedConfig = { ...config, tour_completed: true };
+-          setConfigLocal(updatedConfig);
+-          await saveToSupabase('settings', 'general', updatedConfig);
++      const timer = setTimeout(() => {
++          // Bug 13: solo INICIAR el tour aquí; tour_completed se persiste en
++          // handleTourComplete para que cerrar la app a mitad de tour no lo marque.
+           setRunTour(true);
+       }, 2500);
+       return () => clearTimeout(timer);
+   }, [session?.user?.id, clinicOwner, config?.name, config?.tour_completed, runTour]);
+ 
+-  const handleTourComplete = useCallback(() => {
++  const handleTourComplete = useCallback(async () => {
+       setRunTour(false);
+-  }, []);
++      // Bug 13: marcar el tour como completado solo cuando el usuario lo termina.
++      const updatedConfig = { ...config, tour_completed: true };
++      setConfigLocal(updatedConfig);
++      await saveToSupabase('settings', 'general', updatedConfig);
++  }, [config]);
+ 
+   const pendingLabWorks = useMemo(() => {
+     return labWorks
+diff --git a/src/components/AgendaView.jsx b/src/components/AgendaView.jsx
+index 76d217b..053e54d 100644
+--- a/src/components/AgendaView.jsx
++++ b/src/components/AgendaView.jsx
+@@ -5,6 +5,11 @@ import { ChevronLeft, ChevronRight, Plus, CalendarClock, Filter, Calendar } from
+ import { AppointmentCardSkeleton } from './SkeletonLoaders';
+ 
+ export default function AgendaView({ patientRecords = {}, appointments, onOpenModal, team, isLoading = false, onGoToPatient }) {
++    const [currentDate, setCurrentDate] = useState(new Date());
++    const [selectedDentistFilter, setSelectedDentistFilter] = useState('all');
++    const [viewMode, setViewMode] = useState('week');
++    const [selectedDay, setSelectedDay] = useState(new Date());
++
+     if (isLoading) {
+         return (
+             <div className="flex flex-col h-full min-h-0 animate-in fade-in pb-4">
+@@ -25,11 +30,6 @@ export default function AgendaView({ patientRecords = {}, appointments, onOpenMo
+             </div>
+         );
+     }
+-    const [currentDate, setCurrentDate] = useState(new Date());
+-    const [selectedDentistFilter, setSelectedDentistFilter] = useState('all');
+-    const [viewMode, setViewMode] = useState('week');
+-    const [selectedDay, setSelectedDay] = useState(new Date());
+-
+     const dayNames = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
+     const dentists = (team || []).filter(m => m.role === 'admin' || m.role === 'dentist');
+     const hours = Array.from({ length: 12 }, (_, i) => 8 + i);
+diff --git a/src/components/CatalogView.jsx b/src/components/CatalogView.jsx
+index 9722e0d..5941014 100644
+--- a/src/components/CatalogView.jsx
++++ b/src/components/CatalogView.jsx
+@@ -94,20 +94,44 @@ export default function CatalogView({
+         e.target.value = '';
+     };
+ 
++    // Bug 18: upsert por lotes de 500 (una fila por ítem, secuencial, tardaba
++    // minutos y bloqueaba la UI en aranceles grandes).
++    const upsertCatalogBatch = async (items) => {
++        // Bug 18: upsert por lotes de 500 filas (antes: 1 fila por ítem en
++        // secuencia, minutos de espera en aranceles grandes). La tabla catalog
++        // es genérica (id/data/admin_email): el payload va en data.
++        const CHUNK = 500;
++        for (let i = 0; i < items.length; i += CHUNK) {
++            const rows = items.slice(i, i + CHUNK).map(it => ({
++                id: it.id,
++                data: { name: it.name, price: it.price, category: it.category },
++                admin_email: it.admin_email
++            }));
++            const { error } = await supabase.from('catalog').upsert(rows);
++            if (error) throw error;
++        }
++    };
++
+     const confirmImport = async () => {
+         if (!importPreview?.items?.length) return;
+         setImporting(true);
+-        const newItems = [];
+-        for (const item of importPreview.items) {
+-            const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
+-            const fullItem = { ...item, id, admin_email: clinicOwner || session?.user?.email };
+-            newItems.push(fullItem);
+-            await saveToSupabase('catalog', id, fullItem);
++        try {
++            const newItems = [];
++            for (const item of importPreview.items) {
++                const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
++                const fullItem = { ...item, id, admin_email: clinicOwner || session?.user?.email };
++                newItems.push(fullItem);
++            }
++            await upsertCatalogBatch(newItems);
++            setCatalog(prev => [...prev, ...newItems]);
++            setImportPreview(null);
++            notify(`✅ ${newItems.length} tratamientos importados exitosamente.`);
++        } catch (err) {
++            console.error('Error importando catálogo:', err);
++            notify('Error al importar el arancel', 'error');
++        } finally {
++            setImporting(false);
+         }
+-        setCatalog(prev => [...prev, ...newItems]);
+-        setImportPreview(null);
+-        setImporting(false);
+-        notify(`✅ ${newItems.length} tratamientos importados exitosamente.`);
+     };
+ 
+     const downloadTemplate = () => {
+@@ -305,15 +329,20 @@ export default function CatalogView({
+                         <button 
+                             onClick={async () => {
+                                 notify("Cargando arancel referencial...");
+-                                const newItems = [];
+-                                for (const item of DEFAULT_CATALOG) {
+-                                    const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
+-                                    const fullItem = { ...item, category: item.category || 'Otros', id, admin_email: clinicOwner || session?.user?.email };
+-                                    newItems.push(fullItem);
+-                                    await saveToSupabase('catalog', id, fullItem);
++                                try {
++                                    const newItems = [];
++                                    for (const item of DEFAULT_CATALOG) {
++                                        const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
++                                        const fullItem = { ...item, category: item.category || 'Otros', id, admin_email: clinicOwner || session?.user?.email };
++                                        newItems.push(fullItem);
++                                    }
++                                    await upsertCatalogBatch(newItems);
++                                    setCatalog(newItems);
++                                    notify("¡Arancel base cargado con éxito!");
++                                } catch (err) {
++                                    console.error('Error cargando arancel:', err);
++                                    notify('Error al cargar el arancel referencial', 'error');
+                                 }
+-                                setCatalog(newItems);
+-                                notify("¡Arancel base cargado con éxito!");
+                             }}
+                             className="mt-4 flex items-center gap-2 px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-xl hover:bg-[#36402F] transition-all shadow-md"
+                         >
+diff --git a/src/components/FinanceCenter.jsx b/src/components/FinanceCenter.jsx
+index 0748c73..3e4be48 100644
+--- a/src/components/FinanceCenter.jsx
++++ b/src/components/FinanceCenter.jsx
+@@ -61,7 +61,7 @@ export default function FinanceCenter({
+     ];
+     const methodBreakdown = PAYMENT_METHODS.map(({ key, Icon }) => {
+         const bucket = filteredPayments.filter(p => (p.method === key) || (!p.method && key === 'Otro'));
+-        const total = bucket.reduce((s, p) => s + p.amount, 0);
++        const total = bucket.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+         const count = bucket.length;
+         const pct = filteredCollected > 0 ? Math.round((total / filteredCollected) * 100) : 0;
+         return { key, Icon, total, count, pct };
+@@ -72,7 +72,7 @@ export default function FinanceCenter({
+             const isIncome = record.type === 'income';
+             let incomeAmount = 0;
+             if (isIncome) {
+-                incomeAmount = (record.payments || []).reduce((s,p) => s + p.amount, 0) + (record.paid && !record.payments ? record.paid : 0);
++                incomeAmount = (record.payments || []).reduce((s,p) => s + (Number(p.amount) || 0), 0) + ((record.paid && !record.payments ? record.paid : 0) || 0);
+             }
+             const expenseAmount = !isIncome ? Number(record.amount) : 0;
+ 
+@@ -114,7 +114,7 @@ export default function FinanceCenter({
+             const tratamientosDelDoc = incomeRecords.filter(inc => inc.created_by === doc.email);
+             
+             const produccionReal = tratamientosDelDoc.reduce((acc, inc) => {
+-                const pago = (inc.payments || []).reduce((s, p) => s + p.amount, 0) + (inc.paid && !inc.payments ? inc.paid : 0);
++                const pago = (inc.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0) + ((inc.paid && !inc.payments ? inc.paid : 0) || 0);
+                 return acc + pago;
+             }, 0);
+ 
+@@ -212,7 +212,7 @@ export default function FinanceCenter({
+                                         const stats = incomeRecords.reduce((acc, rec) => {
+                                             const t = rec.treatment || 'General';
+                                             if(!acc[t]) acc[t] = { income: 0, count: 0 };
+-                                            acc[t].income += (rec.payments || []).reduce((s, p) => s + p.amount, 0) + (rec.paid && !rec.payments ? rec.paid : 0);
++                                            acc[t].income += (rec.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0) + ((rec.paid && !rec.payments ? rec.paid : 0) || 0);
+                                             acc[t].count += 1;
+                                             return acc;
+                                         }, {});
+@@ -347,7 +347,7 @@ export default function FinanceCenter({
+                             <div className="text-center py-20 opacity-40 font-bold">No hay registros de ingresos.</div>
+                         ) : (
+                             incomeRecords.map(h => {
+-                                const paid = (h.payments || []).reduce((s,p)=>s+p.amount,0) + (h.paid && !h.payments ? h.paid : 0);
++                                const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
+                                 const pending = (h.total || 0) - paid;
+                                 return (
+                                     <div key={h.id} onClick={()=>onOpenAbonoModal(h, pending)} className="group flex justify-between items-center p-6 bg-white rounded-3xl border border-[#D9D2C7]/40 hover:border-[#46523C]/50 hover:shadow-lg transition-all cursor-pointer">
+@@ -414,10 +414,10 @@ export default function FinanceCenter({
+ 
+                         <div className="grid gap-4">
+                             {incomeRecords.filter(h => {
+-                                const paid = (h.payments || []).reduce((s,p)=>s+p.amount,0) + (h.paid && !h.payments ? h.paid : 0);
++                                const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
+                                 return (h.total || 0) - paid > 0;
+                             }).map(h => {
+-                                const paid = (h.payments || []).reduce((s,p)=>s+p.amount,0) + (h.paid && !h.payments ? h.paid : 0);
++                                const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
+                                 const pending = (h.total || 0) - paid; 
+                                 return (
+                                     <div key={h.id} className="p-6 bg-white rounded-3xl border border-red-100 hover:shadow-md transition-all flex flex-col md:flex-row justify-between items-center gap-6">
+diff --git a/src/components/LabDashboard.jsx b/src/components/LabDashboard.jsx
+index 4a23e78..b6aa226 100644
+--- a/src/components/LabDashboard.jsx
++++ b/src/components/LabDashboard.jsx
+@@ -1,6 +1,7 @@
+ import React, { useState, useMemo } from 'react';
+ import { FlaskConical, Clock, CheckCircle2, Truck, AlertCircle, Building2, MonitorPlay, Droplets, PaintBucket, ArrowRight, UserCircle, Users, Lock, DollarSign, RefreshCcw } from 'lucide-react';
+ import { Card } from './UIComponents';
++import { getLocalDate } from '../constants';
+ import { useLabData } from '../hooks/useLabData';
+ import MyPricingTab from './lab/MyPricingTab';
+ import MyClinicsTab from './lab/MyClinicsTab';
+@@ -21,7 +22,9 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
+     const kanbanStats = useMemo(() => {
+         const today = new Date();
+         today.setHours(0, 0, 0, 0);
+-        const todayStr = today.toISOString().slice(0, 10);
++        // Bug 14: usar la fecha LOCAL (UTC del sistema), no el día UTC que
++        // en Chile puede atrasarse hasta 4 horas respecto del calendario local.
++        const todayStr = getLocalDate();
+         const weekFromNow = new Date(today);
+         weekFromNow.setDate(weekFromNow.getDate() + 7);
+ 
+diff --git a/src/components/NetworkMonitor.jsx b/src/components/NetworkMonitor.jsx
+index ded6f1d..97cfde3 100644
+--- a/src/components/NetworkMonitor.jsx
++++ b/src/components/NetworkMonitor.jsx
+@@ -71,7 +71,10 @@ export default function NetworkMonitor() {
+                     payload = { id: item.id, ...item.data };
+                 } else {
+                     payload.data = item.data;
+-                    if (currentEmail) payload.admin_email = currentEmail;
++                    // Bug 11: usar el admin_email guardado al encolar; el email
++                    // de la sesión actual puede ser otro usuario.
++                    const ownerEmail = item.admin_email || currentEmail;
++                    if (ownerEmail) payload.admin_email = ownerEmail;
+                 }
+ 
+                 const { error } = await supabase.from(item.table).upsert([payload]);
+diff --git a/src/components/PatientWorkspace.jsx b/src/components/PatientWorkspace.jsx
+index 7055956..f55944e 100644
+--- a/src/components/PatientWorkspace.jsx
++++ b/src/components/PatientWorkspace.jsx
+@@ -186,6 +186,10 @@ export default function PatientWorkspace({
+   // mientras se escribe en un campo ni con modificadores, para no pelear con
+   // copiar y pegar.
+   useEffect(() => {
++    // Bug 15: los atajos r/o/e/p de la ficha solo actúan con el paciente cargado
++    // (la ficha abierta); el componente se monta con selectedPatientId antes de
++    // que p exista y no debe robar teclas en ese estado.
++    if (!p) return;
+     const manejar = (e) => {
+       if (e.ctrlKey || e.metaKey || e.altKey) return;
+       const t = e.target;
+@@ -200,7 +204,7 @@ export default function PatientWorkspace({
+     };
+     window.addEventListener('keydown', manejar);
+     return () => window.removeEventListener('keydown', manejar);
+-  }, [irA, abrirEvolucion, panelEvolucion]);
++  }, [irA, abrirEvolucion, panelEvolucion, p]);
+ 
+   // ---------------------------------------------------------------------
+   if (isLoading || (selectedPatientId && !p)) {
+diff --git a/src/components/QuoteView.jsx b/src/components/QuoteView.jsx
+index 42edbf7..1ec4269 100644
+--- a/src/components/QuoteView.jsx
++++ b/src/components/QuoteView.jsx
+@@ -46,6 +46,7 @@ export default function QuoteView({
+ 
+     const [newPatModal, setNewPatModal] = useState({ open: false, name: '', rut: '', phone: '' });
+     const [savedSuccess, setSavedSuccess] = useState(false);
++    const [isSavingPlan, setIsSavingPlan] = useState(false);
+ 
+     // --- EFECTO DE AUTO-SELECCIÓN ---
+     useEffect(() => {
+@@ -403,7 +404,10 @@ export default function QuoteView({
+                             </button>
+                             <button
+                                 onClick={async () => {
++                                    if (isSavingPlan) return; // Bug 12: evitar doble click que duplica el quote
+                                     if (!sessionData.patientId) { notify('Selecciona un paciente', 'error'); return; }
++                                    setIsSavingPlan(true);
++                                    try {
+                                     const p = getPatient(sessionData.patientId);
+                                     const newQuote = {
+                                         id: Date.now().toString(),
+@@ -422,6 +426,9 @@ export default function QuoteView({
+                                     await savePatientData(sessionData.patientId, updatedPatient);
+                                     setSavedSuccess(true);
+                                     notify('Plan guardado en la ficha del paciente');
++                                    } finally {
++                                        setIsSavingPlan(false);
++                                    }
+                                 }}
+                                 className="flex items-center justify-center gap-2 py-4 bg-[#46523C] text-white rounded-2xl font-black text-[11px] uppercase tracking-widest hover:bg-[#36402F] transition-all shadow-lg shadow-[#46523C]/20"
+                             >
+diff --git a/src/components/SettingsView.jsx b/src/components/SettingsView.jsx
+index 42be864..3246a4a 100644
+--- a/src/components/SettingsView.jsx
++++ b/src/components/SettingsView.jsx
+@@ -125,6 +125,12 @@ export default function SettingsView({
+ 
+     const handleAddLab = async () => {
+         if (!newLab.name) return notify("El nombre del laboratorio es obligatorio");
++        // Bug 10: validar el email ANTES de persistir config/team; antes se
++        // guardaba el laboratorio con un email inválido y luego se avisaba.
++        if (newLab.email && !validateEmail(newLab.email)) {
++            notify("El email del laboratorio no es válido");
++            return;
++        }
+ 
+         const labId = Date.now().toString();
+         const now = new Date().toISOString();
+@@ -148,10 +154,6 @@ export default function SettingsView({
+         await saveToSupabase('clinic_config', session?.user?.email || 'general', updatedConfig);
+         
+         if (newLab.email) {
+-            if (!validateEmail(newLab.email)) {
+-                notify("El email del laboratorio no es válido");
+-                return;
+-            }
+             const u = {
+                 id: labId,
+                 name: newLab.name,
+diff --git a/src/components/SterilizationView.jsx b/src/components/SterilizationView.jsx
+index 6be2069..4880643 100644
+--- a/src/components/SterilizationView.jsx
++++ b/src/components/SterilizationView.jsx
+@@ -84,7 +84,8 @@ export default function SterilizationView({
+         for (const status of ['dirty', 'sterilizing', 'sterile']) {
+             const kitId = `ster_item_${id}_${status}`;
+             if (sterilizationItems.some(k => k.id === kitId)) {
+-                await supabase.from('sterilization').delete().eq('id', kitId);
++                const kit = sterilizationItems.find(k => k.id === kitId);
++                await saveToSupabase('sterilization', kitId, { ...kit, id: kitId, deleted_at: new Date().toISOString() });
+             }
+         }
+         setSterilizationItems(prev => prev.filter(k => k.linked_item_id !== id));
+@@ -184,7 +185,8 @@ export default function SterilizationView({
+                 await saveToSupabase('sterilization', kitId, kit);
+             } else if (nextItems.some(k => k.id === kitId)) {
+                 nextItems = nextItems.filter(k => k.id !== kitId);
+-                await supabase.from('sterilization').delete().eq('id', kitId);
++                const existingKit = sterilizationItems.find(k => k.id === kitId);
++                await saveToSupabase('sterilization', kitId, { ...existingKit, id: kitId, deleted_at: new Date().toISOString() });
+             }
+         }
+ 
+@@ -308,7 +310,7 @@ export default function SterilizationView({
+         // Kit suelto: comportamiento original.
+         if (await confirm(`¿Eliminar permanentemente el kit "${kit.name}"?`)) {
+             setSterilizationItems(sterilizationItems.filter(i => i.id !== kit.id));
+-            await supabase.from('sterilization').delete().eq('id', kit.id);
++            await saveToSupabase('sterilization', kit.id, { ...kit, deleted_at: new Date().toISOString() });
+             notify("Kit eliminado");
+         }
+     };
+diff --git a/src/components/SystemModals.jsx b/src/components/SystemModals.jsx
+index 73989c1..ac3174a 100644
+--- a/src/components/SystemModals.jsx
++++ b/src/components/SystemModals.jsx
+@@ -9,9 +9,9 @@ import StlViewerModal from './StlViewerModal';
+ 
+ // --- COMPONENTE DE SEGURIDAD: URLS FIRMADAS PARA BUCKET PRIVADO ---
+ export const PrivateImage = ({ img, onClick, className }) => {
+-    const [signedUrl, setSignedUrl] = useState(null);
+     const [dicomOpen, setDicomOpen] = useState(false);
+     const [stlOpen, setStlOpen] = useState(false);
++    const [signedUrl, setSignedUrl] = useState(null);
+ 
+     useEffect(() => {
+         let isMounted = true; 
+@@ -157,12 +157,16 @@ export const PatientSelect = ({ theme, patients, onSelect, placeholder = "Buscar
+                     .from('patients')
+                     .select('id, data');
+                 if (adminEmail) q = q.eq('admin_email', adminEmail);
++                // Bug 7: filtrar filas no eliminadas y escapar el término para
++                // que el usuario no pueda inyectar sintaxis del filtro 'or'.
++                q = q.is('deleted_at', null);
++                const safeQuery = query.replace(/[,()]/g, ' ').trim();
+                 const { data, error } = await q
+                     .or([
+-                        `data->personal->>legalName.ilike.%${query}%`,
+-                        `data->personal->>rut.ilike.%${query}%`,
+-                        `data->personal->>phone.ilike.%${query}%`,
+-                        `data->personal->>email.ilike.%${query}%`,
++                        `data->personal->>legalName.ilike.%${safeQuery}%`,
++                        `data->personal->>rut.ilike.%${safeQuery}%`,
++                        `data->personal->>phone.ilike.%${safeQuery}%`,
++                        `data->personal->>email.ilike.%${safeQuery}%`,
+                     ].join(','))
+                     .limit(10);
+ 
+diff --git a/src/hooks/useClinicData.js b/src/hooks/useClinicData.js
+index 77804b2..ef218c6 100644
+--- a/src/hooks/useClinicData.js
++++ b/src/hooks/useClinicData.js
+@@ -6,7 +6,7 @@ const PAGE_SIZE = 100;
+ export function useClinicData({
+     session, setTeam, setUserRole, setClinicOwner, setConfigLocal,
+     setPatientRecords, setAppointments, setFinancialRecords,
+-    setProtocols, setInventory, setCatalog, setLabWorks
++    setProtocols, setInventory, setCatalog, setLabWorks, notify
+ }) {
+     const [totalPatients, setTotalPatients] = useState(0);
+     const [hasMorePatients, setHasMorePatients] = useState(false);
+@@ -58,6 +58,7 @@ export function useClinicData({
+             }
+         } catch (err) {
+             console.error('Error loading financials:', err);
++            if (typeof notify === 'function') notify('Error al cargar los registros financieros', 'error');
+         } finally {
+             setIsLoadingFinancials(false);
+         }
+@@ -97,27 +98,29 @@ export function useClinicData({
+             adminEmailRef.current = myClinicAdmin;
+             pageRef.current = 0;
+ 
+-            // 2. Equipo completo
+-            const { data: t } = await supabase.from('team').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
+-            if (!mounted) return;
+-            if (t) setTeam(t.map(r => ({ ...r.data, id: r.id })));
+-
+-            // 3. Config
+-            const [{ data: s }, { data: cc }] = await Promise.all([
+-                supabase
+-                    .from('settings')
+-                    .select('*')
+-                    .eq('id', 'general')
+-                    .eq('admin_email', myClinicAdmin)
+-                    .maybeSingle(),
+-                supabase
+-                    .from('clinic_config')
+-                    .select('*')
+-                    .eq('id', myClinicAdmin)
+-                    .maybeSingle(),
++            // 2-5. Cargas en paralelo (Bug 16): team, config y el resto de las
++            // tablas no dependen entre sí; solo se serializa lo que necesita
++            // myClinicAdmin (ya resuelto arriba).
++            const [
++                { data: t }, settingsRes, patientsRes, apptsRes, packsRes, invRes, catRes, labRes
++            ] = await Promise.all([
++                supabase.from('team').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
++                Promise.all([
++                    supabase.from('settings').select('*').eq('id', 'general').eq('admin_email', myClinicAdmin).maybeSingle(),
++                    supabase.from('clinic_config').select('*').eq('id', myClinicAdmin).maybeSingle(),
++                ]),
++                supabase.from('patients').select('*', { count: 'exact' }).eq('admin_email', myClinicAdmin).is('deleted_at', null).order('id', { ascending: false }).range(0, PAGE_SIZE - 1),
++                supabase.from('appointments').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
++                supabase.from('packs').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
++                supabase.from('inventory').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
++                supabase.from('catalog').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
++                supabase.from('lab_works').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null),
+             ]);
+ 
+             if (!mounted) return;
++
++            const [{ data: s }, { data: cc }] = settingsRes;
++            setTeam(t ? t.map(r => ({ ...r.data, id: r.id })) : []);
+             setClinicOwner(myClinicAdmin);
+             setUserRole(myRole);
+             setConfigLocal({
+@@ -125,16 +128,7 @@ export function useClinicData({
+                 name: s?.data?.name || cc?.name || 'Profesional',
+             });
+ 
+-            // 4. Primera página de pacientes con conteo total
+-            const { data: p, count } = await supabase
+-                .from('patients')
+-                .select('*', { count: 'exact' })
+-                .eq('admin_email', myClinicAdmin)
+-                .is('deleted_at', null)
+-                .order('id', { ascending: false })
+-                .range(0, PAGE_SIZE - 1);
+-
+-            if (!mounted) return;
++            const { data: p, count } = patientsRes;
+             if (p) {
+                 const m = {};
+                 p.forEach(r => { m[r.id] = r.data; });
+@@ -144,25 +138,19 @@ export function useClinicData({
+             setTotalPatients(total);
+             setHasMorePatients(total > PAGE_SIZE);
+ 
+-            // 5. Resto de datos
+-            const { data: a } = await supabase.from('appointments').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
+-            if (!mounted) return;
++            const { data: a } = apptsRes;
+             if (a) setAppointments(a.map(r => ({ ...r.data, id: r.id })));
+ 
+-            const { data: pk } = await supabase.from('packs').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
+-            if (!mounted) return;
++            const { data: pk } = packsRes;
+             if (pk) setProtocols(pk.map(r => ({ ...r.data, id: r.id })));
+ 
+-            const { data: i } = await supabase.from('inventory').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
+-            if (!mounted) return;
++            const { data: i } = invRes;
+             if (i) setInventory(i.map(r => ({ ...r.data, id: r.id })));
+ 
+-            const { data: catData } = await supabase.from('catalog').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
+-            if (!mounted) return;
++            const { data: catData } = catRes;
+             if (catData) setCatalog(catData.map(r => ({ ...r.data, id: r.id })));
+ 
+-            const { data: labData } = await supabase.from('lab_works').select('*').eq('admin_email', myClinicAdmin).is('deleted_at', null);
+-            if (!mounted) return;
++            const { data: labData } = labRes;
+             if (labData) setLabWorks(labData.map(job => ({
+                 ...job,
+                 ...(job.data || {}),
+@@ -180,7 +168,7 @@ export function useClinicData({
+ 
+         load();
+         return () => { mounted = false; };
+-    }, [session]);
++    }, [session?.user?.id]);
+ 
+     // Re-carga financials cuando el usuario cambia el rango
+     useEffect(() => {
+diff --git a/src/hooks/useVoiceAssistant.js b/src/hooks/useVoiceAssistant.js
+index a7218aa..2916f67 100644
+--- a/src/hooks/useVoiceAssistant.js
++++ b/src/hooks/useVoiceAssistant.js
+@@ -89,13 +89,16 @@ export function useVoiceAssistant(props) {
+                         }
+                         if (latestProps.current.setSelectedToothId) latestProps.current.setSelectedToothId(toothMatchNum);
+                         // Actualizar también el id en el modal si está abierto
+-                        if (latestProps.current.setToothModalData && latestProps.current.toothModalData) {
++                        if (latestProps.current.setToothModalData && latestProps.current.getToothModalState?.()) {
+                             latestProps.current.setToothModalData(prev => ({ ...prev, id: toothMatchNum }));
+                         }
+                     }
+ 
+                     setTimeout(() => {
+-                        const { patientTab, setPerioData, getPatient, selectedPatientId, savePatientData, notify, setSelectedToothId, setToothModalData, toothModalData } = latestProps.current;
++                        const { patientTab, setPerioData, getPatient, selectedPatientId, savePatientData, notify, setSelectedToothId, setToothModalData, getToothModalState } = latestProps.current;
++                        // Bug 3: leer el estado VIVO del modal; si el caller no pasó
++                        // getter, caer al valor de props (comportamiento anterior).
++                        const toothModalData = getToothModalState ? getToothModalState() : latestProps.current.toothModalData;
+                         const currentToothId = toothMatchNum !== null ? toothMatchNum : (activeToothRef.current || toothModalData?.id);
+                         if (!currentToothId) return;
+ 
+diff --git a/src/pdf/documents/consent.js b/src/pdf/documents/consent.js
+index dd4c8bf..2fcfcd1 100644
+--- a/src/pdf/documents/consent.js
++++ b/src/pdf/documents/consent.js
+@@ -1,6 +1,6 @@
+ // src/pdf/documents/consent.js
+ import { C, T } from '../theme.js';
+-import { crearDocumento, dibujarMembrete, cajaPaciente, texto, fechaHora } from '../layout.js';
++import { crearDocumento, dibujarMembrete, texto, fechaHora } from '../layout.js';
+ import { NOTA_LEGAL_CONSENTIMIENTO } from '../../constants.js';
+ 
+ /**
+@@ -21,7 +21,7 @@ export function construirConsentimiento({ doc, g, paciente, consentimiento = {},
+   const titulo = consentimiento.type || consentimiento.title || 'Consentimiento informado';
+ 
+   let y = dibujarMembrete(doc, g, config, { titulo: 'Consentimiento', folio });
+-  y = cajaPaciente(doc, g, paciente, y);
++  y = dibujarCajaPaciente(doc, g, paciente, y);
+ 
+   texto(doc, titulo.toUpperCase(), g.centro, y + 4, { size: T.subtitulo, estilo: 'bold', align: 'center' });
+   y += 12;
+@@ -53,9 +53,16 @@ export function construirConsentimiento({ doc, g, paciente, consentimiento = {},
+   if (y > g.pieY - 58) { doc.addPage(); y = g.margen.arriba + 14; }
+ 
+   // --- Firma ---
++  // La firma se escala respetando su relación de aspecto, con tope de 70x28 mm,
++  // y queda centrada horizontalmente. El tamaño fijo anterior estiraba las
++  // imágenes que no eran exactamente 2.5:1.
+   if (consentimiento.signature) {
+     try {
+-      doc.addImage(consentimiento.signature, 'PNG', g.centro - 35, y, 70, 28);
++      const cap = doc.getImageProperties(consentimiento.signature);
++      const escala = Math.min(70 / cap.width, 28 / cap.height);
++      const ancho = cap.width * escala;
++      const alto = cap.height * escala;
++      doc.addImage(consentimiento.signature, 'PNG', g.centro - ancho / 2, y, ancho, alto, undefined, 'FAST');
+     } catch { /* firma ilegible: se imprime la línea vacía igual */ }
+   }
+   const yLinea = y + 30;
+@@ -91,9 +98,20 @@ export function construirConsentimiento({ doc, g, paciente, consentimiento = {},
+     y += alto + 5;
+   }
+ 
++  // La nota legal se imprime completa y con espacio verificado: si no alcanza
++  // antes del pie se abre página, igual que en los bloques anteriores del
++  // documento. Un salto aquí también exige reimprimir el membrete (banda de
++  // acento y línea de folio) para que la hoja nueva se identifique sola.
++  const altoNota = doc.splitTextToSize(NOTA_LEGAL_CONSENTIMIENTO, g.util).length * 3.2 + 4;
++  if (y + altoNota > g.pieY - 10) {
++    doc.addPage();
++    doc.setFillColor(...C.accent);
++    doc.rect(0, 0, g.ancho, 3.2, 'F');
++    y = g.margen.arriba + 14;
++  }
+   texto(doc, NOTA_LEGAL_CONSENTIMIENTO, g.izq, y + 2, { size: T.pie, color: C.faint, maxWidth: g.util });
+ 
+-  return y + 10;
++  return y + altoNota + 4;
+ }
+ 
+ export function consentimiento(payload) {
+diff --git a/src/pdf/documents/perio.js b/src/pdf/documents/perio.js
+index bac2d43..9d2130e 100644
+--- a/src/pdf/documents/perio.js
++++ b/src/pdf/documents/perio.js
+@@ -1,7 +1,7 @@
+ // src/pdf/documents/perio.js
+ import autoTable from 'jspdf-autotable';
+ import { C, T, FUENTE } from '../theme.js';
+-import { crearDocumento, dibujarMembrete, cajaPaciente, texto, fecha } from '../layout.js';
++import { crearDocumento, dibujarMembrete, texto, fecha } from '../layout.js';
+ 
+ // ============================================================================
+ // PERIODONTOGRAMA
+@@ -31,7 +31,7 @@ import { crearDocumento, dibujarMembrete, cajaPaciente, texto, fecha } from '../
+ export function construirPeriodontograma({ doc, g, paciente, stats = {}, config, folio, capturas = [] }) {
+   // --- Portada: identificación e índices ---
+   let y = dibujarMembrete(doc, g, config, { titulo: 'Periodontograma', folio });
+-  y = cajaPaciente(doc, g, paciente, y);
++  y = dibujarCajaPaciente(doc, g, paciente, y);
+ 
+   const indices = [
+     ['Sangrado al sondaje (BOP)', stats.bop != null ? `${stats.bop}%` : '—', 'Objetivo terapéutico: menos de 10%'],
+diff --git a/src/pdf/documents/prescription.js b/src/pdf/documents/prescription.js
+index c282f1c..8d9ad95 100644
+--- a/src/pdf/documents/prescription.js
++++ b/src/pdf/documents/prescription.js
+@@ -1,7 +1,7 @@
+ // src/pdf/documents/prescription.js
+ import autoTable from 'jspdf-autotable';
+ import { C, T, FUENTE } from '../theme.js';
+-import { crearDocumento, dibujarMembrete, cajaPaciente, dibujarFirmas, texto, fecha } from '../layout.js';
++import { crearDocumento, dibujarMembrete, dibujarFirmas, texto, fecha } from '../layout.js';
+ 
+ /**
+  * Receta odontológica.
+@@ -22,7 +22,7 @@ export function construirReceta({ doc, g, paciente, medicamentos = [], config, f
+   const { indicacionesGenerales, diagnostico } = opciones;
+ 
+   let y = dibujarMembrete(doc, g, config, { titulo: 'Receta', folio });
+-  y = cajaPaciente(doc, g, paciente, y, { compacta: true });
++  y = dibujarCajaPaciente(doc, g, paciente, y, { compacta: true });
+ 
+   if (diagnostico) {
+     texto(doc, 'Diagnóstico', g.izq, y + 1, { size: T.etiqueta, estilo: 'bold', color: C.muted });
+diff --git a/src/pdf/documents/quote.js b/src/pdf/documents/quote.js
+index 3a4f36d..70f95c2 100644
+--- a/src/pdf/documents/quote.js
++++ b/src/pdf/documents/quote.js
+@@ -1,7 +1,7 @@
+ // src/pdf/documents/quote.js
+ import autoTable from 'jspdf-autotable';
+ import { C, T, FUENTE } from '../theme.js';
+-import { crearDocumento, dibujarMembrete, cajaPaciente, dibujarFirmas, texto, pesos, fecha } from '../layout.js';
++import { crearDocumento, dibujarMembrete, dibujarFirmas, texto, pesos, fecha } from '../layout.js';
+ 
+ /**
+  * Presupuesto clínico.
+@@ -15,7 +15,7 @@ export function construirPresupuesto({ doc, g, paciente, items = [], config, fol
+   const { validezDias = 30, descuento = 0, abono = 0, notas } = opciones;
+ 
+   let y = dibujarMembrete(doc, g, config, { titulo: 'Presupuesto', folio });
+-  y = cajaPaciente(doc, g, paciente, y);
++  y = dibujarCajaPaciente(doc, g, paciente, y);
+ 
+   const bruto = items.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
+   const total = Math.max(0, bruto - Number(descuento || 0));
+@@ -88,7 +88,15 @@ export function construirPresupuesto({ doc, g, paciente, items = [], config, fol
+     ...(notas ? [notas] : []),
+   ];
+ 
+-  const altoCaja = 8 + condiciones.length * 7;
++  // Cada condición puede envolver a más de una línea con el ancho disponible,
++  // así que la caja se dimensiona midiendo el texto real con splitTextToSize
++  // en lugar de asumir 7 mm fijos por condición: la estimación anterior dejaba
++  // la última línea montada sobre el borde inferior de la caja.
++  const anchoCond = g.util - 10;
++  doc.setFont(FUENTE, 'normal');
++  doc.setFontSize(T.etiqueta);
++  const lineasCond = condiciones.flatMap(c => doc.splitTextToSize(`${c}`, anchoCond));
++  const altoCaja = 12 + lineasCond.length * 3.8;
+   if (y + altoCaja > g.pieY - 40) { doc.addPage(); y = g.margen.arriba + 18; }
+ 
+   doc.setFillColor(...C.canvas);
+@@ -97,13 +105,15 @@ export function construirPresupuesto({ doc, g, paciente, items = [], config, fol
+   doc.roundedRect(g.izq, y, g.util, altoCaja, 2, 2, 'FD');
+ 
+   texto(doc, 'Condiciones', g.izq + 5, y + 6, { size: T.etiqueta, estilo: 'bold' });
+-  condiciones.forEach((c, i) => {
+-    texto(doc, `${i + 1}. ${c}`, g.izq + 5, y + 12 + i * 7, {
+-      size: T.etiqueta, color: C.muted, maxWidth: g.util - 10,
+-    });
++  let yc = y + 12;
++  condiciones.forEach((c) => {
++    for (const linea of doc.splitTextToSize(`${c}`, anchoCond)) {
++      texto(doc, linea, g.izq + 5, yc, { size: T.etiqueta, color: C.muted, maxWidth: anchoCond });
++      yc += 3.8;
++    }
+   });
+ 
+-  y += altoCaja + 10;
++  y = yc + 8;
+ 
+   y = dibujarFirmas(doc, g, y, [
+     { titulo: 'Firma del profesional', esProfesional: true },
+diff --git a/src/pdf/documents/record.js b/src/pdf/documents/record.js
+index 2248090..7b50d8e 100644
+--- a/src/pdf/documents/record.js
++++ b/src/pdf/documents/record.js
+@@ -1,7 +1,7 @@
+ // src/pdf/documents/record.js
+ import autoTable from 'jspdf-autotable';
+ import { C, T, FUENTE } from '../theme.js';
+-import { crearDocumento, dibujarMembrete, cajaPaciente, texto, fecha, fechaHora } from '../layout.js';
++import { crearDocumento, dibujarMembrete, texto, fecha, fechaHora } from '../layout.js';
+ import { CONDICIONES_MEDICAS, formatRUT } from '../../constants.js';
+ 
+ /**
+@@ -85,7 +85,7 @@ export function construirFichaClinica({ doc, g, paciente, config, folio, opcione
+   }
+ 
+   // --- Art. 6 a) Identificación -------------------------------------------
+-  y = cajaPaciente(doc, g, p, y);
++  y = dibujarCajaPaciente(doc, g, p, y);
+ 
+   const per = p.personal || {};
+   const extra = [
+diff --git a/src/pdf/layout.js b/src/pdf/layout.js
+index baaa401..8286a1b 100644
+--- a/src/pdf/layout.js
++++ b/src/pdf/layout.js
+@@ -46,7 +46,16 @@ export const pesos = (n) => `$${Number(n || 0).toLocaleString('es-CL')}`;
+ export function generarFolio(tipo) {
+   const d = new Date();
+   const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+-  const azar = Math.random().toString(36).slice(2, 6).toUpperCase();
++  // Math.random().toString(36) colisionaba al emitir varios documentos seguidos.
++  // crypto.randomUUID() está disponible en todo navegador moderno; se toman 8
++  // dígitos hexadecimales del UUID y se comprimen a base36 para mantener el
++  // formato TIPO-AAAAMMDD-XXXX y el largo total. Solo ASCII: los folios viajan
++  // por fuentes WinAnsi y por el registro de auditoría. En contextos sin
++  // randomUUID (http sin TLS) se cae al azar anterior en lugar de tumbar el PDF.
++  const azar = crypto.randomUUID
++    ? (parseInt(crypto.randomUUID().replace(/-/g, '').slice(0, 8), 16) % 36 ** 4)
++        .toString(36).padStart(4, '0').toUpperCase()
++    : Math.floor(Math.random() * 36 ** 4).toString(36).padStart(4, '0').toUpperCase();
+   return `${String(tipo).toUpperCase().slice(0, 4)}-${ymd}-${azar}`;
+ }
+ 
+@@ -104,8 +113,16 @@ export function dibujarMembrete(doc, g, config = {}, { titulo, folio } = {}) {
+     }
+   }
+ 
+-  texto(doc, (config.name || 'Clínica Dental').toUpperCase(), xTexto, y + 3, {
+-    size: T.subtitulo, estilo: 'bold',
++  // La columna derecha (título y folio) empieza en g.der; los datos de la
++  // clínica se limitan al 60% del ancho útil para que un nombre o una dirección
++  // larga no la invadan. Si el texto no cabe en una línea, se recorta: envolver
++  // aquí desalinearía las líneas de datos que avanzan a paso fijo.
++  const anchoDatos = g.util * 0.6;
++  doc.setFont(FUENTE, 'bold');
++  doc.setFontSize(T.subtitulo);
++  const nombreLinea = doc.splitTextToSize((config.name || 'Clínica Dental').toUpperCase(), anchoDatos)[0];
++  texto(doc, nombreLinea, xTexto, y + 3, {
++    size: T.subtitulo, estilo: 'bold', maxWidth: anchoDatos,
+   });
+ 
+   const datos = [
+@@ -118,7 +135,8 @@ export function dibujarMembrete(doc, g, config = {}, { titulo, folio } = {}) {
+ 
+   let yd = y + 8;
+   for (const linea of datos) {
+-    texto(doc, linea, xTexto, yd, { size: T.etiqueta, color: C.muted });
++    const primera = doc.splitTextToSize(String(linea), anchoDatos)[0];
++    texto(doc, primera, xTexto, yd, { size: T.etiqueta, color: C.muted, maxWidth: anchoDatos });
+     yd += 3.6;
+   }
+ 
+@@ -151,11 +169,12 @@ export function dibujarMembrete(doc, g, config = {}, { titulo, folio } = {}) {
+ // hace visible si alguien lleva dos años sin confirmarlos.
+ // ---------------------------------------------------------------------------
+ 
+-export function dibujarCajaPaciente(doc, g, p = {}, { compacta = false } = {}) {
++export function dibujarCajaPaciente(doc, g, p = {}, y = g.margen.arriba + 26, { compacta = false } = {}) {
+   const per = p.personal || {};
+   const alto = compacta ? 16 : 27;
+ 
+-  const y = doc.__y ?? 0;
++  // La coordenada vertical viaja ahora como parámetro real. Antes se colaba por
++  // doc.__y y una llamada directa dibujaba la caja pegada al borde superior.
+   doc.setFillColor(...C.raised);
+   doc.setDrawColor(...C.line);
+   doc.setLineWidth(0.3);
+@@ -198,11 +217,7 @@ export function dibujarCajaPaciente(doc, g, p = {}, { compacta = false } = {}) {
+   return y + alto + 6;
+ }
+ 
+-/** Versión encadenable: recibe y devuelve la coordenada vertical. */
+-export function cajaPaciente(doc, g, p, y, opts) {
+-  doc.__y = y;
+-  return dibujarCajaPaciente(doc, g, p, opts);
+-}
++
+ 
+ // ---------------------------------------------------------------------------
+ // Bloque de firmas
+diff --git a/src/utils/appointmentAutomation.js b/src/utils/appointmentAutomation.js
+index ba31c85..5a38686 100644
+--- a/src/utils/appointmentAutomation.js
++++ b/src/utils/appointmentAutomation.js
+@@ -45,11 +45,21 @@ export const sendEmailReminder = async (patientEmail, patientName, date, time, c
+  * Validador de conflictos de agenda
+  */
+ export const checkAppointmentConflict = (appointments, newAppt) => {
+-    return appointments.find(a => 
++    // Bug 4: comparar por solapamiento de rangos (hora inicio + duración) y
++    // no exigir deleted_at === null exacto (la fila puede no traer la columna).
++    const toMin = (t) => {
++        const [h, m] = String(t || '00:00').split(':').map(Number);
++        return (h || 0) * 60 + (m || 0);
++    };
++    const isDeleted = (a) => a.deleted_at !== null && a.deleted_at !== undefined;
++    const start = toMin(newAppt.time);
++    const end = start + (Number(newAppt.duration) || 60);
++    return appointments.find(a =>
+         a.id !== newAppt.id &&
+         a.date === newAppt.date &&
+         a.dentist_email === newAppt.dentist_email &&
+-        a.time === newAppt.time &&
+-        a.deleted_at === null
++        !isDeleted(a) &&
++        start < toMin(a.time) + (Number(a.duration) || 60) &&
++        end > toMin(a.time)
+     );
+ };
+diff --git a/src/utils/dsdProportions.js b/src/utils/dsdProportions.js
+index c55d47b..8511234 100644
+--- a/src/utils/dsdProportions.js
++++ b/src/utils/dsdProportions.js
+@@ -233,20 +233,28 @@ export const calculateToothBoxes = (params) => {
+     }
+ 
+     const teeth = [
+-        { id: 18, name: 'Molar 2', side: 'left', proportion: 'molar2' },
+-        { id: 17, name: 'Molar 1', side: 'left', proportion: 'molar1' },
+-        { id: 16, name: 'Premolar 2', side: 'left', proportion: 'premolar2' },
+-        { id: 15, name: 'Premolar 1', side: 'left', proportion: 'premolar1' },
+-        { id: 14, name: 'Canino', side: 'left', proportion: 'canine' },
+-        { id: 13, name: 'Lateral', side: 'left', proportion: 'lateral' },
+-        { id: 12, name: 'Central', side: 'left', proportion: 'central' },
+-        { id: 11, name: 'Central', side: 'right', proportion: 'central' },
+-        { id: 21, name: 'Lateral', side: 'right', proportion: 'lateral' },
+-        { id: 22, name: 'Canino', side: 'right', proportion: 'canine' },
+-        { id: 23, name: 'Premolar 1', side: 'right', proportion: 'premolar1' },
+-        { id: 24, name: 'Premolar 2', side: 'right', proportion: 'premolar2' },
+-        { id: 25, name: 'Molar 1', side: 'right', proportion: 'molar1' },
+-        { id: 26, name: 'Molar 2', side: 'right', proportion: 'molar2' }
++        // FDI 11-18: cuadrante superior derecho del PACIENTE (se dibuja a la
++        // izquierda de la línea media en la foto). Bug 5 del audit: antes el
++        // cuadrante derecho usaba 21-27 con nombres espejados. Listado desde el
++        // central hacia afuera porque el primer diente procesado queda junto a
++        // la línea media.
++        { id: 11, name: 'Central', side: 'left', proportion: 'central' },
++        { id: 12, name: 'Lateral', side: 'left', proportion: 'lateral' },
++        { id: 13, name: 'Canino', side: 'left', proportion: 'canine' },
++        { id: 14, name: 'Premolar 1', side: 'left', proportion: 'premolar1' },
++        { id: 15, name: 'Premolar 2', side: 'left', proportion: 'premolar2' },
++        { id: 16, name: 'Molar 1', side: 'left', proportion: 'molar1' },
++        { id: 17, name: 'Molar 2', side: 'left', proportion: 'molar2' },
++        { id: 18, name: 'Molar 3', side: 'left', proportion: 'molar2' },
++        // FDI 21-27: cuadrante superior izquierdo del PACIENTE (a la derecha de
++        // la línea media). De 11 hacia 27 el tamaño crece (central -> molar2).
++        { id: 21, name: 'Central', side: 'right', proportion: 'central' },
++        { id: 22, name: 'Lateral', side: 'right', proportion: 'lateral' },
++        { id: 23, name: 'Canino', side: 'right', proportion: 'canine' },
++        { id: 24, name: 'Premolar 1', side: 'right', proportion: 'premolar1' },
++        { id: 25, name: 'Premolar 2', side: 'right', proportion: 'premolar2' },
++        { id: 26, name: 'Molar 1', side: 'right', proportion: 'molar1' },
++        { id: 27, name: 'Molar 2', side: 'right', proportion: 'molar2' }
+     ];
+ 
+     const boxes = [];
+@@ -266,9 +274,11 @@ export const calculateToothBoxes = (params) => {
+         return { toothWidthPx, boxHeightPx };
+     };
+ 
+-    // Dientes derechos (11-16...26)
++    // Dientes derechos de la FOTO (FDI 11-21): se dibujan desde la línea media
++    // hacia la derecha EN ORDEN NATURAL (11, 21, 22...27): el central junto a la
++    // línea media y el segundo molar más afuera. Sin .reverse() (Bug 5).
+     let currentX = midlineX;
+-    const rightTeeth = teeth.filter(t => t.side === 'right').reverse();
++    const rightTeeth = teeth.filter(t => t.side === 'right');
+     rightTeeth.forEach((tooth) => {
+         const dims = computeDims(tooth);
+         if (!dims) return;
+@@ -290,7 +300,10 @@ export const calculateToothBoxes = (params) => {
+     // Reiniciar para dientes izquierdos
+     currentX = midlineX;
+ 
+-    // Dientes izquierdos (17-26...18)
++    // Dientes izquierdos de la FOTO (FDI 18-11): desde la línea media hacia la
++    // izquierda EN ORDEN NATURAL (11, 12...18): el central junto a la línea media
++    // y el segundo molar más afuera.
++    currentX = midlineX;
+     const leftTeeth = teeth.filter(t => t.side === 'left');
+     leftTeeth.forEach((tooth) => {
+         const dims = computeDims(tooth);
+diff --git a/src/utils/emailService.js b/src/utils/emailService.js
+index d845daa..a3924f8 100644
+--- a/src/utils/emailService.js
++++ b/src/utils/emailService.js
+@@ -1,37 +1,30 @@
+ /**
+- * Servicio de Email Profesional (Resend)
+- * Para activar, configura VITE_RESEND_API_KEY en tu .env
++ * Servicio de Email Profesional (Resend vía Edge Function)
++ * El envío se delega a la Edge Function `send-email`, que lee la API key
++ * de Resend desde los secrets del servidor (RESEND_API_KEY). La key ya no
++ * se expone en el bundle del cliente (antes se usaba VITE_RESEND_API_KEY).
+  */
+ 
+-export const sendProfessionalEmail = async ({ to, subject, html }) => {
+-    const RESEND_API_KEY = import.meta.env.VITE_RESEND_API_KEY;
+-    
+-    if (!RESEND_API_KEY) {
+-        console.warn("Resend API Key no configurada. El correo no se enviará.");
+-        return { success: false, error: "Missing API Key" };
+-    }
++import { supabase } from '../supabase';
+ 
++export const sendProfessionalEmail = async ({ to, subject, html }) => {
+     try {
+-        const response = await fetch('https://api.resend.com/emails', {
+-            method: 'POST',
+-            headers: {
+-                'Content-Type': 'application/json',
+-                'Authorization': `Bearer ${RESEND_API_KEY}`,
+-            },
+-            body: JSON.stringify({
+-                from: 'ShiningCloud Dental <hola@shiningclouddental.cl>',
+-                to: Array.isArray(to) ? to : [to],
+-                subject,
+-                html,
+-            }),
++        const { data, error } = await supabase.functions.invoke('send-email', {
++            body: { to, subject, html },
+         });
+ 
+-        const data = await response.json();
+-        if (response.ok) {
+-            return { success: true, id: data.id };
+-        } else {
+-            throw new Error(data.message || 'Error enviando email');
++        if (error) {
++            console.warn("Error en Edge Function send-email:", error.message);
++            return { success: false, error: error.message };
+         }
++
++        // La función responde con fallback cuando Resend no está configurado
++        if (data?.success === false) {
++            console.warn(data?.error || "Resend no configurado. El correo no se enviará.");
++            return { success: false, error: data?.error || "Missing API Key" };
++        }
++
++        return { success: true, id: data?.id };
+     } catch (error) {
+         console.error("Error en EmailService:", error);
+         return { success: false, error: error.message };
+diff --git a/supabase/functions/README-SEGURIDAD.md b/supabase/functions/README-SEGURIDAD.md
+new file mode 100644
+index 0000000..244e4e9
+--- /dev/null
++++ b/supabase/functions/README-SEGURIDAD.md
+@@ -0,0 +1,100 @@
++# Hardening de seguridad — ShiningCloud Dental (Edge Functions + Email)
++
++Este parche corrige los hallazgos del audit previo sobre las Edge Functions de
++Supabase y el envío de correos. Los cambios quedaron en el working tree del
++repo (sin commit) y también en esta carpeta para revisión.
++
++## Archivos modificados / nuevos
++
++| Archivo | Estado | Cambio |
++|---|---|---|
++| `supabase/functions/create-payment/index.ts` | modificado | Exige JWT (`auth.getUser` con el header `Authorization`), valida que `appointment_id` exista y pertenezca a `admin_email` del JWT (consulta a `appointments`), y toma el monto desde `settings` (id `general`, `data.appointment_price`) del lado servidor. El body ya no puede enviar `amount` ni `clinic_email`. 401 sin JWT, 404 si la cita no es de la clínica, 400 si no hay precio configurado. |
++| `supabase/functions/invite-lab/index.ts` | modificado | Exige JWT y verifica que el llamador sea admin de la clínica (existe fila en `settings` con `admin_email` = email del JWT) antes de enviar cualquier correo. 401 sin JWT, 403 si no es admin. Escapa entidades HTML de `clinic_name`, `lab_name` y `magic_link` (`escapeHTML`) antes de interpolarlos en la plantilla y en el asunto/remite. |
++| `supabase/functions/send-email/index.ts` | **nuevo** | Edge Function que envía vía Resend leyendo `RESEND_API_KEY` desde `Deno.env` (secrets del servidor). Requiere JWT y aplica un rate limit básico en memoria de 10 correos/hora por usuario (429 al superar). Responde `{ success: false, error: "Missing API Key" }` con 200 cuando Resend no está configurado, igual que hacía el cliente. |
++| `supabase/functions/_shared/mp-signature.ts` | **nuevo** | Helper compartido que implementa el algoritmo oficial de verificación de firma de webhooks de MercadoPago (HMAC SHA256). Usado por ambos webhooks. |
++| `supabase/functions/mercadopago-webhook/index.ts` | modificado | Verifica el header `x-signature` con `MP_WEBHOOK_SECRET` antes de procesar el evento; 401 si falta o no coincide. Los errores de negocio responden genérico. |
++| `supabase/functions/mp-lab-webhook/index.ts` | modificado | Igual que el anterior: firma obligatoria con `MP_WEBHOOK_SECRET`, 401 si falta o no coincide. |
++| `supabase/functions/send-reminders/index.ts` | modificado | Rechaza con 401 si el header `Authorization` no es exactamente `Bearer $SUPABASE_SERVICE_ROLE_KEY` (patrón de invocación server-side de pg_cron). La respuesta ya no incluye `errors` con correos de pacientes: solo conteos `{ sent, skipped, failed }`; el detalle de cada fallo queda solo en los logs del servidor. |
++| `src/utils/emailService.js` | modificado | Ya no llama a `api.resend.com` ni usa `VITE_RESEND_API_KEY`. Ahora invoca `supabase.functions.invoke('send-email', ...)`. El remite se define en el servidor con `RESEND_FROM_EMAIL` (fallback `hola@shiningclouddental.cl`, el valor que tenía el cliente). No se tocó ningún otro archivo del frontend. |
++
++Regla transversal: **todas** las funciones responden `{ error: 'Error interno' }`
++con status 500 ante excepciones, con `console.error` del detalle solo en el
++servidor (antes filtraban `e.message` crudo). Se mantiene el formato existente
++(`cors.ts`, manejo OPTIONS, estructura de handlers, comentarios en español).
++
++## Secrets que debes configurar
++
++Desde el directorio del repo, con la CLI autenticada y el proyecto vinculado
++(`supabase link --project-ref <ref>`):
++
++```bash
++# Secret de firma de webhooks de MercadoPago (hallazgo 4). Requerido:
++# sin él, los webhooks rechazan TODA petición con 401.
++supabase secrets set MP_WEBHOOK_SECRET=<secret_de_webhook_de_MP>
++
++# API key de Resend: se mueve de variable VITE_ (pública en el bundle)
++# a secreto de servidor (hallazgo 3). Requerida para send-email, invite-lab y send-reminders.
++supabase secrets set RESEND_API_KEY=re_xxxxxxxxxxxx
++
++# Remite de los correos (opcional; fallback hola@shiningclouddental.cl):
++supabase secrets set RESEND_FROM_EMAIL=hola@shiningclouddental.cl
++```
++
++Dónde obtener el valor de `MP_WEBHOOK_SECRET`: en tu cuenta de MercadoPago,
++Tus integraciones → tu app → Webhooks → "Secret de firma" (o "Clave secreta"
++de las notificaciones webhook). Es la misma clave con la que MP calcula la
++firma HMAC que ahora validamos.
++
++`RESEND_API_KEY` debe dejar de usarse como `VITE_RESEND_API_KEY`: puedes
++eliminarla de tu `.env` y de Vercel (VITE_ la exponía al navegador). Revoca
++esa key en Resend y genera una nueva antes de configurarla como secret,
++ya que la antigua quedó expuesta en los bundles desplegados.
++
++## Deploy de las funciones
++
++Los webhooks los llama MercadoPago sin JWT de Supabase, así que deben
++desplegarse con `--no-verify-jwt` (la protección ahora es la firma HMAC):
++
++```bash
++supabase functions deploy mercadopago-webhook --no-verify-jwt
++supabase functions deploy mp-lab-webhook --no-verify-jwt
++```
++
++Las demás exigen JWT y se despliegan con la verificación por defecto:
++
++```bash
++supabase functions deploy create-payment
++supabase functions deploy invite-lab
++supabase functions deploy send-email
++supabase functions deploy send-reminders
++```
++
++Nota sobre `send-reminders`: la verificación JWT por defecto de Supabase no
++bloquea el patrón `Bearer SERVICE_ROLE_KEY` que usa tu `pg_cron` (el cron envía
++ese header explícitamente, como ya lo hace tu job actual), y encima agregamos
++la comparación exacta contra `Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')`.
++
++## Acciones manuales necesarias después del deploy
++
++1. **Actualizar el webhook en el dashboard de MercadoPago** (Tus integraciones
++   → Webhooks): asegúrate de que la URL apunte a las funciones desplegadas y
++   que el secret de firma configurado ahí sea el mismo `MP_WEBHOOK_SECRET`.
++   Mientras el webhook no esté reconfigurado con firma, las notificaciones
++   quedarán rechazadas con 401 (es el comportamiento esperado del hallazgo 4).
++2. **Recrear el job de `pg_cron` si el header del job no usa el SERVICE_ROLE_KEY
++   literal.** El job debe enviar exactamente
++   `Authorization: Bearer <SUPABASE_SERVICE_ROLE_KEY>`.
++3. **Redesplegar el frontend** para que el bundle ya no contenga la key de
++   Resend, y **revocar la `VITE_RESEND_API_KEY` antigua** en Resend.
++4. Las preferencias de pago que cree `create-payment` siguen usando la URL de
++   notificación de `mercadopago-webhook`; no cambia nada en tu flujo, salvo que
++   ahora el monto sale de `settings` (configura "precio de cita" en la clínica
++   si aún no lo tienes).
++
++## Verificaciones realizadas
++
++- Type-check de las 7 funciones con `deno check` (Deno 2.9.8): todas pasan.
++- `node --check` de `src/utils/emailService.js`: OK.
++- Build de producción con Vite (`NODE_OPTIONS=--experimental-global-webcrypto npx vite build`): OK.
++- El bundle de producción ya no contiene `api.resend.com` ni `VITE_RESEND_API_KEY`;
++  las invocaciones pasan por `functions.invoke('send-email')`.
+diff --git a/supabase/functions/_shared/mp-signature.ts b/supabase/functions/_shared/mp-signature.ts
+new file mode 100644
+index 0000000..28ce41c
+--- /dev/null
++++ b/supabase/functions/_shared/mp-signature.ts
+@@ -0,0 +1,64 @@
++/**
++ * Verificación de firma de webhooks de MercadoPago (algoritmo oficial).
++ *
++ * Header x-signature con formato: t=<timestamp>,v1=<hash>,v1=<hash>,...
++ * El hash es HMAC-SHA256 sobre el "manifest":
++ *   id:{data.id};request-id:{x-request-id};ts:{t};
++ * seguido del body crudo de la petición. La clave es MP_WEBHOOK_SECRET.
++ *
++ * Ver: https://www.mercadopago.com.ar/developers/es/docs/your-integrations/notifications/webhooks
++ */
++export async function verifyMercadoPagoSignature(req: Request, rawBody: string): Promise<{ ok: boolean; dataId: string }> {
++    const SECRET = Deno.env.get("MP_WEBHOOK_SECRET");
++
++    // Si el webhook no viene firmado, se rechaza y se registra un warning:
++    // el usuario debe actualizar la URL/configuración en el dashboard de
++    // MercadoPago para que incluya la firma (MP_WEBHOOK_SECRET configurado).
++    if (!SECRET) {
++        console.warn("[mp-webhook] MP_WEBHOOK_SECRET no configurada: se rechaza el webhook. Configura el secret con `supabase secrets set MP_WEBHOOK_SECRET=...`");
++        return { ok: false, dataId: "" };
++    }
++
++    const xSignature = req.headers.get("x-signature");
++    const xRequestId = req.headers.get("x-request-id") ?? "";
++
++    if (!xSignature) {
++        console.warn("[mp-webhook] Petición sin header x-signature: se rechaza. Actualiza la configuración del webhook en el dashboard de MercadoPago.");
++        return { ok: false, dataId: "" };
++    }
++
++    // Extraer ts y hashes del header parseado: "t=123,v1=abc,v1=def"
++    const parts = xSignature.split(",").map(p => p.trim());
++    const tsPart = parts.find(p => p.startsWith("t="));
++    const hashes = parts.filter(p => p.startsWith("v1=")).map(p => p.slice(3));
++
++    if (!tsPart || hashes.length === 0) {
++        console.warn("[mp-webhook] Header x-signature malformado.");
++        return { ok: false, dataId: "" };
++    }
++    const ts = tsPart.slice(2);
++
++    // data.id se toma de la query string del webhook (o del body si no viene)
++    const url = new URL(req.url);
++    const dataId = url.searchParams.get("data.id") ?? url.searchParams.get("id") ?? "";
++
++    // Manifest: id:{data.id};request-id:{x-request-id};ts:{t};
++    const manifest = `id:${dataId};request-id:${xRequestId};ts:${ts};`;
++
++    const key = await crypto.subtle.importKey(
++        "raw",
++        new TextEncoder().encode(SECRET),
++        { name: "HMAC", hash: "SHA-256" },
++        false,
++        ["sign"]
++    );
++    const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(manifest + rawBody));
++    const computed = Array.from(new Uint8Array(signature))
++        .map(b => b.toString(16).padStart(2, "0"))
++        .join("");
++
++    // Basta con que el hash calculado coincida con alguno de los v1 enviados
++    const ok = hashes.includes(computed);
++    if (!ok) console.warn("[mp-webhook] Firma HMAC inválida: se rechaza el webhook.");
++    return { ok, dataId };
++}
+diff --git a/supabase/functions/create-payment/index.ts b/supabase/functions/create-payment/index.ts
+index 4215b8b..a8a2759 100644
+--- a/supabase/functions/create-payment/index.ts
++++ b/supabase/functions/create-payment/index.ts
+@@ -14,17 +14,80 @@ serve(async (req) => {
+ 
+     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+     const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
++    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
+     const MP_ACCESS_TOKEN = Deno.env.get("MP_ACCESS_TOKEN");
+ 
++    // Cliente con el JWT del llamador para autenticar la petición
++    const authHeader = req.headers.get("Authorization");
++    if (!authHeader || !ANON_KEY) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    const supabaseUser = createClient(SUPABASE_URL, ANON_KEY, {
++        global: { headers: { Authorization: authHeader } },
++    });
++    const { data: { user }, error: userError } = await supabaseUser.auth.getUser();
++    if (userError || !user?.email) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    // Cliente con service role para leer datos (ignora RLS de forma controlada)
+     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+ 
+     try {
+-        const { clinic_email, patient_name, patient_email, amount, description, appointment_id } = await req.json();
++        const { patient_name, patient_email, description, appointment_id } = await req.json();
++
++        if (!appointment_id) {
++            return new Response(
++                JSON.stringify({ error: "Faltan datos requeridos" }),
++                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
+ 
+         if (!MP_ACCESS_TOKEN) {
+             throw new Error("MercadoPago access token not configured.");
+         }
+ 
++        // IDOR: verificar que la cita existe y pertenece a la clínica del JWT
++        const { data: appointment, error: apptError } = await supabase
++            .from("appointments")
++            .select("id, admin_email")
++            .eq("id", appointment_id)
++            .maybeSingle();
++
++        if (apptError) throw apptError;
++        if (!appointment || appointment.admin_email !== user.email) {
++            return new Response(
++                JSON.stringify({ error: "Cita no encontrada" }),
++                { status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        // El monto NUNCA viene del cliente: se lee del lado servidor
++        // desde settings (id = 'general', data.appointment_price)
++        const { data: settings, error: settingsError } = await supabase
++            .from("settings")
++            .select("data")
++            .eq("id", "general")
++            .eq("admin_email", user.email)
++            .maybeSingle();
++
++        if (settingsError) throw settingsError;
++
++        const amount = Number(settings?.data?.appointment_price);
++        if (!Number.isFinite(amount) || amount <= 0) {
++            return new Response(
++                JSON.stringify({ error: "La clínica no tiene precio de cita configurado" }),
++                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
+         // Crear preferencia de pago en MercadoPago
+         const mpResponse = await fetch("https://api.mercadopago.com/checkout/preferences", {
+             method: "POST",
+@@ -68,8 +131,9 @@ serve(async (req) => {
+ 
+     } catch (e) {
+         console.error("[create-payment] Error:", e);
++        // Nunca exponer el detalle del error al cliente
+         return new Response(
+-            JSON.stringify({ error: (e as Error).message }),
++            JSON.stringify({ error: "Error interno" }),
+             { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+         );
+     }
+diff --git a/supabase/functions/invite-lab/index.ts b/supabase/functions/invite-lab/index.ts
+index db4e78c..402d95b 100644
+--- a/supabase/functions/invite-lab/index.ts
++++ b/supabase/functions/invite-lab/index.ts
+@@ -1,15 +1,69 @@
+ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
++import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+ 
+ const corsHeaders = {
+     "Access-Control-Allow-Origin": "*",
+     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+ };
+ 
++/**
++ * Escapa entidades HTML para evitar inyección de HTML en la plantilla
++ * del correo (clinic_name, magic_link y demás campos llegan del cliente).
++ */
++function escapeHTML(unsafe: unknown): string {
++    return String(unsafe ?? "")
++        .replaceAll("&", "&amp;")
++        .replaceAll("<", "&lt;")
++        .replaceAll(">", "&gt;")
++        .replaceAll('"', "&quot;")
++        .replaceAll("'", "&#039;");
++}
++
+ serve(async (req) => {
+     if (req.method === "OPTIONS") {
+         return new Response("ok", { headers: corsHeaders });
+     }
+ 
++    // Solo un admin autenticado de la clínica puede enviar invitaciones
++    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
++    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
++    const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
++
++    const authHeader = req.headers.get("Authorization");
++    if (!authHeader || !ANON_KEY) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    const supabaseUser = createClient(SUPABASE_URL, ANON_KEY, {
++        global: { headers: { Authorization: authHeader } },
++    });
++    const { data: { user }, error: userError } = await supabaseUser.auth.getUser();
++    if (userError || !user?.email) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    // Verificar que el llamador es admin de la clínica (tabla settings)
++    const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
++    const { data: settings, error: settingsError } = await supabase
++        .from("settings")
++        .select("id")
++        .eq("admin_email", user.email)
++        .limit(1)
++        .maybeSingle();
++
++    if (settingsError || !settings) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
+     try {
+         const { lab_email, lab_name, clinic_name, magic_link } = await req.json();
+ 
+@@ -30,10 +84,15 @@ serve(async (req) => {
+             );
+         }
+ 
++        // Escapar los campos controlados por el cliente antes de interpolarlos
++        const safeClinicName = escapeHTML(clinic_name);
++        const safeLabName = escapeHTML(lab_name || "Laboratorio");
++        const safeMagicLink = escapeHTML(magic_link || "https://shiningclouddental.vercel.app");
++
+         const html = buildInviteHTML({
+-            lab_name: lab_name || "Laboratorio",
+-            clinic_name,
+-            magic_link: magic_link || "https://shiningclouddental.vercel.app",
++            lab_name: safeLabName,
++            clinic_name: safeClinicName,
++            magic_link: safeMagicLink,
+         });
+ 
+         const resendResponse = await fetch("https://api.resend.com/emails", {
+@@ -43,9 +102,9 @@ serve(async (req) => {
+                 "Content-Type": "application/json",
+             },
+             body: JSON.stringify({
+-                from: `${clinic_name} via ShiningCloud <${FROM_EMAIL}>`,
++                from: `${safeClinicName} via ShiningCloud <${FROM_EMAIL}>`,
+                 to: lab_email,
+-                subject: `${clinic_name} te invita a su red de laboratorios`,
++                subject: `${safeClinicName} te invita a su red de laboratorios`,
+                 html,
+             }),
+         });
+@@ -60,8 +119,10 @@ serve(async (req) => {
+             { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+         );
+     } catch (e) {
++        console.error("[invite-lab] Error:", e);
++        // Nunca exponer el detalle del error al cliente
+         return new Response(
+-            JSON.stringify({ error: (e as Error).message, fallback: true }),
++            JSON.stringify({ error: "Error interno", fallback: true }),
+             { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+         );
+     }
+diff --git a/supabase/functions/mercadopago-webhook/index.ts b/supabase/functions/mercadopago-webhook/index.ts
+index 40cf52b..c9b8b98 100644
+--- a/supabase/functions/mercadopago-webhook/index.ts
++++ b/supabase/functions/mercadopago-webhook/index.ts
+@@ -1,6 +1,7 @@
+ 
+ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
++import { verifyMercadoPagoSignature } from "../_shared/mp-signature.ts";
+ 
+ const corsHeaders = {
+     "Access-Control-Allow-Origin": "*",
+@@ -19,7 +20,18 @@ serve(async (req) => {
+     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+ 
+     try {
+-        const body = await req.json();
++        // Verificación de firma de MercadoPago (header x-signature) antes de procesar.
++        // Las URLs de webhook deben estar registradas en el dashboard de MercadoPago
++        // tras configurar MP_WEBHOOK_SECRET; sin el header firmado la petición se rechaza.
++        const rawBody = await req.text();
++        const signature = await verifyMercadoPagoSignature(req, rawBody);
++        if (!signature.ok) {
++            return new Response(
++                JSON.stringify({ error: "Firma inválida" }),
++                { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++        const body = JSON.parse(rawBody);
+         const { type, data } = body;
+ 
+         // Solo procesamos eventos de pago
+@@ -93,7 +105,7 @@ serve(async (req) => {
+     } catch (e) {
+         console.error("[mercadopago-webhook] Error:", e);
+         return new Response(
+-            JSON.stringify({ error: (e as Error).message }),
++            JSON.stringify({ error: "Error interno" }),
+             { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+         );
+     }
+diff --git a/supabase/functions/mp-lab-webhook/index.ts b/supabase/functions/mp-lab-webhook/index.ts
+index 0f84d75..a35b6e4 100644
+--- a/supabase/functions/mp-lab-webhook/index.ts
++++ b/supabase/functions/mp-lab-webhook/index.ts
+@@ -9,12 +9,14 @@
+  * 
+  * SECRETS REQUERIDOS EN SUPABASE:
+  * - MP_ACCESS_TOKEN: Token de acceso de MercadoPago (producción)
++ * - MP_WEBHOOK_SECRET: secret de firma de webhooks de MercadoPago (valida el header x-signature)
+  * - SUPABASE_URL
+  * - SUPABASE_SERVICE_ROLE_KEY
+  */
+ 
+ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
++import { verifyMercadoPagoSignature } from "../_shared/mp-signature.ts";
+ 
+ const corsHeaders = {
+     "Access-Control-Allow-Origin": "*",
+@@ -35,7 +37,18 @@ serve(async (req) => {
+     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
+ 
+     try {
+-        const body = await req.json();
++        // Verificación de firma de MercadoPago (header x-signature) antes de procesar.
++        // Las URLs de webhook deben estar registradas en el dashboard de MercadoPago
++        // tras configurar MP_WEBHOOK_SECRET; sin el header firmado la petición se rechaza.
++        const rawBody = await req.text();
++        const signature = await verifyMercadoPagoSignature(req, rawBody);
++        if (!signature.ok) {
++            return new Response(
++                JSON.stringify({ error: "Firma inválida" }),
++                { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++        const body = JSON.parse(rawBody);
+         const { type, data } = body;
+ 
+         // Solo procesamos eventos de preapproval (suscripciones)
+@@ -106,7 +119,7 @@ serve(async (req) => {
+     } catch (e) {
+         console.error("[mp-lab-webhook] Error:", e);
+         return new Response(
+-            JSON.stringify({ error: (e as Error).message }),
++            JSON.stringify({ error: "Error interno" }),
+             { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+         );
+     }
+diff --git a/supabase/functions/send-email/index.ts b/supabase/functions/send-email/index.ts
+new file mode 100644
+index 0000000..e4e9d5d
+--- /dev/null
++++ b/supabase/functions/send-email/index.ts
+@@ -0,0 +1,132 @@
++/**
++ * ShiningCloud Dental — Edge Function: send-email
++ * ================================================
++ * Envía correos transaccionales vía Resend desde el servidor.
++ * Reemplaza el envío directo desde el cliente, que exponía la API key
++ * de Resend en el bundle de Vite (variable VITE_RESEND_API_KEY).
++ *
++ * SECRETS REQUERIDOS EN SUPABASE:
++ * - RESEND_API_KEY=re_xxxxxxxxxxxx  (configurar con `supabase secrets set`)
++ * - RESEND_FROM_EMAIL=hola@shiningclouddental.cl (opcional, con fallback)
++ * - SUPABASE_URL / SUPABASE_ANON_KEY (incluidos por defecto)
++ *
++ * SEGURIDAD:
++ * - Exige JWT válido (el SDK de Supabase lo pasa automáticamente en functions.invoke).
++ * - Rate limit básico en memoria por usuario: máx. 10 correos por hora.
++ *   Nota: es por instancia (las instancias de Edge Functions son efímeras),
++ *   sirve como freno básico, no como límite contable exacto.
++ */
++
++import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
++import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
++
++const corsHeaders = {
++    "Access-Control-Allow-Origin": "*",
++    "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
++};
++
++// Rate limit básico en memoria: user_id -> { count, resetAt }
++const MAX_EMAILS_PER_HOUR = 10;
++const rateBuckets = new Map<string, { count: number; resetAt: number }>();
++
++function isRateLimited(userId: string): boolean {
++    const now = Date.now();
++    const bucket = rateBuckets.get(userId);
++    if (!bucket || bucket.resetAt <= now) {
++        rateBuckets.set(userId, { count: 1, resetAt: now + 60 * 60 * 1000 });
++        return false;
++    }
++    bucket.count += 1;
++    return bucket.count > MAX_EMAILS_PER_HOUR;
++}
++
++serve(async (req) => {
++    if (req.method === "OPTIONS") {
++        return new Response("ok", { headers: corsHeaders });
++    }
++
++    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
++    const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
++
++    // Exigir JWT válido: sin sesión no se envía nada
++    const authHeader = req.headers.get("Authorization");
++    if (!authHeader || !ANON_KEY) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    const supabaseUser = createClient(SUPABASE_URL, ANON_KEY, {
++        global: { headers: { Authorization: authHeader } },
++    });
++    const { data: { user }, error: userError } = await supabaseUser.auth.getUser();
++    if (userError || !user?.id || !user?.email) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    // Rate limit básico por usuario
++    if (isRateLimited(user.id)) {
++        return new Response(
++            JSON.stringify({ error: "Límite de envíos alcanzado" }),
++            { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
++    try {
++        const { to, subject, html } = await req.json();
++
++        if (!to || !subject || !html) {
++            return new Response(
++                JSON.stringify({ error: "Faltan datos requeridos" }),
++                { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
++        const FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL") || "hola@shiningclouddental.cl";
++
++        if (!RESEND_API_KEY) {
++            // Misma respuesta de fallback que antes devolvía el cliente
++            console.warn("[send-email] RESEND_API_KEY no configurada. El correo no se enviará.");
++            return new Response(
++                JSON.stringify({ success: false, error: "Missing API Key" }),
++                { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++            );
++        }
++
++        const resendResponse = await fetch("https://api.resend.com/emails", {
++            method: "POST",
++            headers: {
++                "Authorization": `Bearer ${RESEND_API_KEY}`,
++                "Content-Type": "application/json",
++            },
++            body: JSON.stringify({
++                from: `ShiningCloud Dental <${FROM_EMAIL}>`,
++                to: Array.isArray(to) ? to : [to],
++                subject,
++                html,
++            }),
++        });
++
++        const data = await resendResponse.json();
++        if (!resendResponse.ok) {
++            throw new Error(`Resend error: ${data?.message || resendResponse.status}`);
++        }
++
++        return new Response(
++            JSON.stringify({ success: true, id: data.id }),
++            { headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    } catch (e) {
++        console.error("[send-email] Error:", e);
++        // Nunca exponer el detalle del error al cliente
++        return new Response(
++            JSON.stringify({ error: "Error interno" }),
++            { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++});
+diff --git a/supabase/functions/send-reminders/index.ts b/supabase/functions/send-reminders/index.ts
+index a1f42d7..0aa028f 100644
+--- a/supabase/functions/send-reminders/index.ts
++++ b/supabase/functions/send-reminders/index.ts
+@@ -2,6 +2,12 @@
+  * ShiningCloud Dental — Edge Function: send-reminders
+  * =====================================================
+  * Envía recordatorios automáticos de citas por email (Resend)
++ *
++ * SEGURIDAD:
++ * - Solo acepta invocaciones server-side (pg_cron) con el header
++ *   Authorization: Bearer SUPABASE_SERVICE_ROLE_KEY. Cualquier otra
++ *   petición se rechaza con 401.
++ * - La respuesta solo incluye conteos, nunca correos de pacientes.
+  * 
+  * ACTIVACIÓN:
+  * 1. Configurar en Supabase Dashboard > Edge Functions > Secrets:
+@@ -29,11 +35,19 @@ serve(async (req) => {
+         return new Response("ok", { headers: corsHeaders });
+     }
+ 
++    // Solo invocaciones server-side (pg_cron) con el service role key
++    const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
++    const authHeader = req.headers.get("Authorization") ?? "";
++    if (!SERVICE_ROLE_KEY || authHeader !== `Bearer ${SERVICE_ROLE_KEY}`) {
++        return new Response(
++            JSON.stringify({ error: "No autorizado" }),
++            { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
++        );
++    }
++
+     const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
+     const FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL") || "onboarding@resend.dev";
+     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+-    const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+-
+     if (!RESEND_API_KEY) {
+         return new Response(
+             JSON.stringify({ message: "RESEND_API_KEY no configurada. Recordatorios desactivados." }),
+@@ -60,15 +74,16 @@ serve(async (req) => {
+         .limit(100);
+ 
+     if (error) {
++        console.error("[send-reminders] Error consultando citas:", error);
+         return new Response(
+-            JSON.stringify({ error: error.message }),
++            JSON.stringify({ error: "Error interno" }),
+             { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+         );
+     }
+ 
+     let sent = 0;
+     let skipped = 0;
+-    const errors: string[] = [];
++    let failed = 0;
+ 
+     for (const appt of appointments || []) {
+         const d = appt.data || {};
+@@ -115,16 +130,19 @@ serve(async (req) => {
+                     days_before: daysUntil,
+                 }).maybeSingle();
+             } else {
++                // El detalle del error solo se registra en el servidor (sin emails)
+                 const errText = await res.text();
+-                errors.push(`${patientEmail}: ${errText}`);
++                console.error(`[send-reminders] Falta enviando a ${appt.id}: ${errText}`);
++                failed++;
+             }
+         } catch (e) {
+-            errors.push(`${patientEmail}: ${(e as Error).message}`);
++            console.error(`[send-reminders] Error en cita ${appt.id}:`, e);
++            failed++;
+         }
+     }
+ 
+     return new Response(
+-        JSON.stringify({ success: true, sent, skipped, errors }),
++        JSON.stringify({ success: true, sent, skipped, failed }),
+         { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+     );
+ });
+-- 
+2.39.5
+

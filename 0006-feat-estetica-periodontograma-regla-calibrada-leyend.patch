@@ -1,0 +1,442 @@
+From 2b168f8e426a4e1ded91968723c8aa19097a2e6b Mon Sep 17 00:00:00 2001
+From: ShiningCloud Dev <dev@shiningcloud.local>
+Date: Sun, 6 Dec 2026 08:01:00 +0000
+Subject: [PATCH 6/6] feat(estetica-periodontograma): regla calibrada, leyenda
+ de PD, popover de 6 sitios y panel de resumen
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- Regla calibrada 3-6-9 mm alineada con el gráfico de sondaje
+  (misma base y escala 2.6 px/mm que PerioLineOverlay) en cada fila gráfica.
+- Leyenda visible de severidad de profundidad (sano/leve/moderado/severo)
+  con mapeo idéntico al de los marcadores existentes (≥4 ámbar, ≥6 rojo),
+  bajo cada periodontograma.
+- Números sin solaparse: mínimo 1020px y filas de 19px; BOP/supuración
+  con puntos de 6px legibles.
+- Hover sobre el diente: popover con los 6 sitios (PD/MG/BOP/Sup,
+  vestibular y lingual/palatino), orientado según la fila gráfica.
+- Panel de resumen con jerarquía visual (BOP %, bolsas ≥4mm, O'Leary)
+  usando getPerioStats() y el conteo de sitios ≥4mm.
+- ToothGraphic sigue reusando getDetailedAnatomy (mismo SVG anatómico
+  que ToothSVG del odontograma).
+---
+ src/components/PerioChart.jsx | 274 ++++++++++++++++++++++++++++++++--
+ src/components/PerioTab.jsx   |  10 +-
+ 2 files changed, 267 insertions(+), 17 deletions(-)
+
+diff --git a/src/components/PerioChart.jsx b/src/components/PerioChart.jsx
+index 1623503..6b5502d 100644
+--- a/src/components/PerioChart.jsx
++++ b/src/components/PerioChart.jsx
+@@ -2,6 +2,84 @@ import React from 'react';
+ import { getDetailedAnatomy } from './ToothSystem';
+ import { fdiLabel } from '../constants';
+ 
++// ============================================================================
++// LEYENDA DE SEVERIDAD DE LA PROFUNDIDAD DE SONDAJE
++// Mapeo idéntico al de los marcadores de severidad ya existentes
++// (severityMarkerColor / severityClass): verde <4mm, ámbar ≥4mm, rojo ≥6mm.
++// ============================================================================
++export const PD_LEGEND = [
++    { label: 'Sano', hint: '< 4 mm', color: '#059669' },
++    { label: 'Leve / Moderado', hint: '4–5 mm', color: '#f59e0b' },
++    { label: 'Severo', hint: '≥ 6 mm', color: '#dc2626' },
++];
++
++export function PdLegend({ className = '' }) {
++    return (
++        <div className={`flex flex-wrap items-center justify-center gap-4 ${className}`}>
++            <span className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74]">Prof. sondaje:</span>
++            {PD_LEGEND.map(item => (
++                <span key={item.label} className="flex items-center gap-1.5 text-[10px] font-bold text-[#5E554E]">
++                    <span className="w-3 h-3 rounded-full inline-block border border-white shadow-sm" style={{ backgroundColor: item.color }} />
++                    {item.label}
++                    <span className="text-[#8A7F74] font-black">{item.hint}</span>
++                </span>
++            ))}
++        </div>
++    );
++}
++
++// ============================================================================
++// REGLA CALIBRADA — escala vertical de referencia (milímetros 3·6·9) alineada
++// con la línea de sondaje del gráfico continuo: la línea base gingival está
++// en 50% de la altura y 1 mm = 2.6 px (misma constante SCALE del overlay).
++// ============================================================================
++export const PERIO_MM_SCALE = 2.6;
++
++function PerioRuler({ align }) {
++    // Misma geometría que PerioLineOverlay: baseline al centro, mm hacia arriba
++    // (arco superior: el sondaje va hacia arriba) o hacia abajo (arco inferior).
++    const mm = [3, 6, 9];
++    const ticksUp = align === 'top';
++    return (
++        <div
++            className="relative shrink-0 pointer-events-none select-none"
++            style={{ width: 22, height: 78 }}
++            aria-hidden="true"
++        >
++            {/* eje vertical desde la línea base (50%) hacia la punta correspondiente */}
++            <div
++                className="absolute bg-[#C7BBA8]"
++                style={{
++                    left: 8, top: '50%', width: 1, height: '50%',
++                    transform: ticksUp ? 'translateY(-100%)' : undefined,
++                }}
++            />
++            {mm.map(v => (
++                <React.Fragment key={v}>
++                    <div
++                        className="absolute bg-[#C7BBA8]"
++                        style={{
++                            left: 5, width: 8, height: 1,
++                            [ticksUp ? 'bottom' : 'top']: `${(50 - (v * PERIO_MM_SCALE / 78) * 100).toFixed(2)}%`,
++                        }}
++                    />
++                    <span
++                        className="absolute text-[9px] font-black text-[#8A7F74] leading-none"
++                        style={{
++                            left: 14,
++                            [ticksUp ? 'bottom' : 'top']: `calc(${(50 - (v * PERIO_MM_SCALE / 78) * 100).toFixed(2)}% - 4px)`,
++                        }}
++                    >{v}</span>
++                </React.Fragment>
++            ))}
++            <span
++                className="absolute text-[8px] font-black uppercase tracking-widest text-[#C7BBA8]"
++                style={{ left: 0, [ticksUp ? 'top' : 'bottom']: 'calc(50% - 7px)' }}
++            >mm</span>
++        </div>
++    );
++}
++
+ // ============================================================================
+ // DIENTE — reusa getDetailedAnatomy() de ToothSystem.jsx (mismas curvas y
+ // raíces múltiples que ya usa el resto de la app) en vez de un motor propio.
+@@ -64,6 +142,76 @@ function severityMarkerColor(pdVal) {
+     return null;
+ }
+ 
++// ============================================================================
++// POPOVER DE 6 SITIOS — hover sobre el diente en la fila gráfica muestra los
++// 6 sitios de sondaje (3 vestibulares + 3 linguales/palatinos) con PD, MG,
++// sangrado y supuración por sitio.
++// ============================================================================
++function formatSiteNum(v) {
++    if (v === '' || v === undefined || v === null || v === '-') return '–';
++    const n = parseInt(v, 10);
++    return isNaN(n) ? String(v) : n;
++}
++
++function ToothSitePopover({ n, perio, align = 'bottom' }) {
++    const faceLabel = { v: 'Vestibular', l: 'Lingual' };
++    const siteLabel = ['D', 'C', 'M'];
++    const rows = ['v', 'l'].map(face => {
++        const pd = perio[`pd_${face}`] || ['', '', ''];
++        const mg = perio[`mg_${face}`] || ['', '', ''];
++        const bop = perio[`bop_${face}`] || [false, false, false];
++        const pus = perio[`pus_${face}`] || [false, false, false];
++        return { face, pd, mg, bop, pus };
++    });
++    const hasAny = rows.some(r => r.pd.some(v => v !== '' && v !== undefined) || r.mg.some(v => v !== '' && v !== undefined));
++    return (
++        <div
++            className={`absolute z-50 left-1/2 -translate-x-1/2 w-56 bg-white rounded-md border border-[#D9D2C7] shadow-lg p-2.5 text-left animate-in fade-in ${align === 'top' ? 'top-full mt-2' : 'bottom-full mb-2'}`}
++            style={{ pointerEvents: 'none' }}
++        >
++            <p className="text-[10px] font-black uppercase tracking-widest text-[#46523C] mb-1.5">
++                Pieza {fdiLabel(n)} · 6 sitios
++            </p>
++            {!hasAny ? (
++                <p className="text-[10px] text-[#8A7F74] italic">Sin datos de sondaje registrados</p>
++            ) : (
++                <table className="w-full text-[10px] leading-4">
++                    <thead>
++                        <tr className="text-[#8A7F74] font-black uppercase tracking-wider">
++                            <th className="text-left font-black pr-1">Sitio</th>
++                            <th className="text-center font-black">PD</th>
++                            <th className="text-center font-black">MG</th>
++                            <th className="text-center font-black" title="Sangrado al sondaje">BOP</th>
++                            <th className="text-center font-black" title="Supuración">Sup</th>
++                        </tr>
++                    </thead>
++                    <tbody>
++                        {rows.map(r => r.pd.map((_, idx) => (
++                            <tr key={`${r.face}-${idx}`}>
++                                <td className="pr-1 font-bold text-[#5E554E] whitespace-nowrap">
++                                    {faceLabel[r.face]} {siteLabel[idx]}
++                                </td>
++                                <td className={`text-center font-bold ${severityClass(r.pd[idx])}`}>{formatSiteNum(r.pd[idx])}</td>
++                                <td className="text-center font-bold text-[#5E554E]">{formatSiteNum(r.mg[idx])}</td>
++                                <td className="text-center">
++                                    {r.bop[idx]
++                                        ? <span className="inline-block w-2 h-2 rounded-full bg-red-600" title="Sangrado" />
++                                        : <span className="inline-block w-2 h-2 rounded-sm border border-[#D9D2C7]" />}
++                                </td>
++                                <td className="text-center">
++                                    {r.pus[idx]
++                                        ? <span className="inline-block w-2 h-2 rounded-sm bg-amber-500" title="Supuración" />
++                                        : <span className="inline-block w-2 h-2 rounded-sm border border-[#D9D2C7]" />}
++                                </td>
++                            </tr>
++                        )))}
++                    </tbody>
++                </table>
++            )}
++        </div>
++    );
++}
++
+ function PerioLineOverlay({ teeth, patient, face }) {
+     // FIX: la versión anterior estiraba un viewBox angosto-y-alto hasta llenar
+     // una fila ancha-y-baja (preserveAspectRatio="none"), lo que aplastaba los
+@@ -170,6 +318,40 @@ function isMissing(patient, n) {
+     const st = patient.clinical.teeth?.[n]?.status;
+     return Array.isArray(st) ? st.includes('missing') : st === 'missing';
+ }
++
++// ============================================================================
++// CELDA DE DIENTE CON HOVER — muestra el diente y, al pasar el cursor, un
++// popover con los 6 sitios de sondaje (PD/MG/BOP/Sup por sitio).
++// ============================================================================
++function ToothHoverCell({ n, patient, onToothClick, widthPct, hasImplant, missing, align, face }) {
++    const [hover, setHover] = React.useState(false);
++    const perio = patient.clinical.perio?.[n] || {};
++    return (
++        <div
++            className={`relative flex ${align === 'top' ? 'items-end' : 'items-start'} justify-center transition-opacity ${hover ? 'opacity-100' : 'opacity-90'} cursor-pointer`}
++            style={{ width: widthPct, height: '100%', zIndex: hover ? 60 : 10 }}
++            onMouseEnter={() => setHover(true)}
++            onMouseLeave={() => setHover(false)}
++            onClick={() => onToothClick(n)}
++        >
++            {hover && !missing && <ToothSitePopover n={n} perio={perio} align={align} />}
++            <div
++                className="relative"
++                style={{ width: 34, height: 68 }}
++            >
++                <ToothGraphic n={n} hasImplant={hasImplant} missing={missing} />
++                {/* Indicador de sangrado (BOP) en la cara mostrada por esta fila */}
++                {!missing && (perio[`bop_${face}`] || []).some(Boolean) && (
++                    <span
++                        className="absolute left-1/2 -translate-x-1/2 w-1.5 h-1.5 rounded-full bg-red-600 border border-white"
++                        style={align === 'top' ? { top: -3 } : { bottom: -3 }}
++                        title="Sangrado al sondaje"
++                    />
++                )}
++            </div>
++        </div>
++    );
++}
+ function hasImplantStatus(patient, n) {
+     const st = patient.clinical.teeth?.[n]?.status;
+     return Array.isArray(st) ? st.includes('implant') : st === 'implant';
+@@ -218,7 +400,7 @@ function SiteNumberCell({ value, colorClass, onCommit }) {
+             onChange={e => setLocal(e.target.value)}
+             onBlur={commit}
+             onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setLocal(value ?? ''); e.target.blur(); } }}
+-            className={`block w-full text-center text-[11px] leading-[16px] font-bold bg-transparent outline-none focus:bg-white focus:ring-1 focus:ring-[#46523C] rounded-sm ${colorClass}`}
++            className={`block w-full text-center text-[10px] leading-[17px] font-bold bg-transparent outline-none focus:bg-white focus:ring-1 focus:ring-[#46523C] rounded-sm ${colorClass}`}
+             style={{ minWidth: 0 }}
+         />
+     );
+@@ -325,7 +507,7 @@ export function PerioArchGrid({ teeth, patient, onToothClick, savePatientData, s
+                 ? teeth.map(n => [0, 1, 2].map(idx => (
+                     <td
+                         key={`${rt}-${n}-${idx}`}
+-                        className={`h-[17px] p-0 text-center bg-[#EEF6EE] border-b border-[#EDE6DB] ${idx === 2 ? 'border-r border-r-[#C7BBA8]' : 'border-r border-r-[#EDE6DB]'}`}
++                        className={`h-[19px] p-0 text-center bg-[#EEF6EE] border-b border-[#EDE6DB] ${idx === 2 ? 'border-r border-r-[#C7BBA8]' : 'border-r border-r-[#EDE6DB]'}`}
+                     >
+                         {siteCell(rt, patient, n, face, idx, `${rt}-${n}-${idx}`, onUpdateTooth)}
+                     </td>
+@@ -334,7 +516,7 @@ export function PerioArchGrid({ teeth, patient, onToothClick, savePatientData, s
+                     <td
+                         key={`${rt}-${n}`}
+                         colSpan={3}
+-                        className="h-[17px] p-0 text-center bg-[#FBFAF8] border-b border-[#EDE6DB] border-r border-r-[#C7BBA8] text-[11px] font-bold"
++                        className="h-[19px] p-0 text-center bg-[#FBFAF8] border-b border-[#EDE6DB] border-r border-r-[#C7BBA8] text-[11px] font-bold"
+                     >
+                         {soloCell(rt, patient, n, onUpdateTooth, onToggleImplant)}
+                     </td>
+@@ -344,25 +526,28 @@ export function PerioArchGrid({ teeth, patient, onToothClick, savePatientData, s
+ 
+     const totalCols = 1 + teeth.length * 3;
+ 
+-    const toothPictureRow = (archLabel, teethList, face) => (
++    const toothPictureRow = (archLabel, teethList, face, align) => (
+         <tr>
+             <td colSpan={totalCols} className="p-0">
+                 <div className="flex items-end py-1">
+                     <div className="text-right pr-1.5 text-[11px] font-black text-[#8b7d6f] self-center" style={{ width: '7%', flexShrink: 0 }}>{archLabel}</div>
++                    {/* Regla calibrada 3-6-9 mm alineada con el gráfico de sondaje */}
++                    <PerioRuler align={align} />
+                     <div className="flex-1 relative" style={{ height: 78 }}>
+                         <PerioLineOverlay teeth={teethList} patient={patient} face={face} />
+                         <div className="absolute inset-0 flex justify-between">
+                             {teethList.map(n => (
+-                                <div
++                                <ToothHoverCell
+                                     key={n}
+-                                    className="cursor-pointer hover:opacity-70 transition-opacity relative flex justify-center items-end"
+-                                    style={{ width: `${100 / teethList.length}%`, height: '100%', zIndex: 10 }}
+-                                    onClick={() => onToothClick(n)}
+-                                >
+-                                    <div style={{ width: 34, height: 68 }}>
+-                                        <ToothGraphic n={n} hasImplant={hasImplantStatus(patient, n)} missing={isMissing(patient, n)} />
+-                                    </div>
+-                                </div>
++                                    n={n}
++                                    patient={patient}
++                                    onToothClick={onToothClick}
++                                    widthPct={`${100 / teethList.length}%`}
++                                    hasImplant={hasImplantStatus(patient, n)}
++                                    missing={isMissing(patient, n)}
++                                    align={align}
++                                    face={face}
++                                />
+                             ))}
+                         </div>
+                     </div>
+@@ -372,7 +557,7 @@ export function PerioArchGrid({ teeth, patient, onToothClick, savePatientData, s
+     );
+ 
+     return (
+-        <table className="border-collapse" style={{ tableLayout: 'fixed', width: '100%', minWidth: 780 }}>
++        <table className="border-collapse" style={{ tableLayout: 'fixed', width: '100%', minWidth: 1020 }}>
+             <colgroup>
+                 <col style={{ width: '7%' }} />
+                 {teeth.map(n => [0, 1, 2].map(i => <col key={`${n}-${i}`} style={{ width: `${93 / (teeth.length * 3)}%` }} />))}
+@@ -387,14 +572,71 @@ export function PerioArchGrid({ teeth, patient, onToothClick, savePatientData, s
+                     ))}
+                 </tr>
+                 {topRows.map(rt => dataRow(rt, topFace))}
+-                {toothPictureRow(topLabel, teeth, topFace)}
++                {toothPictureRow(topLabel, teeth, topFace, 'top')}
+                 <tr>
+                     <td className="p-0 bg-white sticky left-0" />
+                     <td colSpan={teeth.length * 3} className="p-0"><div className="h-[2px] bg-[#D4536E] opacity-40" /></td>
+                 </tr>
+-                {toothPictureRow(bottomLabel, teeth, bottomFace)}
++                {toothPictureRow(bottomLabel, teeth, bottomFace, 'bottom')}
+                 {bottomRows.map(rt => dataRow(rt, bottomFace))}
+             </tbody>
+         </table>
+     );
+ }
++
++// ============================================================================
++// PANEL DE RESUMEN PERIO — jerarquía visual clara: BOP % primero (riesgo),
++// luego bolsas ≥4mm y O'Leary. Reusa getPerioStats() + el conteo de bolsas
++// profundas por sitio (mismo criterio ≥4mm de los marcadores del gráfico).
++// ============================================================================
++export function PerioSummaryPanel({ stats, patient, teeth }) {
++    let bolsas = 0, sitios = 0;
++    (teeth || []).forEach(t => {
++        if (isMissing(patient, t)) return;
++        const perio = patient.clinical.perio?.[t] || {};
++        [...(perio.pd_v || []), ...(perio.pd_l || [])].forEach(v => {
++            if (v !== '' && v !== undefined && v !== '-') sitios++;
++            if (parseFloat(v) >= 4) bolsas++;
++        });
++    });
++    const bolsasPct = sitios > 0 ? Math.round((bolsas / sitios) * 100) : 0;
++    const oLeary = stats?.plaque ?? 0;
++
++    const bolsasColor = bolsas === 0 ? 'text-emerald-700' : bolsasPct <= 15 ? 'text-amber-600' : 'text-red-600';
++    const olearyColor = oLeary < 15 ? 'text-emerald-700' : oLeary <= 25 ? 'text-amber-600' : 'text-red-600';
++
++    return (
++        <div className="flex flex-col items-stretch gap-3 bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-md p-4 shadow-sm">
++            {/* 1) BOP %: indicador principal de actividad inflamatoria */}
++            <div className="flex items-center justify-between gap-4">
++                <div>
++                    <p className="text-[10px] font-black uppercase tracking-widest text-[#5E554E]">Sangrado (BOP)</p>
++                    <p className="text-[10px] text-[#8A7F74] font-bold">Riesgo {'<'}10% bajo · 10–25% moderado · {'>'}25% alto</p>
++                </div>
++                <p className={`text-3xl font-black ${stats.bop < 10 ? 'text-emerald-700' : stats.bop <= 25 ? 'text-amber-500' : 'text-red-600'}`}>
++                    {stats.bop}%
++                </p>
++            </div>
++            <div className="w-full h-1.5 bg-[#EDE6DB] rounded-full overflow-hidden">
++                <div
++                    className={`h-full rounded-full ${stats.bop < 10 ? 'bg-emerald-500' : stats.bop <= 25 ? 'bg-amber-400' : 'bg-red-500'}`}
++                    style={{ width: `${Math.min(100, stats.bop)}%` }}
++                />
++            </div>
++
++            {/* 2) Bolsas ≥4mm y 3) O'Leary: indicadores secundarios */}
++            <div className="grid grid-cols-2 gap-3 pt-1">
++                <div className="bg-white border border-[#D9D2C7]/60 rounded-md p-3 text-center">
++                    <p className="text-[10px] font-black uppercase tracking-widest text-[#5E554E]">Bolsas ≥ 4 mm</p>
++                    <p className={`text-2xl font-black mt-1 ${bolsasColor}`}>{bolsas}</p>
++                    <p className="text-[10px] text-[#8A7F74] font-bold">{bolsasPct}% de {sitios} sitios sondados</p>
++                </div>
++                <div className="bg-white border border-[#D9D2C7]/60 rounded-md p-3 text-center">
++                    <p className="text-[10px] font-black uppercase tracking-widest text-[#5E554E]">O'Leary</p>
++                    <p className={`text-2xl font-black mt-1 ${olearyColor}`}>{oLeary}%</p>
++                    <p className="text-[10px] text-[#8A7F74] font-bold">Índice de placa</p>
++                </div>
++            </div>
++        </div>
++    );
++}
+diff --git a/src/components/PerioTab.jsx b/src/components/PerioTab.jsx
+index 5658d65..42b2eb4 100644
+--- a/src/components/PerioTab.jsx
++++ b/src/components/PerioTab.jsx
+@@ -5,7 +5,7 @@ import { HygieneCell } from './ToothSystem';
+ import { TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED } from '../constants';
+ import { Save, History, Download, Loader2 } from 'lucide-react';
+ import { generatePerioPDF } from './perioPdfExport';
+-import { PerioArchGrid } from './PerioChart';
++import { PerioArchGrid, PdLegend, PerioSummaryPanel } from './PerioChart';
+ 
+ // ============================================================================
+ // ORDEN DE FILAS POR TABLA (tomado directo de las capturas de referencia,
+@@ -168,6 +168,10 @@ export default function PerioTab({
+                     : { card: 'bg-red-50 border-red-200', title: 'text-red-500', value: 'text-red-600', sub: 'text-red-400', label: 'Riesgo Alto' };
+                 return (
+                     <div className="grid grid-cols-3 gap-4">
++                        {/* Panel de resumen jerárquico: BOP % arriba, bolsas ≥4mm y O'Leary abajo */}
++                        <div className="col-span-3 md:col-span-1">
++                            <PerioSummaryPanel stats={stats} patient={p} teeth={perioDentition === 'pediatrico' ? TEETH_UPPER_PED : perioDentition === 'mixto' ? [...TEETH_UPPER, ...TEETH_LOWER, ...TEETH_UPPER_PED, ...TEETH_LOWER_PED] : [...TEETH_UPPER, ...TEETH_LOWER]} />
++                        </div>
+                         <Card className={`${bopColor.card} text-center py-6 shadow-sm`}>
+                             <p className={`${bopColor.title} font-black text-[11px] uppercase tracking-[0.2em] mb-2`}>Sangrado (BOP)</p>
+                             <h2 className={`text-5xl font-black ${bopColor.value}`}>{bop}%</h2>
+@@ -198,6 +202,7 @@ export default function PerioTab({
+                                 topFace="v" topRows={SUPERIOR_TOP} topLabel="Vestibular"
+                                 bottomFace="l" bottomRows={SUPERIOR_BOTTOM} bottomLabel="Palatino"
+                             />
++                            <PdLegend className="mt-3" />
+                         </div>
+                     )}
+                     {(perioDentition === 'pediatrico' || perioDentition === 'mixto') && (
+@@ -208,6 +213,7 @@ export default function PerioTab({
+                                 topFace="v" topRows={SUPERIOR_TOP} topLabel="Vestibular"
+                                 bottomFace="l" bottomRows={SUPERIOR_BOTTOM} bottomLabel="Palatino"
+                             />
++                            <PdLegend className="mt-3" />
+                         </div>
+                     )}
+ 
+@@ -221,6 +227,7 @@ export default function PerioTab({
+                                 topFace="l" topRows={INFERIOR_TOP} topLabel="Lingual"
+                                 bottomFace="v" bottomRows={INFERIOR_BOTTOM} bottomLabel="Vestibular"
+                             />
++                            <PdLegend className="mt-3" />
+                         </div>
+                     )}
+                     {(perioDentition === 'adulto' || perioDentition === 'mixto') && (
+@@ -231,6 +238,7 @@ export default function PerioTab({
+                                 topFace="l" topRows={INFERIOR_TOP} topLabel="Lingual"
+                                 bottomFace="v" bottomRows={INFERIOR_BOTTOM} bottomLabel="Vestibular"
+                             />
++                            <PdLegend className="mt-3" />
+                         </div>
+                     )}
+                 </div>
+-- 
+2.39.5
+

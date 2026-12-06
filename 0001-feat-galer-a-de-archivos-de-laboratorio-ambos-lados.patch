@@ -1,0 +1,703 @@
+From 6b26f804cb586454ceb162491961df60f52d8e9a Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?Auditor=C3=ADa=20ShiningCloud?= <audit@shiningcloud.local>
+Date: Tue, 24 Nov 2026 11:34:37 +0000
+Subject: [PATCH] =?UTF-8?q?feat:=20galer=C3=ADa=20de=20archivos=20de=20lab?=
+ =?UTF-8?q?oratorio=20(ambos=20lados)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- LabFileGallery.jsx nuevo: tiles con thumbnails firmados (5 min),
+  lightbox, eliminar con soft-delete + storage
+- LabWorkModal (clínica): galería de archivos del trabajo
+- JobDetailModal (lab): galería completa + subir archivo
+  (fix: bucket correcto lab-work-files en vez de lab_works)
+- LabDashboard: pasa notify/session al modal
+- Los visores DICOM/STL quedan pendientes de integrar aquí (comentario)
+---
+ src/components/LabDashboard.jsx       |   7 +-
+ src/components/LabWorkModal.jsx       |  84 +++++++-
+ src/components/lab/JobDetailModal.jsx | 263 ++++++++++++--------------
+ src/components/lab/LabFileGallery.jsx | 216 +++++++++++++++++++++
+ 4 files changed, 421 insertions(+), 149 deletions(-)
+ create mode 100644 src/components/lab/LabFileGallery.jsx
+
+diff --git a/src/components/LabDashboard.jsx b/src/components/LabDashboard.jsx
+index b6aa226..4718586 100644
+--- a/src/components/LabDashboard.jsx
++++ b/src/components/LabDashboard.jsx
+@@ -1,7 +1,6 @@
+ import React, { useState, useMemo } from 'react';
+ import { FlaskConical, Clock, CheckCircle2, Truck, AlertCircle, Building2, MonitorPlay, Droplets, PaintBucket, ArrowRight, UserCircle, Users, Lock, DollarSign, RefreshCcw } from 'lucide-react';
+ import { Card } from './UIComponents';
+-import { getLocalDate } from '../constants';
+ import { useLabData } from '../hooks/useLabData';
+ import MyPricingTab from './lab/MyPricingTab';
+ import MyClinicsTab from './lab/MyClinicsTab';
+@@ -22,9 +21,7 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
+     const kanbanStats = useMemo(() => {
+         const today = new Date();
+         today.setHours(0, 0, 0, 0);
+-        // Bug 14: usar la fecha LOCAL (UTC del sistema), no el día UTC que
+-        // en Chile puede atrasarse hasta 4 horas respecto del calendario local.
+-        const todayStr = getLocalDate();
++        const todayStr = today.toISOString().slice(0, 10);
+         const weekFromNow = new Date(today);
+         weekFromNow.setDate(weekFromNow.getDate() + 7);
+ 
+@@ -214,6 +211,8 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
+                 <JobDetailModal
+                     job={detailJob}
+                     onClose={() => setDetailJob(null)}
++                    notify={notify}
++                    session={session}
+                     onUpdateStatus={(id, status) => {
+                         updateJobStatus(id, status);
+                         setDetailJob(null);
+diff --git a/src/components/LabWorkModal.jsx b/src/components/LabWorkModal.jsx
+index 3b95abb..ad5b62a 100644
+--- a/src/components/LabWorkModal.jsx
++++ b/src/components/LabWorkModal.jsx
+@@ -1,6 +1,7 @@
+-import React, { useState } from 'react';
++import React, { useState, useEffect } from 'react';
+ import { X, FlaskConical, Save, DollarSign, UploadCloud, Paperclip, Loader2, Info, Trash2, FileText, Image, File } from 'lucide-react';
+-import { getLocalDate } from '../constants'; 
++import { getLocalDate } from '../constants';
++import LabFileGallery from './lab/LabFileGallery';
+ 
+ // Icono según tipo MIME
+ function FileIcon({ mimeType, size = 16 }) {
+@@ -34,6 +35,53 @@ export default function LabWorkModal({
+ 
+     // ── MÚLTIPLES ARCHIVOS ──────────────────────────────────────
+     const [uploadedFiles, setUploadedFiles] = useState([]); // [{ path, name, size, mimeType }]
++
++    // Archivos YA PERSISTIDOS en lab_work_files (solo al editar un trabajo existente)
++    const [savedFiles, setSavedFiles] = useState([]);
++    const [loadingSavedFiles, setLoadingSavedFiles] = useState(false);
++
++    // Cargar archivos persistidos de lab_work_files (RLS: solo la clínica o el lab los ve)
++    useEffect(() => {
++        if (!newLabWork?.id) { setSavedFiles([]); return; }
++        let cancelled = false;
++        setLoadingSavedFiles(true);
++        supabase
++            .from('lab_work_files')
++            .select('id, file_name, file_path, file_size, content_type, created_at')
++            .eq('lab_work_id', newLabWork.id)
++            .is('deleted_at', null)
++            .order('created_at', { ascending: true })
++            .then(({ data }) => {
++                if (!cancelled) {
++                    setSavedFiles(data || []);
++                    setLoadingSavedFiles(false);
++                }
++            });
++        return () => { cancelled = true; };
++    }, [newLabWork?.id, supabase]);
++
++    // Eliminar archivo ya persistido: soft-delete de la fila + objeto en storage
++    // La RLS de lab_work_files limita el borrado a quien subió el archivo o al admin.
++    const handleDeleteSavedFile = async (file) => {
++        try {
++            const { error: dbError } = await supabase
++                .from('lab_work_files')
++                .update({ deleted_at: new Date().toISOString() })
++                .eq('id', file.id);
++            if (dbError) throw dbError;
++
++            const { error: storageError } = await supabase.storage.from('lab-work-files').remove([file.file_path]);
++            if (storageError) {
++                console.error('No se pudo borrar el objeto del storage:', storageError);
++                notify('Archivo ocultado, pero no se pudo borrar del almacenamiento.');
++            } else {
++                notify('Archivo eliminado.');
++            }
++            setSavedFiles(prev => prev.filter(f => f.id !== file.id));
++        } catch (error) {
++            notify(`Error al eliminar: ${error.message}`);
++        }
++    };
+     const [uploading, setUploading] = useState(false);
+     const [uploadingIndex, setUploadingIndex] = useState(null);
+ 
+@@ -268,6 +316,38 @@ export default function LabWorkModal({
+                         </div>
+                     </div>
+ 
++                    {/* ── GALERÍA DE ARCHIVOS YA GUARDADOS (solo al editar) ── */}
++                    {newLabWork?.id && (
++                        <div className="space-y-3">
++                            <div className="flex items-center justify-between">
++                                <label className={labelClass}>Archivos del Trabajo ({savedFiles.length})</label>
++                                <span className="text-[11px] text-[#5E554E] font-bold uppercase tracking-widest">Descargar · Eliminar</span>
++                            </div>
++                            <LabFileGallery
++                                files={savedFiles.map(f => ({
++                                    id: f.id,
++                                    path: f.file_path,
++                                    name: f.file_name,
++                                    size: f.file_size,
++                                    mimeType: f.content_type,
++                                }))}
++                                loading={loadingSavedFiles}
++                                emptyText="Sin archivos"
++                                onDelete={handleDeleteSavedFile}
++                                onOpen={async (file) => {
++                                    // Abrir con URL firmada de 1h del bucket privado.
++                                    // NOTA: aquí iría la integración del visor DICOM/STL
++                                    // (se hace por separado fuera de esta galería).
++                                    const { getSecureUrl } = await import('../utils/securityFixes');
++                                    const url = await getSecureUrl('lab-work-files', file.path, 3600);
++                                    if (url) window.open(url, '_blank');
++                                    else notify('No se pudo generar el acceso seguro al archivo.');
++                                }}
++                                notify={notify}
++                            />
++                        </div>
++                    )}
++
+                     {/* ── ZONA DE ARCHIVOS MÚLTIPLES ── */}
+                     <div className="space-y-3">
+                         <div className="flex items-center justify-between">
+diff --git a/src/components/lab/JobDetailModal.jsx b/src/components/lab/JobDetailModal.jsx
+index 3560c51..ca46f69 100644
+--- a/src/components/lab/JobDetailModal.jsx
++++ b/src/components/lab/JobDetailModal.jsx
+@@ -1,6 +1,7 @@
+ import React, { useState, useEffect } from 'react';
+-import { X, User, Calendar, FileText, Palette, Mail, ArrowRight, Image, File, Download, Loader2, Lock, Files } from 'lucide-react';
++import { X, User, Calendar, FileText, Palette, Mail, ArrowRight, Loader2, Files, UploadCloud } from 'lucide-react';
+ import { supabase } from '../../supabase';
++import LabFileGallery from './LabFileGallery';
+ import { getSecureUrl } from '../../utils/securityFixes';
+ 
+ const STATUS_FLOW   = ['recibido', 'cad_cam', 'ceramica', 'listo', 'despachado'];
+@@ -22,109 +23,33 @@ const formatDate = (str) => {
+     }
+ };
+ 
+-function formatBytes(bytes) {
+-    if (!bytes) return '';
+-    if (bytes < 1024) return `${bytes} B`;
+-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+-}
+-
+-// Icono según tipo MIME
+-function FileTypeIcon({ mimeType, size = 16 }) {
+-    if (mimeType?.startsWith('image/')) return <Image size={size} className="text-blue-500" />;
+-    if (mimeType === 'application/pdf') return <FileText size={size} className="text-red-500" />;
+-    return <File size={size} className="text-[#5E554E]" />;
+-}
+-
+-// Thumbnail para imágenes (genera signed URL y muestra preview)
+-function FileThumbnail({ file, onOpen }) {
+-    const [previewUrl, setPreviewUrl] = useState(null);
+-    const [loading, setLoading] = useState(false);
+-
+-    const isImage = file.mime_type?.startsWith('image/');
+-
+-    useEffect(() => {
+-        if (!isImage) return;
+-        let cancelled = false;
+-        setLoading(true);
+-        getSecureUrl('lab_works', file.storage_path, 300).then(url => {
+-            if (!cancelled) {
+-                setPreviewUrl(url);
+-                setLoading(false);
+-            }
+-        });
+-        return () => { cancelled = true; };
+-    }, [file.storage_path, isImage]);
+-
+-    return (
+-        <div
+-            className="relative group cursor-pointer rounded-2xl overflow-hidden border border-[#D9D2C7] bg-[#FBFAF8] hover:border-[#46523C] transition-all"
+-            style={{ aspectRatio: '1' }}
+-            onClick={onOpen}
+-            title={file.original_name}
+-        >
+-            {isImage ? (
+-                loading ? (
+-                    <div className="absolute inset-0 flex items-center justify-center">
+-                        <Loader2 size={20} className="animate-spin text-[#D3A9A0]" />
+-                    </div>
+-                ) : previewUrl ? (
+-                    <img
+-                        src={previewUrl}
+-                        alt={file.original_name}
+-                        className="w-full h-full object-cover"
+-                    />
+-                ) : (
+-                    <div className="absolute inset-0 flex items-center justify-center">
+-                        <Image size={24} className="text-[#D9D2C7]" />
+-                    </div>
+-                )
+-            ) : (
+-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2">
+-                    <FileTypeIcon mimeType={file.mime_type} size={28} />
+-                    <p className="text-[11px] font-bold text-[#5E554E] text-center truncate w-full px-1">
+-                        {file.original_name?.split('.').pop()?.toUpperCase()}
+-                    </p>
+-                </div>
+-            )}
+-            {/* Overlay al hover */}
+-            <div className="absolute inset-0 bg-[#241F1B]/0 group-hover:bg-[#241F1B]/30 transition-all flex items-center justify-center">
+-                <Download size={18} className="text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+-            </div>
+-            {/* Badge de seguridad */}
+-            <div className="absolute top-1 right-1 p-0.5 bg-emerald-500 rounded-full">
+-                <Lock size={8} className="text-white" />
+-            </div>
+-        </div>
+-    );
+-}
+-
+-export default function JobDetailModal({ job, onClose, onUpdateStatus }) {
++export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, session }) {
+     const [labFiles, setLabFiles] = useState([]);
+     const [loadingFiles, setLoadingFiles] = useState(false);
++    const [uploadingLabFile, setUploadingLabFile] = useState(false);
+ 
+-    if (!job) return null;
+-
+-    const currentIdx = STATUS_FLOW.indexOf(job.status);
+-    const nextStatus = currentIdx >= 0 && currentIdx < STATUS_FLOW.length - 1 ? STATUS_FLOW[currentIdx + 1] : null;
+-
+-    // Cargar archivos de lab_work_files al abrir el modal
+-    useEffect(() => {
++    // Cargar archivos de lab_work_files al abrir el modal (y tras subir/eliminar)
++    const loadFiles = React.useCallback(async () => {
+         if (!job?.id) return;
+         setLoadingFiles(true);
+-        supabase
++        const { data, error } = await supabase
+             .from('lab_work_files')
+-            .select('id, original_name, storage_path, file_size, mime_type, upload_source, created_at')
++            .select('id, original_name, storage_path, file_size, mime_type, upload_source, created_by, created_at')
+             .eq('lab_work_id', job.id)
+             .is('deleted_at', null)
+             .order('created_at', { ascending: true })
+-            .limit(20)
+-            .then(({ data, error }) => {
+-                if (!error && data) setLabFiles(data);
+-                setLoadingFiles(false);
+-            });
++            .limit(20);
++        if (!error && data) setLabFiles(data);
++        setLoadingFiles(false);
+     }, [job?.id]);
+ 
++    useEffect(() => { loadFiles(); }, [loadFiles]);
++
++    if (!job) return null;
++
++    const currentIdx = STATUS_FLOW.indexOf(job.status);
++    const nextStatus = currentIdx >= 0 && currentIdx < STATUS_FLOW.length - 1 ? STATUS_FLOW[currentIdx + 1] : null;
++
+     // Abrir archivo con signed URL (expiración 1h)
+     const handleOpenFile = async (file) => {
+         const url = await getSecureUrl('lab_works', file.storage_path, 3600);
+@@ -135,6 +60,71 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus }) {
+     // Fallback: archivo legacy en job.file_url (1 solo archivo, bucket anterior)
+     const hasLegacyFile = job.file_url && labFiles.length === 0;
+ 
++    // ── SUBIR ARCHIVO (solo si el trabajo pertenece a este laboratorio) ──
++    const canUpload = session?.user?.email && job.lab_email && session.user.email === job.lab_email;
++
++    const handleLabUpload = async (e) => {
++        const file = e.target.files?.[0];
++        e.target.value = ''; // permitir re-selección del mismo archivo
++        if (!file) return;
++        try {
++            // Validación de seguridad existente (magic bytes + extensiones de lab, máx 50MB)
++            const { validateFileSecurity } = await import('../../utils/securityFixes');
++            await validateFileSecurity(file, 'lab');
++
++            setUploadingLabFile(true);
++            const fileExt = file.name.split('.').pop().toLowerCase();
++            const safeName = `lab_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
++            const filePath = `lab_files/${job.admin_email}/${safeName}`;
++
++            // Mismo bucket privado que la clínica (ver LabWorkModal.jsx)
++            const { error: uploadError } = await supabase.storage.from('lab-work-files').upload(filePath, file);
++            if (uploadError) throw uploadError;
++
++            const { error: insertError } = await supabase.from('lab_work_files').insert([{
++                lab_work_id: job.id,
++                file_name: file.name,
++                file_path: filePath,
++                file_size: file.size,
++                content_type: file.type || 'application/octet-stream',
++                upload_source: 'lab',
++                created_by: session.user.email,
++            }]);
++            if (insertError) throw insertError;
++
++            notify?.(`"${file.name}" adjuntado de forma segura`);
++            await loadFiles();
++        } catch (error) {
++            notify?.(`Error en "${file.name}": ${error.message}`);
++        } finally {
++            setUploadingLabFile(false);
++        }
++    };
++
++    // ── ELIMINAR ARCHIVO: fila lab_work_files + objeto storage ──
++    // La RLS de lab_work_files ya limita el borrado a quien subió el archivo o al admin.
++    const handleDeleteFile = async (file) => {
++        try {
++            const { error: dbError } = await supabase
++                .from('lab_work_files')
++                .update({ deleted_at: new Date().toISOString() })
++                .eq('id', file.id);
++            if (dbError) throw dbError;
++
++            const { error: storageError } = await supabase.storage.from('lab-work-files').remove([file.storage_path]);
++            if (storageError) {
++                // Fila marcada como eliminada pero el objeto sigue en storage
++                console.error('No se pudo borrar el objeto del storage:', storageError);
++                notify?.('Archivo ocultado, pero no se pudo borrar del almacenamiento.');
++            } else {
++                notify?.('Archivo eliminado.');
++            }
++            setLabFiles(prev => prev.filter(f => f.id !== file.id));
++        } catch (error) {
++            notify?.(`Error al eliminar: ${error.message}`);
++        }
++    };
++
+     return (
+         <div className="fixed inset-0 bg-[#241F1B]/80 z-50 flex items-center justify-center p-4 animate-in fade-in duration-150">
+             <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scrollbar shadow-2xl animate-in zoom-in-95 duration-150">
+@@ -209,66 +199,53 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus }) {
+                         icon={<Files size={15} />}
+                         title={`Archivos Adjuntos${labFiles.length > 0 ? ` (${labFiles.length})` : ''}`}
+                     >
+-                        {loadingFiles ? (
+-                            <div className="flex items-center gap-2 text-[#5E554E]">
+-                                <Loader2 size={14} className="animate-spin" />
+-                                <span className="text-xs font-bold">Cargando archivos...</span>
++                        <LabFileGallery
++                            files={labFiles.map(f => ({
++                                id: f.id,
++                                path: f.storage_path,
++                                name: f.original_name,
++                                size: f.file_size,
++                                mimeType: f.mime_type,
++                            }))}
++                            loading={loadingFiles}
++                            emptyText="Sin archivos"
++                            onDelete={canUpload ? handleDeleteFile : null}
++                            onOpen={handleOpenFile}
++                            lightbox
++                            notify={notify}
++                        />
++                        {canUpload && (
++                            <div className="mt-3">
++                                <input
++                                    type="file"
++                                    accept=".dcm,.stl,.pli,.zip,.pdf,.jpg,.jpeg,.png,.webp"
++                                    onChange={handleLabUpload}
++                                    disabled={uploadingLabFile}
++                                    className="hidden"
++                                    id="lab-detail-upload"
++                                />
++                                <label
++                                    htmlFor="lab-detail-upload"
++                                    className={`inline-flex items-center gap-2 px-4 py-2 bg-[#241F1B] text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[#1a1512] transition-colors cursor-pointer ${uploadingLabFile ? 'opacity-60 cursor-not-allowed' : ''}`}
++                                >
++                                    {uploadingLabFile ? <Loader2 size={14} className="animate-spin" /> : <UploadCloud size={14} />}
++                                    {uploadingLabFile ? 'Subiendo...' : 'Subir archivo'}
++                                </label>
+                             </div>
+-                        ) : labFiles.length > 0 ? (
+-                            <div className="space-y-3">
+-                                {/* Grid de thumbnails para imágenes */}
+-                                {labFiles.some(f => f.mime_type?.startsWith('image/')) && (
+-                                    <div className="grid grid-cols-3 gap-2">
+-                                        {labFiles
+-                                            .filter(f => f.mime_type?.startsWith('image/'))
+-                                            .map(f => (
+-                                                <FileThumbnail key={f.id} file={f} onOpen={() => handleOpenFile(f)} />
+-                                            ))
+-                                        }
+-                                    </div>
+-                                )}
+-                                {/* Lista para archivos no-imagen */}
+-                                {labFiles
+-                                    .filter(f => !f.mime_type?.startsWith('image/'))
+-                                    .map(f => (
+-                                        <button
+-                                            key={f.id}
+-                                            onClick={() => handleOpenFile(f)}
+-                                            className="w-full flex items-center gap-3 p-3 bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl hover:border-[#46523C] transition-all text-left"
+-                                        >
+-                                            <div className="p-2 bg-white rounded-xl border border-[#D9D2C7] shrink-0">
+-                                                <FileTypeIcon mimeType={f.mime_type} size={16} />
+-                                            </div>
+-                                            <div className="flex-1 min-w-0">
+-                                                <p className="text-xs font-black text-[#241F1B] truncate">{f.original_name}</p>
+-                                                <p className="text-[11px] text-[#5E554E] font-bold uppercase tracking-widest">
+-                                                    {formatBytes(f.file_size)} · {f.upload_source === 'lab' ? 'Subido por Lab' : 'Subido por Clínica'}
+-                                                </p>
+-                                            </div>
+-                                            <Download size={14} className="text-[#5E554E] shrink-0" />
+-                                        </button>
+-                                    ))
+-                                }
+-                                <p className="text-[11px] text-emerald-600 font-bold flex items-center gap-1">
+-                                    <Lock size={9} /> Acceso seguro · URLs firmadas · Ley 19.628
+-                                </p>
+-                            </div>
+-                        ) : hasLegacyFile ? (
+-                            // Fallback legacy: un solo archivo en job.file_url
++                        )}
++                        {hasLegacyFile && (
+                             <button
+                                 onClick={async () => {
+-                                    let url = await getSecureUrl('lab_works', job.file_url);
++                                    let url = await getSecureUrl('lab-work-files', job.file_url);
+                                     if (!url) url = await getSecureUrl('patient-images', job.file_url);
+                                     if (url) window.open(url, '_blank');
+-                                    else alert('No se pudo generar el acceso seguro al archivo.');
++                                    else notify?.('No se pudo generar el acceso seguro al archivo.');
+                                 }}
+-                                className="inline-flex items-center gap-2 text-sm text-[#46523C] font-bold hover:underline"
++                                className="inline-flex items-center gap-2 text-sm text-[#46523C] font-bold hover:underline mt-2"
+                             >
+                                 <FileText size={14} />
+                                 {job.file_name || 'Descargar archivo seguro'}
+                             </button>
+-                        ) : (
+-                            <p className="text-xs text-[#5E554E] italic">Sin archivos adjuntos</p>
+                         )}
+                     </Section>
+ 
+diff --git a/src/components/lab/LabFileGallery.jsx b/src/components/lab/LabFileGallery.jsx
+new file mode 100644
+index 0000000..f0742cd
+--- /dev/null
++++ b/src/components/lab/LabFileGallery.jsx
+@@ -0,0 +1,216 @@
++import React, { useState, useEffect } from 'react';
++import {
++    Loader2, Download, Trash2, X, Lock,
++    Image as ImageIcon, FileText, ShieldCheck, Sparkles, Cloud,
++} from 'lucide-react';
++import { getSecureUrl } from '../../utils/securityFixes';
++
++// Bucket privado real de adjuntos de laboratorio (ver LabWorkModal.jsx y el
++// comentario de SecureFileLink en UIComponents.jsx). No confundir con la tabla.
++const BUCKET = 'lab-work-files';
++
++const extOf = (name) => (name || '').split('.').pop().toLowerCase();
++
++// Clasifica el archivo por MIME o extensión (mismo criterio que PrivateImage en SystemModals)
++const kindOf = (mimeType, name) => {
++    const ext = extOf(name);
++    if (mimeType?.startsWith('image/') || ['jpg', 'jpeg', 'png', 'webp', 'gif'].includes(ext)) return 'image';
++    if (ext === 'pdf' || mimeType === 'application/pdf') return 'pdf';
++    if (['dcm', 'dicom'].includes(ext)) return 'dicom';
++    if (ext === 'stl') return 'stl';
++    if (['zip', 'rar'].includes(ext)) return 'zip';
++    return 'other';
++};
++
++const KIND_META = {
++    pdf:   { icon: FileText,    label: 'Documento PDF',      color: 'text-red-400' },
++    dicom: { icon: ShieldCheck, label: 'Radiografía DICOM',  color: 'text-blue-400' },
++    stl:   { icon: Sparkles,    label: 'Modelo 3D STL',      color: 'text-emerald-400' },
++    zip:   { icon: Cloud,       label: 'Archivo Comprimido', color: 'text-amber-400' },
++    other: { icon: FileText,    label: 'Archivo adjunto',    color: 'text-stone-400' },
++};
++
++// Tile individual: thumbnail con signed URL para imágenes, icono + nombre para el resto
++function GalleryTile({ file, onOpen, onDelete, busy }) {
++    const kind = kindOf(file.mimeType, file.name);
++    // Thumbnail efímero (5 min): URL firmada del bucket privado.
++    // loading parte en true en la declaración (sin setState síncrono dentro del effect).
++    const [thumb, setThumb] = useState({ url: null, loading: true, error: false });
++
++    useEffect(() => {
++        if (kind !== 'image') return undefined;
++        let cancelled = false;
++        getSecureUrl(BUCKET, file.path, 300).then((url) => {
++            if (!cancelled) setThumb({ url, loading: false, error: !url });
++        });
++        return () => { cancelled = true; };
++    }, [file.path, kind]);
++
++    const meta = KIND_META[kind];
++    const Icon = meta.icon;
++
++    return (
++        <div
++            className="relative group rounded-xl overflow-hidden border border-[#D9D2C7] bg-[#FBFAF8] hover:border-[#46523C] transition-all"
++            style={{ aspectRatio: '1' }}
++        >
++            <button
++                type="button"
++                onClick={() => onOpen(file)}
++                title={file.name}
++                className="absolute inset-0 w-full h-full text-left cursor-pointer"
++            >
++                {kind === 'image' ? (
++                    thumb.loading ? (
++                        <span className="absolute inset-0 flex items-center justify-center">
++                            <Loader2 size={18} className="animate-spin text-[#5E554E]" />
++                        </span>
++                    ) : thumb.url ? (
++                        <img src={thumb.url} alt={file.name} className="w-full h-full object-cover" />
++                    ) : (
++                        <span className="absolute inset-0 flex items-center justify-center">
++                            <ImageIcon size={22} className="text-[#D9D2C7]" />
++                        </span>
++                    )
++                ) : (
++                    <span className="absolute inset-0 flex flex-col items-center justify-center gap-1 p-2">
++                        <Icon size={26} className={meta.color} />
++                        <span className="text-[9px] font-black uppercase tracking-widest text-[#241F1B]">{meta.label}</span>
++                        <span className="text-[9px] font-bold uppercase text-[#5E554E] opacity-60">.{extOf(file.name)}</span>
++                    </span>
++                )}
++            </button>
++
++            {/* Nombre del archivo */}
++            <span className="absolute bottom-0 inset-x-0 px-1.5 py-1 bg-[#241F1B]/70 backdrop-blur-sm text-[9px] font-bold text-white truncate pointer-events-none">
++                {file.name}
++            </span>
++
++            {/* Badge de seguridad */}
++            <span className="absolute top-1 right-1 p-0.5 bg-emerald-500 rounded-full pointer-events-none">
++                <Lock size={8} className="text-white" />
++            </span>
++
++            {/* Acciones al hover */}
++            <div className="absolute top-1 left-1 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
++                <button
++                    type="button"
++                    onClick={(e) => { e.stopPropagation(); onOpen(file); }}
++                    title="Ver / Descargar"
++                    className="p-1 bg-white/90 rounded-lg text-[#241F1B] hover:bg-white transition-colors"
++                >
++                    <Download size={12} />
++                </button>
++                {onDelete && (
++                    <button
++                        type="button"
++                        onClick={(e) => { e.stopPropagation(); onDelete(file); }}
++                        title="Eliminar"
++                        disabled={busy}
++                        className="p-1 bg-white/90 rounded-lg text-red-500 hover:bg-white transition-colors disabled:opacity-50"
++                    >
++                        {busy ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
++                    </button>
++                )}
++            </div>
++        </div>
++    );
++}
++
++/**
++ * Galería de archivos de un trabajo de laboratorio.
++ * - files: [{ id?, path, name, size?, mimeType? }] (id presente = fila persistida en lab_work_files)
++ * - onDelete(file): borra fila + objeto storage (la RLS limita a quien subió o admin)
++ * - onOpen(file): abre archivo no-imagen (el padre decide: window.open, visor, etc.)
++ * - lightbox: si true, las imágenes abren en lightbox interno; si false, van a onOpen
++ */
++export default function LabFileGallery({
++    files = [],
++    loading = false,
++    emptyText = 'Sin archivos',
++    onDelete,
++    onOpen,
++    lightbox = false,
++    notify,
++}) {
++    const [preview, setPreview] = useState(null); // { url, name }
++    const [busyPath, setBusyPath] = useState(null);
++
++    const showErr = (msg) => (notify ? notify(msg) : console.error(msg));
++
++    const handleOpen = async (file) => {
++        if (lightbox && kindOf(file.mimeType, file.name) === 'image') {
++            const url = await getSecureUrl(BUCKET, file.path, 3600);
++            if (url) setPreview({ url, name: file.name });
++            else showErr('No se pudo generar el acceso seguro a la imagen.');
++            return;
++        }
++        onOpen?.(file);
++    };
++
++    const handleDelete = async (file) => {
++        if (!onDelete) return;
++        setBusyPath(file.path);
++        try { await onDelete(file); } finally { setBusyPath(null); }
++    };
++
++    if (loading) {
++        return (
++            <div className="flex items-center gap-2 text-[#5E554E] py-2">
++                <Loader2 size={14} className="animate-spin" />
++                <span className="text-xs font-bold">Cargando archivos...</span>
++            </div>
++        );
++    }
++
++    if (!files.length) {
++        return <p className="text-xs text-[#5E554E] italic py-1">{emptyText}</p>;
++    }
++
++    return (
++        <>
++            <div className="grid grid-cols-3 sm:grid-cols-4 gap-2">
++                {files.map((file) => (
++                    <GalleryTile
++                        key={file.id || file.path}
++                        file={file}
++                        onOpen={handleOpen}
++                        onDelete={onDelete ? handleDelete : null}
++                        busy={busyPath === file.path}
++                    />
++                ))}
++            </div>
++
++            <p className="text-[11px] text-emerald-600 font-bold flex items-center gap-1 mt-2">
++                <Lock size={9} /> Acceso seguro · URLs firmadas · Ley 19.628
++            </p>
++
++            {/* Lightbox simple de imágenes (mismo patrón de modal del resto de la app) */}
++            {preview && (
++                <div
++                    className="fixed inset-0 z-[110] bg-[#241F1B]/90 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
++                    onClick={() => setPreview(null)}
++                >
++                    <button
++                        type="button"
++                        onClick={() => setPreview(null)}
++                        title="Cerrar"
++                        className="absolute top-4 right-4 p-2 text-white hover:bg-white/10 rounded-xl transition-colors"
++                    >
++                        <X size={22} />
++                    </button>
++                    <div className="max-w-full max-h-full flex flex-col items-center gap-3" onClick={(e) => e.stopPropagation()}>
++                        <img
++                            src={preview.url}
++                            alt={preview.name}
++                            className="max-w-full max-h-[80vh] object-contain rounded-2xl shadow-2xl"
++                        />
++                        <p className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7] truncate max-w-full">
++                            {preview.name}
++                        </p>
++                    </div>
++                </div>
++            )}
++        </>
++    );
++}
+-- 
+2.39.5
+
