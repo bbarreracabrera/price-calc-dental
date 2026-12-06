@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { Toaster, toast } from 'react-hot-toast';
 import { supabase } from './supabase';
-import { getLocalDate, formatRUT, THEMES, TEETH_UPPER, TEETH_LOWER, ANAMNESIS_TAGS } from './constants';
+import { getLocalDate, formatRUT, THEMES, TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED, ANAMNESIS_TAGS } from './constants';
 
 // --- ICONS ---
 import { 
@@ -479,7 +479,17 @@ const saveToOfflineVault = async (table, id, data) => {
     if (!selectedPatientId) return { bop: 0, plaque: 0, nic: 0, sitesEvaluated: 0 };
     const p = getPatient(selectedPatientId);
     let sites=0, bop=0, faces=0, plaque=0, nicSum=0, nicCount=0;
-    [...TEETH_UPPER, ...TEETH_LOWER].forEach(t => {
+    // Denominador correcto: solo piezas presentes según el estado del
+    // odontograma (una pieza ausente no puede aportar BOP ni placa) y
+    // respetando la dentición activa: en pediátrico se cuentan las 20
+    // temporales (51-85), en mixto ambas; antes se contaban siempre las 32
+    // del adulto, distorsionando BOP/O'Leary/NIC en niños.
+    const piezasPerio = odontogramType === 'pediatrico'
+        ? [...TEETH_UPPER_PED, ...TEETH_LOWER_PED]
+        : odontogramType === 'mixto'
+            ? [...TEETH_UPPER, ...TEETH_LOWER, ...TEETH_UPPER_PED, ...TEETH_LOWER_PED]
+            : [...TEETH_UPPER, ...TEETH_LOWER];
+    piezasPerio.forEach(t => {
         const st = p.clinical?.teeth?.[t]?.status;
         const isMissing = Array.isArray(st) ? st.includes('missing') : st === 'missing';
         if (!isMissing) {
