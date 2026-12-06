@@ -586,7 +586,14 @@ const saveToOfflineVault = async (table, id, data) => {
       }
   };
   
-  const { isListening, voiceStatus, isPerioVoiceActive, voiceFeedback, toggleVoice, startPerioDictation, voiceConfirmationEnabled, toggleVoiceConfirmation } = useVoiceAssistant({ notify, setToothModalData, setPerioData, goToAdjacentTooth, setSelectedToothId, odontogramType, getPatient, selectedPatientId, savePatientData, patientTab, activeTab, toothModalData });
+  // Getter del estado VIVO del modal: el dictado por voz parte siempre del
+  // estado actual del ToothModal, no del prop (que queda stale entre renders
+  // y pisaba ediciones pendientes hechas a mano en el modal).
+  const toothModalDataRef = useRef(toothModalData);
+  useEffect(() => { toothModalDataRef.current = toothModalData; }, [toothModalData]);
+  const getToothModalState = useCallback(() => toothModalDataRef.current, []);
+
+  const { isListening, voiceStatus, isPerioVoiceActive, voiceFeedback, toggleVoice, startPerioDictation, voiceConfirmationEnabled, toggleVoiceConfirmation, micState, voiceBuffer, commitVoiceNotes, clearVoiceBuffer, undoLastVoice, strictMode, toggleStrictMode } = useVoiceAssistant({ notify, setToothModalData, setPerioData, goToAdjacentTooth, setSelectedToothId, odontogramType, getPatient, selectedPatientId, savePatientData, patientTab, activeTab, toothModalData, getToothModalState });
 
   const handleLogoUploadWrapper = useCallback((e) => uploadLogo(e, { setUploading, notify, clinicOwner, session, config, setConfigLocal, saveToSupabase }), [clinicOwner, session, config]);
   const handleImageUploadWrapper = useCallback((file, category) => {
@@ -952,6 +959,7 @@ const saveToOfflineVault = async (table, id, data) => {
             setActiveFormType, viewingForm, setViewingForm, odontogramMode, setOdontogramMode,
             odontogramType, setOdontogramType, toothModalData, setToothModalData, isListening,
             voiceStatus, toggleVoice, voiceConfirmationEnabled, toggleVoiceConfirmation,
+            micState, voiceBuffer, commitVoiceNotes, clearVoiceBuffer, undoLastVoice, strictMode, toggleStrictMode,
             newEvolution, setNewEvolution, activeFolder, setActiveFolder,
             uploading, consentTemplate, setConsentTemplate, consentText, setConsentText, modal,
             setPerioData, restoreSnapshot, savePerioSnapshot, getPerioStats, logAction,

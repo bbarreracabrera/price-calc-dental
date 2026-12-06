@@ -4,6 +4,7 @@ import {
   ImageIcon, Mic, Calculator, Heart, Stethoscope, FolderOpen, Plus, MessageCircle,
   Calendar, Zap, Phone, Menu, X, GitBranch, HardDrive, Microscope, FastForward,
   Volume2, VolumeX, Palette, LayoutDashboard, Printer, ChevronRight,
+  Undo2, ShieldCheck,
 } from 'lucide-react';
 
 import { supabase as supabaseClient } from '../supabase';
@@ -98,6 +99,7 @@ export default function PatientWorkspace({
   odontogramMode, setOdontogramMode, odontogramType, setOdontogramType,
   setToothModalData, catalog, sessionData, setSessionData,
   isListening, voiceStatus, toggleVoice, voiceConfirmationEnabled, toggleVoiceConfirmation,
+  micState, voiceBuffer, commitVoiceNotes, clearVoiceBuffer, undoLastVoice, strictMode, toggleStrictMode,
   newEvolution, setNewEvolution, activeFolder, setActiveFolder, uploading,
   consentTemplate, setConsentTemplate, consentText, setConsentText, modal,
   getPatient, savePatientData, setModal, setQuoteItems,
@@ -557,6 +559,77 @@ export default function PatientWorkspace({
             {voiceStatus && (
               <p className="truncate px-2 pb-2 text-center text-2xs font-extrabold text-accent">{voiceStatus}</p>
             )}
+
+            {/* ===== PANEL DE VOZ: buffer, commit/descarte, deshacer, modo estricto ===== */}
+            <div className="space-y-1.5 px-2 pb-2">
+              {/* Indicador de estado del micrófono */}
+              {isListening && (
+                <p className={`truncate rounded-[3px] px-2 py-1 text-center text-2xs font-extrabold uppercase tracking-wider ${
+                  micState === 'error' ? 'bg-danger-soft text-danger'
+                  : micState === 'procesando' ? 'bg-accent-soft text-accent'
+                  : 'bg-[#46523C]/10 text-[#46523C]'
+                }`}>
+                  {micState === 'error' ? 'Error de micr\u00f3fono'
+                    : micState === 'procesando' ? 'Procesando'
+                    : 'Escuchando'}
+                </p>
+              )}
+
+              {/* Toggle modo estricto */}
+              <button
+                onClick={toggleStrictMode}
+                title="Exige confirmar verbalmente cada pieza nueva antes de aceptar hallazgos"
+                className={`flex w-full items-center justify-between rounded-[3px] border px-2.5 py-1.5 text-2xs font-bold transition-colors ${
+                  strictMode ? 'border-[#46523C]/40 bg-[#46523C]/10 text-[#46523C]' : 'border-line bg-surface text-muted'
+                }`}
+              >
+                <span className="flex items-center gap-1.5"><ShieldCheck size={12} /> Modo estricto</span>
+                <span className={`relative h-4 w-7 shrink-0 rounded-full transition-colors ${strictMode ? 'bg-[#46523C]' : 'bg-line-strong'}`}>
+                  <span className={`absolute top-0.5 h-3 w-3 rounded-full bg-white transition-all ${strictMode ? 'left-[14px]' : 'left-0.5'}`} />
+                </span>
+              </button>
+
+              {/* Buffer de transcript pendiente */}
+              {voiceBuffer.length > 0 && (
+                <div className="rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] p-2">
+                  <p className="mb-1 text-2xs font-extrabold uppercase tracking-wider text-[#5E554E]">
+                    Voz pendiente ({voiceBuffer.length})
+                  </p>
+                  <div className="max-h-24 space-y-0.5 overflow-y-auto custom-scrollbar">
+                    {voiceBuffer.slice(-6).map(f => (
+                      <p key={f.id} className="truncate text-2xs font-semibold text-[#241F1B]" title={f.text}>
+                        {f.text}
+                      </p>
+                    ))}
+                  </div>
+                  <div className="mt-1.5 flex gap-1">
+                    <button
+                      onClick={commitVoiceNotes}
+                      title="Inserta las frases dictadas en las observaciones de la pieza activa"
+                      className="flex-1 rounded-[3px] bg-[#46523C] px-1.5 py-1 text-2xs font-extrabold text-white transition-colors hover:bg-[#373f2f]"
+                    >
+                      Insertar
+                    </button>
+                    <button
+                      onClick={clearVoiceBuffer}
+                      title="Descarta las frases pendientes sin escribir nada"
+                      className="flex-1 rounded-[3px] border border-line bg-surface px-1.5 py-1 text-2xs font-extrabold text-muted transition-colors hover:text-[#241F1B]"
+                    >
+                      Descartar
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Deshacer última acción de voz */}
+              <button
+                onClick={undoLastVoice}
+                title="Revierte la última acción aplicada por el dictado (nota o hallazgo)"
+                className="flex w-full items-center justify-between rounded-[3px] border border-line bg-surface px-2.5 py-1.5 text-2xs font-bold text-muted transition-colors hover:border-[#D3A9A0]/50 hover:text-[#241F1B]"
+              >
+                <span className="flex items-center gap-1.5"><Undo2 size={12} /> Deshacer voz</span>
+              </button>
+            </div>
           </div>
         </nav>
 

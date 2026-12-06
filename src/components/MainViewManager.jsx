@@ -46,6 +46,7 @@ export default function MainViewManager(props) {
         setActiveFormType, viewingForm, setViewingForm, odontogramMode, setOdontogramMode,
         odontogramType, setOdontogramType, toothModalData, setToothModalData, isListening,
         voiceStatus, toggleVoice, voiceConfirmationEnabled, toggleVoiceConfirmation,
+        micState, voiceBuffer, commitVoiceNotes, clearVoiceBuffer, undoLastVoice, strictMode, toggleStrictMode,
         newEvolution, setNewEvolution, activeFolder, setActiveFolder,
         uploading, consentTemplate, setConsentTemplate, consentText, setConsentText,
         setPerioData, restoreSnapshot, savePerioSnapshot, getPerioStats, logAction,
@@ -170,6 +171,9 @@ export default function MainViewManager(props) {
                         catalog={catalog} sessionData={sessionData} setSessionData={setSessionData}
                         isListening={isListening} voiceStatus={voiceStatus} toggleVoice={toggleVoice}
                         voiceConfirmationEnabled={voiceConfirmationEnabled} toggleVoiceConfirmation={toggleVoiceConfirmation}
+                        micState={micState} voiceBuffer={voiceBuffer}
+                        commitVoiceNotes={commitVoiceNotes} clearVoiceBuffer={clearVoiceBuffer}
+                        undoLastVoice={undoLastVoice} strictMode={strictMode} toggleStrictMode={toggleStrictMode}
                         newEvolution={newEvolution} setNewEvolution={setNewEvolution}
                         activeFolder={activeFolder} setActiveFolder={setActiveFolder}
                         uploading={uploading} consentTemplate={consentTemplate} setConsentTemplate={setConsentTemplate}
