@@ -86,6 +86,7 @@ export default function LabWorkModal({
     };
     const [uploading, setUploading] = useState(false);
     const [uploadingIndex, setUploadingIndex] = useState(null);
+    const [labNameError, setLabNameError] = useState(false);
 
     // Campos clínicos
     const [shade, setShade] = useState("");
@@ -152,6 +153,14 @@ export default function LabWorkModal({
             notify("Completa paciente, tipo de trabajo y fecha de entrega.");
             return;
         }
+        // A7: sin labName el insert queda con lab_email null y el trabajo jamás
+        // aparece en el portal (useLabData filtra por lab_email). Validación
+        // obligatoria con error inline en el campo.
+        if (!newLabWork.labName) {
+            setLabNameError(true);
+            return;
+        }
+        setLabNameError(false);
 
         const labId = newLabWork.id || `lab_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
         let nuevosRegistrosFinancieros = [...financialRecords];
@@ -284,10 +293,19 @@ export default function LabWorkModal({
                         </div>
                         <div>
                             <label className={labelClass}>Laboratorio de Destino</label>
-                            <select className={inputClass} value={newLabWork.labName || ""} onChange={e => setNewLabWork({...newLabWork, labName: e.target.value})}>
+                            <select
+                                className={`${inputClass} ${labNameError ? '!border-red-400 ring-4 ring-red-100' : ''}`}
+                                value={newLabWork.labName || ""}
+                                onChange={e => { setNewLabWork({...newLabWork, labName: e.target.value}); if (labNameError) setLabNameError(false); }}
+                            >
                                 <option value="">Seleccionar del Directorio...</option>
                                 {laboratories.map((lab, idx) => <option key={idx} value={lab.name}>{lab.name}</option>)}
                             </select>
+                            {labNameError && (
+                                <p className="text-[11px] font-black text-red-500 mt-1.5 ml-2">
+                                    Selecciona el laboratorio de destino: sin él la orden nunca llega al portal del laboratorio.
+                                </p>
+                            )}
                         </div>
                     </div>
                     
