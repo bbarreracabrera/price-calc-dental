@@ -47,6 +47,7 @@ import ResetPasswordPage from './components/ResetPasswordPage';
 
 // --- UTILS & HOOKS ---
 import { uploadLogo, uploadPatientImage } from './utils/uploadHandlers';
+import { diffPerioSnapshot } from './utils/diffSnapshots';
 import { useVoiceAssistant } from './hooks/useVoiceAssistant';
 import { useClinicData } from './hooks/useClinicData';
 import { getVaultItem, setVaultItem, clearVault } from './utils/cryptoVault';
@@ -526,8 +527,9 @@ const saveToOfflineVault = async (table, id, data) => {
   };
 
   const restoreSnapshot = async (snap) => {
-      if(await confirm(`¿Estás seguro de cargar en pantalla la evolución del ${snap.date}?`)) {
-          const p = getPatient(selectedPatientId);
+      const p = getPatient(selectedPatientId);
+      const diff = diffPerioSnapshot(snap, p.clinical);
+      if (await confirm(diff, { confirmText: 'Aplicar' })) {
           savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, perio: JSON.parse(JSON.stringify(snap.perio || {})), hygiene: JSON.parse(JSON.stringify(snap.hygiene || {})) }});
           notify(`Cargando evolución del ${snap.date}`);
       }

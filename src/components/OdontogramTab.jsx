@@ -3,6 +3,7 @@ import { Card, Button } from './UIComponents';
 import { ToothSVG } from './ToothSystem';
 import { TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED, getLocalDate } from '../constants';
 import { useDialog } from './DialogProvider';
+import { diffOdontogramaSnapshot } from '../utils/diffSnapshots';
 import { 
     Search, PenTool, LayoutGrid, MousePointer2, ArrowUp, ArrowDown, 
     ArrowLeft, ArrowRight, ArrowLeftRight, X, Check, Circle, 
@@ -123,7 +124,7 @@ export default function OdontogramTab({
         const dateStr = getLocalDate() + ' ' + new Date().toLocaleTimeString('es-CL', {hour: '2-digit', minute:'2-digit'});
         
         const newSnapshot = {
-            id: `od_snap_${Date.now()}`,
+            id: `od_snap_${timestamp}`,
             date: dateStr,
             timestamp: timestamp,
             teeth: JSON.parse(JSON.stringify(currentTeeth)), // Copia profunda (Desconectada de referencias)
@@ -142,9 +143,17 @@ export default function OdontogramTab({
     };
 
     // --- MAGIA: RESTAURAR EL PASADO AL PRESENTE ---
+    // Muestra primero un mini-diff legible (qué piezas cambian y cómo) y solo
+    // aplica si el dentista confirma. Si no hay diferencias, no hay nada que
+    // restaurar y se lo decimos sin abrir el diálogo de confirmación.
     const handleRestoreSnapshot = async (snapshot) => {
-        if (!await confirm(`¿Estás seguro de sobreescribir el odontograma actual con el estado del ${snapshot.date}? Perderás los cambios no guardados de hoy.`)) return;
-        
+        const diff = diffOdontogramaSnapshot(snapshot, currentTeeth);
+        if (diff.startsWith('Sin diferencias')) {
+            notify('El odontograma actual ya coincide con ese registro; no hay nada que restaurar.', 'info');
+            return;
+        }
+        if (!await confirm(diff, { confirmText: 'Aplicar' })) return;
+
         savePatientData(selectedPatientId, {
             ...patient,
             clinical: {
@@ -152,7 +161,7 @@ export default function OdontogramTab({
                 teeth: JSON.parse(JSON.stringify(snapshot.teeth))
             }
         });
-        
+
         setViewingSnapshotId(null); // Volvemos al presente
         notify(`Odontograma restaurado al estado del ${snapshot.date}`);
     };
@@ -327,7 +336,14 @@ export default function OdontogramTab({
                             >
                                 <p className="text-[11px] font-black text-[#241F1B] mb-1 leading-tight">{snap.date}</p>
                                 <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest">Odontograma: {snap.type}</p>
-                                
+                                {currentTeeth && (
+                                    <button
+                                        onClick={(e) => { e.stopPropagation(); handleRestoreSnapshot(snap); }}
+                                        className="mt-2 w-full flex items-center justify-center gap-1.5 px-2 py-1.5 rounded-md text-[10px] font-black uppercase tracking-widest bg-white text-[#46523C] border border-[#D9D2C7] hover:bg-[#46523C] hover:text-white transition-all"
+                                    >
+                                        <RotateCcw size={12}/> Restaurar
+                                    </button>
+                                )}
                             </div>
                         ))
                     )}
