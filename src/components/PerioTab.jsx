@@ -5,7 +5,7 @@ import { HygieneCell } from './ToothSystem';
 import { TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED } from '../constants';
 import { Save, History, Download, Loader2 } from 'lucide-react';
 import { generatePerioPDF } from './perioPdfExport';
-import { PerioArchGrid } from './PerioChart';
+import { PerioArchGrid, PdLegend, PerioSummaryPanel } from './PerioChart';
 
 // ============================================================================
 // ORDEN DE FILAS POR TABLA (tomado directo de las capturas de referencia,
@@ -168,6 +168,10 @@ export default function PerioTab({
                     : { card: 'bg-red-50 border-red-200', title: 'text-red-500', value: 'text-red-600', sub: 'text-red-400', label: 'Riesgo Alto' };
                 return (
                     <div className="grid grid-cols-3 gap-4">
+                        {/* Panel de resumen jerárquico: BOP % arriba, bolsas ≥4mm y O'Leary abajo */}
+                        <div className="col-span-3 md:col-span-1">
+                            <PerioSummaryPanel stats={stats} patient={p} teeth={perioDentition === 'pediatrico' ? TEETH_UPPER_PED : perioDentition === 'mixto' ? [...TEETH_UPPER, ...TEETH_LOWER, ...TEETH_UPPER_PED, ...TEETH_LOWER_PED] : [...TEETH_UPPER, ...TEETH_LOWER]} />
+                        </div>
                         <Card className={`${bopColor.card} text-center py-6 shadow-sm`}>
                             <p className={`${bopColor.title} font-black text-[11px] uppercase tracking-[0.2em] mb-2`}>Sangrado (BOP)</p>
                             <h2 className={`text-5xl font-black ${bopColor.value}`}>{bop}%</h2>
@@ -198,6 +202,7 @@ export default function PerioTab({
                                 topFace="v" topRows={SUPERIOR_TOP} topLabel="Vestibular"
                                 bottomFace="l" bottomRows={SUPERIOR_BOTTOM} bottomLabel="Palatino"
                             />
+                            <PdLegend className="mt-3" />
                         </div>
                     )}
                     {(perioDentition === 'pediatrico' || perioDentition === 'mixto') && (
@@ -208,6 +213,7 @@ export default function PerioTab({
                                 topFace="v" topRows={SUPERIOR_TOP} topLabel="Vestibular"
                                 bottomFace="l" bottomRows={SUPERIOR_BOTTOM} bottomLabel="Palatino"
                             />
+                            <PdLegend className="mt-3" />
                         </div>
                     )}
 
@@ -221,6 +227,7 @@ export default function PerioTab({
                                 topFace="l" topRows={INFERIOR_TOP} topLabel="Lingual"
                                 bottomFace="v" bottomRows={INFERIOR_BOTTOM} bottomLabel="Vestibular"
                             />
+                            <PdLegend className="mt-3" />
                         </div>
                     )}
                     {(perioDentition === 'adulto' || perioDentition === 'mixto') && (
@@ -231,6 +238,7 @@ export default function PerioTab({
                                 topFace="l" topRows={INFERIOR_TOP} topLabel="Lingual"
                                 bottomFace="v" bottomRows={INFERIOR_BOTTOM} bottomLabel="Vestibular"
                             />
+                            <PdLegend className="mt-3" />
                         </div>
                     )}
                 </div>
