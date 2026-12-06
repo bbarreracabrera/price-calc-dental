@@ -91,7 +91,9 @@ export default function AbonoModal({
                             const newPayment = {
                                 amount: Number(paymentInput.amount),
                                 method: paymentInput.method,
-                                date: getLocalDate(),
+                                // A4: respetar la fecha elegida en "Fecha del pago"
+                                // (default hoy, pero guarda lo que el usuario indicó).
+                                date: paymentInput.date || getLocalDate(),
                                 receiptNumber: paymentInput.receiptNumber,
                                 received_by: autor
                             };
