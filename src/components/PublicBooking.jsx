@@ -1,12 +1,31 @@
 import React, { useState, useEffect } from 'react';
-import { CalendarDays, Clock, User, Phone, FileText, CheckCircle2, ChevronRight, Stethoscope, ArrowLeft, Mail, CreditCard, Loader } from 'lucide-react';
+import { CalendarDays, Clock, User, Phone, FileText, CheckCircle2, ChevronRight, Stethoscope, ArrowLeft, Mail, CreditCard, Loader, XCircle, Home, AlertTriangle } from 'lucide-react';
 import { formatRUT } from '../constants';
 import { validateRUT } from '../utils/rutValidator';
+
+// Estado de pago leído de la URL (?pago=success|failure|pending&cancel=<token>):
+// las back_urls de MercadoPago devuelven a ESTA reserva en la misma pestaña.
+function readReturnParams() {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const pago = params.get('pago');
+    const cancel = params.get('cancel');
+    if (!pago || !cancel) return null;
+    if (!['success', 'failure', 'pending'].includes(pago)) return null;
+    return { pago, cancelToken: cancel };
+}
 
 export default function PublicBooking({ clinicId, supabase, notify }) {
     const [clinicConfig, setClinicConfig] = useState(null);
     const [adminEmail, setAdminEmail] = useState(null);
     const [loading, setLoading] = useState(true);
+
+    // Vuelta desde MercadoPago (back_urls): ?pago=<success|failure|pending>&cancel=<cancel_token>
+    const [returnState, setReturnState] = useState(() => readReturnParams());
+    const [returnStatus, setReturnStatus] = useState(null); // status de la cita via payment-status
+    const [returnLoading, setReturnLoading] = useState(false);
+    const [returnError, setReturnError] = useState(false);
+    const [retrying, setRetrying] = useState(false);
 
     const [step, setStep] = useState(1);
     const [formData, setFormData] = useState({
@@ -24,7 +43,6 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
     const [submitCount, setSubmitCount] = useState(0);
     const [availableTimes, setAvailableTimes] = useState([]);
     const [isSubmitting, setIsSubmitting] = useState(false);
-    const [requiresPayment, setRequiresPayment] = useState(false);
     const [acceptedDataPolicy, setAcceptedDataPolicy] = useState(false);
     const [formError, setFormError] = useState('');
     const [rutError, setRutError] = useState('');
@@ -60,6 +78,84 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
 
         fetchClinicData();
     }, [clinicId, supabase]);
+
+    // ---------------------------------------------------------------
+    // Vuelta desde MercadoPago: consultar el estado de la cita SOLO vía
+    // la Edge Function pública payment-status (con el cancel_token). La
+    // función devuelve únicamente { status }, nunca datos del paciente.
+    // ---------------------------------------------------------------
+    useEffect(() => {
+        if (!returnState) return;
+        let cancelled = false;
+
+        const checkStatus = async () => {
+            setReturnLoading(true);
+            setReturnError(false);
+            try {
+                const { data, error } = await supabase.functions.invoke('payment-status', {
+                    body: { cancel_token: returnState.cancelToken },
+                });
+                if (cancelled) return;
+                if (error || data?.error || !data?.status) {
+                    // Token inválido / cita expirada / rate limit: pantalla de
+                    // error genérico, sin filtrar el motivo.
+                    setReturnError(true);
+                } else {
+                    setReturnStatus(data.status);
+                }
+            } catch (err) {
+                console.error('Error consultando estado del pago:', err);
+                if (!cancelled) setReturnError(true);
+            } finally {
+                if (!cancelled) setReturnLoading(false);
+            }
+        };
+
+        checkStatus();
+        return () => { cancelled = true; };
+    }, [returnState, supabase]);
+
+    const goHome = () => {
+        window.location.href = '/';
+    };
+
+    // ---------------------------------------------------------------
+    // Reintentar el pago: reinvoca create-payment con el MISMO cancel_token
+    // (sigue vigente mientras la cita siga pendiente de pago o rechazada:
+    // create-payment la resetea a pending_payment server-side tras un rechazo).
+    // ---------------------------------------------------------------
+    const retryPayment = async () => {
+        if (!returnState?.cancelToken || retrying) return;
+        setRetrying(true);
+        try {
+            const { data: payData, error: payError } = await supabase.functions.invoke('create-payment', {
+                body: { cancel_token: returnState.cancelToken },
+            });
+
+            if (payError || payData?.error) {
+                console.error('Error al reiniciar el pago:', payError || payData?.error);
+                if (payData?.error === 'rate_limited') {
+                    notify('Demasiados intentos. Espera unos minutos y vuelve a intentarlo.');
+                } else {
+                    notify('No pudimos iniciar el pago. Vuelve a intentarlo en unos minutos.');
+                }
+                return;
+            }
+
+            if (!payData?.init_point) {
+                notify('No pudimos iniciar el pago. Vuelve a intentarlo en unos minutos.');
+                return;
+            }
+
+            // Redirección en la MISMA pestaña (los back_urls vuelven acá)
+            window.location.href = payData.init_point;
+        } catch (err) {
+            console.error('Error al reiniciar el pago:', err);
+            notify('No pudimos iniciar el pago. Vuelve a intentarlo en unos minutos.');
+        } finally {
+            setRetrying(false);
+        }
+    };
 
     const generateTimeSlots = (start, end, selectedDate) => {
         if (!start || !end) return [];
@@ -145,6 +241,38 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
         setAvailableTimes(allSlots);
     };
 
+    const startPayment = async (apptId, cancelToken) => {
+        const { data: payData, error: payError } = await supabase.functions.invoke(
+            'create-payment',
+            {
+                body: {
+                    clinic_email: adminEmail,
+                    patient_name: formData.name,
+                    patient_email: formData.email || '',
+                    amount: appointmentPrice,
+                    description: `Reserva ${formData.reason || 'Consulta'} — ${formData.date} ${formData.time}`,
+                    appointment_id: apptId,
+                    cancel_token: cancelToken, // exigido por el path anónimo de create-payment
+                },
+            }
+        );
+
+        if (payError || payData?.error) {
+            console.error('Error al iniciar pago:', payError || payData?.error);
+            return false;
+        }
+        if (!payData?.init_point) {
+            console.error('create-payment no devolvió init_point');
+            return false;
+        }
+
+        // Redirección en la MISMA pestaña: MP es responsive y el flujo vuelve
+        // a esta reserva vía back_urls (?pago=...&cancel=...). NO window.open:
+        // después de awaits el navegador SIEMPRE bloquea ese popup (PC y móvil).
+        window.location.href = payData.init_point;
+        return true;
+    };
+
     const handleSubmit = async () => {
         if (honeypot !== '') {
             setStep(4);
@@ -222,7 +350,21 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
             const apptId = bookingData.appointmentId;
             const cancelToken = bookingData.cancelToken;
 
-            // Notificar al dentista y al paciente — no bloquea el flujo si falla
+            // Si requiere pago → NO notificar todavía: la notificación al
+            // dentista sale del webhook de MercadoPago cuando el pago queda
+            // aprobado (la cita nace 'pending_payment', no confirmada).
+            if (needsPayment) {
+                const ok = await startPayment(apptId, cancelToken);
+                if (!ok) {
+                    setFormError("No pudimos iniciar el pago. Vuelve a intentarlo en unos minutos.");
+                }
+                // Con redirección en la misma pestaña, si el pago arrancó el
+                // navegador ya está saliendo de esta página.
+                return;
+            }
+
+            // Flujo sin pago: la cita ya nace agendada en create-booking →
+            // notificar al dentista y al paciente (no bloquea el flujo si falla).
             try {
                 await supabase.functions.invoke('notify-booking', {
                     body: {
@@ -236,7 +378,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                         date: formData.date,
                         time: formData.time,
                         treatment: formData.reason || 'Consulta General',
-                        status: 'pending_payment', // Siempre inicia como pendiente de pago si requiere pago
+                        status: 'agendado',
                         cancel_token: cancelToken,
                         appointment_id: apptId,
                     }
@@ -245,41 +387,6 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                 console.error('Error enviando notificación de reserva:', err);
             }
 
-            // Si requiere pago → llamar Edge Function y abrir MP
-            if (needsPayment) {
-                const { data: payData, error: payError } = await supabase.functions.invoke(
-                    'create-payment',
-                    {
-                        body: {
-                            clinic_email: adminEmail,
-                            patient_name: formData.name,
-                            patient_email: formData.email || '',
-                            amount: appointmentPrice,
-                            description: `Reserva ${formData.reason || 'Consulta'} — ${formData.date} ${formData.time}`,
-                            appointment_id: apptId,
-                            cancel_token: cancelToken, // exigido por el path anónimo de create-payment
-                        },
-                    }
-                );
-
-                if (payError || payData?.error) {
-                    console.error('Error al iniciar pago:', payError || payData?.error);
-                    setRequiresPayment(true);
-                    setStep(4);
-                    return;
-                }
-
-                const popup = window.open(payData.init_point, '_blank', 'noopener,noreferrer');
-                localStorage.setItem('pending_appointment_id', apptId); // Guardar el ID de la cita pendiente
-                if (!popup) {
-                    notify('Tu navegador bloqueó la ventana de pago. Permite popups para este sitio y vuelve a intentar.');
-                }
-                setRequiresPayment(true);
-                setStep(4); // Mantener el paso 4 para mostrar el mensaje de pago pendiente
-                return;
-            }
-
-            // Flujo sin pago
             setStep(4);
         } catch (err) {
             const isRateLimited = err?.message === 'RATE_LIMITED' || err?.status === 429 || err?.context?.status === 429;
@@ -294,37 +401,140 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
         }
     };
 
-    useEffect(() => {
-        const checkPaymentStatus = async () => {
-            const pendingApptId = localStorage.getItem('pending_appointment_id');
-            if (pendingApptId) {
-                const { data, error } = await supabase
-                    .from('appointments')
-                    .select('data')
-                    .eq('id', pendingApptId)
-                    .single();
-
-                if (error) {
-                    console.error('Error al verificar el estado del pago:', error);
-                    return;
-                }
-
-                if (data?.data?.status === 'agendado') {
-                    notify('¡Tu cita ha sido confirmada!');
-                    localStorage.removeItem('pending_appointment_id');
-                    setStep(4); // O el paso final de éxito
-                } else if (data?.data?.status === 'rechazado') {
-                    notify('El pago fue rechazado. Por favor, intenta de nuevo.');
-                    localStorage.removeItem('pending_appointment_id');
-                    setStep(3); // Volver al paso de pago
-                }
-            }
-        };
-        checkPaymentStatus();
-    }, [supabase, notify]);
-
     if (loading) return <div className="h-screen flex items-center justify-center"><p className="animate-pulse font-bold text-[#8A7F74] uppercase tracking-widest">Conectando con la Clínica...</p></div>;
 
+    // =====================================================================
+    // PANTALLA DE VUELTA DESDE MERCADOPAGO (?pago=success|failure|pending&cancel=...)
+    // Va ANTES del chequeo de clínica: la confirmación depende solo del
+    // cancel_token (payment-status), no de la configuración de la clínica.
+    // =====================================================================
+    if (returnState) {
+        // Estado de carga consultando payment-status
+        if (returnLoading) {
+            return (
+                <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4 font-sans">
+                    <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-10 w-full max-w-md text-center">
+                        <Loader size={40} className="animate-spin text-[#8A7F74] mx-auto mb-4" />
+                        <p className="font-bold text-[#5E554E] uppercase tracking-widest text-sm">Verificando el estado de tu pago...</p>
+                    </div>
+                </div>
+            );
+        }
+
+        // Error consultando el estado (token inválido, cita expirada, etc.)
+        if (returnError) {
+            return (
+                <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4 font-sans">
+                    <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-10 w-full max-w-md text-center">
+                        <AlertTriangle size={48} className="text-[#B08968] mx-auto mb-4" />
+                        <h2 className="text-2xl font-black text-[#241F1B] mb-2">No pudimos verificar tu pago</h2>
+                        <p className="text-[#5E554E] text-sm mb-6">El enlace de retorno no es válido o la reserva ya no está disponible. Si completaste el pago, la clínica se pondrá en contacto contigo.</p>
+                        <button
+                            onClick={goHome}
+                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors"
+                        >
+                            <Home size={16} /> Volver al inicio
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Pago aprobado (o la cita ya quedó agendada: el webhook llegó antes)
+        if (returnState.pago === 'success' && returnStatus === 'agendado') {
+            return (
+                <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4 font-sans">
+                    <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-10 w-full max-w-md text-center">
+                        <CheckCircle2 size={48} className="text-[#46523C] mx-auto mb-4" />
+                        <h2 className="text-2xl font-black text-[#241F1B] mb-2">¡Pago confirmado!</h2>
+                        <p className="text-[#5E554E] text-sm mb-6">Tu cita quedó agendada. Recibirás un correo de confirmación en unos minutos.</p>
+                        <button
+                            onClick={goHome}
+                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors"
+                        >
+                            <Home size={16} /> Volver al inicio
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // success pero aún pendiente (el webhook puede tardar unos segundos)
+        if (returnState.pago === 'success' && (returnStatus === 'pending_payment' || returnStatus === null)) {
+            return (
+                <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4 font-sans">
+                    <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-10 w-full max-w-md text-center">
+                        <Loader size={40} className="animate-spin text-[#46523C] mx-auto mb-4" />
+                        <h2 className="text-2xl font-black text-[#241F1B] mb-2">Estamos confirmando tu pago</h2>
+                        <p className="text-[#5E554E] text-sm mb-6">Recibimos el pago y estamos terminando de confirmar tu cita. Este proceso suele tomar segundos; puedes volver a entrar a este enlace en un par de minutos para ver el estado.</p>
+                        <button
+                            onClick={goHome}
+                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors"
+                        >
+                            <Home size={16} /> Volver al inicio
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Pago pendiente (MP todavía está procesándolo)
+        if (returnState.pago === 'pending' || (returnState.pago === 'failure' && returnStatus === 'pending_payment')) {
+            return (
+                <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4 font-sans">
+                    <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-10 w-full max-w-md text-center">
+                        <Clock size={48} className="text-[#B08968] mx-auto mb-4" />
+                        <h2 className="text-2xl font-black text-[#241F1B] mb-2">Tu pago está pendiente</h2>
+                        <p className="text-[#5E554E] text-sm mb-6">MercadoPago está procesando tu pago. Cuando se acredite, tu cita quedará confirmada automáticamente y la clínica será notificada.</p>
+                        <button
+                            onClick={retryPayment}
+                            disabled={retrying}
+                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#009ee3] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#007ab8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {retrying ? <><Loader size={16} className="animate-spin" /> Redirigiendo a MercadoPago...</> : <>Reintentar el pago <ChevronRight size={16} /></>}
+                        </button>
+                        <button
+                            onClick={goHome}
+                            className="mt-4 text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:text-[#241F1B] transition-colors"
+                        >
+                            Volver al inicio
+                        </button>
+                    </div>
+                </div>
+            );
+        }
+
+        // Pago rechazado/fallido con cita rechazada (o expirada/cancelada)
+        const isExpired = returnStatus === 'cancelado';
+        return (
+            <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4 font-sans">
+                <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-10 w-full max-w-md text-center">
+                    <XCircle size={48} className="text-red-500 mx-auto mb-4" />
+                    <h2 className="text-2xl font-black text-[#241F1B] mb-2">{isExpired ? 'La reserva expiró' : 'El pago fue rechazado'}</h2>
+                    {isExpired ? (
+                        <p className="text-[#5E554E] text-sm mb-6">El pago no se completó dentro del tiempo permitido y el horario volvió a estar disponible. Puedes iniciar una nueva reserva.</p>
+                    ) : (
+                        <p className="text-[#5E554E] text-sm mb-6">MercadoPago rechazó el pago y tu hora no quedó retenida por más tiempo. Puedes intentar pagar de nuevo o iniciar una nueva reserva.</p>
+                    )}
+                    {!isExpired && (
+                        <button
+                            onClick={retryPayment}
+                            disabled={retrying}
+                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#009ee3] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#007ab8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            {retrying ? <><Loader size={16} className="animate-spin" /> Redirigiendo a MercadoPago...</> : <>Reintentar el pago <ChevronRight size={16} /></>}
+                        </button>
+                    )}
+                    <button
+                        onClick={goHome}
+                        className={`w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors ${isExpired ? '' : 'mt-4'}`}
+                    >
+                        <Home size={16} /> Volver al inicio
+                    </button>
+                </div>
+            </div>
+        );
+    }
 
     if (!clinicConfig || !adminEmail) return <div className="h-screen flex flex-col items-center justify-center p-6 text-center"><h1 className="text-2xl font-black text-[#241F1B] mb-4">Clínica no encontrada</h1><p className="text-[#5E554E]">Asegúrate de que el enlace sea correcto.</p></div>;
 
@@ -460,32 +670,8 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                             {isSubmitting ? <><Loader size={16} className="animate-spin" /> Agendando...</> : <>{requirePayment && appointmentPrice > 0 ? `Pagar $${appointmentPrice.toLocaleString('es-CL')} y Agendar` : 'Agendar Cita'} <ChevronRight size={16} /></>}
                         </button>
                         {requirePayment && appointmentPrice > 0 && (
-                            <p className="text-xs font-bold text-[#5E554E] mt-3 text-center">Se abrirá una ventana de MercadoPago para completar el pago.</p>
+                            <p className="text-xs font-bold text-[#5E554E] mt-3 text-center">Te llevaremos a MercadoPago para completar el pago y volverás a esta página.</p>
                         )}
-                    </div>
-                )}
-
-                {step === 3 && (
-                    <div className="space-y-6 text-center">
-                        <div className="flex items-center gap-2 text-[#8A7F74] mb-4 justify-center">
-                            <CreditCard size={20} />
-                            <span className="font-black text-sm uppercase tracking-widest">Paso 3: Confirmar Pago</span>
-                        </div>
-                        <h2 className="text-2xl font-black text-[#241F1B] mb-4">Pago Requerido</h2>
-                        <p className="text-[#5E554E] text-base mb-6">Para confirmar tu cita, se requiere un pago de <span className="font-black">${appointmentPrice.toLocaleString('es-CL')} CLP</span>.</p>
-                        <button
-                            onClick={handleSubmit}
-                            disabled={isSubmitting}
-                            className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#009ee3] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#007ab8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                            {isSubmitting ? <><Loader size={16} className="animate-spin" /> Redirigiendo a MercadoPago...</> : <>Pagar con MercadoPago <ChevronRight size={16} /></>}
-                        </button>
-                        <button
-                            onClick={() => setStep(2)}
-                            className="mt-4 text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:text-[#241F1B] transition-colors"
-                        >
-                            Volver a mis datos
-                        </button>
                     </div>
                 )}
 
@@ -496,17 +682,11 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                         <p className="text-[#5E554E] text-base">
                             Tu hora ha sido agendada con éxito. Recibirás un correo de confirmación pronto.
                         </p>
-                        {requiresPayment && (
-                            <p className="text-[#5E554E] text-sm mt-4">
-                                Tu hora quedará confirmada una vez que el pago sea procesado por MercadoPago.
-                            </p>
-                        )}
                         <button
                             onClick={() => {
                                 setStep(1);
                                 setFormData({ rut: '', name: '', phone: '', email: '', reason: '', date: '', time: '' });
                                 setAcceptedDataPolicy(false);
-                                setRequiresPayment(false);
                             }}
                             className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors shadow-none mt-6"
                         >

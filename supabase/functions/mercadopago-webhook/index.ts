@@ -2,6 +2,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyMercadoPagoSignature } from "../_shared/mp-signature.ts";
+import { sendBookingNotificationToAdmin } from "../_shared/notify.ts";
 
 const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
@@ -165,20 +166,94 @@ serve(async (req) => {
             newApptStatus = "rechazado";
         }
 
-        // Actualizar la tabla de appointments en Supabase
+        // -----------------------------------------------------------------
+        // UPDATE CON MERGE PARCIAL (NUNCA sobreescribir data completo):
+        // 1) Se lee el data actual de la cita.
+        // 2) Se re-escribe con {...dataActual, status, payment_status,
+        //    mp_payment_id, updated_at}: se CONSERVAN cancel_token, consent,
+        //    teléfono, nombre, tratamiento y el resto del JSONB.
+        // (El trigger tg_set_updated_at ya setea la columna updated_at; el
+        // campo updated_at dentro del JSONB va para el state del cliente.)
+        // -----------------------------------------------------------------
+        const { data: currentAppt, error: fetchError } = await supabase
+            .from("appointments")
+            .select("data, admin_email")
+            .eq("id", appointmentId)
+            .maybeSingle();
+
+        if (fetchError) throw fetchError;
+        if (!currentAppt) {
+            // Pago de una cita que ya no existe (p.ej. eliminada): nada que hacer.
+            console.warn(`[mercadopago-webhook] cita ${appointmentId} no encontrada, se ignora el evento`);
+            return new Response(
+                JSON.stringify({ success: true, appointment_id: appointmentId, skipped: "appointment_not_found" }),
+                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+        }
+
+        const currentData = (currentAppt.data ?? {}) as Record<string, unknown>;
+
+        // Idempotencia: MP puede reintentar el mismo evento. Si la cita ya quedó
+        // confirmada por ESTE mismo pago, no re-procesar (evita dobles emails).
+        if (currentData.status === "agendado" && currentData.mp_payment_id === paymentId) {
+            return new Response(
+                JSON.stringify({ success: true, appointment_id: appointmentId, idempotent: true }),
+                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+        }
+        const mergedData = {
+            ...currentData,
+            status: newApptStatus,
+            payment_status: newPaymentStatus,
+            mp_payment_id: paymentId,
+            updated_at: new Date().toISOString(),
+        };
+
         const { error: updateError } = await supabase
             .from("appointments")
-            .update({
-                data: {
-                    status: newApptStatus,
-                    payment_status: newPaymentStatus,
-                    mp_payment_id: paymentId,
-                    updated_at: new Date().toISOString(),
-                }
-            })
+            .update({ data: mergedData })
             .eq("id", appointmentId);
 
         if (updateError) throw updateError;
+
+        // -----------------------------------------------------------------
+        // Notificación al dentista SOLO cuando el pago fue aprobado: el flujo
+        // de reserva pública con pago NO notifica desde el cliente (notify-booking
+        // se envía solo en el flujo gratis); la confirmación sale de acá.
+        // Si ya se había notificado para esta cita (reintentos del webhook de MP)
+        // no se re-envía.
+        // -----------------------------------------------------------------
+        if (newApptStatus === "agendado" && currentData.notified !== true) {
+            const d = currentData;
+            const notifyResult = await sendBookingNotificationToAdmin({
+                clinicEmail: currentAppt.admin_email,
+                clinicName: typeof d.clinicName === "string" ? d.clinicName : null,
+                clinicPhone: typeof d.clinicPhone === "string" ? d.clinicPhone : null,
+                clinicAddress: typeof d.clinicAddress === "string" ? d.clinicAddress : null,
+                patientName: typeof d.name === "string" ? d.name : (typeof d.patientName === "string" ? d.patientName : "Paciente"),
+                patientEmail: typeof d.email === "string" ? d.email : null,
+                patientPhone: typeof d.phone === "string" ? d.phone : null,
+                date: typeof d.date === "string" ? d.date : null,
+                time: typeof d.time === "string" ? d.time : null,
+                treatment: typeof d.treatment === "string" ? d.treatment : null,
+                paid: true,
+            });
+            if (notifyResult.sent) {
+                // Marca de idempotencia: merge parcial de nuevo (nunca reemplazar el data).
+                const { data: refreshed } = await supabase
+                    .from("appointments")
+                    .select("data")
+                    .eq("id", appointmentId)
+                    .maybeSingle();
+                const refreshedData = (refreshed?.data ?? {}) as Record<string, unknown>;
+                await supabase
+                    .from("appointments")
+                    .update({ data: { ...refreshedData, notified: true, updated_at: new Date().toISOString() } })
+                    .eq("id", appointmentId);
+            } else if (notifyResult.error) {
+                console.error(`[mercadopago-webhook] notificación no enviada para cita ${appointmentId}: ${notifyResult.error}`);
+            }
+        }
 
         return new Response(
             JSON.stringify({ success: true, appointment_id: appointmentId, status: newApptStatus, payment_status: newPaymentStatus }),

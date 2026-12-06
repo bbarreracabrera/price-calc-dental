@@ -43,6 +43,12 @@ function json(body: unknown, status = 200) {
     });
 }
 
+// Fallback de FRONTEND_URL (secret SaaS_FRONTEND_URL, default producción).
+// La URL real de las back_urls usa SIEMPRE el Origin del request cuando existe
+// (mismo origen desde el que se inició el pago), porque el flujo debe volver a
+// la reserva pública que lo inició.
+const DEFAULT_FRONTEND_URL = "https://shiningclouddental.vercel.app";
+
 interface AppointmentData {
     status?: string;
     cancel_token?: string;
@@ -58,6 +64,22 @@ interface ClinicSettingsRow {
     data: { appointment_price?: unknown } | null;
 }
 
+// BACK_URLS: la reserva pública vive en el mismo SPA (App.jsx enruta con
+// ?reserva=<slug>), no hay rutas /payment-success ni similares. MP devuelve
+// al usuario a la MISMA reserva con el resultado del pago en la query, el
+// cancel_token de la cita y el slug de la reserva (para que App.jsx enrute a
+// PublicBooking y no al flujo de cancelación) para que la UI consulte el
+// estado vía la Edge Function pública `payment-status`.
+function buildBackUrls(frontendUrl: string, cancelToken: string, publicSlug: string) {
+    const base = frontendUrl.replace(/\/+$/, "");
+    const slugPart = publicSlug ? `&reserva=${encodeURIComponent(publicSlug)}` : "";
+    return {
+        success: `${base}/?pago=success&cancel=${encodeURIComponent(cancelToken)}${slugPart}`,
+        pending: `${base}/?pago=pending&cancel=${encodeURIComponent(cancelToken)}${slugPart}`,
+        failure: `${base}/?pago=failure&cancel=${encodeURIComponent(cancelToken)}${slugPart}`,
+    };
+}
+
 // Crea la preferencia MP para el path anónimo: el admin de la cita manda
 // (secure_settings y settings de appointment.admin_email, NUNCA del body).
 // Comparte con el path admin la creación de la preferencia y la respuesta
@@ -69,6 +91,8 @@ async function createAnonPreference(
     appointmentId: string,
     apptData: AppointmentData,
     description: string,
+    cancelToken: string,
+    frontendUrl: string,
 ): Promise<Response> {
     // Token OAuth del admin de la cita: se lee de secure_settings, cuya RLS
     // solo le permite al admin dueño de la conexión (admin_email = auth.email()).
@@ -83,16 +107,20 @@ async function createAnonPreference(
         return json({ error: "MercadoPago no está conectado para esta clínica" }, 400);
     }
 
-    // El monto NUNCA viene del cliente: settings del admin de la cita.
-    const { data: settings, error: settingsError } = await supabase
+    // Slug público de la reserva: para que las back_urls vuelvan a la MISMA
+    // reserva (App.jsx enruta con ?reserva=<slug>) y no al flujo de cancelación.
+    const { data: clinicSettingsRow } = await supabase
         .from("settings")
         .select("data")
         .eq("admin_email", adminEmail)
-        .maybeSingle<ClinicSettingsRow>();
-    if (settingsError) {
-        console.error("[create-payment] error leyendo settings:", settingsError.message);
-        return json({ error: "No autorizado" }, 403);
-    }
+        .maybeSingle();
+    const publicSlug = typeof clinicSettingsRow?.data?.publicSlug === "string"
+        ? clinicSettingsRow.data.publicSlug
+        : "";
+
+    // El monto NUNCA viene del cliente: settings del admin de la cita (la
+    // fila ya fue leída arriba para el slug público de las back_urls).
+    const settings = clinicSettingsRow;
 
     const amount = Number(settings?.data?.appointment_price);
     if (!Number.isFinite(amount) || amount <= 0) {
@@ -123,11 +151,7 @@ async function createAnonPreference(
                 email: payerEmail,
             },
             external_reference: appointmentId, // Usar el ID de la cita como referencia externa
-            back_urls: {
-                success: "https://shiningclouddental.vercel.app/payment-success", // URL de éxito (puedes ajustar)
-                pending: "https://shiningclouddental.vercel.app/payment-pending", // URL pendiente
-                failure: "https://shiningclouddental.vercel.app/payment-failure", // URL de fallo
-            },
+            back_urls: buildBackUrls(frontendUrl, cancelToken, publicSlug),
             auto_return: "approved",
             notification_url: `${supabaseUrl}/functions/v1/mercadopago-webhook?clinic=${encodeURIComponent(adminEmail)}`, // URL del webhook; clinic permite al webhook resolver el token de la clínica
         }),
@@ -146,6 +170,13 @@ serve(async (req) => {
     if (req.method === "OPTIONS") {
         return new Response("ok", { headers: corsHeaders });
     }
+
+    // Origen del frontend para las back_urls: SIEMPRE el Origin del request
+    // cuando existe (la reserva pública que inició el pago). Fallback: secret
+    // SaaS_FRONTEND_URL y luego el default de producción.
+    const FRONTEND_URL = req.headers.get("origin")
+        || Deno.env.get("SaaS_FRONTEND_URL")
+        || DEFAULT_FRONTEND_URL;
 
     const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
     const SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -191,7 +222,10 @@ serve(async (req) => {
             cancel_token,
         } = body as Record<string, unknown>;
 
-        if (!appointment_id) {
+        // Reintento desde la pantalla de vuelta: puede llegar SOLO el
+        // cancel_token (el cliente ya no conserva el id de la cita). Al menos
+        // uno de los dos es obligatorio.
+        if (!appointment_id && !cancel_token) {
             return new Response(
                 JSON.stringify({ error: "Faltan datos requeridos" }),
                 { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
@@ -218,16 +252,34 @@ serve(async (req) => {
                 return json({ error: "No autorizado" }, 403);
             }
 
-            const { data: appointment, error: apptError } = await supabase
-                .from("appointments")
-                .select("admin_email, data")
-                .eq("id", String(appointment_id))
-                .maybeSingle();
-
-            if (apptError) {
-                console.error("[create-payment] error buscando cita:", apptError.message);
-                return json({ error: "No autorizado" }, 403);
+            // Resolución server-side de la cita: por id cuando se conoce, o
+            // SOLO por cancel_token en el reintento desde la pantalla de vuelta
+            // (el token es el secreto de la cita, generado por create-booking).
+            let appointment: { id: string; admin_email: string; data: AppointmentData } | null = null;
+            if (appointment_id) {
+                const { data: row, error: apptError } = await supabase
+                    .from("appointments")
+                    .select("id, admin_email, data")
+                    .eq("id", String(appointment_id))
+                    .maybeSingle();
+                if (apptError) {
+                    console.error("[create-payment] error buscando cita:", apptError.message);
+                    return json({ error: "No autorizado" }, 403);
+                }
+                appointment = row ?? null;
+            } else {
+                const { data: rows, error: tokenError } = await supabase
+                    .from("appointments")
+                    .select("id, admin_email, data")
+                    .eq("data->>cancel_token", cancel_token)
+                    .limit(1);
+                if (tokenError) {
+                    console.error("[create-payment] error buscando cita por cancel_token:", tokenError.message);
+                    return json({ error: "No autorizado" }, 403);
+                }
+                appointment = (rows?.[0] as { id: string; admin_email: string; data: AppointmentData } | undefined) ?? null;
             }
+
             if (!appointment) return json({ error: "No autorizado" }, 403);
 
             const apptData = (appointment.data ?? {}) as AppointmentData;
@@ -235,10 +287,33 @@ serve(async (req) => {
                 console.warn(`[create-payment] cancel_token inválido para cita ${appointment_id}`);
                 return json({ error: "No autorizado" }, 403);
             }
-            // Solo se permite iniciar el pago de una cita que aún espera pago
-            // (el webhook la mueve a 'agendado' o 'rechazado' después).
-            if (apptData.status !== "pending_payment") {
+            // Solo se permite iniciar el pago de una cita que aún espera pago,
+            // o de un reintento tras rechazo (la UI de vuelta muestra el CTA de
+            // reintento con el mismo cancel_token; el webhook movió la cita a
+            // 'rechazado' al fallar el intento anterior).
+            if (apptData.status !== "pending_payment" && apptData.status !== "rechazado") {
                 return json({ error: "No autorizado" }, 403);
+            }
+            // Reintento tras rechazo: resetear a pending_payment con MERGE PARCIAL
+            // (nunca sobreescribir el JSONB completo) para que el webhook pueda
+            // actualizar de nuevo al completar el nuevo intento. El reset también
+            // renueva data.updated_at, que es la referencia de la expiración de 2 h.
+            if (apptData.status === "rechazado") {
+                const { error: resetError } = await supabase
+                    .from("appointments")
+                    .update({
+                        data: {
+                            ...apptData,
+                            status: "pending_payment",
+                            updated_at: new Date().toISOString(),
+                        },
+                    })
+                    .eq("id", appointment.id);
+                if (resetError) {
+                    console.error("[create-payment] error reseteando cita tras rechazo:", resetError.message);
+                    return json({ error: "No autorizado" }, 403);
+                }
+                apptData.status = "pending_payment";
             }
 
             // El admin de la cita manda (NUNCA el clinic_email del body).
@@ -249,9 +324,11 @@ serve(async (req) => {
                 supabase,
                 SUPABASE_URL,
                 apptAdminEmail,
-                String(appointment_id),
+                appointment.id,
                 apptData,
                 typeof description === "string" ? description : "",
+                cancel_token,
+                FRONTEND_URL,
             );
         }
 
@@ -304,7 +381,29 @@ serve(async (req) => {
             );
         }
 
-        // Crear preferencia de pago en MercadoPago
+        // Crear preferencia de pago en MercadoPago (back_urls de vuelta a la
+        // MISMA reserva, con el cancel_token de la cita y el slug público leídos
+        // server-side).
+        const { data: adminApptRow } = await supabase
+            .from("appointments")
+            .select("data")
+            .eq("id", appointment_id)
+            .maybeSingle();
+        const adminApptData = (adminApptRow?.data ?? {}) as AppointmentData;
+        const adminApptCancelToken = typeof adminApptData.cancel_token === "string"
+            ? adminApptData.cancel_token
+            : "";
+
+        // Slug público de la reserva para las back_urls.
+        const { data: adminSettingsRow } = await supabase
+            .from("settings")
+            .select("data")
+            .eq("admin_email", adminEmail)
+            .maybeSingle();
+        const adminPublicSlug = typeof adminSettingsRow?.data?.publicSlug === "string"
+            ? adminSettingsRow.data.publicSlug
+            : "";
+
         const mpResponse = await fetch("https://api.mercadopago.com/checkout/preferences", {
             method: "POST",
             headers: {
@@ -324,11 +423,7 @@ serve(async (req) => {
                     email: patient_email,
                 },
                 external_reference: appointment_id, // Usar el ID de la cita como referencia externa
-                back_urls: {
-                    success: "https://shiningclouddental.vercel.app/payment-success",
-                    pending: "https://shiningclouddental.vercel.app/payment-pending",
-                    failure: "https://shiningclouddental.vercel.app/payment-failure",
-                },
+                back_urls: buildBackUrls(FRONTEND_URL, adminApptCancelToken, adminPublicSlug),
                 auto_return: "approved",
                 notification_url: `${SUPABASE_URL}/functions/v1/mercadopago-webhook?clinic=${encodeURIComponent(adminEmail)}`,
             }),

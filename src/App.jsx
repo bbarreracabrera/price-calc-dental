@@ -202,7 +202,16 @@ export default function App() {
       const params = new URLSearchParams(window.location.search);
       if (params.get('reserva')) {
           setPublicClinicId(params.get('reserva'));
-          return; 
+          return;
+      }
+
+      // Vuelta desde MercadoPago (?pago=...&cancel=...): las back_urls SIEMPRE
+      // incluyen ?reserva=<slug> para caer en la reserva pública. Este fallback
+      // cubre enlaces viejos/parciales para que el usuario vea el estado del
+      // pago en lugar de la pantalla de cancelación (CancelBooking).
+      if (params.get('pago') && params.get('cancel')) {
+          setPublicClinicId(params.get('reserva') || '');
+          return;
       }
 
       if (window.location.hash.includes('type=recovery')) setIsInRecovery(true);
