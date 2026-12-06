@@ -202,9 +202,15 @@ export default function LabView({
                                     </button>
                                     {!isReceivedOrProgress && (
                                         <button onClick={async () => {
+                                            // A2: actualizar columna Y espejo JSONB (useClinicData
+                                            // prioriza job.data al recargar: si solo se toca la columna
+                                            // el estado vuelve atrás). Mismo patrón que LabDashboard.updateJobStatus.
                                             const updated = { ...work, status: 'received' };
                                             setLabWorks(labWorks.map(w => w.id === work.id ? updated : w));
-                                            await supabase.from('lab_works').update({ status: 'received' }).eq('id', work.id);
+                                            await supabase.from('lab_works').update({
+                                                status: 'received',
+                                                data: { ...(work.data || {}), status: 'received' },
+                                            }).eq('id', work.id);
                                             notify("Trabajo marcado como RECIBIDO");
                                         }} 
                                         className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-[#46523C] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all">
@@ -323,9 +329,15 @@ export default function LabView({
                                             </button>
                                             {!isReceivedOrProgress && (
                                                 <button onClick={async () => {
+                                                    // A2: actualizar columna Y espejo JSONB (mismo patrón
+                                                    // que LabDashboard.updateJobStatus). Ver comentario en la
+                                                    // vista móvil.
                                                     const updated = { ...work, status: 'received' };
                                                     setLabWorks(labWorks.map(w => w.id === work.id ? updated : w));
-                                                    await supabase.from('lab_works').update({ status: 'received' }).eq('id', work.id);
+                                                    await supabase.from('lab_works').update({
+                                                        status: 'received',
+                                                        data: { ...(work.data || {}), status: 'received' },
+                                                    }).eq('id', work.id);
                                                     notify("Trabajo marcado como RECIBIDO");
                                                 }} 
                                                 className="p-2 bg-[#46523C] text-white rounded-[3px] shadow-md hover:-translate-y-0.5 transition-all"
