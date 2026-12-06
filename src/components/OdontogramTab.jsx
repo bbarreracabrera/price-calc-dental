@@ -1,14 +1,26 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Card, Button } from './UIComponents';
 import { ToothSVG } from './ToothSystem';
-import { TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED, getLocalDate } from '../constants';
+import { TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED, getLocalDate, fdiLabel } from '../constants';
 import { useDialog } from './DialogProvider';
 import { diffOdontogramaSnapshot } from '../utils/diffSnapshots';
 import { 
     Search, PenTool, LayoutGrid, MousePointer2, ArrowUp, ArrowDown, 
     ArrowLeft, ArrowRight, ArrowLeftRight, X, Check, Circle, 
-    Minus, Scissors, Layers, Shield, History, Camera, RotateCcw
+    Minus, Scissors, Layers, Shield, History, Camera, RotateCcw, Paintbrush
 } from 'lucide-react';
+
+// Hallazgos disponibles en el modo pincel: 4 por cara + 3 por pieza completa.
+// Los colores de cara deben calzar con FACE_COLORS de ToothSystem.jsx.
+const BRUSH_FINDINGS = [
+    { id: 'caries', label: 'Caries', color: '#ef4444', scope: 'face' },
+    { id: 'filled', label: 'Resina', color: '#60a5fa', scope: 'face' },
+    { id: 'sealant', label: 'Sellante', color: '#10b981', scope: 'face' },
+    { id: 'veneer', label: 'Carilla', color: '#facc15', scope: 'face' },
+    { id: 'crown', label: 'Corona', color: '#eab308', scope: 'tooth' },
+    { id: 'endo', label: 'Endodoncia', color: '#dc2626', scope: 'tooth' },
+    { id: 'implant', label: 'Implante', color: '#8A9098', scope: 'tooth' },
+];
 
 export default function OdontogramTab({
     themeMode, odontogramMode, setOdontogramMode, odontogramType, setOdontogramType,
@@ -22,6 +34,20 @@ export default function OdontogramTab({
     // --- ESTADOS DE LA MÁQUINA DEL TIEMPO ---
     const [activeTool, setActiveTool] = useState('pointer');
     const [viewingSnapshotId, setViewingSnapshotId] = useState(null); // null = Modo en vivo, string = Viendo el pasado
+
+    // --- MODO PINCEL ---
+    // Herramienta rápida: se elige un hallazgo en la paleta y cada clic sobre
+    // una cara lo pinta sin abrir el modal. Los hallazgos por pieza (corona,
+    // endodoncia, implante) se aplican al diente completo con un solo clic.
+    // Escape (o elegir otra herramienta) sale del modo.
+    const [brushFinding, setBrushFinding] = useState('caries');
+    useEffect(() => {
+        if (activeTool !== 'brush') return;
+        const onKey = (e) => { if (e.key === 'Escape') setActiveTool('pointer'); };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [activeTool]);
+    const brushFindingInfo = BRUSH_FINDINGS.find(f => f.id === brushFinding) || BRUSH_FINDINGS[0];
 
     // --- CARGAR DATOS ---
     // Si estamos viendo el pasado, mostramos los dientes de esa foto. Si no, mostramos los actuales.
@@ -37,6 +63,7 @@ export default function OdontogramTab({
     // --- HERRAMIENTAS ---
     const tools = [
         { id: 'pointer', label: 'Ver Detalle', icon: MousePointer2, color: 'text-[#46523C]' },
+        { id: 'brush', label: 'Pincel', icon: Paintbrush, color: 'text-[#D3A9A0]' },
         { id: 'caries', label: 'Caries', dot: 'bg-red-500', isFace: true },
         { id: 'filled', label: 'Resina', dot: 'bg-blue-400', isFace: true },
         { id: 'sealant', label: 'Sellante', icon: Shield, color: 'text-emerald-500', isFace: true },
@@ -77,32 +104,35 @@ export default function OdontogramTab({
         }
 
         if (savePatientData) {
+            // En modo pincel el hallazgo activo es el elegido en la paleta;
+            // fuera del pincel es la herramienta misma.
+            const tool = activeTool === 'brush' ? brushFinding : activeTool;
             let updatedTooth = { ...toothData };
             let currentStatus = Array.isArray(updatedTooth.status) ? [...updatedTooth.status] : (updatedTooth.status ? [updatedTooth.status] : []);
 
-            if (activeTool === 'sano') {
+            if (tool === 'sano') {
                 updatedTooth.status = [];
                 updatedTooth.faces = { v: null, l: null, m: null, d: null, o: null };
             } 
-            else if (['missing', 'crown', 'endo', 'implant', 'extract'].includes(activeTool)) {
-                if (activeTool === 'missing') {
+            else if (['missing', 'crown', 'endo', 'implant', 'extract'].includes(tool)) {
+                if (tool === 'missing') {
                     updatedTooth.status = ['missing']; 
                     updatedTooth.faces = { v: null, l: null, m: null, d: null, o: null }; 
                 } else {
                     if (currentStatus.includes('missing')) currentStatus = currentStatus.filter(s => s !== 'missing');
-                    if (currentStatus.includes(activeTool)) currentStatus = currentStatus.filter(s => s !== activeTool);
-                    else currentStatus.push(activeTool);
+                    if (currentStatus.includes(tool)) currentStatus = currentStatus.filter(s => s !== tool);
+                    else currentStatus.push(tool);
                     updatedTooth.status = currentStatus;
                 }
             } 
-            else if (['extrusion', 'intrusion', 'mesioversion', 'distoversion', 'diastema'].includes(activeTool)) {
+            else if (['extrusion', 'intrusion', 'mesioversion', 'distoversion', 'diastema'].includes(tool)) {
                 if (currentStatus.includes('missing')) currentStatus = currentStatus.filter(s => s !== 'missing');
-                if (currentStatus.includes(activeTool)) currentStatus = currentStatus.filter(s => s !== activeTool);
-                else currentStatus.push(activeTool);
+                if (currentStatus.includes(tool)) currentStatus = currentStatus.filter(s => s !== tool);
+                else currentStatus.push(tool);
                 updatedTooth.status = currentStatus;
             } 
-            else if (['caries', 'filled', 'sealant', 'veneer'].includes(activeTool)) {
-                updatedTooth.faces = { ...(updatedTooth.faces || {}), [clickedFace]: activeTool };
+            else if (['caries', 'filled', 'sealant', 'veneer'].includes(tool)) {
+                updatedTooth.faces = { ...(updatedTooth.faces || {}), [clickedFace]: tool };
                 if (currentStatus.includes('missing')) {
                     currentStatus = currentStatus.filter(s => s !== 'missing');
                     updatedTooth.status = currentStatus;
@@ -229,6 +259,31 @@ export default function OdontogramTab({
                 </div>
             )}
 
+            {/* PALETA DEL MODO PINCEL */}
+            {activeTool === 'brush' && (
+                <div className="w-full bg-[#D3A9A0]/10 border border-[#D3A9A0]/40 rounded-md px-3 py-2 flex flex-wrap items-center justify-center gap-2 shadow-sm">
+                    <span className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74]">Pincel:</span>
+                    {BRUSH_FINDINGS.map(f => (
+                        <button
+                            key={f.id}
+                            onClick={() => setBrushFinding(f.id)}
+                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md text-[11px] font-bold transition-all ${
+                                brushFinding === f.id
+                                    ? 'bg-[#D3A9A0] text-white shadow-sm scale-105'
+                                    : 'bg-white text-[#5E554E] border border-[#D9D2C7]/60 hover:border-[#D3A9A0]'
+                            }`}
+                        >
+                            <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: f.color, opacity: brushFinding === f.id ? 1 : 0.9 }} />
+                            {f.label}
+                        </button>
+                    ))}
+                    <span className="text-[10px] font-bold text-[#5E554E] ml-1">
+                        {brushFindingInfo.scope === 'face' ? 'Clic sobre una cara para pintarla' : 'Clic sobre el diente para aplicarlo a la pieza completa'}
+                        {' '}· Esc para salir
+                    </span>
+                </div>
+            )}
+
             {/* TOOLBAR SUPERIOR HORIZONTAL (Deshabilitado en modo historia) */}
             <div className={`w-full bg-white p-3 rounded-[3px] border border-[#D9D2C7]/60 shadow-sm flex flex-wrap items-center justify-center gap-2 relative z-10 transition-opacity ${viewingSnapshotId ? 'opacity-50 pointer-events-none' : 'opacity-100'}`}>
                 <span className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest mr-2 hidden xl:block">Herramientas:</span>
@@ -254,10 +309,10 @@ export default function OdontogramTab({
 
             {/* LIENZO DEL ODONTOGRAMA */}
             <Card 
-                className="w-full flex flex-col items-center gap-8 py-10 bg-white border-[#D9D2C7]/40 shadow-sm overflow-x-auto relative"
+                className={`w-full flex flex-col items-center gap-8 py-10 bg-white border-[#D9D2C7]/40 shadow-sm overflow-x-auto relative ${activeTool === 'brush' ? 'ring-2 ring-[#D3A9A0] ring-offset-2' : ''}`}
                 style={{ ...hideScrollStyles, boxShadow: 'inset 0 10px 30px -5px rgba(91,102,81,0.03)' }}
             >
-                <div className="flex flex-col items-center gap-8 w-max px-4 pt-4" style={hideScrollStyles}>
+                <div className={`flex flex-col items-center gap-8 w-max px-4 pt-4 ${activeTool === 'brush' ? 'cursor-crosshair' : ''}`} style={hideScrollStyles}>
                     
                     {/* Superior Adulto */}
                     {(odontogramType === 'adulto' || odontogramType === 'mixto') && (
@@ -447,7 +502,7 @@ export default function OdontogramTab({
                                 <div key={n} onClick={() => { if(!viewingSnapshotId) { setToothModalData({ id: n, mode: odontogramMode, ...toothData, faces: toothData.faces || { v: null, l: null, m: null, d: null, o: null }, treatment: toothData.treatment || { name: '', status: 'planned' } }); setModal('tooth'); } }} 
                                      className={`group flex gap-4 p-4 bg-white rounded-md border border-[#D9D2C7]/60 transition-all shadow-sm ${!viewingSnapshotId ? 'cursor-pointer hover:border-[#46523C] hover:shadow-sm' : 'opacity-80'}`}>
                                     <div className={`w-12 h-12 shrink-0 rounded-md flex items-center justify-center font-black text-lg transition-colors ${n > 50 ? 'bg-[#D3A9A0]/20 text-[#D3A9A0]' : 'bg-[#46523C]/10 text-[#46523C] group-hover:bg-[#46523C] group-hover:text-white'}`}>
-                                        {n}
+                                        {fdiLabel(n)}
                                     </div>
                                     <div className="flex-1 space-y-2">
                                         <p className="text-sm font-bold text-[#241F1B]">

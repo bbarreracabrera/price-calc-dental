@@ -219,3 +219,11 @@ export const formatRUT = (rut) => {
     const cuerpo = limpio.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
     return `${cuerpo}-${dv}`;
 };
+
+// Notación FDI con punto (1.6, 2.4, 5.1...) usada por odontograma y
+// periodontograma para numerar piezas de forma consistente.
+export const fdiLabel = (n) => {
+    const num = parseInt(n, 10);
+    if (isNaN(num)) return String(n);
+    return `${Math.floor(num / 10)}.${num % 10}`;
+};

@@ -1,4 +1,5 @@
 import React from 'react';
+import { fdiLabel } from '../constants';
 
 // =====================================================================================
 // MOTOR ANATÓMICO REALISTA v2
@@ -78,14 +79,63 @@ export const getDetailedAnatomy = (number) => {
     return { isUpper, isLeft, isMolar, isPremolar, isCanine, isIncisor, crown, root: roots[0], roots, n };
 };
 
-// --- COMPONENTE ODONTOGRAMA: CASILLA RELLENABLE (SIN SILUETA ANATÓMICA) ---
-// A propósito NO dibuja corona ni raíz: es un recuadro cuadrado dividido en las
-// 5 zonas clínicas estándar (V / M / D / O / L) que se rellenan según hallazgo.
-// Los estados de pieza completa (ausente, corona, endodoncia, implante,
-// extracción, movimientos) se muestran como borde/insignia sobre el recuadro,
-// nunca superpuestos a un dibujo de diente — así se evita el problema de
-// solapamiento visual del odontograma. La anatomía con raíces (getDetailedAnatomy)
-// queda reservada exclusivamente para el periodontograma (ver componente Tooth).
+// =====================================================================================
+// DIENTE DEL ODONTOGRAMA v3 — anatomía real + zonas clínicas
+// Antes: un recuadro cuadrado dividido en 5 zonas, sin silueta. Ahora el diente
+// se dibuja con getDetailedAnatomy (corona y raíces diferenciadas por tipo:
+// incisivo, canino, premolar y molar) y las 5 zonas clínicas (V/M/D/O/L) se
+// recortan CON clipPath a la corona, así el hallazgo pinta el diente y no un
+// recuadro. Gradiente sutil para dar volumen, hallazgos por cara y por pieza,
+// ausente limpio (diente atenuado con contorno punteado + etiqueta, sin cruz),
+// y foco rosado #D3A9A0 en hover/selección.
+// =====================================================================================
+
+
+// Poste de implante simplificado (mismo diseño que el del periodontograma,
+// duplicado aquí para no crear un import circular PerioChart <-> ToothSystem).
+function ImplantPostMini({ isUpper }) {
+    const cervY = isUpper ? 25 : 75;
+    const dir = isUpper ? -1 : 1;
+    const collarEndY = cervY + dir * 8;
+    const apexY = cervY + dir * 58;
+    const threadCount = 6;
+    const span = Math.abs(apexY - collarEndY) - 6;
+    return (
+        <g>
+            <rect x={42} y={Math.min(cervY, collarEndY)} width={16} height={8} rx={2} fill="#A9AFB6" stroke="#8A9098" strokeWidth={0.8} />
+            <path d={`M 40,${collarEndY} L 60,${collarEndY} L 53,${apexY} Q 50,${apexY + dir * 4} 47,${apexY} Z`} fill="#B8BEC4" stroke="#8A9098" strokeWidth={0.8} />
+            {Array.from({ length: threadCount }).map((_, i) => {
+                const y1 = collarEndY + dir * (5 + (span / threadCount) * i);
+                return <line key={i} x1={41} y1={y1} x2={59} y2={y1 + dir * 3} stroke="#8A9098" strokeWidth={0.8} />;
+            })}
+        </g>
+    );
+}
+
+// Polígonos de las 5 zonas clínicas, en coordenadas relativas a la corona.
+// Se recortan al contorno anatómico con clipPath, así que pueden ser
+// generosos: el recorte los ajusta a la forma real del diente.
+const faceZones = (isUpper, leftFaceId, rightFaceId) => {
+    const top = isUpper ? 16 : 2;
+    const bot = isUpper ? 98 : 76;
+    const yA = top + (bot - top) * 0.3;
+    const yB = top + (bot - top) * 0.7;
+    return [
+        { id: 'v', points: `0,${top} 100,${top} 100,${yA} 0,${yA}` },
+        { id: 'o', points: `28,${yA} 72,${yA} 72,${yB} 28,${yB}` },
+        { id: 'l', points: `0,${yB} 100,${yB} 100,${bot} 0,${bot}` },
+        { id: leftFaceId, points: `0,${yA} 28,${yA} 28,${yB} 0,${yB}` },
+        { id: rightFaceId, points: `72,${yA} 100,${yA} 100,${yB} 72,${yB}` },
+    ];
+};
+
+const FACE_COLORS = {
+    caries: '#ef4444',
+    filled: '#60a5fa',
+    sealant: '#10b981',
+    veneer: '#facc15',
+};
+
 export const ToothSVG = ({ number, faces, status, size = 42, interactive = false, activeFace = 'o', onFaceClick, showNumber = true }) => {
     const statusArr = Array.isArray(status) ? status : (status ? [status] : []);
 
@@ -96,19 +146,31 @@ export const ToothSVG = ({ number, faces, status, size = 42, interactive = false
     const isImplant = statusArr.includes('implant');
     const movementStatus = ['extrusion', 'intrusion', 'mesioversion', 'distoversion', 'diastema'].find(s => statusArr.includes(s));
 
+    const { crown, roots, isUpper } = getDetailedAnatomy(number);
+
     const num = parseInt(number, 10);
     // Cuadrantes derechos: permanentes 1 y 4, temporales 5 y 8 (notación FDI)
     const isRightQuadrant = (num >= 11 && num <= 18) || (num >= 41 && num <= 48) || (num >= 51 && num <= 55) || (num >= 81 && num <= 85);
     const leftFaceId = isRightQuadrant ? 'd' : 'm';
     const rightFaceId = isRightQuadrant ? 'm' : 'd';
 
-    const getFaceColor = (faceId) => {
+    // IDs únicos por instancia (los IDs de SVG son globales al documento).
+    const uid = React.useId().replace(/:/g, '');
+    const clipId = `tooth-clip-${uid}`;
+    const gradId = `tooth-grad-${uid}`;
+
+    // Geometría de la corona para bandas y overlays.
+    const cervY = isUpper ? 25 : 75;
+    const dir = isUpper ? -1 : 1;
+    const top = isUpper ? 16 : 2;
+    const bot = isUpper ? 98 : 76;
+
+    const getFaceFill = (faceId) => {
         const f = faces?.[faceId];
-        if (f === 'caries') return '#ef4444';
-        if (f === 'filled') return '#60a5fa';
-        if (f === 'sealant') return '#10b981';
-        if (f === 'veneer') return '#facc15';
-        return faceId === activeFace && interactive ? '#F3F0E9' : '#FFFFFF';
+        if (f && FACE_COLORS[f]) return FACE_COLORS[f];
+        // Foco rosado #D3A9A0: cara activa (selección) y hover usan la misma tinta
+        if (interactive && faceId === activeFace) return '#D3A9A044';
+        return 'transparent';
     };
 
     const movementStyle = {
@@ -119,80 +181,115 @@ export const ToothSVG = ({ number, faces, status, size = 42, interactive = false
         diastema: { color: '#5E554E', label: '↔' },
     }[movementStatus] || {};
 
-    const Zone = ({ id, points }) => (
-        <polygon
-            points={points}
-            fill={getFaceColor(id)}
-            stroke="#D9D2C7"
-            strokeWidth="2.5"
-            className={interactive ? 'cursor-pointer hover:opacity-70 transition-opacity' : ''}
-            onClick={(e) => {
-                if (interactive && onFaceClick) {
-                    e.stopPropagation();
-                    onFaceClick(id);
-                }
-            }}
-        />
-    );
+    const handleClick = (faceId) => (e) => {
+        if (interactive && onFaceClick) {
+            e.stopPropagation();
+            onFaceClick(faceId);
+        }
+    };
+
+    // Raíces: implante sustituye toda la raíz; ausente no dibuja nada fuerte.
+    const renderRoots = () => {
+        if (isImplant && !isMissing) return <ImplantPostMini isUpper={isUpper} />;
+        return roots.map((r, i) => (
+            <path
+                key={i}
+                d={r}
+                fill={isMissing ? 'none' : '#F7F4EF'}
+                stroke={isMissing ? '#5E554E' : '#E4D9CB'}
+                strokeWidth={1.5}
+                strokeDasharray={isMissing ? '4 3' : undefined}
+                opacity={isMissing ? 0.35 : 1}
+            />
+        ));
+    };
 
     return (
-        <div className="relative flex flex-col items-center justify-center" style={{ width: size, height: size }}>
-            <svg viewBox="0 0 100 100" className="w-full h-full overflow-visible">
-                {/* Marco del recuadro — dorado punteado si tiene corona */}
-                <rect
-                    x="2" y="2" width="96" height="96" rx="16"
-                    fill={isMissing ? '#F3F1EC' : '#FBFAF8'}
-                    stroke={isCrown ? '#eab308' : '#241F1B'}
-                    strokeWidth={isCrown ? 3 : 2}
-                    strokeDasharray={isCrown ? '6 4' : undefined}
+        <div
+            className={`relative flex flex-col items-center justify-center rounded-md transition-all ${
+                interactive ? 'hover:ring-2 hover:ring-[#D3A9A0]/60 hover:ring-offset-1' : ''
+            }`}
+            style={{ width: size, height: size }}
+        >
+            <svg
+                viewBox={isUpper ? '0 -50 100 152' : '0 -4 100 152'}
+                className="w-full h-full overflow-visible"
+            >
+                <defs>
+                    <clipPath id={clipId}><path d={crown} /></clipPath>
+                    <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#FFFFFF" />
+                        <stop offset="55%" stopColor="#FDFCFA" />
+                        <stop offset="100%" stopColor="#F1ECE3" />
+                    </linearGradient>
+                </defs>
+
+                {/* Raíces (o implante) detrás de la corona */}
+                <g opacity={isMissing ? 0.5 : 1}>{renderRoots()}</g>
+
+                {/* Corona con gradiente sutil */}
+                <path
+                    d={crown}
+                    fill={isMissing ? 'none' : `url(#${gradId})`}
+                    stroke={isMissing ? '#5E554E' : '#3D332B'}
+                    strokeWidth={2}
+                    strokeDasharray={isMissing ? '5 4' : undefined}
+                    opacity={isMissing ? 0.4 : 1}
                 />
 
-                {/* 5 zonas rellenables (V, M, D, O, L) */}
+                {/* Corona total: contorno dorado punteado sobre la corona anatómica */}
+                {isCrown && !isMissing && (
+                    <path d={crown} fill="none" stroke="#eab308" strokeWidth={3} strokeDasharray="6 4" />
+                )}
+
+                {/* 5 zonas clínicas recortadas a la corona */}
                 {!isMissing && (
-                    <g>
-                        <Zone id="v" points="6,6 94,6 70,28 30,28" />
-                        <Zone id="l" points="6,94 30,72 70,72 94,94" />
-                        <Zone id={leftFaceId} points="6,6 30,28 30,72 6,94" />
-                        <Zone id={rightFaceId} points="94,6 70,28 70,72 94,94" />
-                        <Zone id="o" points="30,28 70,28 70,72 30,72" />
+                    <g clipPath={`url(#${clipId})`}>
+                        {faceZones(isUpper, leftFaceId, rightFaceId).map(z => (
+                            <polygon
+                                key={z.id}
+                                points={z.points}
+                                fill={getFaceFill(z.id)}
+                                stroke="#D9D2C7"
+                                strokeWidth={1.2}
+                                className={interactive ? 'cursor-pointer hover:fill-[#D3A9A0]/25 transition-all' : 'pointer-events-none'}
+                                onClick={handleClick(z.id)}
+                            />
+                        ))}
                     </g>
                 )}
 
-                {/* Ausente */}
-                {isMissing && (
-                    <g stroke="#5E554E" strokeWidth="4" strokeLinecap="round">
-                        <line x1="20" y1="20" x2="80" y2="80" />
-                        <line x1="80" y1="20" x2="20" y2="80" />
-                    </g>
-                )}
-
-                {/* Extracción indicada — tachado rojo sobre las zonas */}
-                {isExtracting && !isMissing && (
-                    <g stroke="#ef4444" strokeWidth="5" strokeLinecap="round" opacity="0.85">
-                        <line x1="14" y1="14" x2="86" y2="86" />
-                        <line x1="86" y1="14" x2="14" y2="86" />
-                    </g>
-                )}
-
-                {/* Endodoncia — canal central */}
+                {/* Endodoncia: conducto desde corona hacia el ápice */}
                 {isEndo && !isMissing && (
-                    <line x1="50" y1="14" x2="50" y2="86" stroke="#dc2626" strokeWidth="5" strokeLinecap="round" />
+                    <line
+                        x1={50} y1={isUpper ? bot - 6 : top + 6}
+                        x2={50} y2={cervY + dir * 52}
+                        stroke="#dc2626" strokeWidth={4} strokeLinecap="round" strokeDasharray="7 4"
+                    />
                 )}
 
-                {/* Implante — tornillo simplificado */}
-                {isImplant && !isMissing && (
-                    <rect x="42" y="14" width="16" height="72" rx="4" fill="none" stroke="#64748b" strokeWidth="3" strokeDasharray="3 3" />
+                {/* Extracción indicada: tache fino sobre la corona */}
+                {isExtracting && !isMissing && (
+                    <g stroke="#ef4444" strokeWidth={3.5} strokeLinecap="round" opacity={0.85}>
+                        <line x1={top + 4 < 20 ? 22 : 22} y1={top + 4} x2={78} y2={bot - 4} />
+                        <line x1={78} y1={top + 4} x2={22} y2={bot - 4} />
+                    </g>
                 )}
 
-                {/* Movimiento dental — insignia de esquina */}
+                {/* Movimiento dental: insignia junto a la corona */}
                 {movementStatus && !isMissing && (
                     <g>
-                        <circle cx="86" cy="14" r="12" fill={movementStyle.color} stroke="#FFFFFF" strokeWidth="2" />
-                        <text x="86" y="19" textAnchor="middle" fontSize="15" fontWeight="900" fill="#FFFFFF">{movementStyle.label}</text>
+                        <circle cx={88} cy={isUpper ? top + 10 : top + 10} r={11} fill={movementStyle.color} stroke="#FFFFFF" strokeWidth={2} />
+                        <text x={88} y={isUpper ? top + 15 : top + 15} textAnchor="middle" fontSize={14} fontWeight={900} fill="#FFFFFF">{movementStyle.label}</text>
                     </g>
                 )}
             </svg>
-            {showNumber && <span className="text-[11px] font-bold mt-1 text-[#241F1B]">{number}</span>}
+            {showNumber && (
+                <span className={`text-[11px] font-bold mt-1 ${isMissing ? 'text-[#5E554E]/50' : 'text-[#241F1B]'}`}>
+                    {fdiLabel(number)}
+                    {isMissing && <span className="block text-[8px] font-black uppercase tracking-widest text-center text-[#5E554E]/60 leading-none mt-0.5">Ausente</span>}
+                </span>
+            )}
         </div>
     );
 };

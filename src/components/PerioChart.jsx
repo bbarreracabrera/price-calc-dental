@@ -1,12 +1,6 @@
 import React from 'react';
 import { getDetailedAnatomy } from './ToothSystem';
-
-// ============================================================================
-// NÚMERO FDI CON PUNTO (1.8, 2.6, etc.)
-// ============================================================================
-export function fdiLabel(n) {
-    return `${Math.floor(n / 10)}.${n % 10}`;
-}
+import { fdiLabel } from '../constants';
 
 // ============================================================================
 // DIENTE — reusa getDetailedAnatomy() de ToothSystem.jsx (mismas curvas y
