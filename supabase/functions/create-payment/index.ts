@@ -87,7 +87,6 @@ async function createAnonPreference(
     const { data: settings, error: settingsError } = await supabase
         .from("settings")
         .select("data")
-        .eq("id", adminEmail)
         .eq("admin_email", adminEmail)
         .maybeSingle<ClinicSettingsRow>();
     if (settingsError) {
@@ -292,7 +291,6 @@ serve(async (req) => {
         const { data: settings, error: settingsError } = await supabase
             .from("settings")
             .select("data")
-            .eq("id", adminEmail)
             .eq("admin_email", adminEmail)
             .maybeSingle();
 
