@@ -637,9 +637,18 @@ const saveToOfflineVault = async (table, id, data) => {
       return () => { delete window.__scUploadBridge; };
   }, [selectedPatientId, handleImageUploadWrapper]);
   // generatePDF va por import dinámico: jsPDF y html2canvas salen del bundle inicial.
-  const handleGeneratePDF = useCallback(async (type, data = null) => {
-      const { generatePDF } = await import('./utils/pdfGenerator');
-      return generatePDF(type, data, { themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, notify, logAction, session });
+  // FIX C1: el import dinámico era el eslabón frágil — si el chunk no cargaba (Service
+  // Worker con precache desactualizado tras un deploy, o red inestable), la promesa
+  // rechazaba y el click moría en silencio sin notify. Ahora el error se reporta.
+  const handleGeneratePDF = useCallback(async (type, data = null, opts = {}) => {
+      try {
+          const { generatePDF } = await import('./utils/pdfGenerator');
+          return await generatePDF(type, data, { themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, notify, logAction, session, imprimir: !!opts.imprimir });
+      } catch (e) {
+          console.error('[pdf] No se pudo cargar el módulo de PDF (chunk lazy):', e);
+          notify?.('No se pudo cargar el generador de PDF. Refresca la página (F5) para actualizar la app; si sigue fallando, revisa la nota del README sobre el Service Worker.', 'error');
+          return null;
+      }
   }, [themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, notify, logAction, session]);
   const saveToSupabaseWrapper = useCallback((t, id, d) => saveToSupabase(t, id, d), [clinicOwner, session]);
 

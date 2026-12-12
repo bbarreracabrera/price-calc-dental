@@ -40,7 +40,7 @@ const TITULOS_ARCHIVO = {
  * @param {object} contexto   { config, session, notify, logAction, selectedPatientId }
  */
 export async function generarDocumento(tipo, datos = {}, contexto = {}) {
-  const { config = {}, session, notify, logAction, selectedPatientId } = contexto;
+  const { config = {}, session, notify, logAction, selectedPatientId, imprimir } = contexto;
   const formato = config.paperFormat === 'carta' ? 'carta' : 'a4';
   const folio = generarFolio(tipo);
   const paciente = datos.paciente || null;
@@ -86,7 +86,9 @@ export async function generarDocumento(tipo, datos = {}, contexto = {}) {
       tipo,
       folio,
       nombreArchivo: nombreArchivo(TITULOS_ARCHIVO[tipo] || tipo, paciente, folio),
-      contexto: { logAction, selectedPatientId, notify },
+      // FIX C1: 'imprimir' abre el PDF en pestaña nueva (diálogo nativo del
+      // navegador) en lugar de descargarlo.
+      contexto: { logAction, selectedPatientId, notify, imprimir: !!imprimir },
     });
   } catch (e) {
     console.error('[pdf]', tipo, e);

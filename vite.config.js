@@ -41,7 +41,17 @@ export default defineConfig({
         // Esta es la lista de archivos que se guardarán para el modo offline
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
         // Esto evita que la app falle si un archivo es muy grande
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, 
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+        // FIX C1 (bump de precache): los PDF se generan desde un chunk lazy
+        // (utils/pdfGenerator -> src/pdf). Si el cliente quedó con un Service
+        // Worker viejo cuyo precache no tiene el chunk del deploy actual, el
+        // import dinámico falla y el click de PDF moría en silencio.
+        // Al cambiar el cacheId se fuerza un precache COMPLETAMENTE nuevo en
+        // todos los clientes (el SW viejo y su cache se descartan), y
+        // cleanupOutdatedCaches borra las versiones anteriores. Si esto vuelve
+        // a pasar en producción, sube el sufijo v3 -> v4 en el siguiente deploy.
+        cacheId: 'sc-precache-v3',
+        cleanupOutdatedCaches: true,
       },
       // Con autoUpdate el SW nuevo toma el control de inmediato (skipWaiting + clientsClaim):
       // si no, los usuarios quedaban pegados al bundle viejo hasta cerrar TODAS las pestañas (#310).

@@ -311,11 +311,85 @@ async function sha256(bytes) {
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
+// ---------------------------------------------------------------------------
+// FIX C1: entrega del PDF.
+// Antes cerrarDocumento llamaba solo a doc.save(): si el navegador bloqueaba la
+// descarga (o el entorno no la soportaba) el usuario no recibía nada y el
+// sistema le decía "Documento generado" igual. Ahora hay dos rutas explícitas:
+//   - descargarBytes(): descarga manual con Blob + a[download], usada como
+//     fallback cuando doc.save falla.
+//   - abrirBytesEnPestana(): abre el PDF en una pestaña nueva vía blob URL para
+//     usar el diálogo de impresión nativo del navegador (Ctrl+P). Si el popup
+//     es bloqueado, cae a descarga y lo avisa.
+// Ambas liberan el objectURL con revokeObjectURL (diferido: la pestaña/descarga
+// necesita que el URL siga vivo unos segundos).
+// ---------------------------------------------------------------------------
+
+function blobPdf(bytes) {
+  return new Blob([bytes], { type: 'application/pdf' });
+}
+
+function descargarBytes(bytes, nombreArchivo) {
+  try {
+    const url = URL.createObjectURL(blobPdf(bytes));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = nombreArchivo;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+    return true;
+  } catch (e) {
+    console.error('[pdf] descarga manual falló:', e);
+    return false;
+  }
+}
+
+function abrirBytesEnPestana(bytes, nombreArchivo, notify) {
+  let url = null;
+  try {
+    url = URL.createObjectURL(blobPdf(bytes));
+    const win = window.open(url, '_blank');
+    if (!win) {
+      // Popup bloqueado: la descarga manual salva la situación.
+      const ok = descargarBytes(bytes, nombreArchivo);
+      URL.revokeObjectURL(url);
+      if (ok) notify?.('El navegador bloqueó la pestaña nueva; se descargó el PDF para imprimirlo desde el archivo.', 'warning');
+      return ok;
+    }
+    try { win.focus?.(); } catch { /* noop */ }
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return true;
+  } catch (e) {
+    console.error('[pdf] apertura en pestaña falló:', e);
+    if (url) try { URL.revokeObjectURL(url); } catch { /* noop */ }
+    return descargarBytes(bytes, nombreArchivo);
+  }
+}
+
 export async function cerrarDocumento(doc, { tipo, folio, nombreArchivo, contexto = {} }) {
-  const { logAction, selectedPatientId, notify } = contexto;
+  const { logAction, selectedPatientId, notify, imprimir } = contexto;
 
   const bytes = new Uint8Array(doc.output('arraybuffer'));
-  doc.save(nombreArchivo);
+
+  let entregado = false;
+  if (imprimir) {
+    // Flujo de impresión: el PDF se abre en pestaña nueva y el usuario usa el
+    // diálogo nativo del navegador (no hay forma confiable de imprimir un PDF
+    // en segundo plano sin extensión, así que pestaña + Ctrl+P es lo honesto).
+    entregado = abrirBytesEnPestana(bytes, nombreArchivo, notify);
+  } else {
+    try {
+      doc.save(nombreArchivo);
+      entregado = true;
+    } catch (e) {
+      // jsPDF usa un ancla oculta internamente; si falla (bloqueo de descargas,
+      // entorno embebido), caemos a la descarga manual con Blob.
+      console.error('[pdf] doc.save falló, usando descarga manual:', e);
+      entregado = descargarBytes(bytes, nombreArchivo);
+    }
+  }
 
   let hash = null;
   try {
@@ -327,15 +401,19 @@ export async function cerrarDocumento(doc, { tipo, folio, nombreArchivo, context
   try {
     logAction?.(
       'GENERATE_PDF',
-      { tipo, folio, sha256: hash, bytes: bytes.length, timestamp: new Date().toISOString() },
+      { tipo, folio, sha256: hash, bytes: bytes.length, accion: imprimir ? 'imprimir' : 'descargar', entregado, timestamp: new Date().toISOString() },
       selectedPatientId,
     );
   } catch {
     /* La auditoría no puede impedir que el profesional tenga su documento. */
   }
 
-  notify?.('Documento generado');
-  return { folio, hash };
+  if (entregado) {
+    notify?.(imprimir ? 'Documento abierto en pestaña nueva: usa el diálogo de impresión del navegador' : 'Documento generado');
+  } else {
+    notify?.('No se pudo entregar el PDF (ni descargar ni abrir). Revisa el bloqueador de descargas/popups del navegador.', 'error');
+  }
+  return { folio, hash, entregado };
 }
 
 export function nombreArchivo(tipo, paciente, folio) {

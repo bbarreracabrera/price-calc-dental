@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Stethoscope, Plus, X, Printer, AlertTriangle, Pill, CheckCircle2, ExternalLink, Info, Shield } from 'lucide-react';
+import { Stethoscope, Plus, X, Printer, AlertTriangle, Pill, CheckCircle2, ExternalLink, Info, Shield, Download } from 'lucide-react';
 import { Card } from './UIComponents';
 import { PatientSelect } from './SystemModals';
 import { getLocalDate } from '../constants';
@@ -294,17 +294,33 @@ export default function PrescriptionView({
                         </div>
 
                         <div className="pt-6 border-t border-[#D9D2C7]/60 mt-auto space-y-3">
+                        <div className="grid grid-cols-2 gap-3">
+                            {/* FIX C1: "Imprimir Borrador PDF" solo descargaba. Ahora el
+                                botón principal abre el diálogo de impresión del navegador
+                                (PDF en pestaña nueva) y se agrega un botón de descarga. */}
                             <button 
                                 disabled={prescription.length===0 || !rxPatient}
-                                onClick={()=>generatePDF('rx', rxPatient)}
-                                className={`w-full py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
+                                onClick={()=>generatePDF('rx', rxPatient, { imprimir: true })}
+                                className={`py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
                                     prescription.length === 0 || !rxPatient
                                     ? 'bg-[#D9D2C7]/30 text-[#5E554E] cursor-not-allowed' 
                                     : 'bg-[#46523C] text-white hover:bg-[#36402F] shadow-lg shadow-[#46523C]/20 hover:-translate-y-0.5'
                                 }`}
                             >
-                                <Printer size={18}/> Imprimir Borrador PDF
+                                <Printer size={18}/> Imprimir Receta
                             </button>
+                            <button
+                                disabled={prescription.length===0 || !rxPatient}
+                                onClick={()=>generatePDF('rx', rxPatient)}
+                                className={`py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
+                                    prescription.length === 0 || !rxPatient
+                                    ? 'bg-[#D9D2C7]/30 text-[#5E554E] cursor-not-allowed' 
+                                    : 'bg-white border border-[#D9D2C7] text-[#241F1B] hover:bg-[#FBFAF8] shadow-sm'
+                                }`}
+                            >
+                                <Download size={18}/> Descargar PDF
+                            </button>
+                        </div>
                             <button
                                 onClick={() => window.open('https://recetaelectronica.minsal.cl/', '_blank')}
                                 className="w-full py-3 rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 bg-white border border-[#46523C]/30 text-[#46523C] hover:bg-[#46523C]/5 transition-all"

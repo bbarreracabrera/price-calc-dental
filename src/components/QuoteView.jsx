@@ -433,7 +433,10 @@ export default function QuoteView({
                                     total: quoteItems.reduce((acc, item) => acc + Number(item.price || 0), 0),
                                     // B1: el borrador impreso se declara como propuesto.
                                     opciones: { estado: 'propuesto' }
-                                })}
+                                    // FIX C1: este botón decía "Imprimir" pero solo descargaba.
+                                    // Ahora abre el PDF en pestaña nueva con el diálogo de
+                                    // impresión nativo del navegador.
+                                }, { imprimir: true })}
                                 className="flex items-center justify-center gap-2 py-4 bg-white border border-[#D9D2C7] text-[#241F1B] rounded-[3px] font-black text-[11px] uppercase tracking-widest hover:bg-[#FBFAF8] transition-all shadow-sm"
                             >
                                 <Printer size={18} /> Imprimir
