@@ -13,7 +13,7 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
     // de jobs por id para que el modal (y el thread de chat) vivan con realtime.
     const [detailJobId, setDetailJobId] = useState(null);
 
-    const { jobs, pricing, isLoading, refreshJobs, refreshPricing } = useLabData(session);
+    const { jobs, pricing, isLoading, refreshJobs, refreshPricing, newJobsCount, markNewJobsSeen } = useLabData(session);
 
     // C6: job vivo derivado del estado realtime (antes era un snapshot congelado
     // en useState que no se actualizaba con los refresh de la suscripción).
@@ -134,7 +134,7 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
                     </div>
 
                     <div className="flex gap-2 bg-[#FBFAF8] p-1.5 rounded-[3px] border border-[#D9D2C7]/50 w-fit overflow-x-auto shrink-0">
-                        <TabBtn active={activeTab === 'kanban'}   onClick={() => setActiveTab('kanban')}   icon={<AlertCircle size={14}/>}  label="Órdenes"    activeColor="text-blue-600 border-blue-100" />
+                        <TabBtn active={activeTab === 'kanban'}   onClick={() => { setActiveTab('kanban'); if (newJobsCount > 0) markNewJobsSeen(); }}   icon={<AlertCircle size={14}/>}  label="Órdenes"    activeColor="text-blue-600 border-blue-100" badge={newJobsCount} />
                         <TabBtn active={activeTab === 'arancel'}  onClick={() => setActiveTab('arancel')}  icon={<DollarSign size={14}/>}   label="Arancel"  activeColor="text-emerald-600 border-emerald-100" />
                         <TabBtn active={activeTab === 'clinicas'} onClick={() => setActiveTab('clinicas')} icon={<Users size={14}/>}        label="Clínicas" activeColor="text-purple-600 border-purple-100" />
                     </div>
@@ -272,13 +272,19 @@ function StatCard({ label, value, color }) {
     );
 }
 
-function TabBtn({ active, onClick, icon, label, activeColor }) {
+function TabBtn({ active, onClick, icon, label, activeColor, badge = 0 }) {
     return (
         <button
             onClick={onClick}
-            className={`flex items-center gap-2 px-5 py-2.5 rounded-[3px] font-black text-[11px] uppercase tracking-widest transition-all whitespace-nowrap ${active ? `bg-white shadow-sm border ${activeColor}` : 'text-[#5E554E] hover:text-[#241F1B]'}`}
+            className={`relative flex items-center gap-2 px-5 py-2.5 rounded-[3px] font-black text-[11px] uppercase tracking-widest transition-all whitespace-nowrap ${active ? `bg-white shadow-sm border ${activeColor}` : 'text-[#5E554E] hover:text-[#241F1B]'}`}
         >
             {icon} {label}
+            {/* C7: badge de trabajos nuevos recibidos por realtime */}
+            {badge > 0 && (
+                <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-[#46523C] text-white text-[10px] font-black shadow-sm">
+                    {badge}
+                </span>
+            )}
         </button>
     );
 }
