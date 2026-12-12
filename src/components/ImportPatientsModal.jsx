@@ -8,7 +8,7 @@ import {
 import { supabase } from '../supabase';
 import {
   PERFILES, CAMPOS, COLUMNAS_PLANTILLA,
-  detectarColumnas, construirFila, marcarDuplicados, aPaciente, resumen,
+  detectarColumnas, construirFila, marcarDuplicados, aPaciente, resumen, clavePersona,
 } from '../utils/importMapping';
 
 // ============================================================================
@@ -88,12 +88,15 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
   const [trabajando, setTrabajando] = useState(false);
   const [resultado, setResultado] = useState(null);
   const [revirtiendo, setRevirtiendo] = useState(false);
+  const [progreso, setProgreso] = useState(null);   // { hecho, total } durante la importación
+  const [erroresReporte, setErroresReporte] = useState([]); // filas que fallaron al guardarse
 
   const adminEmail = clinicOwner || session?.user?.email;
 
   const reiniciar = useCallback(() => {
     setPaso(0); setPerfilId('generico'); setArchivo(null); setEncabezados([]);
     setCrudas([]); setMapa({}); setFilas([]); setError(''); setResultado(null);
+    setProgreso(null); setErroresReporte([]);
   }, []);
 
   const cerrar = useCallback(() => { reiniciar(); onClose?.(); }, [reiniciar, onClose]);
@@ -178,7 +181,32 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
         (data || []).forEach(r => r.rut_norm && existentes.add(r.rut_norm));
       }
 
-      setFilas(marcarDuplicados(construidas, existentes));
+      // FIX C2: dedupe sin RUT — nombre + fecha de nacimiento. Se comparan las
+      // claves del archivo contra las fichas existentes (solo las filas que van
+      // sin RUT, para no duplicar por homónimo con fecha distinta).
+      const clavesExistentes = new Set();
+      const sinRut = construidas.filter(f => !f.rutNorm && f.clavePersona);
+      if (sinRut.length) {
+        const nombres = [...new Set(sinRut.map(f => f.legalName))].slice(0, 500);
+        const { data, error: errN } = await supabase
+          .from('patients')
+          .select("data->personal->>legalName, data->personal->>birthDate")
+          .eq('admin_email', adminEmail)
+          .is('deleted_at', null)
+          .in('data->personal->>legalName', nombres);
+        if (errN) {
+          // PostgREST viejo o permiso sobre operadores JSON: el dedupe por RUT
+          // sigue funcionando, este frente solo agrega un aviso.
+          console.warn('[traspaso] dedupe por nombre no disponible:', errN.message);
+        } else {
+          (data || []).forEach(r => {
+            const clave = clavePersona(r.legalName, r.birthDate);
+            if (clave) clavesExistentes.add(clave);
+          });
+        }
+      }
+
+      setFilas(marcarDuplicados(construidas, existentes, clavesExistentes));
       setPaso(2);
     } catch (e) {
       setError(`No se pudo comprobar los duplicados: ${e.message}`);
@@ -193,58 +221,59 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
   // -----------------------------------------------------------------------
   // Importación
   // -----------------------------------------------------------------------
+  // FIX C2: lotes de 500 (patrón upsertCatalogBatch), barra de progreso y
+  // reporte de errores descargable. Antes: 50 por lote, sin progreso y sin
+  // reporte — con 2.000 pacientes la pantalla quedaba muda varios minutos.
   const importar = async () => {
     setTrabajando(true);
     setError('');
+    setProgreso({ hecho: 0, total: 0 });
 
     const loteId = `lote_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     const aCrear = filas.filter(f => !f.errores.length && f.decision === 'importar');
     const aFusionar = filas.filter(f => !f.errores.length && f.decision === 'fusionar' && f.rutNorm);
+    const aActualizar = filas.filter(f => !f.errores.length && f.decision === 'actualizar');
+    const total = aCrear.length + aFusionar.length + aActualizar.length;
+    setProgreso({ hecho: 0, total });
 
-    let creados = 0, fusionados = 0, fallidos = 0;
+    let creados = 0, fusionados = 0, actualizados = 0, fallidos = 0;
+    const fallos = [];
 
     try {
-      // --- Altas ---
+      // --- Altas (chunks de 500) ---
       const registros = aCrear.map(f => aPaciente(f, { adminEmail, userId: session?.user?.id, loteId }));
-      for (let i = 0; i < registros.length; i += 50) {
-        const lote = registros.slice(i, i + 50);
+      const CHUNK = 500;
+      for (let i = 0; i < registros.length; i += CHUNK) {
+        const lote = registros.slice(i, i + CHUNK);
         const { error: err } = await supabase.from('patients').insert(lote);
-        if (err) { fallidos += lote.length; console.error('[traspaso] alta', err); }
-        else creados += lote.length;
+        if (err) {
+          fallidos += lote.length;
+          console.error('[traspaso] alta', err);
+          lote.forEach(p => fallos.push({ fila: '-', paciente: p.data?.name || '-', motivo: `Alta: ${err.message}` }));
+        } else creados += lote.length;
+        setProgreso({ hecho: Math.min(creados + fallidos, total), total });
       }
 
-      // --- Fusiones ---
-      // Solo se rellenan los campos que en la ficha existente están vacíos. Un
-      // teléfono antiguo que ya fue corregido aquí no se pisa con el del
-      // sistema del que se está migrando.
+      // --- Fusiones (rellena solo campos vacíos) ---
       for (const f of aFusionar) {
-        const { data, error: errBusca } = await supabase
-          .from('patients')
-          .select('id, data')
-          .eq('admin_email', adminEmail)
-          .eq('rut_norm', f.rutNorm)
-          .is('deleted_at', null)
-          .limit(1);
-        if (errBusca || !data?.length) { fallidos += 1; continue; }
-
-        const actual = data[0];
-        const personal = { ...(actual.data?.personal || {}) };
-        for (const campo of ['legalName', 'rut', 'birthDate', 'age', 'sex', 'phone', 'email', 'address', 'insurance', 'occupation']) {
-          const nuevo = f[campo];
-          if ((personal[campo] === undefined || personal[campo] === '' || personal[campo] === null) && nuevo) {
-            personal[campo] = nuevo;
-          }
-        }
-
-        const { error: errUpd } = await supabase
-          .from('patients')
-          .update({ data: { ...actual.data, personal, mergedFrom: loteId, mergedAt: new Date().toISOString() } })
-          .eq('id', actual.id);
-
-        if (errUpd) fallidos += 1; else fusionados += 1;
+        const ok = await fusionarEnExistente(f, loteId, 'fusion');
+        if (ok) fusionados += 1; else { fallidos += 1; fallos.push({ fila: f.fila, paciente: f.legalName, motivo: 'Fusión: ficha no encontrada o error al guardar' }); }
+        setProgreso({ hecho: creados + fallidos + fusionados + actualizados, total });
       }
 
-      setResultado({ loteId, creados, fusionados, fallidos, omitidos: filas.length - aCrear.length - aFusionar.length });
+      // --- Actualizaciones (pisa teléfono/correo/domicilio/previsión con el
+      //     dato importado; nombre y RUT quedan como están) ---
+      for (const f of aActualizar) {
+        const ok = await actualizarExistente(f);
+        if (ok) actualizados += 1; else { fallidos += 1; fallos.push({ fila: f.fila, paciente: f.legalName, motivo: 'Actualización: ficha no encontrada o error al guardar' }); }
+        setProgreso({ hecho: creados + fallidos + fusionados + actualizados, total });
+      }
+
+      setErroresReporte(fallos);
+      setResultado({
+        loteId, creados, fusionados, actualizados, fallidos,
+        omitidos: filas.length - aCrear.length - aFusionar.length - aActualizar.length,
+      });
       setPaso(4);
       onSuccess?.();
     } catch (e) {
@@ -252,6 +281,82 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
     } finally {
       setTrabajando(false);
     }
+  };
+
+  const fusionarEnExistente = async (f, loteId) => {
+    const { data, error: errBusca } = await supabase
+      .from('patients')
+      .select('id, data')
+      .eq('admin_email', adminEmail)
+      .eq('rut_norm', f.rutNorm)
+      .is('deleted_at', null)
+      .limit(1);
+    if (errBusca || !data?.length) return false;
+
+    const actual = data[0];
+    const personal = { ...(actual.data?.personal || {}) };
+    for (const campo of ['legalName', 'rut', 'birthDate', 'age', 'sex', 'phone', 'email', 'address', 'insurance', 'occupation']) {
+      const nuevo = f[campo];
+      if ((personal[campo] === undefined || personal[campo] === '' || personal[campo] === null) && nuevo) {
+        personal[campo] = nuevo;
+      }
+    }
+
+    const { error: errUpd } = await supabase
+      .from('patients')
+      .update({ data: { ...actual.data, personal, mergedFrom: loteId, mergedAt: new Date().toISOString() } })
+      .eq('id', actual.id);
+    return !errUpd;
+  };
+
+  const actualizarExistente = async (f) => {
+    // Por RUT si lo trae; si no, por nombre + fecha de nacimiento (el mismo
+    // criterio del dedupe, para que lo marcado como duplicado sea lo que se
+    // actualice).
+    let query = supabase
+      .from('patients')
+      .select('id, data')
+      .eq('admin_email', adminEmail)
+      .is('deleted_at', null)
+      .limit(1);
+    query = f.rutNorm ? query.eq('rut_norm', f.rutNorm) : query.eq("data->personal->>legalName", f.legalName).eq("data->personal->>birthDate", f.birthDate || '');
+    const { data, error: errBusca } = await query;
+    if (errBusca || !data?.length) return false;
+
+    const actual = data[0];
+    const personal = { ...(actual.data?.personal || {}) };
+    for (const campo of ['phone', 'email', 'address', 'insurance', 'occupation']) {
+      if (f[campo]) personal[campo] = f[campo];
+    }
+
+    const anamnesis = { ...(actual.data?.anamnesis || {}) };
+    if (f.alergias) {
+      anamnesis.conditions = { ...(anamnesis.conditions || {}), Alergias: true };
+      anamnesis.details = { ...(anamnesis.details || {}), Alergias: f.alergias };
+    }
+
+    const { error: errUpd } = await supabase
+      .from('patients')
+      .update({ data: { ...actual.data, personal, anamnesis, updatedAt: new Date().toISOString() } })
+      .eq('id', actual.id);
+    return !errUpd;
+  };
+
+  // Reporte de errores descargable (CSV con BOM para Excel en español).
+  const descargarReporte = () => {
+    const cabeceras = ['Fila del archivo', 'Paciente', 'Motivo'];
+    const lineas = erroresReporte.map(r =>
+      [r.fila, r.paciente, r.motivo].map(v => String(v ?? '').replace(/"/g, '""')).join(';')
+    );
+    const csv = '\ufeff' + [cabeceras.join(';'), ...lineas].join('\n');
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `reporte-importacion-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
 
   // -----------------------------------------------------------------------
@@ -509,8 +614,10 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
                   <p className="text-xs font-semibold leading-relaxed text-muted">
                     Dos pacientes no pueden compartir RUT: la base de datos ahora lo impide con un
                     índice único, así que estos casos hay que resolverlos antes y no a mitad del
-                    proceso. <b className="text-ink">Fusionar</b> completa los campos que estén vacíos
+                    proceso. <b className="text-ink">Completar</b> llena los campos que estén vacíos
                     en la ficha que ya existe, sin pisar lo que ya tengas escrito.
+                    <b className="text-ink"> Actualizar datos</b> pisa teléfono, correo, domicilio,
+                    previsión y alergias con lo que viene del archivo.
                   </p>
 
                   <div className="space-y-2">
@@ -519,16 +626,19 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
                         <div className="min-w-0 flex-1">
                           <p className="truncate text-sm font-extrabold text-ink">{f.legalName}</p>
                           <p className="tabular text-2xs font-semibold text-muted">
-                            {f.rut} ·{' '}
+                            {f.rut || 'sin RUT'} ·{' '}
                             {f.duplicado === 'clinica'
-                              ? 'ya existe en tu clínica'
+                              ? f.criterioDedupe === 'nombre'
+                                ? 'coincide nombre + fecha de nacimiento con una ficha existente'
+                                : 'ya existe en tu clínica'
                               : `repetido en el archivo (fila ${filas[f.duplicadoDe]?.fila})`}
                           </p>
                         </div>
                         <div className="flex gap-1">
                           {[
-                            ['fusionar', 'Fusionar', f.duplicado === 'clinica'],
-                            ['omitir', 'Omitir', true],
+                            ['fusionar', 'Completar', f.duplicado === 'clinica'],
+                            ['actualizar', 'Actualizar datos', f.duplicado === 'clinica'],
+                            ['omitir', 'Saltar', true],
                             ['importar', 'Crear igual', f.duplicado === 'archivo'],
                           ].filter(([, , visible]) => visible).map(([valor, etiqueta]) => (
                             <button
@@ -583,7 +693,8 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
               {!resultado.revertido && (
                 <p className="mx-auto mt-2 max-w-md text-sm font-semibold text-muted">
                   Se crearon <b className="text-ink">{resultado.creados}</b> fichas
-                  {resultado.fusionados > 0 && <> y se completaron <b className="text-ink">{resultado.fusionados}</b> existentes</>}.
+                  {resultado.fusionados > 0 && <> y se completaron <b className="text-ink">{resultado.fusionados}</b> existentes</>}
+                  {resultado.actualizados > 0 && <>, se actualizaron <b className="text-ink">{resultado.actualizados}</b></>}.
                   {resultado.omitidos > 0 && <> {resultado.omitidos} quedaron fuera.</>}
                   {resultado.fallidos > 0 && (
                     <span className="mt-1 block text-danger">{resultado.fallidos} fallaron al guardarse.</span>
@@ -594,6 +705,11 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
               <p className="tabular mt-3 text-2xs font-semibold text-muted">Lote {resultado.loteId}</p>
 
               <div className="mt-7 flex flex-col justify-center gap-2 sm:flex-row">
+                {erroresReporte.length > 0 && (
+                  <Boton variante="neutro" onClick={descargarReporte}>
+                    <Download size={14} /> Reporte de errores ({erroresReporte.length})
+                  </Boton>
+                )}
                 {!resultado.revertido && resultado.creados > 0 && (
                   <Boton variante="peligro" onClick={revertir} disabled={revirtiendo}>
                     {revirtiendo
@@ -645,8 +761,8 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
             {paso === 3 && (
               <Boton onClick={importar} disabled={trabajando || r.listos + r.fusionar === 0}>
                 {trabajando
-                  ? <><Loader2 size={14} className="animate-spin" /> Importando</>
-                  : `Importar ${r.listos + r.fusionar} pacientes`}
+                  ? <>{progreso?.total ? `${Math.min(progreso.hecho, progreso.total)} / ${progreso.total}` : ''} <Loader2 size={14} className="animate-spin" /> Importando</>
+                  : `Importar ${r.listos + r.fusionar + (r.actualizar || 0)} pacientes`}
               </Boton>
             )}
           </footer>

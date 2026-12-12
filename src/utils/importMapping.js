@@ -40,6 +40,8 @@ export const CAMPOS = [
   { id: 'address',    label: 'Domicilio',          requerido: false },
   { id: 'insurance',  label: 'Previsión',          requerido: false },
   { id: 'occupation', label: 'Ocupación',          requerido: false },
+  { id: 'alergias',   label: 'Alergias',           requerido: false,
+    ayuda: 'Entra a la anamnesis como alerta crítica: la lee la agenda y las recetas.' },
   { id: 'notes',      label: 'Observaciones',      requerido: false },
 ];
 
@@ -71,18 +73,24 @@ export const PERFILES = {
   dentalink: {
     label: 'Dentalink',
     descripcion: 'Exportación del listado de pacientes.',
+    // Nombres según la API pública de Dentalink (api.dentalink.healthatom.com):
+    // rut, nombre, apellidos, fecha_nacimiento, telefono, celular, email, sexo,
+    // direccion, comuna, ciudad, numero_ficha, observaciones. El informe de
+    // pacientes en Excel rotula parecido (Nombre, Apellidos, Fono, etc.).
     sinonimos: {
       legalName:  ['nombre completo', 'paciente'],
-      nombres:    ['nombres', 'nombre'],
-      apellidos:  ['apellidos', 'apellido paterno'],
-      rut:        ['rut', 'identificacion'],
-      birthDate:  ['fecha nacimiento', 'fecha de nacimiento'],
-      phone:      ['telefono movil', 'celular', 'telefono'],
+      nombres:    ['nombre', 'nombres'],
+      apellidos:  ['apellidos', 'apellido paterno', 'apellido'],
+      rut:        ['rut', 'identificacion', 'numero documento'],
+      birthDate:  ['fecha nacimiento', 'fecha de nacimiento', 'f nacimiento'],
+      phone:      ['celular', 'telefono movil', 'fono', 'telefono fijo', 'telefono'],
       email:      ['email', 'correo'],
       sex:        ['sexo'],
-      address:    ['direccion'],
-      insurance:  ['prevision', 'convenio'],
-      notes:      ['observaciones'],
+      address:    ['direccion', 'comuna', 'ciudad'],
+      insurance:  ['prevision', 'convenio', 'isapre', 'fonasa', 'ges'],
+      occupation: ['ocupacion', 'profesion'],
+      alergias:   ['alergia', 'alergias', 'alerta medica'],
+      notes:      ['observaciones', 'observacion'],
     },
   },
   reservo: {
@@ -116,6 +124,24 @@ export const PERFILES = {
       notes:      ['notas'],
     },
   },
+  cliniccloud: {
+    label: 'Clinic Cloud',
+    descripcion: 'Exportación de contactos o pacientes (CSV/Excel).',
+    sinonimos: {
+      legalName:  ['nombre completo', 'paciente'],
+      nombres:    ['nombre', 'nombres'],
+      apellidos:  ['apellidos', 'apellido', 'apellido 1', 'apellido 2'],
+      rut:        ['rut', 'dni', 'documento', 'nif', 'identificacion'],
+      birthDate:  ['fecha de nacimiento', 'fecha nacimiento', 'nacimiento'],
+      phone:      ['telefono', 'movil', 'telefono movil'],
+      email:      ['email', 'correo'],
+      sex:        ['sexo', 'genero'],
+      address:    ['direccion', 'domicilio'],
+      insurance:  ['prevision', 'seguro', 'isapre', 'fonasa'],
+      alergias:   ['alergia', 'alergias'],
+      notes:      ['observaciones', 'notas', 'comentarios'],
+    },
+  },
   papel: {
     label: 'Fichas en papel',
     descripcion: 'Descarga la plantilla, llénala y súbela.',
@@ -136,6 +162,36 @@ const sinTildes = (s) => String(s || '')
   .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
   .toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
 
+/**
+ * Similitud de Dice sobre bigramas (0..1). Es el fuzzy pass de la detección:
+ * exacta primero, contención después, y esto último para encabezados torcidos
+ * tipo "Fecha Nac." vs "fecha nacimiento", "Mail" vs "email" o un "Rut Paciente"
+ * con columnas extra. Con umbral 0.6 el falso positivo raro se corrige a mano
+ * en el paso de mapeo (que es editable, para eso existe).
+ */
+function similitud(a, b) {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.length < 3 || b.length < 3) return 0;
+  const bigrams = (s) => {
+    const set = new Map();
+    for (let i = 0; i < s.length - 1; i++) {
+      const bi = s.slice(i, i + 2);
+      set.set(bi, (set.get(bi) || 0) + 1);
+    }
+    return set;
+  };
+  const A = bigrams(a), B = bigrams(b);
+  let inter = 0;
+  for (const [bi, n] of A) { const m = B.get(bi) || 0; inter += Math.min(n, m); }
+  return (2 * inter) / ((a.length - 1) + (b.length - 1));
+}
+
+// Orden de resolución: los campos con encabezados inequívocos (RUT, fechas,
+// correo) van primero, para que un "RUT Paciente" o "Nombre del paciente" no se
+// los lleve el sinónimo más genérico de otra columna.
+const ORDEN_DETECCION = ['rut', 'birthDate', 'email', 'phone', 'insurance', 'alergias', 'sex', 'occupation', 'nombres', 'apellidos', 'legalName', 'address', 'notes'];
+
 export function detectarColumnas(encabezados, perfilId = 'generico') {
   const perfil = PERFILES[perfilId] || PERFILES.generico;
   const sinonimos = perfil.sinonimos || PERFILES.generico.sinonimos;
@@ -143,28 +199,41 @@ export function detectarColumnas(encabezados, perfilId = 'generico') {
   const mapa = {};
   const usadas = new Set();
 
-  for (const campo of CAMPOS) {
-    const opciones = sinonimos[campo.id] || [];
+  for (const id of ORDEN_DETECCION) {
+    const opciones = sinonimos[id] || [];
     let indice = -1;
 
-    // Primero coincidencia exacta, después por contención. El orden importa:
-    // "nombre" contiene a "nombre completo" al revés y sin esto una columna
-    // "Nombre del apoderado" se llevaba el nombre del paciente.
+    // Primero coincidencia exacta, después por contención (sinónimo más largo
+    // primero), después fuzzy. El orden importa: el fuzzy va al final para no
+    // robar columnas que un sinónimo exacto cubriría mejor.
     for (const op of opciones) {
       const o = sinTildes(op);
       indice = limpios.findIndex((h, i) => h === o && !usadas.has(i));
       if (indice !== -1) break;
     }
     if (indice === -1) {
-      for (const op of opciones) {
+      const ordenados = [...opciones].sort((a, b) => b.length - a.length);
+      for (const op of ordenados) {
         const o = sinTildes(op);
         indice = limpios.findIndex((h, i) => h.includes(o) && !usadas.has(i));
         if (indice !== -1) break;
       }
     }
+    if (indice === -1) {
+      let mejor = 0;
+      for (const op of opciones) {
+        const o = sinTildes(op);
+        limpios.forEach((h, i) => {
+          if (usadas.has(i)) return;
+          const s = similitud(h, o);
+          if (s >= 0.6 && s > mejor) { mejor = s; indice = i; }
+        });
+        if (indice !== -1) break;
+      }
+    }
 
-    if (indice !== -1) { mapa[campo.id] = indice; usadas.add(indice); }
-    else mapa[campo.id] = null;
+    if (indice !== -1) { mapa[id] = indice; usadas.add(indice); }
+    else mapa[id] = null;
   }
 
   return mapa;
@@ -248,6 +317,30 @@ export const normalizarSexo = (v) => (v ? (SEXOS[sinTildes(v)] || String(v).trim
 
 const RE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
+/**
+ * Title Case para nombres. Los exportadores (Dentalink incluido) suelen traer
+ * "MARIA IGNACIA FERNANDEZ ROJAS" o "maria ignacia"; en la ficha queda feo y
+ * rompe cartas/presupuestos. Se capitaliza cada palabra salvo las partículas
+ * de apellidos chilenos (de, la, del, los, van, di), salvo que abran el nombre.
+ */
+const PARTICULAS = new Set(['de', 'la', 'del', 'los', 'las', 'y', 'da', 'di', 'van', 'von', 'den']);
+export function titleCaseNombre(valor) {
+  const s = String(valor || '').trim().replace(/\s+/g, ' ');
+  if (!s) return '';
+  return s
+    .split(' ')
+    .map((palabra, i) => {
+      const baja = palabra.toLowerCase();
+      if (i > 0 && PARTICULAS.has(baja)) return baja;
+      if (baja.length > 1 && /^mc|^[dm]['’]/.test(baja)) {
+        return baja.slice(0, 3).toUpperCase() === 'MAC' ? 'Mac' + baja.slice(3, 4).toUpperCase() + baja.slice(4)
+          : baja.slice(0, 2).toUpperCase() + baja.slice(2, 3).toUpperCase() + baja.slice(3);
+      }
+      return baja.charAt(0).toUpperCase() + baja.slice(1);
+    })
+    .join(' ');
+}
+
 // ---------------------------------------------------------------------------
 // FILA → PACIENTE
 // ---------------------------------------------------------------------------
@@ -261,7 +354,10 @@ export function construirFila(fila, mapa, indice) {
   const nombres = val('nombres');
   const apellidos = val('apellidos');
   const completo = val('legalName');
-  const legalName = (completo || [nombres, apellidos].filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim();
+  const legalName = titleCaseNombre(
+    (completo || [nombres, apellidos].filter(Boolean).join(' ')).replace(/\s+/g, ' ').trim()
+  );
+  const alergiasCrudo = val('alergias');
 
   const rutCrudo = val('rut');
   const rutNorm = normalizeRUT(rutCrudo);
@@ -281,6 +377,7 @@ export function construirFila(fila, mapa, indice) {
   return {
     fila: indice + 2, // +1 por el encabezado, +1 porque Excel cuenta desde 1
     legalName,
+    clavePersona: clavePersona(legalName, birthDate),
     rut: rutNorm ? formatRUT(rutNorm) : '',
     rutNorm,
     birthDate,
@@ -292,10 +389,21 @@ export function construirFila(fila, mapa, indice) {
     insurance: val('insurance'),
     occupation: val('occupation'),
     notes: val('notes'),
+    alergias: alergiasCrudo,
     errores,
     avisos,
-    decision: 'importar', // importar | omitir | fusionar
+    decision: 'importar', // importar | omitir | fusionar | actualizar
   };
+}
+
+/**
+ * Clave de identidad sin RUT: nombre normalizado + fecha de nacimiento. Se usa
+ * para dedupe cuando el archivo no trae RUT, que pasa seguido con exportaciones
+ * viejas o de países sin RUN.
+ */
+export function clavePersona(nombre, fechaISO) {
+  const n = sinTildes(nombre).replace(/\s+/g, ' ').trim();
+  return n && fechaISO ? `${n}|${fechaISO}` : '';
 }
 
 /**
@@ -304,21 +412,33 @@ export function construirFila(fila, mapa, indice) {
  *   · dentro del archivo: el mismo RUT aparece dos veces en la planilla
  * El segundo caso reventaría el índice único de Postgres a mitad del lote y
  * dejaría la importación a medias.
+ *
+ * FIX C2: si la fila NO tiene RUT, el dedupe cae a nombre + fecha de
+ * nacimiento (clavePersona), contra la clínica y dentro del archivo. La fila
+ * recuerda con qué criterio fue marcada para que la UI lo muestre.
  */
-export function marcarDuplicados(filas, rutsExistentes = new Set()) {
-  const vistos = new Map();
+export function marcarDuplicados(filas, rutsExistentes = new Set(), clavesExistentes = new Set()) {
+  const vistosRut = new Map();
+  const vistosClave = new Map();
 
   return filas.map((f, i) => {
-    if (!f.rutNorm) return { ...f, duplicado: null };
+    if (f.rutNorm) {
+      // Dentro del archivo primero: dos filas con el mismo RUT son un problema
+      // del archivo (se revienta el índice único a mitad del lote), aunque
+      // además existan en la clínica. La primera se marca contra la clínica.
+      if (vistosRut.has(f.rutNorm)) return { ...f, duplicado: 'archivo', criterioDedupe: 'rut', duplicadoDe: vistosRut.get(f.rutNorm), decision: 'omitir' };
+      vistosRut.set(f.rutNorm, i);
+      if (rutsExistentes.has(f.rutNorm)) return { ...f, duplicado: 'clinica', criterioDedupe: 'rut', decision: 'fusionar' };
+      return { ...f, duplicado: null, criterioDedupe: 'rut' };
+    }
 
-    if (rutsExistentes.has(f.rutNorm)) {
-      return { ...f, duplicado: 'clinica', decision: 'fusionar' };
+    const clave = f.clavePersona;
+    if (clave) {
+      if (vistosClave.has(clave)) return { ...f, duplicado: 'archivo', criterioDedupe: 'nombre', duplicadoDe: vistosClave.get(clave), decision: 'omitir' };
+      vistosClave.set(clave, i);
+      if (clavesExistentes.has(clave)) return { ...f, duplicado: 'clinica', criterioDedupe: 'nombre', decision: 'fusionar' };
     }
-    if (vistos.has(f.rutNorm)) {
-      return { ...f, duplicado: 'archivo', duplicadoDe: vistos.get(f.rutNorm), decision: 'omitir' };
-    }
-    vistos.set(f.rutNorm, i);
-    return { ...f, duplicado: null };
+    return { ...f, duplicado: null, criterioDedupe: 'nombre' };
   });
 }
 
@@ -333,6 +453,14 @@ export function marcarDuplicados(filas, rutsExistentes = new Set()) {
  */
 export function aPaciente(f, { adminEmail, userId, loteId }) {
   const id = `pac_${f.rutNorm || Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+  const anamnesis = { conditions: {}, details: {}, notes: f.notes || '' };
+  // FIX C2: la columna de alergias del archivo entra directo como alerta
+  // crítica de anamnesis, igual que si se la hubiera marcado a mano: la agenda
+  // y las recetas la leen desde ahí.
+  if (f.alergias) {
+    anamnesis.conditions['Alergias'] = true;
+    anamnesis.details['Alergias'] = f.alergias;
+  }
 
   return {
     id,
@@ -354,7 +482,7 @@ export function aPaciente(f, { adminEmail, userId, loteId }) {
         insurance: f.insurance,
         occupation: f.occupation,
       },
-      anamnesis: { conditions: {}, details: {}, notes: f.notes || '' },
+      anamnesis,
       clinical: { teeth: {}, perio: {}, evolutions: [], quotes: [], perioHistory: [] },
       consents: [],
       images: {},
@@ -375,5 +503,6 @@ export function resumen(filas) {
     duplicados: filas.filter(f => f.duplicado).length,
     omitidos:   filas.filter(f => f.decision === 'omitir').length,
     fusionar:   filas.filter(f => f.decision === 'fusionar').length,
+    actualizar: filas.filter(f => f.decision === 'actualizar' && !f.errores.length).length,
   };
 }
