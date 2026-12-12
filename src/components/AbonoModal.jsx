@@ -3,6 +3,7 @@ import { X, User } from 'lucide-react';
 import { InputField } from './UIComponents';
 import { getLocalDate } from '../constants';
 import { isQuoteActiva } from '../utils/quoteStatus';
+import { PAYMENT_METHODS, DEFAULT_PAYMENT_METHOD } from '../utils/paymentMethods';
 
 export default function AbonoModal({
     themeMode, selectedFinancialRecord, setModal, paymentInput, setPaymentInput,
@@ -90,9 +91,10 @@ export default function AbonoModal({
                             value={paymentInput.method}
                             onChange={e => setPaymentInput({ ...paymentInput, method: e.target.value })}
                         >
-                            <option value="Efectivo">Efectivo</option>
-                            <option value="Transferencia">Transferencia</option>
-                            <option value="Tarjeta">Tarjeta</option>
+                            {/* B5: el selector nace del catálogo único de métodos */}
+                            {PAYMENT_METHODS.map(m => (
+                                <option key={m} value={m}>{m}</option>
+                            ))}
                         </select>
                         <InputField
                             placeholder="N° Boleta (Opc.)"

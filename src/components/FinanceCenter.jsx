@@ -6,6 +6,7 @@ import { PatientSelect } from './SystemModals';
 import { getLocalDate } from '../constants';
 import { supabase } from '../supabase';
 import { useDialog } from './DialogProvider';
+import { PAYMENT_METHODS as METODOS_PAGO } from '../utils/paymentMethods';
 import BoletaAssistantModal from './BoletaAssistantModal';
 
 const FINANCE_PRESETS = [
@@ -104,13 +105,16 @@ export default function FinanceCenter({
         setDateRange({ start, end });
     };
 
-    const PAYMENT_METHODS = [
-        { key: 'Efectivo', Icon: Banknote },
-        { key: 'Transferencia', Icon: ArrowRightLeft },
-        { key: 'Tarjeta', Icon: CreditCard },
-        { key: 'Mercado Pago', Icon: Smartphone },
-        { key: 'Otro', Icon: MoreHorizontal },
-    ];
+    // B5: catálogo único de métodos (utils/paymentMethods). Los iconos se
+    // mapean aquí localmente: el catálogo no acopla nombres a lucide-react.
+    const ICONO_POR_METODO = {
+        'Efectivo': Banknote,
+        'Transferencia': ArrowRightLeft,
+        'Tarjeta': CreditCard,
+        'Mercado Pago': Smartphone,
+        'Otro': MoreHorizontal,
+    };
+    const PAYMENT_METHODS = METODOS_PAGO.map(key => ({ key, Icon: ICONO_POR_METODO[key] || MoreHorizontal }));
     const methodBreakdown = PAYMENT_METHODS.map(({ key, Icon }) => {
         const bucket = filteredPayments.filter(p => (p.method === key) || (!p.method && key === 'Otro'));
         const total = bucket.reduce((s, p) => s + (Number(p.amount) || 0), 0);
