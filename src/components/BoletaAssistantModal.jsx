@@ -7,8 +7,13 @@ export default function BoletaAssistantModal({ isOpen, onClose, payment, patient
 
     if (!isOpen || !payment) return null;
 
-    const amount      = payment.total || payment.amount || 0;
-    const description = payment.treatment || payment.description || 'Atención dental';
+    // B4: el monto copiable es el del abono concreto (montoBoleta lo setea
+    // FinanceCenter al abrir: un solo abono o el grupo de abonos sin boleta),
+    // nunca el payment.total del registro completo.
+    const amount      = payment.montoBoleta ?? payment.total ?? payment.amount ?? 0;
+    const description = payment.esGrupo
+        ? `Boleta por abonos (${payment.nAbonos} pagos)`
+        : (payment.treatment || payment.description || 'Atención dental');
     const patientName = patient?.personal?.legalName || payment.patientName || 'Cliente final';
     const patientRut  = patient?.personal?.rut || '66666666-6';
 
@@ -19,11 +24,35 @@ export default function BoletaAssistantModal({ isOpen, onClose, payment, patient
     };
 
     const handleMarkEmitted = async () => {
+        const hoy = new Date().toISOString();
+        // B4: marcar los abonos concretos dentro del JSONB (payments) además
+        // de las columnas boleta_emitida / boleta_fecha del registro.
+        const abonosIdx = payment.abonosIdx || [];
+        let newData = { ...payment };
+        delete newData.id;
+        delete newData.boleta_emitida;
+        delete newData.boleta_fecha;
+        delete newData.montoBoleta;
+        delete newData.abonosIdx;
+        delete newData.esGrupo;
+        delete newData.nAbonos;
+        let todosBoletados = !newData.payments || newData.payments.length === 0;
+        if (Array.isArray(newData.payments) && abonosIdx.length > 0) {
+            const marcados = new Set(abonosIdx);
+            newData.payments = newData.payments.map((p, i) => marcados.has(i) && !p.boleta_emitida
+                ? { ...p, boleta_emitida: true, boleta_fecha: hoy }
+                : p);
+            todosBoletados = newData.payments.length > 0 && newData.payments.every(p => p.boleta_emitida);
+        }
         await supabase
             .from('financials')
-            .update({ boleta_emitida: true, boleta_fecha: new Date().toISOString() })
+            .update({
+                data: newData,
+                boleta_emitida: payment.boleta_emitida || todosBoletados,
+                boleta_fecha: payment.boleta_fecha || hoy,
+            })
             .eq('id', payment.id);
-        if (onMarkEmitted) onMarkEmitted(payment.id);
+        if (onMarkEmitted) onMarkEmitted(payment.id, abonosIdx);
         onClose();
     };
 

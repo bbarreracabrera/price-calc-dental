@@ -34,6 +34,13 @@ export default function AbonoModal({
                     <div>
                         <h3 className="text-xl font-black text-[#241F1B]">{selectedFinancialRecord.patientName}</h3>
                         <p className="text-xs font-bold text-[#5E554E] mt-0.5">{selectedFinancialRecord.date}</p>
+                        {/* B4: trazabilidad de boleta a nivel de registro */}
+                        {selectedFinancialRecord.boleta_emitida && (
+                            <p className="text-[11px] font-black uppercase tracking-widest text-[#5F7A61] mt-1">
+                                Boleta emitida{selectedFinancialRecord.boleta_fecha ? ` · ${String(selectedFinancialRecord.boleta_fecha).slice(0, 10)}` : ''}
+                                {selectedFinancialRecord.folio ? ` · Folio ${selectedFinancialRecord.folio}` : ''}
+                            </p>
+                        )}
                     </div>
                     <button
                         onClick={() => setModal(null)}
@@ -177,6 +184,19 @@ export default function AbonoModal({
                                         <span className="text-[11px] uppercase tracking-widest font-black">
                                             Recibido por: {team.find(m => m.email === p.received_by)?.name || p.received_by.split('@')[0]}
                                         </span>
+                                    </div>
+                                )}
+                                {/* B4: boleta y folio por abono */}
+                                {(p.boleta_emitida || p.folio || p.receiptNumber) && (
+                                    <div className="flex items-center gap-2 text-[11px] font-bold">
+                                        {p.boleta_emitida && (
+                                            <span className="text-[#5F7A61] uppercase tracking-widest font-black">
+                                                Boleta emitida{p.boleta_fecha ? ` · ${String(p.boleta_fecha).slice(0, 10)}` : ''}
+                                            </span>
+                                        )}
+                                        {(p.folio || p.receiptNumber) && (
+                                            <span className="text-[#5E554E]">Folio: {p.folio || p.receiptNumber}</span>
+                                        )}
                                     </div>
                                 )}
                             </div>

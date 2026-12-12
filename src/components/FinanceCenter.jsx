@@ -420,6 +420,33 @@ export default function FinanceCenter({
                             incomeRecords.map(h => {
                                 const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
                                 const pending = (h.total || 0) - paid;
+                                // B4: la boleta se emite por abono concreto, no por el total del
+                                // registro. Pendientes = abonos sin boleta aún.
+                                const pagos = h.payments || [];
+                                const pendientes = pagos
+                                    .map((p, idx) => ({ p, idx }))
+                                    .filter(x => !x.p.boleta_emitida);
+                                const montoPendiente = pendientes.reduce((s, x) => s + (Number(x.p.amount) || 0), 0);
+                                const parcialmenteBoletado = pagos.length > 0 && pendientes.length < pagos.length;
+
+                                const abrirBoleta = () => {
+                                    const paciente = Object.values(patientRecords).find(p => p?.personal?.legalName === h.patientName);
+                                    let pm;
+                                    if (pendientes.length === 1) {
+                                        pm = { ...h, montoBoleta: Number(pendientes[0].p.amount) || 0, abonosIdx: [pendientes[0].idx] };
+                                    } else if (pendientes.length > 1) {
+                                        pm = { ...h, montoBoleta: montoPendiente, abonosIdx: pendientes.map(x => x.idx), esGrupo: true, nAbonos: pendientes.length };
+                                    } else {
+                                        pm = { ...h, montoBoleta: Number(h.total || h.amount) || 0, abonosIdx: [] };
+                                    }
+                                    setBoletaModal({ open: true, payment: pm, patient: paciente || null });
+                                };
+
+                                const etiquetaBoleta = h.boleta_emitida
+                                    ? 'Boleta'
+                                    : parcialmenteBoletado
+                                        ? `Boleta por abonos $${montoPendiente.toLocaleString()} (${pendientes.length} ${pendientes.length === 1 ? 'pago' : 'pagos'})`
+                                        : 'Boleta SII';
                                 return (
                                     <div key={h.id} onClick={()=>onOpenAbonoModal(h, pending)} className="group flex justify-between items-center p-6 bg-white rounded-[3px] border border-[#D9D2C7]/40 hover:border-[#46523C]/50 hover:shadow-lg transition-all cursor-pointer">
                                         <div className="flex items-center gap-5">
@@ -447,8 +474,7 @@ export default function FinanceCenter({
                                                 <button
                                                     onClick={(e) => {
                                                         e.stopPropagation();
-                                                        const patient = Object.values(patientRecords).find(p => p?.personal?.legalName === h.patientName);
-                                                        setBoletaModal({ open: true, payment: h, patient: patient || null });
+                                                        abrirBoleta();
                                                     }}
                                                     className={`shrink-0 px-2.5 py-1.5 rounded-[3px] text-[11px] font-black uppercase tracking-widest flex items-center gap-1 transition-all border ${
                                                         h.boleta_emitida
@@ -457,8 +483,8 @@ export default function FinanceCenter({
                                                     }`}
                                                 >
                                                     {h.boleta_emitida
-                                                        ? <><Check size={10} /> Boleta</>
-                                                        : <><FileText size={10} /> Boleta SII</>}
+                                                        ? <><Check size={10} /> {etiquetaBoleta}</>
+                                                        : <><FileText size={10} /> {etiquetaBoleta}</>}
                                                 </button>
                                             </div>
                                         </div>
@@ -782,10 +808,26 @@ export default function FinanceCenter({
                 onClose={() => setBoletaModal({ open: false, payment: null, patient: null })}
                 payment={boletaModal.payment}
                 patient={boletaModal.patient}
-                onMarkEmitted={(id) => {
-                    setFinancialRecords(prev => prev.map(f =>
-                        f.id === id ? { ...f, boleta_emitida: true, boleta_fecha: new Date().toISOString() } : f
-                    ));
+                onMarkEmitted={(id, abonosIdx = []) => {
+                    // B4: marcar los abonos concretos (dentro de payments en el
+                    // JSONB) y el registro completo solo cuando ya no quedan
+                    // abonos pendientes.
+                    setFinancialRecords(prev => prev.map(f => {
+                        if (f.id !== id) return f;
+                        const marcados = new Set(abonosIdx);
+                        const pagos = Array.isArray(f.payments) && marcados.size > 0
+                            ? f.payments.map((p, i) => marcados.has(i) && !p.boleta_emitida
+                                ? { ...p, boleta_emitida: true, boleta_fecha: new Date().toISOString() }
+                                : p)
+                            : f.payments;
+                        const todosBoletados = !pagos || pagos.length === 0 || pagos.every(p => p.boleta_emitida);
+                        return {
+                            ...f,
+                            payments: pagos,
+                            boleta_emitida: f.boleta_emitida || todosBoletados,
+                            boleta_fecha: f.boleta_fecha || new Date().toISOString(),
+                        };
+                    }));
                 }}
             />
         </div>
