@@ -1,15 +1,56 @@
 import React, { useState } from 'react';
-import { Stethoscope, Plus, X, Printer, AlertTriangle, Pill, CheckCircle2, ExternalLink, Info, Shield, Download } from 'lucide-react';
+import { Stethoscope, Plus, X, Printer, AlertTriangle, Pill, CheckCircle2, ExternalLink, Info, Shield, Download, Save, FileDown, Trash2 } from 'lucide-react';
 import { Card } from './UIComponents';
 import { PatientSelect } from './SystemModals';
 import { getLocalDate } from '../constants';
+import { chequearAlergiaFarmaco } from '../utils/rxAllergies';
 
 export default function PrescriptionView({
     themeMode, t, patientRecords, getPatient, savePatientData, setPatientRecords,
     rxPatient, setRxPatient, medInput, setMedInput, prescription, setPrescription,
-    notify, generatePDF, adminEmail
+    notify, generatePDF, adminEmail, config = {}, setConfigLocal, saveToSupabase
 }) {
     const [showLegalInfo, setShowLegalInfo] = useState(false);
+    const [tplName, setTplName] = useState('');
+
+    // C4a: cruce fármaco ↔ alergias del paciente (aviso informativo, no bloquea).
+    // Se recalcula mientras se escribe el nombre del fármaco.
+    const alertaAlergia = rxPatient && medInput.name && medInput.name.trim()
+        ? chequearAlergiaFarmaco(rxPatient, medInput.name)
+        : null;
+
+    // C4b: plantillas de receta guardadas en el JSONB de configuración
+    // (settings.data.rxTemplates, accesible como config.rxTemplates).
+    const rxTemplates = Array.isArray(config?.rxTemplates) ? config.rxTemplates : [];
+
+    const guardarPlantilla = async () => {
+        const nombre = tplName.trim();
+        if (!nombre) { notify?.('Escribe un nombre para la plantilla', 'error'); return; }
+        if (!prescription.length) { notify?.('La receta está vacía: agrega fármacos primero', 'error'); return; }
+        const nueva = {
+            id: Date.now().toString(),
+            name: nombre,
+            at: new Date().toISOString(),
+            meds: prescription.map(m => ({ name: m.name, dosage: m.dosage })),
+        };
+        const newConfig = { ...config, rxTemplates: [nueva, ...rxTemplates] };
+        setConfigLocal?.(newConfig);
+        await saveToSupabase?.('settings', 'general', newConfig);
+        setTplName('');
+        notify?.(`Plantilla "${nombre}" guardada`);
+    };
+
+    const aplicarPlantilla = (tpl) => {
+        setPrescription((tpl.meds || []).map(m => ({ name: m.name, dosage: m.dosage })));
+        notify?.(`Plantilla "${tpl.name}" aplicada (${(tpl.meds || []).length} fármacos)`);
+    };
+
+    const eliminarPlantilla = async (tpl) => {
+        const newConfig = { ...config, rxTemplates: rxTemplates.filter(x => x.id !== tpl.id) };
+        setConfigLocal?.(newConfig);
+        await saveToSupabase?.('settings', 'general', newConfig);
+        notify?.(`Plantilla "${tpl.name}" eliminada`);
+    };
 
     // Radar a prueba de balas para buscar cualquier alerta en la Anamnesis
     const medicalAlerts = (() => {
@@ -217,6 +258,16 @@ export default function PrescriptionView({
                                         }}
                                     />
                                 </div>
+
+                                {/* C4a: aviso de alergia (boutique #D3A9A0, NO bloquea: el dentista decide) */}
+                                {alertaAlergia && (
+                                    <div className="p-3 rounded-[3px] border border-[#D3A9A0] bg-[#D3A9A0]/10 flex items-start gap-2 animate-in fade-in">
+                                        <AlertTriangle size={16} className="text-[#D3A9A0] shrink-0 mt-0.5" />
+                                        <p className="text-xs font-bold text-[#241F1B] leading-relaxed">
+                                            Posible alergia ({alertaAlergia.grupo}): la Anamnesis registra “{alertaAlergia.texto}”. Revisa antes de recetar — puedes continuar si lo consideras seguro.
+                                        </p>
+                                    </div>
+                                )}
                                 
                                 <div className="relative">
                                     <input 
@@ -253,6 +304,58 @@ export default function PrescriptionView({
                                 >
                                     <Plus size={16}/> Agregar a la Receta
                                 </button>
+
+                                {/* C4b: plantillas de receta (settings.data.rxTemplates) */}
+                                <div className="pt-4 border-t border-[#D9D2C7]/50 space-y-3">
+                                    <div className="flex items-center gap-2">
+                                        <FileDown size={14} className="text-[#5E554E]"/>
+                                        <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Plantillas de receta</p>
+                                        <span className="text-[10px] font-bold text-[#8A7F74]">({rxTemplates.length})</span>
+                                    </div>
+                                    <div className="flex gap-2">
+                                        <input
+                                            className="flex-1 p-3 rounded-[3px] bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-all"
+                                            placeholder="Nombre de la plantilla (ej: Post-quirúrgico estándar)"
+                                            value={tplName}
+                                            onChange={e => setTplName(e.target.value)}
+                                            onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); guardarPlantilla(); } }}
+                                        />
+                                        <button
+                                            onClick={guardarPlantilla}
+                                            title="Guardar los fármacos actuales como plantilla"
+                                            className="px-4 rounded-[3px] bg-[#46523C] text-white hover:bg-[#36402F] transition-all flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest shrink-0"
+                                        >
+                                            <Save size={14}/> Guardar
+                                        </button>
+                                    </div>
+                                    {rxTemplates.length > 0 && (
+                                        <div className="space-y-2 max-h-44 overflow-y-auto custom-scrollbar pr-1">
+                                            {rxTemplates.map(tpl => (
+                                                <div key={tpl.id} className="flex items-center justify-between bg-white border border-[#D9D2C7]/60 rounded-[3px] px-4 py-2.5 hover:border-[#D3A9A0] transition-all">
+                                                    <div className="min-w-0 pr-3">
+                                                        <p className="text-sm font-black text-[#241F1B] truncate">{tpl.name}</p>
+                                                        <p className="text-[10px] font-bold text-[#8A7F74] uppercase tracking-widest">{(tpl.meds || []).length} fármacos</p>
+                                                    </div>
+                                                    <div className="flex items-center gap-2 shrink-0">
+                                                        <button
+                                                            onClick={() => aplicarPlantilla(tpl)}
+                                                            className="px-3 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest bg-[#46523C]/10 text-[#46523C] border border-[#46523C]/20 hover:bg-[#46523C]/20 transition-all"
+                                                        >
+                                                            Aplicar
+                                                        </button>
+                                                        <button
+                                                            onClick={() => eliminarPlantilla(tpl)}
+                                                            title="Eliminar plantilla"
+                                                            className="p-2 text-[#D9D2C7] hover:text-red-500 transition-colors"
+                                                        >
+                                                            <Trash2 size={14}/>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     )}
