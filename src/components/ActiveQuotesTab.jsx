@@ -1,9 +1,9 @@
 import React from 'react';
-import { Calculator, CheckCircle, Clock } from 'lucide-react';
+import { Calculator, CheckCircle, Clock, Printer } from 'lucide-react';
 import { Card } from './UIComponents';
 import { QUOTE_STATUS, quoteStatusKey, getQuoteStatus, isQuoteActiva, validarPiezasFDI } from '../utils/quoteStatus';
 
-export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePatientData, notify }) {
+export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePatientData, notify, financialRecords = [], generatePDF }) {
     const patient = getPatient(selectedPatientId);
     const quotes = patient.clinical?.quotes || [];
     const teeth = patient.clinical?.teeth || {};
@@ -36,6 +36,32 @@ export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePat
             return [String(item.tooth)];
         }
         return [];
+    };
+
+    // B2: abonos imputados a un presupuesto (quote_id guardado dentro del pago
+    // en el JSONB de caja). El saldo sale al re-imprimir el presupuesto.
+    const abonosDelQuote = (quoteId) => {
+        const pagos = (financialRecords || [])
+            .filter(f => !f.type || f.type === 'income')
+            .flatMap(f => f.payments || []);
+        return pagos.filter(p => p.quote_id && String(p.quote_id) === String(quoteId));
+    };
+
+    const reimprimirQuote = (quote) => {
+        if (!generatePDF) return;
+        const abonos = abonosDelQuote(quote.id);
+        const totalAbonos = abonos.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        const ultimoAbono = abonos.length
+            ? abonos.map(p => p.date).filter(Boolean).sort().slice(-1)[0]
+            : null;
+        generatePDF('quote', {
+            items: quote.items || [],
+            opciones: {
+                estado: quote.status,
+                abono: totalAbonos,
+                ultimoAbono,
+            },
+        });
     };
 
     if (activeQuotes.length === 0) {
@@ -124,6 +150,23 @@ export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePat
                                 <div className="text-right">
                                     <p className="text-2xl font-black text-[#241F1B]">${Number(quote.total || 0).toLocaleString()}</p>
                                     <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest">Total</p>
+                                    {/* B2: saldo vivo del presupuesto según abonos imputados */}
+                                    {(() => {
+                                        const abonado = abonosDelQuote(quote.id).reduce((s, p) => s + (Number(p.amount) || 0), 0);
+                                        if (abonado <= 0) return null;
+                                        const saldo = Math.max(0, Number(quote.total || 0) - abonado);
+                                        return (
+                                            <p className={`text-[11px] font-black uppercase tracking-widest mt-1 ${saldo <= 0 ? 'text-[#5F7A61]' : 'text-[#D3A9A0]'}`}>
+                                                {saldo <= 0 ? 'Saldo cubierto' : `Saldo: $${saldo.toLocaleString()}`}
+                                            </p>
+                                        );
+                                    })()}
+                                    <button
+                                        onClick={() => reimprimirQuote(quote)}
+                                        className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] border border-[#D9D2C7] bg-white text-[10px] font-black uppercase tracking-widest text-[#5E554E] hover:border-[#46523C] hover:text-[#46523C] transition-all"
+                                    >
+                                        <Printer size={12} /> Reimprimir
+                                    </button>
                                 </div>
                             </div>
 

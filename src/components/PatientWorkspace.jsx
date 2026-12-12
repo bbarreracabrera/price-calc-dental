@@ -104,6 +104,7 @@ export default function PatientWorkspace({
   newEvolution, setNewEvolution, activeFolder, setActiveFolder, uploading,
   consentTemplate, setConsentTemplate, consentText, setConsentText, modal,
   getPatient, savePatientData, setModal, setQuoteItems,
+  financialRecords = [],
   setPerioData, restoreSnapshot, savePerioSnapshot, getPerioStats, logAction,
   handleGeneratePDF, handleImageUpload, notify, sendWhatsApp, setSelectedImg, config,
   supabase, appointments = [], isLoading = false,
@@ -341,7 +342,7 @@ export default function PatientWorkspace({
     endodontics: <EndodonticsTrackingTab {...propsBase} />,
     pra: <PRATab {...propsBase} />,
     cariogram: <CariogramTab {...propsBase} />,
-    quotes: <ActiveQuotesTab {...propsBase} setQuoteItems={setQuoteItems} setActiveTab={setActiveTab} />,
+    quotes: <ActiveQuotesTab {...propsBase} setQuoteItems={setQuoteItems} setActiveTab={setActiveTab} financialRecords={financialRecords} generatePDF={handleGeneratePDF} />,  
     consent: (
       <PatientConsentTab
         {...propsBase}

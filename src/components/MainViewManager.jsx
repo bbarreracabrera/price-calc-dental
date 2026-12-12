@@ -186,6 +186,7 @@ export default function MainViewManager(props) {
                         handleGeneratePDF={handleGeneratePDF} handleImageUpload={handleImageUpload}
                         notify={notify} sendWhatsApp={sendWhatsApp} setSelectedImg={setSelectedImg}
                         config={config}
+                        financialRecords={financialRecords}
                         supabase={supabase}
                         // El Resumen de la ficha muestra la próxima cita del paciente.
                         appointments={appointments}

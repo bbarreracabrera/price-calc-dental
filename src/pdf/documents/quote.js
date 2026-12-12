@@ -93,6 +93,13 @@ export function construirPresupuesto({ doc, g, paciente, items = [], config, fol
 
   y = yTotal + 18;
 
+  // B2: trazabilidad del saldo — cuándo se registró el último abono imputado.
+  if (abono && opciones.ultimoAbono) {
+    texto(doc, `Último abono: ${fecha(opciones.ultimoAbono)}`, g.der, y - 4, {
+      size: T.etiqueta, color: C.muted, align: 'right',
+    });
+  }
+
   // --- Condiciones ---
   const vence = new Date(Date.now() + validezDias * 86400000);
   const condiciones = [

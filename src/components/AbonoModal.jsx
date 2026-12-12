@@ -2,17 +2,28 @@ import React from 'react';
 import { X, User } from 'lucide-react';
 import { InputField } from './UIComponents';
 import { getLocalDate } from '../constants';
+import { isQuoteActiva } from '../utils/quoteStatus';
 
 export default function AbonoModal({
     themeMode, selectedFinancialRecord, setModal, paymentInput, setPaymentInput,
     financialRecords, setFinancialRecords, saveToSupabase, notify,
-    session, team = []
+    session, team = [], patientRecords = {}
 }) {
     if (!selectedFinancialRecord) return null;
 
     const totalPaid = (selectedFinancialRecord.payments || []).reduce((s, p) => s + p.amount, 0)
         + (selectedFinancialRecord.paid && !selectedFinancialRecord.payments ? selectedFinancialRecord.paid : 0);
     const debt = (selectedFinancialRecord.total || 0) - totalPaid;
+
+    // B2: resolver el paciente del ingreso (por id o por nombre) para ofrecer
+    // sus presupuestos activos como destino del abono.
+    const paciente = selectedFinancialRecord.patientId && patientRecords[selectedFinancialRecord.patientId]
+        ? patientRecords[selectedFinancialRecord.patientId]
+        : Object.values(patientRecords).find(p => p && (
+            p.personal?.legalName === selectedFinancialRecord.patientName
+            || p.name === selectedFinancialRecord.patientName
+        ));
+    const presupuestosActivos = (paciente?.clinical?.quotes || []).filter(isQuoteActiva);
 
     return (
         <div className="fixed inset-0 z-[100] bg-[#241F1B]/60 flex items-end md:items-center justify-center p-0 md:p-4">
@@ -82,6 +93,26 @@ export default function AbonoModal({
                             onChange={e => setPaymentInput({ ...paymentInput, receiptNumber: e.target.value })}
                         />
                     </div>
+                    {/* B2: imputación opcional del abono a un presupuesto activo.
+                        El abono guardado lleva quote_id y el saldo se refleja al
+                        re-imprimir el presupuesto desde la ficha. */}
+                    {presupuestosActivos.length > 0 && (
+                        <div className="space-y-1">
+                            <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] block">Imputar a presupuesto (opcional)</label>
+                            <select
+                                className="w-full p-3 rounded-2xl bg-white border border-[#D9D2C7] text-[#241F1B] font-bold text-xs outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                                value={paymentInput.quoteId || ''}
+                                onChange={e => setPaymentInput({ ...paymentInput, quoteId: e.target.value || null })}
+                            >
+                                <option value="">Sin imputar a presupuesto</option>
+                                {presupuestosActivos.map(q => (
+                                    <option key={q.id} value={q.id}>
+                                        #{String(q.id).slice(-4)} · {q.date} · ${Number(q.total || 0).toLocaleString()}
+                                    </option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
                     <button
                         className="w-full py-3 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-xs uppercase tracking-widest rounded-2xl transition-colors"
                         onClick={async () => {
@@ -97,6 +128,9 @@ export default function AbonoModal({
                                 receiptNumber: paymentInput.receiptNumber,
                                 received_by: autor
                             };
+                            // B2: si el usuario imputó el abono a un presupuesto,
+                            // guardamos quote_id dentro del pago (data JSONB).
+                            if (paymentInput.quoteId) newPayment.quote_id = String(paymentInput.quoteId);
 
                             const currentPayments = selectedFinancialRecord.payments || [];
                             if (!selectedFinancialRecord.payments && selectedFinancialRecord.paid > 0) {
@@ -111,7 +145,7 @@ export default function AbonoModal({
                             await saveToSupabase('financials', nr.id, nr);
 
                             setModal(null);
-                            setPaymentInput({ amount: '', method: 'Efectivo', date: getLocalDate(), receiptNumber: '' });
+                            setPaymentInput({ amount: '', method: 'Efectivo', date: getLocalDate(), receiptNumber: '', quoteId: null });
                             notify("Abono Registrado");
                         }}
                     >
