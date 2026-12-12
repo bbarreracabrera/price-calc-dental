@@ -9,6 +9,7 @@ import {
 
 import { supabase as supabaseClient } from '../supabase';
 import { formatRUT } from '../constants';
+import { isQuoteActiva } from '../utils/quoteStatus';
 
 import { PatientCardSkeleton, FormSkeleton } from './SkeletonLoaders';
 
@@ -238,7 +239,7 @@ export default function PatientWorkspace({
   );
 
   const presupuestosActivos =
-    p.clinical?.quotes?.filter(q => q.status === 'en_proceso' || q.status === 'active')?.length || 0;
+    p.clinical?.quotes?.filter(isQuoteActiva)?.length || 0;
   const contadores = { quotes: presupuestosActivos, consent: p.consents?.length || 0 };
 
   const accionesRapidas = [

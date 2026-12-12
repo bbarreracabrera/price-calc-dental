@@ -2,6 +2,7 @@
 import autoTable from 'jspdf-autotable';
 import { C, T, FUENTE } from '../theme.js';
 import { crearDocumento, dibujarMembrete, dibujarFirmas, texto, pesos, fecha } from '../layout.js';
+import { getQuoteStatus } from '../../utils/quoteStatus.js';
 
 /**
  * Presupuesto clínico.
@@ -17,6 +18,15 @@ export function construirPresupuesto({ doc, g, paciente, items = [], config, fol
   let y = dibujarMembrete(doc, g, config, { titulo: 'Presupuesto', folio });
   y = dibujarCajaPaciente(doc, g, paciente, y);
 
+  // B1: si el presupuesto viene con estado del ciclo (propuesto, aceptado,
+  // en curso...), se declara al margen derecho sobre la tabla.
+  if (opciones.estado) {
+    const st = getQuoteStatus(opciones.estado);
+    texto(doc, `ESTADO: ${st.label.toUpperCase()}`, g.der, y - 3, {
+      size: T.etiqueta, estilo: 'bold', align: 'right', color: C.muted,
+    });
+  }
+
   const bruto = items.reduce((s, it) => s + Number(it.price || 0) * Number(it.qty || 1), 0);
   const total = Math.max(0, bruto - Number(descuento || 0));
   const saldo = Math.max(0, total - Number(abono || 0));
@@ -27,7 +37,11 @@ export function construirPresupuesto({ doc, g, paciente, items = [], config, fol
     head: [['Tratamiento', 'Pieza', 'Cant.', 'Valor unitario', 'Subtotal']],
     body: items.map(it => [
       it.name || '',
-      it.tooth ? String(it.tooth) : '—',
+      // B1: multi-pieza imprime todas las piezas ("16, 24"); la pieza suelta
+      // imprime su código FDI y sin pieza queda el guión.
+      (Array.isArray(it.teeth) && it.teeth.length)
+        ? it.teeth.join(', ')
+        : (it.tooth ? String(it.tooth) : '—'),
       String(it.qty || 1),
       pesos(it.price),
       pesos(Number(it.price || 0) * Number(it.qty || 1)),
@@ -41,7 +55,7 @@ export function construirPresupuesto({ doc, g, paciente, items = [], config, fol
     alternateRowStyles: { fillColor: C.canvas },
     columnStyles: {
       0: { halign: 'left', cellWidth: 'auto' },
-      1: { halign: 'center', cellWidth: 16 },
+      1: { halign: 'center', cellWidth: 24 },
       2: { halign: 'center', cellWidth: 14 },
       3: { halign: 'right', cellWidth: 28 },
       4: { halign: 'right', cellWidth: 28, fontStyle: 'bold' },

@@ -4,6 +4,7 @@ import {
   ArrowRight, Wallet, ClipboardList, Stethoscope,
 } from 'lucide-react';
 import { TEETH_UPPER, TEETH_LOWER } from '../constants';
+import { isQuoteActiva } from '../utils/quoteStatus';
 
 // ============================================================================
 // RESUMEN DEL PACIENTE
@@ -72,7 +73,7 @@ export default function PatientSummaryTab({ p, irA, citas = [], onNuevaEvolucion
   }, [p]);
 
   const presupuestos = useMemo(
-    () => (p?.clinical?.quotes || []).filter(q => q.status === 'en_proceso' || q.status === 'active'),
+    () => (p?.clinical?.quotes || []).filter(isQuoteActiva),
     [p],
   );
 

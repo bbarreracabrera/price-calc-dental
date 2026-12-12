@@ -4,6 +4,7 @@ import { Card } from './UIComponents';
 import { PatientSelect } from './SystemModals';
 import { getLocalDate, formatRUT } from '../constants';
 import { useDialog } from './DialogProvider';
+import { validarPiezasFDI } from '../utils/quoteStatus';
 
 const CLINICAL_PHASES = [
     'Fase de Urgencia',
@@ -47,6 +48,7 @@ export default function QuoteView({
     const [newPatModal, setNewPatModal] = useState({ open: false, name: '', rut: '', phone: '' });
     const [savedSuccess, setSavedSuccess] = useState(false);
     const [isSavingPlan, setIsSavingPlan] = useState(false);
+    const [piezaError, setPiezaError] = useState(null);
 
     // --- EFECTO DE AUTO-SELECCIÓN ---
     useEffect(() => {
@@ -122,9 +124,16 @@ export default function QuoteView({
             notify('Completa el nombre y precio', 'error');
             return;
         }
-        setQuoteItems([...quoteItems, { ...newQuoteItem, id: Date.now().toString(), phase: currentPhase }]);
+        // B1: validar la pieza FDI antes de agregar (opcional, pero si viene
+        // tiene que ser una pieza real del odontograma).
+        const pieza = validarPiezasFDI(newQuoteItem.tooth);
+        if (!pieza.valid) {
+            setPiezaError(pieza.error);
+            return;
+        }
+        setPiezaError(null);
+        setQuoteItems([...quoteItems, { ...newQuoteItem, tooth: pieza.tooth, teeth: pieza.teeth, id: Date.now().toString(), phase: currentPhase }]);
         setNewQuoteItem({ name: '', price: '', tooth: '', phase: currentPhase });
-        // Mantener el foco en el input de búsqueda para seguir tipeando
         searchInputRef.current?.focus();
     };
 
@@ -236,7 +245,7 @@ export default function QuoteView({
                                 <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none text-[#8A7F74]">▼</div>
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+                            <div className="grid grid-cols-1 md:grid-cols-6 gap-3">
                                 <div className="md:col-span-3 relative" ref={dropdownRef}>
                                     <input
                                         ref={searchInputRef} // <--- REF AGREGADO
@@ -332,6 +341,28 @@ export default function QuoteView({
                                         }}
                                     />
                                 </div>
+                                <div className="md:col-span-1">
+                                    <input
+                                        className={`w-full outline-none font-bold text-sm p-4 rounded-[3px] border bg-[#FBFAF8] text-[#241F1B] focus:ring-4 transition-all ${piezaError ? 'border-red-400 focus:border-red-400 focus:ring-red-400/10' : 'border-[#D9D2C7] focus:border-[#D3A9A0] focus:ring-[#D3A9A0]/10'}`}
+                                        placeholder="Pieza FDI"
+                                        title="Pieza FDI: 11-48 adulto, 51-85 temporal, varias separadas por coma (ej: 16, 24)"
+                                        value={newQuoteItem.tooth || ''}
+                                        autoComplete="off"
+                                        onChange={e => {
+                                            setNewQuoteItem({ ...newQuoteItem, tooth: e.target.value });
+                                            if (piezaError) setPiezaError(null);
+                                        }}
+                                        onKeyDown={e => {
+                                            if (e.key === 'Enter') {
+                                                e.preventDefault();
+                                                handleAddItem();
+                                            }
+                                        }}
+                                    />
+                                    {piezaError && (
+                                        <p className="text-[10px] font-bold text-red-500 mt-1.5 leading-tight">{piezaError}</p>
+                                    )}
+                                </div>
                                 <button
                                     onClick={handleAddItem} // <--- REUTILIZA LA MISMA FUNCIÓN
                                     className="md:col-span-1 bg-[#241F1B] text-white rounded-[3px] p-4 hover:bg-[#46523C] transition-all shadow-lg flex items-center justify-center"
@@ -399,7 +430,9 @@ export default function QuoteView({
                                 onClick={() => generatePDF('quote', {
                                     items: quoteItems,
                                     patientName: sessionData.patientName || 'Paciente',
-                                    total: quoteItems.reduce((acc, item) => acc + Number(item.price || 0), 0)
+                                    total: quoteItems.reduce((acc, item) => acc + Number(item.price || 0), 0),
+                                    // B1: el borrador impreso se declara como propuesto.
+                                    opciones: { estado: 'propuesto' }
                                 })}
                                 className="flex items-center justify-center gap-2 py-4 bg-white border border-[#D9D2C7] text-[#241F1B] rounded-[3px] font-black text-[11px] uppercase tracking-widest hover:bg-[#FBFAF8] transition-all shadow-sm"
                             >
@@ -417,7 +450,9 @@ export default function QuoteView({
                                         date: getLocalDate(),
                                         items: quoteItems,
                                         total: quoteItems.reduce((acc, item) => acc + Number(item.price || 0), 0),
-                                        status: 'en_proceso'
+                                        // B1: el ciclo de estados parte en 'propuesto' (los
+                                        // legacy 'en_proceso' siguen resolviéndose como en curso).
+                                        status: 'propuesto'
                                     };
                                     const updatedPatient = {
                                         ...p,
