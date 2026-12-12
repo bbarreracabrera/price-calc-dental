@@ -40,6 +40,16 @@ export function WhatsAppSection({ config, setConfigLocal }) {
                         onChange={e=>setConfigLocal({...config, wpBudget:e.target.value})}
                     />
                 </div>
+                <div>
+                    <label className={labelClass}>Mensaje de Recall / Recuperación de Pacientes</label>
+                    <textarea
+                        className={`${inputClass} resize-none h-24`}
+                        placeholder="Hola {nombre}, han pasado más de 6 meses desde tu visita del {fecha}..."
+                        value={config.wpRecallTemplate || 'Hola {nombre}, te saludamos de {clinica}. Vemos que ha pasado tiempo desde tu última visita ({fecha}) y nos encantaría agendar tu control. ¿Te envío horarios disponibles?'}
+                        onChange={e=>setConfigLocal({...config, wpRecallTemplate:e.target.value})}
+                    />
+                    <p className="text-[10px] font-bold text-[#8A7F74] mt-1.5">Placeholders disponibles: {'{nombre}'} (primer nombre) y {'{fecha}'} (última visita).</p>
+                </div>
             </div>
         </Card>
     );
