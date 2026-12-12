@@ -37,7 +37,7 @@ export default function MainViewManager(props) {
         inventorySearch, setInventorySearch, setNewItem, labWorks, setLabWorks, setNewLabWork,
         setConfigLocal, logoInputRef, handleLogoUpload, newMember, setNewMember,
         quoteItems, setQuoteItems, newQuoteItem, setNewQuoteItem, sessionData, setSessionData,
-        getPatient, savePatientData, handleGeneratePDF, appointments, setNewAppt,
+        getPatient, savePatientData, handleGeneratePDF, appointments, setAppointments, setNewAppt,
         setPatientRecords, rxPatient, setRxPatient, medInput, setMedInput, prescription,
         setPrescription, getRecalls, supplyOrders, handleOrderCreate, sterilizationItems,
         setSterilizationItems, saveToSupabaseWrapper, setShowImportModal, setPatientSearchQuery,
@@ -188,6 +188,8 @@ export default function MainViewManager(props) {
                         config={config}
                         financialRecords={financialRecords}
                         supabase={supabase}
+                        // C3: la conversión presupuesto → agenda usa el flujo de citas existente
+                        team={team} saveToSupabase={saveToSupabase} setAppointments={setAppointments}
                         // El Resumen de la ficha muestra la próxima cita del paciente.
                         appointments={appointments}
                     />

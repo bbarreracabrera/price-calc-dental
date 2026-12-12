@@ -1,9 +1,10 @@
-import React from 'react';
-import { Calculator, CheckCircle, Clock, Printer } from 'lucide-react';
-import { Card } from './UIComponents';
+import React, { useState } from 'react';
+import { Calculator, CheckCircle, Clock, Printer, CalendarPlus, CalendarCheck } from 'lucide-react';
+import { Card, Button, InputField } from './UIComponents';
+import { getLocalDate } from '../constants';
 import { QUOTE_STATUS, quoteStatusKey, getQuoteStatus, isQuoteActiva, validarPiezasFDI } from '../utils/quoteStatus';
 
-export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePatientData, notify, financialRecords = [], generatePDF }) {
+export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePatientData, notify, financialRecords = [], generatePDF, appointments = [], setAppointments, saveToSupabase, team = [], catalog = [] }) {
     const patient = getPatient(selectedPatientId);
     const quotes = patient.clinical?.quotes || [];
     const teeth = patient.clinical?.teeth || {};
@@ -25,6 +26,92 @@ export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePat
             clinical: { ...actual.clinical, quotes: actualizados },
         });
         notify?.('Estado del presupuesto actualizado');
+    };
+
+    // C3: conversión presupuesto → agenda. Los ítems de un presupuesto aceptado
+    // se pueden agendar: crea una cita vinculada (data.quote_id + data.tooth +
+    // servicio del catálogo) por el flujo de guardado existente (saveToSupabase,
+    // igual que ApptModal — sin INSERT directo) y marca el ítem 'en curso'.
+    // Guard anti doble conversión: si item.data.appointment_id existe, el botón
+    // se deshabilita y muestra el estado 'Agendada'.
+    const [agendar, setAgendar] = useState(null); // { quote, item, form }
+    const [agendando, setIsAgendando] = useState(false);
+
+    const abrirAgendar = (quote, item) => {
+        if (item?.data?.appointment_id) return;
+        setAgendar({
+            quote,
+            item,
+            form: { date: getLocalDate(), time: '09:00', duration: 30, dentist_email: '' },
+        });
+    };
+
+    const confirmarAgendar = async () => {
+        if (!agendar || agendando) return;
+        const { quote, item, form } = agendar;
+        if (!form.date || !form.time) {
+            notify?.('Completa fecha y hora de la cita', 'error');
+            return;
+        }
+        // Servicio real del catálogo cuando el nombre del ítem coincide
+        const servicio = (catalog || []).find(c => c.name === item.name);
+        const dentista = (team || []).find(m => m.email === form.dentist_email);
+        const apptId = Date.now().toString();
+        const nd = {
+            id: apptId,
+            name: patient.personal?.legalName || patient.name,
+            patient_id: selectedPatientId,
+            treatment: item.name,
+            date: form.date,
+            time: form.time,
+            duration: Number(form.duration) || 30,
+            status: 'agendado',
+            dentist_email: form.dentist_email || null,
+            dentist_name: dentista ? dentista.name : '',
+            // Vínculo presupuesto → cita, todo en el JSONB data de la cita
+            data: {
+                quote_id: String(quote.id),
+                quote_item_id: String(item.id),
+                tooth: item.tooth || '',
+                service: servicio?.name || item.name,
+                price: Number(item.price ?? servicio?.price ?? 0),
+            },
+        };
+        // Misma validación de conflictos que usa ApptModal
+        const { checkAppointmentConflict } = await import('../utils/appointmentAutomation');
+        if (checkAppointmentConflict(appointments, nd)) {
+            notify?.('Conflicto: el profesional ya tiene una cita a esa hora', 'error');
+            return;
+        }
+        setIsAgendando(true);
+        try {
+            // Flujo de guardado de citas existente (estado local + saveToSupabase)
+            setAppointments?.(prev => [...(Array.isArray(prev) ? prev : []), nd]);
+            await saveToSupabase?.('appointments', apptId, nd);
+            // Marca el ítem 'en curso' y deja el guard de doble conversión
+            const actual = getPatient(selectedPatientId);
+            const quotesActualizados = (actual.clinical?.quotes || []).map(q => {
+                if (String(q.id) !== String(quote.id)) return q;
+                return {
+                    ...q,
+                    items: (q.items || []).map(it => String(it.id) === String(item.id)
+                        ? {
+                            ...it,
+                            status: 'en_curso',
+                            data: { ...(it.data || {}), appointment_id: apptId, fecha: form.date, hora: form.time },
+                        }
+                        : it),
+                };
+            });
+            await savePatientData(selectedPatientId, {
+                ...actual,
+                clinical: { ...actual.clinical, quotes: quotesActualizados },
+            });
+            notify?.('Cita agendada y tratamiento en curso');
+            setAgendar(null);
+        } finally {
+            setIsAgendando(false);
+        }
     };
 
     // B1: códigos FDI de un ítem (soporta multi-pieza nuevo y legado).
@@ -121,6 +208,10 @@ export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePat
                     // Calculamos el porcentaje de avance
                     const progress = processedItems.length > 0 ? Math.round((completedCount / processedItems.length) * 100) : 0;
 
+                    // C3: el agendado por ítem aplica a presupuestos aceptados y en curso
+                    const quoteKey = quoteStatusKey(quote.status);
+                    const esQuoteAgendable = quoteKey === 'aceptado' || quoteKey === 'en_curso';
+
                     return (
                         <Card key={quote.id} className="p-6 rounded-[3px] border border-[#D9D2C7]/60 bg-white shadow-sm overflow-hidden relative">
                             {/* Barra de progreso visual en la parte superior de la tarjeta */}
@@ -208,7 +299,28 @@ export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePat
                                                 </p>
                                             </div>
                                         </div>
-                                        <span className="text-xs font-bold text-[#5E554E]">${Number(item.price || 0).toLocaleString()}</span>
+                                        <div className="flex items-center gap-3">
+                                            <span className="text-xs font-bold text-[#5E554E]">${Number(item.price || 0).toLocaleString()}</span>
+                                            {esQuoteAgendable && !item.isDone && (
+                                                item.data?.appointment_id ? (
+                                                    // Guard anti doble conversión: ítem ya agendado
+                                                    <span
+                                                        title={`Cita agendada${item.data.fecha ? ` el ${item.data.fecha.split('-').reverse().join('/')}` : ''}${item.data.hora ? ` ${item.data.hora}` : ''}`}
+                                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] text-[10px] font-black uppercase tracking-widest border border-[#46523C]/30 text-[#46523C] bg-[#46523C]/10"
+                                                    >
+                                                        <CalendarCheck size={12} /> Agendada
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        onClick={() => abrirAgendar(quote, item)}
+                                                        title="Agendar tratamiento"
+                                                        className="inline-flex items-center gap-1 px-2 py-1 rounded-[3px] text-[10px] font-black uppercase tracking-widest bg-[#46523C] text-white hover:bg-[#36402F] transition-all shadow-sm"
+                                                    >
+                                                        <CalendarPlus size={12} /> Agendar
+                                                    </button>
+                                                )
+                                            )}
+                                        </div>
                                     </div>
                                 ))}
                             </div>
@@ -216,6 +328,89 @@ export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePat
                     );
                 })}
             </div>
+
+            {/* C3: modal de agendamiento (mismo esquema que ApptModal) */}
+            {agendar && (
+                <div className="fixed inset-0 z-[150] bg-[#241F1B]/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
+                    <Card className="w-full max-w-md shadow-2xl p-6 md:p-8 flex flex-col max-h-[90vh] bg-white/95 border-[#D9D2C7]/50 rounded-[3px]">
+                        <div className="flex justify-between items-center border-b border-[#D9D2C7]/40 pb-4 shrink-0">
+                            <div>
+                                <h3 className="font-black text-xl text-[#241F1B] tracking-tight">Agendar tratamiento</h3>
+                                <p className="text-xs font-bold text-[#46523C] mt-1 uppercase tracking-widest">{agendar.item.name}</p>
+                                {agendar.item.tooth && <p className="text-[11px] font-bold text-[#5E554E]">Pieza: {agendar.item.tooth}</p>}
+                            </div>
+                        </div>
+                        <div className="overflow-y-auto custom-scrollbar flex-1 py-4 space-y-4">
+                            <div className="grid grid-cols-2 gap-4">
+                                <InputField
+                                    label="Fecha"
+                                    type="date"
+                                    value={agendar.form.date}
+                                    onChange={e => setAgendar({ ...agendar, form: { ...agendar.form, date: e.target.value } })}
+                                />
+                                <InputField
+                                    label="Hora"
+                                    type="time"
+                                    value={agendar.form.time}
+                                    onChange={e => setAgendar({ ...agendar, form: { ...agendar.form, time: e.target.value } })}
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-[11px] font-bold uppercase tracking-widest text-[#5E554E] ml-1">Duración</label>
+                                <select
+                                    className="w-full px-4 py-3.5 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-bold text-[#241F1B] text-sm appearance-none cursor-pointer"
+                                    value={agendar.form.duration}
+                                    onChange={e => setAgendar({ ...agendar, form: { ...agendar.form, duration: Number(e.target.value) } })}
+                                >
+                                    <option value={15}>15 minutos</option>
+                                    <option value={30}>30 minutos</option>
+                                    <option value={45}>45 minutos</option>
+                                    <option value={60}>1 Hora</option>
+                                    <option value={90}>1.5 Horas</option>
+                                    <option value={120}>2 Horas</option>
+                                </select>
+                            </div>
+                            <div className="space-y-1.5">
+                                <label className="text-[11px] font-bold uppercase tracking-widest text-[#5E554E] ml-1">Odontólogo Tratante</label>
+                                <select
+                                    className="w-full px-4 py-3.5 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-bold text-[#241F1B] text-sm appearance-none cursor-pointer"
+                                    value={agendar.form.dentist_email}
+                                    onChange={e => setAgendar({ ...agendar, form: { ...agendar.form, dentist_email: e.target.value } })}
+                                >
+                                    <option value="">Selecciona al Doctor...</option>
+                                    {team.filter(m => m.role === 'admin' || m.role === 'dentist').map(doc => (
+                                        <option key={doc.email} value={doc.email}>Dr/a. {doc.name}</option>
+                                    ))}
+                                </select>
+                            </div>
+                            {(() => {
+                                const servicio = (catalog || []).find(c => c.name === agendar.item.name);
+                                return servicio ? (
+                                    <p className="text-[11px] font-bold text-[#5E554E] bg-[#FBFAF8] border border-[#D9D2C7]/50 rounded-[3px] p-3">
+                                        Servicio del catálogo: <span className="text-[#46523C]">{servicio.name}</span> · ${Number(servicio.price || 0).toLocaleString()}
+                                    </p>
+                                ) : null;
+                            })()}
+                        </div>
+                        <div className="flex gap-3 pt-4 border-t border-[#D9D2C7]/40 shrink-0">
+                            <Button
+                                className="px-5 !bg-white !text-[#5E554E] hover:!bg-[#FBFAF8] !border-[#D9D2C7]"
+                                onClick={() => setAgendar(null)}
+                            >
+                                Cancelar
+                            </Button>
+                            <Button
+                                variant="primary"
+                                className="flex-1 py-4 text-xs tracking-widest uppercase shadow-lg shadow-[#46523C]/20"
+                                onClick={confirmarAgendar}
+                                disabled={agendando}
+                            >
+                                {agendando ? 'AGENDANDO...' : 'AGENDAR CITA'}
+                            </Button>
+                        </div>
+                    </Card>
+                </div>
+            )}
         </div>
     );
 }

@@ -996,7 +996,7 @@ const saveToOfflineVault = async (table, id, data) => {
             inventorySearch, setInventorySearch, setNewItem, labWorks, setLabWorks, setNewLabWork,
             setConfigLocal, logoInputRef, handleLogoUpload: handleLogoUploadWrapper, newMember, setNewMember,
             quoteItems, setQuoteItems, newQuoteItem, setNewQuoteItem, sessionData, setSessionData,
-            getPatient, savePatientData, handleGeneratePDF, appointments, setNewAppt,
+            getPatient, savePatientData, handleGeneratePDF, appointments, setAppointments, setNewAppt,
             setPatientRecords, rxPatient, setRxPatient, medInput, setMedInput, prescription,
             setPrescription, getRecalls, supplyOrders, handleOrderCreate, sterilizationItems,
             setSterilizationItems, saveToSupabaseWrapper, setShowImportModal, setPatientSearchQuery,

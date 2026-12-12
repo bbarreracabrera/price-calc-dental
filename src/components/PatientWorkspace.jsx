@@ -108,6 +108,8 @@ export default function PatientWorkspace({
   setPerioData, restoreSnapshot, savePerioSnapshot, getPerioStats, logAction,
   handleGeneratePDF, handleImageUpload, notify, sendWhatsApp, setSelectedImg, config,
   supabase, appointments = [], isLoading = false,
+  // C3: conversión presupuesto → agenda
+  team = [], saveToSupabase, setAppointments,
 }) {
   const db = supabase || supabaseClient;
 
@@ -342,7 +344,7 @@ export default function PatientWorkspace({
     endodontics: <EndodonticsTrackingTab {...propsBase} />,
     pra: <PRATab {...propsBase} />,
     cariogram: <CariogramTab {...propsBase} />,
-    quotes: <ActiveQuotesTab {...propsBase} setQuoteItems={setQuoteItems} setActiveTab={setActiveTab} financialRecords={financialRecords} generatePDF={handleGeneratePDF} />,  
+    quotes: <ActiveQuotesTab {...propsBase} setQuoteItems={setQuoteItems} setActiveTab={setActiveTab} financialRecords={financialRecords} generatePDF={handleGeneratePDF} catalog={catalog} team={team} appointments={appointments} setAppointments={setAppointments} saveToSupabase={saveToSupabase} />,  
     consent: (
       <PatientConsentTab
         {...propsBase}
