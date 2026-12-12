@@ -70,13 +70,20 @@ export default function CatalogModal({
                         className="w-full mt-4 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-[#1a1512] shadow-lg shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2" 
                         onClick={async()=>{
                             if(newCatalogItem.name && newCatalogItem.price){
-                                const id = newCatalogItem.id || Date.now().toString();
-                                // Nos aseguramos de guardar la categoría en Supabase
-                                const itemData = { ...newCatalogItem, category: newCatalogItem.category || 'Otros', price: Number(newCatalogItem.price), id, admin_email: clinicOwner };
-                                if (newCatalogItem.id) { setCatalog(catalog.map(c => c.id === id ? itemData : c)); } 
+                                // B6: misma clave natural que CatalogView
+                                // (nombre normalizado + categoría). Si el usuario
+                                // crea un ítem cuya clave ya existe, resolvemos a
+                                // la id existente (upsert) en vez de generar una id
+                                // por timestamp que duplicaría la fila en Supabase.
+                                const norm = (s) => (s || '').toString().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim();
+                                const clave = (n, c) => `${norm(n)}|${norm(c || 'Otros')}`;
+                                const existente = catalog.find(c => clave(c.name, c.category) === clave(newCatalogItem.name, newCatalogItem.category));
+                                const id = newCatalogItem.id || existente?.id || Date.now().toString();
+                                const itemData = { ...newCatalogItem, category: newCatalogItem.category || 'Otros', price: Number(newCatalogItem.price), id, admin_email: clinicOwner, ...(existente && !newCatalogItem.id ? { updated_at: new Date().toISOString() } : {}) };
+                                if (newCatalogItem.id || existente) { setCatalog(catalog.map(c => c.id === id ? itemData : c)); } 
                                 else { setCatalog([...catalog, itemData]); }
                                 await saveToSupabase('catalog', id, itemData);
-                                setModal(null); setNewCatalogItem({name:'', price:'', category:'Examen', id:null}); notify("Guardado en Arancel");
+                                setModal(null); setNewCatalogItem({name:'', price:'', category:'Examen', id:null}); notify(existente && !newCatalogItem.id ? "Tratamiento existente actualizado" : "Guardado en Arancel");
                             }
                         }}
                     >

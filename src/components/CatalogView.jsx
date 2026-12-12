@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { Library, Plus, Edit3, Trash2, Search, Tag, Upload, Download, FileSpreadsheet, CheckCircle, X, AlertCircle } from 'lucide-react';
+import { Library, Plus, Edit3, Trash2, Search, Tag, Upload, Download, FileSpreadsheet, CheckCircle, X, AlertCircle, Percent } from 'lucide-react';
 import { Card, ConfirmModal } from './UIComponents';
 import { DEFAULT_CATALOG } from '../constants';
 import { supabase } from '../supabase';
@@ -16,6 +16,52 @@ export default function CatalogView({
     const [showConfirmDeleteModal, setShowConfirmDeleteModal] = useState(false);
     const [itemToDelete, setItemToDelete] = useState(null);
     const fileInputRef = useRef(null);
+
+    // B6: clave natural del arancel = nombre normalizado + categoría.
+    // La normalización quita mayúsculas, tildes y espacios redundantes para
+    // que 'Examen  Clinico' y 'examen clínico' resuelvan a la misma fila.
+    const normalizarTexto = (s) => (s || '')
+        .toString()
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    const claveArancel = (name, category) => `${normalizarTexto(name)}|${normalizarTexto(category || 'Otros')}`;
+
+    // B6: ajuste masivo de precios por porcentaje. pct admite signo (positivo
+    // sube, negativo rebaja); step opcional redondea al múltiplo más cercano
+    // de 10/50/100 para que los valores queden "boutique" en CLP.
+    const [priceAdjust, setPriceAdjust] = useState(null); // { percent, rounding, scope }
+    const calcularAjuste = (price, pct, step) => {
+        const raw = Number(price) * (1 + pct / 100);
+        const redondeado = step > 0 ? Math.round(raw / step) * step : Math.round(raw);
+        return Math.max(0, redondeado);
+    };
+
+    const confirmPriceAdjust = async () => {
+        if (!priceAdjust) return;
+        const pct = parseFloat(priceAdjust.percent);
+        if (isNaN(pct) || pct === 0) { notify('Ingresa un porcentaje distinto de 0.', 'error'); return; }
+        const step = Number(priceAdjust.rounding) || 0;
+        const afectados = catalog.filter(c => priceAdjust.scope === 'todos' || (c.category || 'Otros') === priceAdjust.scope);
+        if (!afectados.length) { notify('No hay tratamientos en el alcance elegido.', 'error'); return; }
+        const stamp = new Date().toISOString();
+        const actualizados = afectados.map(item => ({
+            ...item,
+            price: calcularAjuste(item.price, pct, step),
+            updated_at: stamp,
+        }));
+        try {
+            await upsertCatalogBatch(actualizados);
+            setCatalog(prev => prev.map(c => actualizados.find(a => a.id === c.id) || c));
+            setPriceAdjust(null);
+            notify(`✅ ${actualizados.length} precios ajustados (${pct > 0 ? '+' : ''}${pct}%).`);
+        } catch (err) {
+            console.error('Error ajustando precios:', err);
+            notify('Error al ajustar precios', 'error');
+        }
+    };
 
     // --- LÓGICA DE IMPORTACIÓN INTELIGENTE ---
     const CATEGORY_MAP = {
@@ -85,7 +131,20 @@ export default function CatalogView({
                     items.push({ name, price, category: CATEGORY_MAP[category?.toLowerCase()] || category || 'Otros' });
                 }
 
-                setImportPreview({ items, errors, fileName: file.name });
+                // B6: resumen del import contra el arancel actual — cuántas filas
+                // actualiza (misma clave natural), cuántas crea y cuántas filas
+                // duplicadas del propio archivo se ignoran.
+                const existentes = new Set(catalog.map(c => claveArancel(c.name, c.category)));
+                const vistas = new Set();
+                let actualizados = 0, nuevos = 0, duplicados = 0;
+                for (const it of items) {
+                    const k = claveArancel(it.name, it.category);
+                    if (vistas.has(k)) { duplicados++; continue; }
+                    vistas.add(k);
+                    if (existentes.has(k)) actualizados++; else nuevos++;
+                }
+
+                setImportPreview({ items, errors, fileName: file.name, resumen: { actualizados, nuevos, duplicados } });
             } catch (err) {
                 notify('Error al leer el archivo. Asegúrate de que sea Excel o CSV.');
             }
@@ -104,7 +163,12 @@ export default function CatalogView({
         for (let i = 0; i < items.length; i += CHUNK) {
             const rows = items.slice(i, i + CHUNK).map(it => ({
                 id: it.id,
-                data: { name: it.name, price: it.price, category: it.category },
+                data: {
+                    name: it.name, price: it.price, category: it.category,
+                    // B6: updated_at vive dentro del JSONB (si alcanza); la tabla
+                    // genérica no tiene columna para esto.
+                    ...(it.updated_at ? { updated_at: it.updated_at } : {}),
+                },
                 admin_email: it.admin_email
             }));
             const { error } = await supabase.from('catalog').upsert(rows);
@@ -116,16 +180,48 @@ export default function CatalogView({
         if (!importPreview?.items?.length) return;
         setImporting(true);
         try {
-            const newItems = [];
+            // B6: upsert por clave natural nombre(normalizado)-categoría. Los
+            // ítems que ya existen en el arancel se resuelven a SU id (la fila
+            // se sobreescribe con el mismo id); solo los nuevos llevan id por
+            // timestamp. Los duplicados dentro del propio archivo se ignoran.
+            const existentes = new Map(catalog.map(c => [claveArancel(c.name, c.category), c]));
+            const actualizados = [];
+            const nuevos = [];
+            const vistas = new Set();
+            let duplicados = 0;
+            const stamp = new Date().toISOString();
+
             for (const item of importPreview.items) {
-                const id = Date.now().toString() + Math.random().toString(36).substr(2, 9);
-                const fullItem = { ...item, id, admin_email: clinicOwner || session?.user?.email };
-                newItems.push(fullItem);
+                const k = claveArancel(item.name, item.category);
+                if (vistas.has(k)) { duplicados++; continue; }
+                vistas.add(k);
+                const existente = existentes.get(k);
+                if (existente) {
+                    actualizados.push({
+                        ...existente,
+                        name: item.name,
+                        price: Number(item.price),
+                        category: item.category || existente.category || 'Otros',
+                        updated_at: stamp,
+                    });
+                } else {
+                    nuevos.push({
+                        ...item,
+                        price: Number(item.price),
+                        id: Date.now().toString() + Math.random().toString(36).slice(2, 11),
+                        admin_email: clinicOwner || session?.user?.email,
+                    });
+                }
             }
-            await upsertCatalogBatch(newItems);
-            setCatalog(prev => [...prev, ...newItems]);
+
+            await upsertCatalogBatch([...actualizados, ...nuevos]);
+            setCatalog(prev => {
+                const mapa = new Map(prev.map(c => [c.id, c]));
+                actualizados.forEach(a => mapa.set(a.id, a));
+                return [...mapa.values(), ...nuevos];
+            });
             setImportPreview(null);
-            notify(`✅ ${newItems.length} tratamientos importados exitosamente.`);
+            notify(`✅ Importación: ${actualizados.length} actualizados, ${nuevos.length} nuevos${duplicados ? `, ${duplicados} duplicados ignorados` : ''}.`);
         } catch (err) {
             console.error('Error importando catálogo:', err);
             notify('Error al importar el arancel', 'error');
@@ -188,6 +284,15 @@ export default function CatalogView({
                         <FileSpreadsheet size={14}/> Importar Excel
                     </button>
                     <input ref={fileInputRef} type="file" accept=".xlsx,.xls,.csv" className="hidden" onChange={handleFileImport} />
+                    {/* B6: ajuste masivo de precios por porcentaje */}
+                    <button
+                        onClick={() => setPriceAdjust({ percent: '', rounding: '0', scope: 'todos' })}
+                        disabled={catalog.length === 0}
+                        className="flex items-center gap-2 px-4 py-3 bg-[#D3A9A0]/15 border border-[#D3A9A0]/40 text-[#241F1B] font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#D3A9A0]/25 transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                        title="Aumentar o rebajar precios por porcentaje"
+                    >
+                        <Percent size={14}/> Ajustar Precios %
+                    </button>
                     {/* Botón Nuevo Tratamiento */}
                     <button 
                         onClick={() => { setNewCatalogItem({name:'', price:'', category:'Examen', id:null}); setModal('catalogItem'); }}
@@ -213,6 +318,14 @@ export default function CatalogView({
                             </div>
                             <button onClick={() => setImportPreview(null)} className="p-2 rounded-[3px] text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] transition-all"><X size={18}/></button>
                         </div>
+                        {/* B6: resumen del impacto ANTES de confirmar */}
+                        {importPreview.resumen && (
+                            <div className="mx-6 mt-4 flex flex-wrap items-center gap-2">
+                                <span className="px-3 py-1.5 rounded-[3px] bg-[#46523C]/10 border border-[#46523C]/30 text-[11px] font-black uppercase tracking-widest text-[#46523C]">{importPreview.resumen.actualizados} actualizados</span>
+                                <span className="px-3 py-1.5 rounded-[3px] bg-[#241F1B]/5 border border-[#D9D2C7] text-[11px] font-black uppercase tracking-widest text-[#241F1B]">{importPreview.resumen.nuevos} nuevos</span>
+                                <span className="px-3 py-1.5 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] text-[11px] font-black uppercase tracking-widest text-[#5E554E]">{importPreview.resumen.duplicados} duplicados ignorados</span>
+                            </div>
+                        )}
                         {/* Errores */}
                         {importPreview.errors.length > 0 && (
                             <div className="mx-6 mt-4 p-3 bg-amber-50 border border-amber-200 rounded-[3px]">
@@ -252,6 +365,106 @@ export default function CatalogView({
                     </div>
                 </div>
             )}
+
+            {/* --- MODAL AJUSTE DE PRECIOS % (B6) --- */}
+            {priceAdjust && (() => {
+                const pct = parseFloat(priceAdjust.percent);
+                const pctValido = !isNaN(pct) && pct !== 0;
+                const step = Number(priceAdjust.rounding) || 0;
+                const afectados = catalog.filter(c => priceAdjust.scope === 'todos' || (c.category || 'Otros') === priceAdjust.scope);
+                const ejemplos = pctValido ? afectados.slice(0, 3) : [];
+                const categorias = [...new Set(catalog.map(c => c.category || 'Otros'))];
+                return (
+                <div className="fixed inset-0 z-[200] bg-[#241F1B]/60 backdrop-blur-md flex items-center justify-center p-4">
+                    <div className="bg-white rounded-[3px] w-full max-w-md shadow-pop">
+                        {/* Header */}
+                        <div className="flex justify-between items-start p-6 border-b border-[#D9D2C7]/50">
+                            <div>
+                                <div className="flex items-center gap-2 mb-1">
+                                    <Percent size={18} className="text-[#46523C]" />
+                                    <h3 className="text-xl font-black text-[#241F1B]">Ajustar Precios %</h3>
+                                </div>
+                                <p className="text-xs font-bold text-[#5E554E]">Aumento o rebaja masiva del arancel</p>
+                            </div>
+                            <button onClick={() => setPriceAdjust(null)} className="p-2 rounded-[3px] text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] transition-all"><X size={18}/></button>
+                        </div>
+
+                        <div className="p-6 space-y-5">
+                            {/* Porcentaje con signo */}
+                            <div>
+                                <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-2 block">Porcentaje de ajuste</label>
+                                <div className="relative">
+                                    <input
+                                        type="number"
+                                        step="any"
+                                        placeholder="Ej: 5 o -10"
+                                        value={priceAdjust.percent}
+                                        onChange={e => setPriceAdjust({ ...priceAdjust, percent: e.target.value })}
+                                        className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-black text-xl text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                                    />
+                                </div>
+                                <p className="text-[11px] font-bold text-[#5E554E] mt-1.5">Positivo sube precios, negativo los rebaja.</p>
+                            </div>
+
+                            {/* Redondeo opcional */}
+                            <div>
+                                <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-2 block">Redondeo</label>
+                                <select
+                                    value={priceAdjust.rounding}
+                                    onChange={e => setPriceAdjust({ ...priceAdjust, rounding: e.target.value })}
+                                    className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] transition-colors appearance-none cursor-pointer"
+                                >
+                                    <option value="0">Sin redondeo</option>
+                                    <option value="10">Al múltiplo de $10</option>
+                                    <option value="50">Al múltiplo de $50</option>
+                                    <option value="100">Al múltiplo de $100</option>
+                                </select>
+                            </div>
+
+                            {/* Alcance: todo el arancel o una categoría */}
+                            <div>
+                                <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-2 block">Alcance</label>
+                                <select
+                                    value={priceAdjust.scope}
+                                    onChange={e => setPriceAdjust({ ...priceAdjust, scope: e.target.value })}
+                                    className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] transition-colors appearance-none cursor-pointer"
+                                >
+                                    <option value="todos">Todo el arancel ({catalog.length} ítems)</option>
+                                    {categorias.map(cat => (
+                                        <option key={cat} value={cat}>{cat} ({catalog.filter(c => (c.category || 'Otros') === cat).length} ítems)</option>
+                                    ))}
+                                </select>
+                            </div>
+
+                            {/* B6: PREVIEW de 3 ejemplos antes de confirmar */}
+                            <div className="p-4 bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px]">
+                                <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-2 flex items-center gap-1.5"><CheckCircle size={12} className="text-[#46523C]"/> Vista previa · {afectados.length} ítems afectados</p>
+                                {pctValido ? ejemplos.map(item => (
+                                    <div key={item.id} className="flex items-center justify-between py-1.5 text-sm">
+                                        <span className="font-bold text-[#241F1B] truncate pr-3">{item.name}</span>
+                                        <span className="font-black text-[#46523C] whitespace-nowrap">${Number(item.price).toLocaleString()} <span className="text-[#8A7F74]">→</span> ${calcularAjuste(item.price, pct, step).toLocaleString()}</span>
+                                    </div>
+                                )) : (
+                                    <p className="text-[11px] font-bold text-[#5E554E]">Ingresa un porcentaje para ver ejemplos.</p>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Acciones */}
+                        <div className="p-6 border-t border-[#D9D2C7]/50 flex gap-3">
+                            <button onClick={() => setPriceAdjust(null)} className="flex-1 py-3 border border-[#D9D2C7] rounded-[3px] font-black text-sm text-[#241F1B] hover:bg-[#FBFAF8] transition-colors">Cancelar</button>
+                            <button
+                                onClick={confirmPriceAdjust}
+                                disabled={!pctValido || afectados.length === 0}
+                                className="flex-1 py-3 bg-[#46523C] text-white font-black text-sm rounded-[3px] hover:bg-[#36402F] transition-colors disabled:opacity-50"
+                            >
+                                Aplicar ajuste ({pctValido ? afectados.length : 0} precios)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                );
+            })()}
 
             {/* --- CONTROLES DE BÚSQUEDA Y FILTROS --- */}
             {showConfirmDeleteModal && itemToDelete && (
