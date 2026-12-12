@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import * as XLSX from 'xlsx';
 import { Wallet, FileSpreadsheet, TrendingDown, MessageCircle, Box, Plus, Trash2, ArrowUpRight, ArrowDownRight, User, Calculator, CheckCircle2, Banknote, ArrowRightLeft, CreditCard, Smartphone, MoreHorizontal, FileText, Check, Loader, Search, X } from 'lucide-react';
 import { Card, Button, InputField } from './UIComponents';
@@ -28,6 +28,46 @@ export default function FinanceCenter({
     const [showProfitability, setShowProfitability] = useState(false);
     const [boletaModal, setBoletaModal] = useState({ open: false, payment: null, patient: null });
     const [expenseSearch, setExpenseSearch] = useState('');
+
+    // B3: honorarios sobre el histórico completo. Los incomeRecords llegan
+    // filtrados por rango de fechas (loadFinancials en useClinicData), así que
+    // calcular comisiones con ellos subestima la producción de un dentista
+    // antiguo. Cuando se abre la pestaña de honorarios hacemos un fetch
+    // dedicado SIN filtro de fecha y calculamos con ese histórico.
+    const [historicoFinanciero, setHistoricoFinanciero] = useState(null); // null = aún no cargado
+    const [cargandoHistorico, setCargandoHistorico] = useState(false);
+
+    useEffect(() => {
+        if (financeTab !== 'honorarios' || historicoFinanciero || cargandoHistorico || !adminEmail) return;
+        let cancelado = false;
+        setCargandoHistorico(true);
+        (async () => {
+            try {
+                const { data, error } = await supabase
+                    .from('financials')
+                    .select('*')
+                    .eq('admin_email', adminEmail)
+                    .is('deleted_at', null)
+                    .order('id', { ascending: false });
+                if (error) throw error;
+                if (!cancelado) {
+                    setHistoricoFinanciero((data || []).map(r => ({
+                        ...r.data,
+                        id: r.id,
+                        boleta_emitida: r.boleta_emitida,
+                        boleta_fecha: r.boleta_fecha,
+                    })));
+                }
+            } catch (err) {
+                console.error('Error cargando histórico financiero para honorarios:', err.message);
+                // Sin histórico caemos a los registros cargados por rango
+                if (!cancelado) setHistoricoFinanciero([]);
+            } finally {
+                if (!cancelado) setCargandoHistorico(false);
+            }
+        })();
+        return () => { cancelado = true; };
+    }, [financeTab, adminEmail, historicoFinanciero, cargandoHistorico]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Egresos filtrados por búsqueda (descripción, categoría o autor).
     const filteredEgressList = useMemo(() => {
@@ -115,6 +155,15 @@ export default function FinanceCenter({
 
     // --- LÓGICA AVANZADA DE HONORARIOS ---
     const getDentistsCommissions = () => {
+        // B3: si el histórico completo ya está cargado, se calcula sobre él;
+        // si no (carga en curso o fetch fallido), se usa lo del rango activo.
+        const fuenteIngresos = historicoFinanciero
+            ? historicoFinanciero.filter(f => !f.type || f.type === 'income')
+            : incomeRecords;
+        const fuenteEgresos = historicoFinanciero
+            ? historicoFinanciero.filter(f => f.type === 'expense')
+            : expenseRecords;
+
         let dentistas = team.filter(m => m.role === 'dentist');
         
         if(userRole === 'dentist') {
@@ -122,8 +171,9 @@ export default function FinanceCenter({
         }
 
         return dentistas.map(doc => {
-            // 1. Buscamos lo que ha producido históricamente
-            const tratamientosDelDoc = incomeRecords.filter(inc => inc.created_by === doc.email);
+            // 1. Buscamos lo que ha producido históricamente (mismo patrón
+            // payments/paid que el resto de la caja).
+            const tratamientosDelDoc = fuenteIngresos.filter(inc => inc.created_by === doc.email);
             
             const produccionReal = tratamientosDelDoc.reduce((acc, inc) => {
                 const pago = (inc.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0) + ((inc.paid && !inc.payments ? inc.paid : 0) || 0);
@@ -134,7 +184,7 @@ export default function FinanceCenter({
             const comisionTotalHistorica = (produccionReal * porcentaje) / 100;
 
             // 2. Buscamos cuánto YA LE HEMOS PAGADO leyendo los egresos que tienen su email
-            const pagosYaRealizados = expenseRecords
+            const pagosYaRealizados = fuenteEgresos
                 .filter(ex => ex.category === 'Sueldos' && ex.doctor_email === doc.email)
                 .reduce((acc, ex) => acc + Number(ex.amount), 0);
 
@@ -153,7 +203,7 @@ export default function FinanceCenter({
 
     const pendingHonorarios = useMemo(() => {
         try { return getDentistsCommissions().some(d => d.aPagar > 0); } catch { return false; }
-    }, [incomeRecords, expenseRecords, team]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [incomeRecords, expenseRecords, team, historicoFinanciero]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return (
         <div className="space-y-8 animate-in fade-in h-full flex flex-col custom-scrollbar pb-10">
@@ -634,6 +684,18 @@ export default function FinanceCenter({
                             <p className="text-xs text-indigo-600/80 font-bold uppercase tracking-widest max-w-md mx-auto">
                                 Descuenta automáticamente los pagos realizados para evitar pagos dobles y mantener tu caja al día.
                             </p>
+                            {/* B3: el cálculo corre sobre el histórico completo (fetch sin
+                                filtro de fecha). Mientras llega, lo mostramos. */}
+                            {cargandoHistorico && (
+                                <span className="inline-flex items-center gap-2 mt-1 text-[11px] font-black uppercase tracking-widest text-indigo-500">
+                                    <Loader size={12} className="animate-spin" /> Cargando histórico completo...
+                                </span>
+                            )}
+                            {!cargandoHistorico && historicoFinanciero && (
+                                <span className="text-[11px] font-bold uppercase tracking-widest text-indigo-400 mt-1">
+                                    Calculado sobre {historicoFinanciero.length} registros históricos
+                                </span>
+                            )}
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
