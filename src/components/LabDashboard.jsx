@@ -9,9 +9,18 @@ import LabSubscriptionBanner from './lab/LabSubscriptionBanner';
 
 export default function LabDashboard({ config, supabase, notify, session, clinicOwner }) {
     const [activeTab, setActiveTab] = useState('kanban');
-    const [detailJob, setDetailJob] = useState(null);
+    // C6 FIX REALTIME: guardar solo el id, NO el snapshot del job. detailJob se deriva
+    // de jobs por id para que el modal (y el thread de chat) vivan con realtime.
+    const [detailJobId, setDetailJobId] = useState(null);
 
     const { jobs, pricing, isLoading, refreshJobs, refreshPricing } = useLabData(session);
+
+    // C6: job vivo derivado del estado realtime (antes era un snapshot congelado
+    // en useState que no se actualizaba con los refresh de la suscripción).
+    const detailJob = useMemo(
+        () => (detailJobId ? jobs.find(j => j.id === detailJobId) || null : null),
+        [jobs, detailJobId]
+    );
 
     const normalizeStatus = (status) => {
         const valid = ['recibido', 'cad_cam', 'ceramica', 'listo', 'despachado'];
@@ -66,6 +75,24 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
         if (!dueDate || typeof dueDate !== 'string') return 'Sin fecha';
         if (!dueDate.includes('-')) return dueDate;
         return dueDate.split('-').reverse().join('/');
+    };
+
+    // C6: al abrir un trabajo, marcar readLab=true en los mensajes de la clínica.
+    const markChatRead = async (jobId) => {
+        const job = jobs.find(j => j.id === jobId);
+        const existingData = job?.data || {};
+        const msgs = Array.isArray(existingData.messages) ? existingData.messages : [];
+        if (!msgs.some(m => m.from === 'clinic' && !m.readLab)) return;
+        const updated = msgs.map(m => (m.from === 'clinic' ? { ...m, readLab: true } : m));
+        const { error } = await supabase
+            .from('lab_works')
+            .update({ data: { ...existingData, messages: updated } })
+            .eq('id', jobId);
+        if (error) {
+            notify('Error al marcar mensajes como leídos', 'error');
+            return;
+        }
+        refreshJobs();
     };
 
     const columns = [
@@ -142,18 +169,30 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
                                     ) : columnJobs.map(job => (
                                         <Card
                                             key={job.id}
-                                            onClick={() => setDetailJob(job)}
+                                            onClick={() => { setDetailJobId(job.id); markChatRead(job.id); }}
                                             className="p-4 bg-white border border-[#D9D2C7]/60 shadow-sm hover:shadow-pop hover:border-blue-400/50 transition-all group cursor-pointer rounded-[3px]"
                                         >
                                             <div className="flex justify-between items-start mb-2">
                                                 <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 py-0.5 rounded-[3px] border border-[#D9D2C7]/50">
                                                     #{job.id.substring(0, 6).toUpperCase()}
                                                 </span>
-                                                <span className={`text-[11px] font-black px-2 py-0.5 rounded-[3px] border flex items-center gap-1 ${
+                                                <div className="flex items-center gap-1.5">
+                                                    {/* C6: badge de mensajes sin leer de la clínica */}
+                                                    {(() => {
+                                                        const unread = (Array.isArray(job.messages) ? job.messages : [])
+                                                            .filter(m => m.from === 'clinic' && !m.readLab).length;
+                                                        return unread > 0 ? (
+                                                            <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#46523C] text-white shadow-sm">
+                                                                {unread}
+                                                            </span>
+                                                        ) : null;
+                                                    })()}
+                                                    <span className={`text-[11px] font-black px-2 py-0.5 rounded-[3px] border flex items-center gap-1 ${
                                                     new Date(job.expectedDate) < new Date() ? 'text-red-600 bg-red-50 border-red-100' : 'text-amber-600 bg-amber-50 border-amber-100'
                                                 }`}>
                                                     <Clock size={10}/> {formatDueDate(job.expectedDate)}
-                                                </span>
+                                                    </span>
+                                                </div>
                                             </div>
 
                                             <h4 className="font-black text-[#241F1B] text-sm leading-tight mb-2 group-hover:text-blue-600 transition-colors">{job.workType || 'Trabajo Protésico'}</h4>
@@ -210,12 +249,13 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
             {detailJob && (
                 <JobDetailModal
                     job={detailJob}
-                    onClose={() => setDetailJob(null)}
+                    onClose={() => setDetailJobId(null)}
                     notify={notify}
                     session={session}
+                    onRefresh={refreshJobs}
                     onUpdateStatus={(id, status) => {
                         updateJobStatus(id, status);
-                        setDetailJob(null);
+                        setDetailJobId(null);
                     }}
                 />
             )}
