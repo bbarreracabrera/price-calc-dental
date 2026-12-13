@@ -113,17 +113,30 @@ serve(async (req) => {
         const url = new URL(req.url);
         const clinicEmail = url.searchParams.get("clinic");
 
-        let MP_ACCESS_TOKEN: string | undefined = LEGACY_MP_ACCESS_TOKEN;
+        // FIX C1 (chequeo integral): secure_settings guarda cada fila con
+        // id = admin_email (así lo escriben mp-oauth-exchange y la migración
+        // 20261128130000). El lookup original '.eq("id", "general")' matcheaba
+        // 0 filas: el webhook ignoraba el token OAuth de la clínica y caía
+        // siempre al token de plataforma (que no puede leer pagos de cuentas
+        // conectadas por OAuth). Se busca por admin_email (clave UNIQUE de la
+        // tabla) y el fallback al token de plataforma aplica SOLO si la
+        // clínica no tiene conexión OAuth guardada.
+        let MP_ACCESS_TOKEN: string | undefined;
         if (clinicEmail) {
-            const { data: secureRow } = await supabase
+            const { data: secureRow, error: secureError } = await supabase
                 .from("secure_settings")
                 .select("data")
-                .eq("id", "general")
                 .eq("admin_email", clinicEmail)
                 .maybeSingle();
-            if (secureRow?.data?.mp_access_token) {
-                MP_ACCESS_TOKEN = secureRow.data.mp_access_token;
+            if (secureError) {
+                console.error("[mercadopago-webhook] error leyendo secure_settings:", secureError.message);
             }
+            if (secureRow?.data?.mp_access_token) {
+                MP_ACCESS_TOKEN = secureRow.data.mp_access_token as string;
+            }
+        }
+        if (!MP_ACCESS_TOKEN) {
+            MP_ACCESS_TOKEN = LEGACY_MP_ACCESS_TOKEN;
         }
 
         if (!paymentId || !MP_ACCESS_TOKEN) {
