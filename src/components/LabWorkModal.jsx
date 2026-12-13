@@ -5,8 +5,8 @@ import LabFileGallery from './lab/LabFileGallery';
 
 // Icono según tipo MIME
 function FileIcon({ mimeType, size = 16 }) {
-    if (mimeType?.startsWith('image/')) return <Image size={size} className="text-blue-500" />;
-    if (mimeType === 'application/pdf') return <FileText size={size} className="text-red-500" />;
+    if (mimeType?.startsWith('image/')) return <Image size={size} className="text-[#46523C]" />;
+    if (mimeType === 'application/pdf') return <FileText size={size} className="text-[#5E554E]" />;
     return <File size={size} className="text-[#5E554E]" />;
 }
 
@@ -92,7 +92,7 @@ export default function LabWorkModal({
     const [shade, setShade] = useState("");
     const [notes, setNotes] = useState("");
 
-    const inputClass = "w-full p-3.5 rounded-xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors appearance-none shadow-sm";
+    const inputClass = "w-full p-3.5 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors appearance-none shadow-sm";
     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block";
 
     // ── UPLOAD DE UN ARCHIVO ────────────────────────────────────
@@ -267,7 +267,7 @@ export default function LabWorkModal({
 
     return (
         <div className="fixed inset-0 z-[100] bg-[#241F1B]/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-            <div className="w-full max-w-3xl bg-white border border-[#D9D2C7]/50 rounded-[2.5rem] shadow-2xl p-8 animate-in zoom-in-95 duration-200 overflow-y-auto max-h-[90vh] custom-scrollbar">
+            <div className="w-full max-w-3xl bg-white border border-[#D9D2C7]/50 rounded-[3px] shadow-2xl p-8 animate-in zoom-in-95 duration-200 overflow-y-auto max-h-[90vh] custom-scrollbar">
                 
                 <div className="flex justify-between items-center mb-6 pb-4 border-b border-[#D9D2C7]/50 shrink-0">
                     <div>
@@ -276,7 +276,7 @@ export default function LabWorkModal({
                         </h3>
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Sincronización con Laboratorio & Finanzas</p>
                     </div>
-                    <button onClick={()=>setModal(null)} className="p-2 text-[#5E554E] hover:bg-[#FBFAF8] hover:text-[#241F1B] rounded-xl transition-all">
+                    <button onClick={()=>setModal(null)} className="p-2 text-[#5E554E] hover:bg-[#FBFAF8] hover:text-[#241F1B] rounded-[3px] transition-all">
                         <X size={20}/>
                     </button>
                 </div>
@@ -325,24 +325,24 @@ export default function LabWorkModal({
                     </div>
 
                     {/* Especificaciones Técnicas */}
-                    <div className="p-6 bg-blue-50/50 border border-blue-100 rounded-[2rem] space-y-4">
+                    <div className="p-6 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] space-y-4">
                         <div className="flex items-center gap-2 mb-2">
-                            <Info size={14} className="text-blue-500" />
-                            <h4 className="text-[11px] font-black uppercase tracking-widest text-blue-600">Requerimientos Clínicos</h4>
+                            <Info size={14} className="text-[#D3A9A0]" />
+                            <h4 className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Requerimientos Clínicos</h4>
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                             <div className="col-span-1">
                                 <label className={labelClass}>Pieza N°</label>
-                                <input type="text" placeholder="16" className={`${inputClass} !bg-white`} value={newLabWork.tooth || ''} onChange={e=>setNewLabWork({...newLabWork, tooth:e.target.value})}/>
+                                <input type="text" placeholder="16" className={`${inputClass}`} value={newLabWork.tooth || ''} onChange={e=>setNewLabWork({...newLabWork, tooth:e.target.value})}/>
                             </div>
                             <div className="col-span-1 md:col-span-3">
                                 <label className={labelClass}>Color / Shade</label>
-                                <input type="text" placeholder="Ej: A2 / A3.5 / Bleach" className={`${inputClass} !bg-white`} value={shade} onChange={e=>setShade(e.target.value)}/>
+                                <input type="text" placeholder="Ej: A2 / A3.5 / Bleach" className={`${inputClass}`} value={shade} onChange={e=>setShade(e.target.value)}/>
                             </div>
                         </div>
                         <div>
                             <label className={labelClass}>Instrucciones para el Técnico</label>
-                            <textarea placeholder="Ej: Dejar póntico en forma de bala, glaseado alto, caracterizar cuello..." className={`${inputClass} !bg-white resize-none h-24`} value={notes} onChange={e=>setNotes(e.target.value)}/>
+                            <textarea placeholder="Ej: Dejar póntico en forma de bala, glaseado alto, caracterizar cuello..." className={`${inputClass} resize-none h-24`} value={notes} onChange={e=>setNotes(e.target.value)}/>
                         </div>
                     </div>
 
@@ -387,7 +387,7 @@ export default function LabWorkModal({
                         </div>
 
                         {/* Zona de drop / click para subir */}
-                        <div className="relative bg-[#FBFAF8] border-2 border-dashed border-[#D9D2C7] rounded-[2rem] p-5 text-center transition-all hover:border-[#46523C]/50">
+                        <div className="relative bg-[#FBFAF8] border-2 border-dashed border-[#D9D2C7] rounded-[3px] p-5 text-center transition-all hover:border-[#46523C]/50">
                             <input
                                 type="file"
                                 accept=".dcm,.stl,.pli,.zip,.pdf,.jpg,.jpeg,.png,.webp"
@@ -417,8 +417,8 @@ export default function LabWorkModal({
                         {uploadedFiles.length > 0 && (
                             <div className="space-y-2">
                                 {uploadedFiles.map((f, idx) => (
-                                    <div key={idx} className="flex items-center gap-3 p-3 bg-emerald-50 border border-emerald-100 rounded-2xl">
-                                        <div className="p-2 bg-white rounded-xl border border-emerald-100 shrink-0">
+                                    <div key={idx} className="flex items-center gap-3 p-3 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px]">
+                                        <div className="p-2 bg-white rounded-[3px] border border-[#D9D2C7] shrink-0">
                                             <FileIcon mimeType={f.mimeType} size={16} />
                                         </div>
                                         <div className="flex-1 min-w-0">
@@ -427,7 +427,7 @@ export default function LabWorkModal({
                                         </div>
                                         <button
                                             onClick={() => handleRemoveFile(idx)}
-                                            className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors shrink-0"
+                                            className="p-1.5 text-red-400 hover:text-red-600 hover:bg-red-50 rounded-[3px] transition-colors shrink-0"
                                             title="Eliminar archivo"
                                         >
                                             <Trash2 size={14} />
@@ -452,25 +452,25 @@ export default function LabWorkModal({
                    
                     {/* Zona Financiera */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="p-4 bg-red-50/50 border border-red-100 rounded-3xl">
-                            <label className="text-[11px] font-black uppercase tracking-widest text-red-800/60 ml-1 mb-2 block">Costo Lab (Egreso)</label>
+                        <div className="p-4 bg-[#D9A86C]/5 border border-[#D9A86C]/25 rounded-[3px]">
+                            <label className="text-[11px] font-black uppercase tracking-widest text-[#9A6E2C]/80 ml-1 mb-2 block">Costo Lab (Egreso)</label>
                             <div className="relative mb-4">
-                                <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-red-800/40" size={16}/>
-                                <input type="number" placeholder="0" className={`w-full p-3 pl-9 rounded-xl bg-white border border-red-100 outline-none font-bold text-red-900 focus:border-red-300 text-sm`} value={labCost} onChange={e=>setLabCost(e.target.value)} />
+                                <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9A6E2C]/50" size={16}/>
+                                <input type="number" placeholder="0" className={`w-full p-3 pl-9 rounded-[3px] bg-white border border-[#D9A86C]/30 outline-none font-bold text-[#5E554E] focus:border-[#D9A86C] text-sm`} value={labCost} onChange={e=>setLabCost(e.target.value)} />
                             </div>
                             <div className={`flex items-center gap-2 cursor-pointer transition-opacity ${autoExpense && Number(labCost) > 0 ? 'opacity-100' : 'opacity-50'}`} onClick={() => setAutoExpense(!autoExpense)}>
-                                <div className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${autoExpense ? 'bg-red-500 border-red-500' : 'bg-white border-red-200'}`}>
+                                <div className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${autoExpense ? 'bg-[#D9A86C] border-[#D9A86C]' : 'bg-white border-[#D9A86C]/40'}`}>
                                     {autoExpense && <div className="w-1.5 h-1.5 bg-white rounded-[1px]" />}
                                 </div>
-                                <p className="text-[11px] font-black uppercase text-red-900">Registrar como Gasto</p>
+                                <p className="text-[11px] font-black uppercase text-[#9A6E2C]">Registrar como Gasto</p>
                             </div>
                         </div>
 
-                        <div className="p-4 bg-[#46523C]/5 border border-[#46523C]/20 rounded-3xl">
+                        <div className="p-4 bg-[#46523C]/5 border border-[#46523C]/20 rounded-[3px]">
                             <label className="text-[11px] font-black uppercase tracking-widest text-[#46523C]/60 ml-1 mb-2 block">Venta Paciente (Ingreso)</label>
                             <div className="relative mb-4">
                                 <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 text-[#46523C]/40" size={16}/>
-                                <input type="number" placeholder="0" className={`w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm`} value={patientPrice} onChange={e=>setPatientPrice(e.target.value)} />
+                                <input type="number" placeholder="0" className={`w-full p-3 pl-9 rounded-[3px] bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm`} value={patientPrice} onChange={e=>setPatientPrice(e.target.value)} />
                             </div>
                             <div className={`flex items-center gap-2 cursor-pointer transition-opacity ${autoIncome && Number(patientPrice) > 0 ? 'opacity-100' : 'opacity-50'}`} onClick={() => setAutoIncome(!autoIncome)}>
                                 <div className={`w-4 h-4 rounded flex items-center justify-center border transition-colors ${autoIncome ? 'bg-[#46523C] border-[#46523C]' : 'bg-white border-[#D9D2C7]'}`}>
@@ -482,7 +482,7 @@ export default function LabWorkModal({
                     </div>
 
                     <button
-                        className="w-full mt-2 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-black shadow-xl shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                        className="w-full mt-2 py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-black shadow-xl shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
                         onClick={handleSave}
                         disabled={uploading}
                     >
