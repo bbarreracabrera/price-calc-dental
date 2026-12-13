@@ -56,9 +56,14 @@ BEGIN
         WHERE deleted_at IS NULL
           AND COALESCE(data->>'status', 'agendado') NOT IN ('cancelado', 'rechazado');
 
+    -- FIX: el COMMENT va DENTRO del DO block. Antes quedaba fuera y, cuando el
+    -- pre-check detectaba duplicados y hacía RETURN sin crear el índice, el
+    -- COMMENT igual se ejecutaba y fallaba con 42P01 (el índice no existe).
+    -- Al vivir dentro del bloque solo corre cuando el índice está garantizado
+    -- (recién creado o ya existente y sin duplicados que lo impidan).
+    COMMENT ON INDEX public.uq_appointments_slot_activo IS
+    'Anti doble-booking (fix C4): un único appointment activo por (admin_email, fecha, hora). Las citas canceladas/rechazadas o soft-deleted quedan fuera del predicado y liberan el slot.';
+
     RAISE NOTICE 'Índice uq_appointments_slot_activo creado (o ya existía).';
 END;
 $outer$;
-
-COMMENT ON INDEX public.uq_appointments_slot_activo IS
-'Anti doble-booking (fix C4): un único appointment activo por (admin_email, fecha, hora). Las citas canceladas/rechazadas o soft-deleted quedan fuera del predicado y liberan el slot.';
