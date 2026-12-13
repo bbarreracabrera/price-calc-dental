@@ -111,3 +111,41 @@ El cobro de laboratorios se gestiona con `mp-lab-webhook` (ya existente), que es
    - Rate limit: 6 POST seguidos a `saas-subscribe` desde la misma IP → el sexto responde 429.
    - Webhook sin firma válida → 401.
 7. **Cancelación/pausa**: pausar o cancelar la suscripción desde el dashboard de MP → el webhook debe actualizar la fila a `past_due` o `cancelled`; el acceso queda bloqueado en el próximo login (el gate consulta `status='active'`).
+
+## 7. Tanda 1 Shining Cloud Labs — suscripción Lab Pro (modelo enlazado)
+
+Tanda 1 agrega el flujo de suscripción de laboratorios auto-registrados (tenant `public.labs`) **reutilizando el patrón de clínicas sin duplicar funciones**:
+
+- **`saas-subscribe` se extiende con `entity_type`** (NO se crea una función labs-subscribe paralela): el frontend lab invoca `supabase.functions.invoke('saas-subscribe', { body: { email, entity_type: 'lab' } })`. Con `entity_type='lab'` la preapproval se crea con `reason: 'Shining Cloud Lab Pro'` y `external_reference: 'lab:<admin_email>'`; sin `entity_type` el flujo de clínicas queda byte a byte igual (`external_reference: email`). Rate limit, honeypot y validación de email se comparten.
+- **Dispatcher en `mercadopago-webhook`** (MP permite una sola URL de webhook por app): en el branch `preapproval`, si `external_reference` empieza con `lab:` se actualiza **`labs.data.subscription` con merge parcial del JSONB** (se lee `data`, se re-escribe `{...dataActual, subscription: {...subActual, plan, status, mp_preapproval_id, current_period_end, cancelled_at, updated_at}}`, nunca se reemplaza el data completo) y **NO se toca `saas_subscriptions` ni `clinic_config`**. Si el lab no existe (eliminado / nunca auto-registrado) se responde 200 con `skipped: 'lab_not_found'` para que MP deje de reintentar.
+- `mp-lab-webhook` (legacy, escribe `lab_subscriptions`) queda intacto y sin uso en el modelo enlazado; el nuevo estado del lab vive en `labs.data.subscription`.
+
+### Mapeo de estados (idéntico a clínicas)
+
+| status MP | `labs.data.subscription.status` |
+|---|---|
+| `authorized` | `active` |
+| `paused` | `past_due` |
+| `cancelled` | `cancelled` (se setea `cancelled_at`) |
+| (desconocido) | `past_due` |
+
+`current_period_end` se toma de `next_payment_date` (ISO); si el evento no lo trae, se conserva el valor previo. Este campo alimenta el guard de bloqueo unificado `src/utils/subscriptionGuard.js` (L6).
+
+### Frontend
+
+- CTA **"Suscribirse a Lab Pro"** / **"Renovar Lab Pro"** en `LabShell` → tab "Lab Pro" → `saas-subscribe` con `entity_type: 'lab'` → redirect a `init_point` (mismo patrón que el botón de suscripción de `SystemModals`).
+- Al volver de MP (`?pago=exitoso&entity=lab`), el lab recarga `LabShell`: la fila `labs` se re-lee al montar y el estado de suscripción se refleja cuando el webhook ya procesó el evento.
+
+### Secrets y deploy (sin cambios respecto a clínicas)
+
+Usa las MISMAS secrets ya documentadas en la sección 3: `MP_PLATFORM_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`, `SaaS_FRONTEND_URL` (más las implícitas `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY`). No se requiere ningún secret nuevo.
+
+```bash
+# Redesplegar las dos funciones tocadas por Tanda 1:
+supabase functions deploy saas-subscribe --no-verify-jwt
+supabase functions deploy mercadopago-webhook --no-verify-jwt
+```
+
+La URL de webhook registrada en el dashboard de MP sigue siendo la de `mercadopago-webhook` con evento `preapproval`: no hay que registrar URLs nuevas.
+
+> Nota: el banner legacy `LabSubscriptionBanner` (`VITE_MP_LAB_PLAN_URL`, sección 5) sigue disponible para el portal invitado, pero el modelo enlazado NO lo usa: su checkout es el preapproval creado por `saas-subscribe`.

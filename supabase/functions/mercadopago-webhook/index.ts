@@ -59,13 +59,89 @@ serve(async (req) => {
             }
 
             const preapproval = await mpRes.json();
-            const clinicEmail = preapproval.external_reference || preapproval.payer_email;
-            if (!clinicEmail) {
+            const externalRef = preapproval.external_reference || preapproval.payer_email;
+            if (!externalRef) {
                 return new Response(JSON.stringify({ error: "Preapproval sin email identificable" }), {
                     status: 400,
                     headers: { ...corsHeaders, "Content-Type": "application/json" }
                 });
             }
+
+            // -------------------------------------------------------------
+            // TANDA 1 SHINING CLOUD LABS: dispatcher de preapproval del Lab Pro.
+            // saas-subscribe crea las suscripciones de laboratorio con
+            // external_reference 'lab:<admin_email>'. Si la referencia empieza
+            // con 'lab:' se actualiza labs.data.subscription con MERGE PARCIAL
+            // del JSONB (mismo patrón que appointments más abajo: nunca
+            // reemplazar el data completo). NO se toca saas_subscriptions ni
+            // clinic_config.
+            // -------------------------------------------------------------
+            if (externalRef.startsWith("lab:")) {
+                const labEmail = externalRef.slice(4).trim().toLowerCase();
+                if (!labEmail) {
+                    return new Response(JSON.stringify({ error: "Preapproval lab: sin email identificable" }), {
+                        status: 400,
+                        headers: { ...corsHeaders, "Content-Type": "application/json" }
+                    });
+                }
+
+                const { data: labRow, error: labError } = await supabase
+                    .from("labs")
+                    .select("id, data")
+                    .eq("admin_email", labEmail)
+                    .maybeSingle();
+                if (labError) throw labError;
+                if (!labRow) {
+                    // Lab eliminado o nunca auto-registrado: responder 200 para
+                    // que MP deje de reintentar (mismo criterio que appointments).
+                    console.warn(`[mercadopago-webhook] lab ${labEmail} no encontrado, se ignora el evento`);
+                    return new Response(
+                        JSON.stringify({ success: true, kind: "lab_preapproval", lab_email: labEmail, skipped: "lab_not_found" }),
+                        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+                    );
+                }
+
+                const statusMapLab: Record<string, string> = {
+                    authorized: 'active',
+                    paused: 'past_due',
+                    cancelled: 'cancelled',
+                };
+                const internalStatusLab = statusMapLab[preapproval.status] || 'past_due';
+
+                const currentLabData = (labRow.data ?? {}) as Record<string, unknown>;
+                const currentSub = (currentLabData.subscription ?? {}) as Record<string, unknown>;
+                const prevPeriodEnd = typeof currentSub.current_period_end === "string" ? currentSub.current_period_end : null;
+
+                // Merge parcial: se conservan metadata previa de subscription y
+                // el resto del JSONB (name, logo, rut, phone, catalog, settings...).
+                // current_period_end alimenta el guard de bloqueo unificado
+                // (src/utils/subscriptionGuard.js: current_period_end < now).
+                const subscription = {
+                    ...currentSub,
+                    plan: "pro",
+                    status: internalStatusLab,
+                    mp_preapproval_id: preapprovalId,
+                    current_period_end: preapproval.next_payment_date
+                        ? new Date(preapproval.next_payment_date).toISOString()
+                        : prevPeriodEnd,
+                    cancelled_at: internalStatusLab === "cancelled" ? new Date().toISOString() : null,
+                    updated_at: new Date().toISOString(),
+                };
+
+                const { error: updateError } = await supabase
+                    .from("labs")
+                    .update({ data: { ...currentLabData, subscription } })
+                    .eq("id", labRow.id);
+                if (updateError) throw updateError;
+
+                return new Response(
+                    JSON.stringify({ success: true, kind: "lab_preapproval", lab_email: labEmail, status: internalStatusLab }),
+                    { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+                );
+            }
+
+            // --- Suscripciones SaaS de clínicas (preapproval, flujo de siempre) ---
+            const clinicEmail = externalRef;
 
             const statusMap: Record<string, string> = {
                 authorized: 'active',

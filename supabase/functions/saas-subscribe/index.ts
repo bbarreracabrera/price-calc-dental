@@ -90,6 +90,13 @@ serve(async (req) => {
             });
         }
 
+        // TANDA 1 SHINING CLOUD LABS: entity_type='lab' crea la preapproval
+        // del plan Lab Pro con external_reference 'lab:<admin_email>'. Ese
+        // prefijo es lo que el dispatcher de preapproval de mercadopago-webhook
+        // usa para actualizar labs.data.subscription (y NO saas_subscriptions).
+        // Sin entity_type el flujo es el de clínicas, byte a byte el de siempre.
+        const entityType = body?.entity_type === "lab" ? "lab" : "clinic";
+
         // Crear preapproval (suscripción) en MercadoPago
         const mpRes = await fetch("https://api.mercadopago.com/preapproval", {
             method: "POST",
@@ -98,13 +105,13 @@ serve(async (req) => {
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
-                reason: "ShiningCloud Dental",
+                reason: entityType === "lab" ? "Shining Cloud Lab Pro" : "ShiningCloud Dental",
                 payer_email: email,
-                external_reference: email,
+                external_reference: entityType === "lab" ? `lab:${email}` : email,
                 auto_renewing: true,
                 back_url: {
-                    success: `${FRONTEND_URL}/?pago=exitoso&email=${encodeURIComponent(email)}`,
-                    failure: `${FRONTEND_URL}/?pago=fallido`,
+                    success: `${FRONTEND_URL}/?pago=exitoso&entity=${entityType}&email=${encodeURIComponent(email)}`,
+                    failure: `${FRONTEND_URL}/?pago=fallido&entity=${entityType}`,
                 },
             }),
         });

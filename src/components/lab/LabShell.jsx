@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus } from 'lucide-react';
+import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus, Zap, CreditCard } from 'lucide-react';
 import LoadingScreen from '../LoadingScreen';
 
 /**
@@ -49,6 +49,30 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
     // Solicitud de enlace a una clínica (L4a)
     const [clinicQuery, setClinicQuery] = useState('');
     const [requesting, setRequesting] = useState(false);
+
+    // L5: suscripción Lab Pro (labs.data.subscription, escrita por el
+    // dispatcher de preapproval de mercadopago-webhook con external_reference
+    // 'lab:<admin_email>'). El CTA replica el patrón de suscripción de
+    // clínicas: saas-subscribe con entity_type='lab' → redirect a init_point.
+    const subscription = labProfile?.data?.subscription || null;
+    const [subscribing, setSubscribing] = useState(false);
+
+    const startLabProCheckout = async () => {
+        if (!labEmail || subscribing) return;
+        setSubscribing(true);
+        try {
+            const { data, error } = await supabase.functions.invoke('saas-subscribe', {
+                body: { email: labEmail, entity_type: 'lab' },
+            });
+            if (error) throw error;
+            if (!data?.init_point) throw new Error('No se pudo iniciar la suscripción. Intenta más tarde.');
+            window.location.href = data.init_point;
+        } catch (err) {
+            console.error('[LabShell] error saas-subscribe:', err?.message || err);
+            notify('No se pudo iniciar la suscripción. Intenta más tarde.', 'error');
+            setSubscribing(false);
+        }
+    };
 
     const labEmail = session?.user?.email;
 
@@ -267,6 +291,7 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                 <div className="flex gap-2 bg-[#FBFAF8] p-1.5 rounded-[3px] border border-[#D9D2C7]/50 w-fit overflow-x-auto">
                     <TabBtn active={activeTab === 'perfil'} onClick={() => setActiveTab('perfil')} icon={<FlaskConical size={14} />} label="Mi Laboratorio" activeColor="text-[#46523C] border-[#46523C]/30" />
                     <TabBtn active={activeTab === 'clinicas'} onClick={() => setActiveTab('clinicas')} icon={<Building2 size={14} />} label="Clínicas enlazadas" activeColor="text-[#D3A9A0] border-[#D3A9A0]/30" />
+                    <TabBtn active={activeTab === 'suscripcion'} onClick={() => setActiveTab('suscripcion')} icon={<Zap size={14} />} label="Lab Pro" activeColor="text-[#9A6E2C] border-[#9A6E2C]/30" />
                 </div>
             </nav>
 
@@ -461,6 +486,58 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                                 })}
                             </div>
                         )}
+                    </div>
+                )}
+
+                {/* ===== LAB PRO (L5: suscripción MercadoPago) ===== */}
+                {activeTab === 'suscripcion' && (
+                    <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2">
+                        <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-6 md:p-8 space-y-5">
+                            <SectionTitle icon={<Zap size={13} />} text="Suscripción Lab Pro" />
+                            <div className="flex items-start justify-between gap-4 flex-wrap">
+                                <div className="space-y-2">
+                                    <p className="text-2xl font-black tracking-tight text-[#241F1B]">
+                                        Lab Pro
+                                        <span className="ml-2 text-sm font-bold text-[#8A7F74]">$12.990 CLP / mes</span>
+                                    </p>
+                                    <p className="text-sm font-bold text-[#5E554E] max-w-md">
+                                        Directorio de labs para clínicas, enlaces bidireccionales y obras de laboratorio integradas con tu clínica.
+                                    </p>
+                                </div>
+                                {(() => {
+                                    const st = {
+                                        active:    { chip: 'bg-[#46523C]/10 text-[#46523C] border-[#46523C]/25', label: 'Activa' },
+                                        past_due:  { chip: 'bg-[#D9A86C]/10 text-[#9A6E2C] border-[#D9A86C]/30', label: 'Pago pendiente' },
+                                        cancelled: { chip: 'bg-[#B92323]/10 text-[#B92323] border-[#B92323]/25', label: 'Cancelada' },
+                                    }[subscription?.status] || { chip: 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7]', label: 'Sin suscripción' };
+                                    return (
+                                        <span className={`shrink-0 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-[3px] border ${st.chip}`}>{st.label}</span>
+                                    );
+                                })()}
+                            </div>
+                            {subscription?.current_period_end && subscription.status === 'active' && (
+                                <p className="text-xs font-bold text-[#5E554E]">
+                                    Próximo cobro: {new Date(subscription.current_period_end).toLocaleDateString('es-CL')}
+                                </p>
+                            )}
+                            {subscription?.status !== 'active' && (
+                                <div className="pt-2">
+                                    <button
+                                        onClick={startLabProCheckout}
+                                        disabled={subscribing}
+                                        className="flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3.5 bg-[#241F1B] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:bg-[#38302B] transition-colors disabled:opacity-60"
+                                    >
+                                        {subscribing ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
+                                        {subscription?.status === 'past_due' || subscription?.status === 'cancelled' ? 'Renovar Lab Pro' : 'Suscribirse a Lab Pro'}
+                                    </button>
+                                </div>
+                            )}
+                            <div className="pt-4 border-t border-[#D9D2C7]/50">
+                                <p className="text-[11px] font-bold text-[#8A7F74] leading-relaxed">
+                                    El pago se procesa con MercadoPago (suscripción recurrente). El estado se actualiza automáticamente cuando MercadoPago notifica el pago; si acabas de pagar, recarga esta página en unos segundos.
+                                </p>
+                            </div>
+                        </div>
                     </div>
                 )}
             </main>
