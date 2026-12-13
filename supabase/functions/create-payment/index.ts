@@ -109,11 +109,19 @@ async function createAnonPreference(
 
     // Slug público de la reserva: para que las back_urls vuelvan a la MISMA
     // reserva (App.jsx enruta con ?reserva=<slug>) y no al flujo de cancelación.
-    const { data: clinicSettingsRow } = await supabase
+    // F11 (A8): lectura alineada con create-booking: la fila de config es
+    // id='general' del admin. Filtrar SOLO por admin_email puede matchear
+    // varias filas de settings (la tabla no tiene PK/UNIQUE en
+    // admin_email) y maybeSingle falla con PGRST116 → "no hay precio".
+    const { data: clinicSettingsRow, error: clinicSettingsError } = await supabase
         .from("settings")
         .select("data")
+        .eq("id", "general")
         .eq("admin_email", adminEmail)
         .maybeSingle();
+    if (clinicSettingsError) {
+        console.error("[create-payment] error leyendo settings de la clínica:", clinicSettingsError.message);
+    }
     const publicSlug = typeof clinicSettingsRow?.data?.publicSlug === "string"
         ? clinicSettingsRow.data.publicSlug
         : "";
@@ -364,10 +372,13 @@ serve(async (req) => {
         }
 
         // El monto NUNCA viene del cliente: se lee del lado servidor
-        // desde settings (id = 'general', data.appointment_price)
+        // desde settings (id = 'general', data.appointment_price).
+        // F11 (A8): .eq("id", "general") añadido, igual que arriba y que
+        // create-booking, para no matchear filas de settings ajenas.
         const { data: settings, error: settingsError } = await supabase
             .from("settings")
             .select("data")
+            .eq("id", "general")
             .eq("admin_email", adminEmail)
             .maybeSingle();
 
@@ -395,11 +406,17 @@ serve(async (req) => {
             : "";
 
         // Slug público de la reserva para las back_urls.
-        const { data: adminSettingsRow } = await supabase
+        // F11 (A8): .eq("id", "general") + chequeo de error con log, igual
+        // que las demás lecturas de settings de esta función.
+        const { data: adminSettingsRow, error: adminSettingsError } = await supabase
             .from("settings")
             .select("data")
+            .eq("id", "general")
             .eq("admin_email", adminEmail)
             .maybeSingle();
+        if (adminSettingsError) {
+            console.error("[create-payment] error leyendo settings (slug) del admin:", adminSettingsError.message);
+        }
         const adminPublicSlug = typeof adminSettingsRow?.data?.publicSlug === "string"
             ? adminSettingsRow.data.publicSlug
             : "";
