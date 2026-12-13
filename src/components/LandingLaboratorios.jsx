@@ -1,9 +1,29 @@
 import React, { useState, useEffect } from 'react';
 import {
   Cloud, ArrowRight, CheckCircle2, Menu, X, FlaskConical,
-  Zap, Shield, BarChart3, ChevronDown, MessageCircle, Mail,
-  Package, Clock, Star, Users, Smartphone, Lock, Globe
+  Shield, ChevronDown, MessageCircle, Mail,
+  Package, Star, Users, Lock,
+  MessageSquare, Layers, Scan
 } from 'lucide-react';
+
+// ============================================================================
+// LANDING LABORATORIOS (/laboratorios)
+// ----------------------------------------------------------------------------
+// Actualización de contenido + ajuste de estilo al estándar boutique-clínico
+// que ya usa el resto del sistema (tinta #241F1B, crema #FBFAF8, oliva
+// #46523C, foco #D3A9A0, hairline #D9D2C7, esquinas de 3px): la versión
+// anterior tenía tipografía "font-black uppercase tracking-widest" por toda
+// la página y una franja de avatares ficticios de "laboratorios activos".
+//
+// Contenido: solo features reales del portal de laboratorio —
+//   · Laboratorio como tenant propio (cuenta e ingreso independientes).
+//   · Enlace clínica↔lab con solicitud y aceptación desde ambos lados.
+//   · Catálogo con precios y plazos que la clínica ve al crear la orden.
+//   · Órdenes con archivos STL/DICOM, chat por trabajo y estados en realtime.
+//   · Galería de archivos del lab (entregas por trabajo).
+//   · Evaluaciones de clínicas y reputación pública en el directorio.
+//   · Plan Lab Pro para trabajos externos y gestión del taller.
+// ============================================================================
 
 export default function LandingLaboratorios({ onLoginClick }) {
   const [scrolled, setScrolled] = useState(false);
@@ -38,16 +58,16 @@ export default function LandingLaboratorios({ onLoginClick }) {
   const FAQItem = ({ question, answer }) => {
     const [isOpen, setIsOpen] = useState(false);
     return (
-      <div className="bg-white border border-[#D9D2C7] rounded-2xl overflow-hidden transition-all duration-300">
+      <div className="bg-white border border-[#D9D2C7] rounded-[3px] overflow-hidden transition-all duration-300">
         <button
           onClick={() => setIsOpen(!isOpen)}
           className="w-full px-6 py-5 flex items-center justify-between text-left group"
         >
-          <span className="font-bold text-[#241F1B] text-sm md:text-base">{question}</span>
+          <span className="font-semibold text-[#241F1B] text-sm md:text-base">{question}</span>
           <ChevronDown className={`text-[#5E554E] transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} size={20} />
         </button>
         {isOpen && (
-          <div className="px-6 pb-6 animate-in fade-in slide-in-from-top-2 duration-300">
+          <div className="px-6 pb-6">
             <p className="text-[#5E554E] text-sm leading-relaxed">{answer}</p>
           </div>
         )}
@@ -59,127 +79,124 @@ export default function LandingLaboratorios({ onLoginClick }) {
     <div className="min-h-screen bg-[#FBFAF8] text-[#241F1B] font-sans selection:bg-[#D3A9A0] selection:text-white overflow-x-hidden">
 
       {/* Navigation */}
-      <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${scrolled ? 'bg-[#FBFAF8]/90 backdrop-blur-xl border-b border-[#D9D2C7]/50 py-4 shadow-sm' : 'bg-transparent py-8'}`}>
-        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
-          <div className="flex items-center gap-2 group cursor-pointer min-w-0 shrink" onClick={() => window.location.href = '/'}>
-            <div className="w-10 h-10 shrink-0 bg-[#241F1B] rounded-xl flex items-center justify-center shadow-lg group-hover:scale-105 transition-transform">
-              <Cloud className="text-white shrink-0" size={24} />
+      <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${scrolled ? 'bg-[#FBFAF8]/95 backdrop-blur-md border-b border-[#D9D2C7]/60 py-4' : 'bg-transparent py-7'}`}>
+        <div className="max-w-6xl mx-auto px-6 flex items-center justify-between">
+          <div className="flex items-center gap-2.5 group cursor-pointer min-w-0 shrink" onClick={() => window.location.href = '/'}>
+            <div className="w-9 h-9 shrink-0 bg-[#241F1B] rounded-[10px] flex items-center justify-center group-hover:scale-105 transition-transform">
+              <Cloud className="text-white shrink-0" size={20} strokeWidth={2.2} />
             </div>
-            <span className="text-xl font-black tracking-tighter whitespace-nowrap">ShiningCloud<span className="text-[#46523C]"> Lab</span></span>
+            <span className="text-[17px] font-bold tracking-tight whitespace-nowrap">ShiningCloud<span className="text-[#46523C]"> Lab</span></span>
           </div>
 
-          <div className="hidden md:flex items-center gap-10">
-            <button onClick={() => scrollToSection('como-funciona')} className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:text-[#241F1B] transition-colors">Cómo Funciona</button>
-            <button onClick={() => scrollToSection('planes')} className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:text-[#241F1B] transition-colors">Planes</button>
-            <button onClick={() => scrollToSection('faq')} className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:text-[#241F1B] transition-colors">FAQ</button>
-            <a href="/" className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:text-[#241F1B] transition-colors">Para Clínicas</a>
+          <div className="hidden md:flex items-center gap-8">
+            <button onClick={() => scrollToSection('como-funciona')} className="text-[13px] font-semibold text-[#5E554E] hover:text-[#241F1B] transition-colors">Cómo funciona</button>
+            <button onClick={() => scrollToSection('funciones')} className="text-[13px] font-semibold text-[#5E554E] hover:text-[#241F1B] transition-colors">Funciones</button>
+            <button onClick={() => scrollToSection('planes')} className="text-[13px] font-semibold text-[#5E554E] hover:text-[#241F1B] transition-colors">Planes</button>
+            <button onClick={() => scrollToSection('faq')} className="text-[13px] font-semibold text-[#5E554E] hover:text-[#241F1B] transition-colors">Preguntas</button>
+            <a href="/" className="text-[13px] font-semibold text-[#5E554E] hover:text-[#241F1B] transition-colors">Para clínicas</a>
             <button
               onClick={onLoginClick}
-              className="px-8 py-3 bg-[#241F1B] text-white rounded-full font-black text-[11px] uppercase tracking-widest hover:bg-black transition-all shadow-xl shadow-[#241F1B]/10 flex items-center gap-2"
+              className="px-5 py-2.5 bg-[#241F1B] text-white rounded-full font-bold text-[13px] hover:bg-black transition-all flex items-center gap-2"
             >
-              Unirse Gratis <ArrowRight size={14} />
+              Unirse gratis <ArrowRight size={14} />
             </button>
           </div>
 
-          <button className="md:hidden p-2 text-[#241F1B]" onClick={() => setMobileMenu(!mobileMenu)}>
+          <button className="md:hidden p-2 text-[#241F1B]" onClick={() => setMobileMenu(!mobileMenu)} aria-label="Abrir menú">
             {mobileMenu ? <X /> : <Menu />}
           </button>
         </div>
 
         {mobileMenu && (
-          <div className="md:hidden absolute top-full left-0 right-0 bg-white border-b border-[#D9D2C7] p-6 space-y-4 shadow-xl animate-in slide-in-from-top duration-300">
-            <button onClick={() => scrollToSection('como-funciona')} className="w-full text-left text-xs font-black uppercase tracking-widest text-[#5E554E]">Cómo Funciona</button>
-            <button onClick={() => scrollToSection('planes')} className="w-full text-left text-xs font-black uppercase tracking-widest text-[#5E554E]">Planes</button>
-            <button onClick={() => scrollToSection('faq')} className="w-full text-left text-xs font-black uppercase tracking-widest text-[#5E554E]">FAQ</button>
-            <a href="/" className="block text-xs font-black uppercase tracking-widest text-[#5E554E]">Para Clínicas</a>
-            <button onClick={onLoginClick} className="w-full py-4 bg-[#241F1B] text-white rounded-xl font-black text-xs uppercase tracking-widest">Unirse Gratis</button>
+          <div className="md:hidden absolute top-full left-0 right-0 bg-[#FBFAF8] border-b border-[#D9D2C7] p-6 space-y-4 shadow-lg">
+            <button onClick={() => scrollToSection('como-funciona')} className="w-full text-left text-sm font-semibold text-[#5E554E]">Cómo funciona</button>
+            <button onClick={() => scrollToSection('funciones')} className="w-full text-left text-sm font-semibold text-[#5E554E]">Funciones</button>
+            <button onClick={() => scrollToSection('planes')} className="w-full text-left text-sm font-semibold text-[#5E554E]">Planes</button>
+            <button onClick={() => scrollToSection('faq')} className="w-full text-left text-sm font-semibold text-[#5E554E]">Preguntas</button>
+            <a href="/" className="block text-sm font-semibold text-[#5E554E]">Para clínicas</a>
+            <button onClick={onLoginClick} className="w-full py-3.5 bg-[#241F1B] text-white rounded-full font-bold text-sm">Unirse gratis</button>
           </div>
         )}
       </nav>
 
       {/* Hero */}
-      <section className="relative pt-48 pb-24 px-6 overflow-hidden">
+      <section className="relative pt-44 pb-24 px-6 overflow-hidden">
         <div className="absolute top-[-10%] right-[-5%] opacity-[0.03] pointer-events-none rotate-12">
           <FlaskConical size={500} />
         </div>
 
-        <div className="max-w-7xl mx-auto">
+        <div className="max-w-6xl mx-auto">
           <div className="grid lg:grid-cols-2 gap-16 items-center">
-            <div className="space-y-10">
-              <div className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[11px] font-black uppercase tracking-[0.2em] shadow-sm border border-[#46523C]/10 animate-in fade-in slide-in-from-bottom-4 duration-700">
+            <div className="space-y-9">
+              <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold border border-[#46523C]/10">
                 <span className="w-2 h-2 bg-[#46523C] rounded-full animate-pulse"></span>
-                Para Técnicos Dentales en Chile
+                Para técnicos dentales en Chile
               </div>
 
-              <h1 className="text-5xl md:text-7xl lg:text-8xl font-black tracking-tighter leading-[0.85] text-[#241F1B] animate-in fade-in slide-in-from-bottom-8 duration-1000">
+              <h1 className="text-4xl md:text-6xl font-semibold tracking-tight leading-[1.05] text-[#241F1B]">
                 Tu laboratorio,<br/>
-                <span className="text-[#46523C]">en una sola pantalla.</span>
+                <span className="text-[#46523C]">conectado a las clínicas.</span>
               </h1>
 
-              <p className="text-xl md:text-2xl text-[#5E554E] font-medium leading-relaxed max-w-xl animate-in fade-in slide-in-from-bottom-12 duration-1000 delay-200">
-                Recibe órdenes de las clínicas que usan ShiningCloud Dental, gestiona tus trabajos y comunícate con los dentistas, todo desde un panel profesional y gratuito.
+              <p className="text-lg md:text-xl text-[#5E554E] leading-relaxed max-w-xl">
+                Recibe órdenes de las clínicas que usan ShiningCloud Dental, con archivos STL y DICOM, chat por trabajo y estados en tiempo real. Tu laboratorio entra como usuario propio de la plataforma, con catálogo, evaluaciones y reputación.
               </p>
 
-              <div className="flex flex-col sm:flex-row gap-5 pt-4 animate-in fade-in slide-in-from-bottom-12 duration-1000 delay-400">
+              <div className="flex flex-col sm:flex-row gap-4">
                 <button
                   onClick={onLoginClick}
-                  className="px-12 py-6 bg-[#241F1B] text-white rounded-[2rem] font-black text-xs uppercase tracking-[0.25em] hover:bg-black transition-all shadow-2xl shadow-[#241F1B]/20 flex items-center justify-center gap-3 group"
+                  className="px-9 py-4 bg-[#241F1B] text-white rounded-[3px] font-bold text-[14px] hover:bg-black transition-all flex items-center justify-center gap-3 group"
                 >
-                  Empezar Gratis <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+                  Empezar gratis <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
                 </button>
                 <button
                   onClick={handleWhatsApp}
-                  className="px-12 py-6 bg-white text-[#241F1B] border border-[#D9D2C7] rounded-[2rem] font-black text-xs uppercase tracking-[0.25em] hover:bg-[#FBFAF8] transition-all flex items-center justify-center gap-3"
+                  className="px-9 py-4 bg-white text-[#241F1B] border border-[#D9D2C7] rounded-[3px] font-bold text-[14px] hover:bg-[#F5F2ED] transition-all flex items-center justify-center gap-3"
                 >
-                  Hablar con soporte <MessageCircle size={18} />
+                  Hablar con soporte <MessageCircle size={16} />
                 </button>
               </div>
 
-              <div className="flex items-center gap-4 pt-8 border-t border-[#D9D2C7]/50">
-                <div className="flex -space-x-3">
-                  {[1,2,3,4].map(i => (
-                    <div key={i} className={`w-10 h-10 rounded-full border-2 border-white flex items-center justify-center text-[11px] font-black text-white shadow-sm ${i % 2 === 0 ? 'bg-[#46523C]' : 'bg-[#241F1B]'}`}>
-                      {['TL', 'PR', 'MG', '+'][i-1]}
-                    </div>
-                  ))}
-                </div>
-                <p className="text-sm text-[#5E554E] font-bold">
-                  <span className="text-[#241F1B]">Laboratorios activos</span> ya reciben órdenes digitales
+              <div className="pt-7 border-t border-[#D9D2C7]/60 max-w-xl">
+                <p className="text-sm text-[#5E554E] leading-relaxed">
+                  <b className="text-[#241F1B]">El plan básico es gratis.</b> Tu cuenta de laboratorio se activa cuando una clínica que usa ShiningCloud te enlaza; el plan Pro agrega trabajos externos y gestión del taller.
                 </p>
               </div>
             </div>
 
             {/* Mockup Dashboard Lab */}
             <div className="relative hidden lg:block">
-              <div className="bg-white rounded-[2.5rem] shadow-2xl border border-[#D9D2C7] overflow-hidden transform -rotate-2 hover:rotate-0 transition-transform duration-700">
-                <div className="bg-[#241F1B] px-6 py-4 flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-red-400"></div>
-                  <div className="w-3 h-3 rounded-full bg-yellow-400"></div>
-                  <div className="w-3 h-3 rounded-full bg-green-400"></div>
-                  <span className="ml-4 text-[11px] text-white/40 font-mono tracking-widest uppercase">Lab Dashboard</span>
+              <div className="bg-white rounded-[16px] shadow-[0_2px_4px_rgba(70,82,60,.05),0_24px_60px_-20px_rgba(36,31,27,.18)] border border-[#D9D2C7] overflow-hidden transform rotate-[1.5deg] hover:rotate-0 transition-transform duration-700">
+                <div className="bg-[#241F1B] px-6 py-3.5 flex items-center gap-2">
+                  <div className="w-2 h-2 rounded-full bg-[#D3A9A0]"></div>
+                  <span className="ml-3 text-[11px] text-white/40 font-mono tracking-widest uppercase">Panel del laboratorio</span>
                 </div>
-                <div className="p-8 bg-[#FBFAF8]/50 space-y-4">
+                <div className="p-7 bg-[#FBFAF8]/60 space-y-4">
                   <div className="flex justify-between items-center">
                     <div>
-                      <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Trabajos Activos</p>
-                      <p className="text-lg font-black">7 órdenes en proceso</p>
+                      <p className="text-[11px] font-semibold uppercase tracking-widest text-[#5E554E]">Trabajos activos</p>
+                      <p className="text-lg font-bold">7 órdenes en proceso</p>
                     </div>
-                    <div className="px-3 py-1.5 bg-emerald-100 text-emerald-700 text-[11px] font-black uppercase tracking-widest rounded-full">En Línea</div>
+                    <div className="px-3 py-1.5 bg-[#46523C]/10 text-[#46523C] text-[11px] font-semibold rounded-full">En línea</div>
                   </div>
-                  <div className="space-y-3">
+                  <div className="space-y-2.5">
                     {[
-                      { tipo: 'Corona Zirconio', paciente: 'J. Rodríguez', estado: 'CAD/CAM', color: 'bg-blue-100 text-blue-700' },
-                      { tipo: 'Prótesis Total', paciente: 'M. González', estado: 'Cerámica', color: 'bg-amber-100 text-amber-700' },
-                      { tipo: 'Incrustación', paciente: 'P. Soto', estado: 'Listo', color: 'bg-emerald-100 text-emerald-700' },
+                      { tipo: 'Corona zirconio', paciente: 'J. Rodríguez', estado: 'CAD/CAM', color: 'bg-[#46523C]/10 text-[#46523C]' },
+                      { tipo: 'Prótesis total', paciente: 'M. González', estado: 'Cerámica', color: 'bg-[#D3A9A0]/15 text-[#241F1B]' },
+                      { tipo: 'Incrustación', paciente: 'P. Soto', estado: 'Listo', color: 'bg-[#46523C]/10 text-[#46523C]' },
                     ].map((item, i) => (
-                      <div key={i} className="flex items-center justify-between p-3 bg-white rounded-2xl border border-[#D9D2C7]/50 shadow-sm">
+                      <div key={i} className="flex items-center justify-between p-3 bg-white rounded-[3px] border border-[#D9D2C7]/60">
                         <div>
-                          <p className="text-xs font-black text-[#241F1B]">{item.tipo}</p>
-                          <p className="text-[11px] text-[#5E554E] font-bold">{item.paciente}</p>
+                          <p className="text-xs font-bold text-[#241F1B]">{item.tipo}</p>
+                          <p className="text-[11px] text-[#5E554E]">{item.paciente}</p>
                         </div>
-                        <span className={`px-2 py-1 rounded-full text-[11px] font-black uppercase tracking-widest ${item.color}`}>{item.estado}</span>
+                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${item.color}`}>{item.estado}</span>
                       </div>
                     ))}
+                  </div>
+                  <div className="flex items-center gap-2.5 rounded-[3px] border border-[#D9D2C7]/60 bg-white p-3">
+                    <MessageSquare size={15} className="shrink-0 text-[#46523C]" />
+                    <p className="text-[11.5px] text-[#5E554E]"><b className="text-[#241F1B]">Clínica Los Castaños:</b> "¿con contactal en la 36? gracias"</p>
                   </div>
                 </div>
               </div>
@@ -189,31 +206,31 @@ export default function LandingLaboratorios({ onLoginClick }) {
       </section>
 
       {/* Cómo Funciona */}
-      <section id="como-funciona" className="py-32 px-6 bg-white">
+      <section id="como-funciona" className="py-28 px-6 bg-white">
         <div className="max-w-5xl mx-auto">
-          <div className="text-center mb-20 space-y-4">
-            <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[11px] font-black uppercase tracking-[0.3em]">Flujo de Trabajo</div>
-            <h2 className="text-5xl md:text-6xl font-black tracking-tighter text-[#241F1B]">Así de simple <span className="text-[#46523C]">funciona.</span></h2>
-            <p className="text-[#5E554E] font-medium text-xl max-w-2xl mx-auto">Desde que la clínica crea la orden hasta que el trabajo llega a producción.</p>
+          <div className="text-center mb-16 space-y-4">
+            <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold">Flujo de trabajo</div>
+            <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#241F1B]">De la orden a la entrega, <span className="text-[#46523C]">en un solo flujo.</span></h2>
+            <p className="text-[#5E554E] text-base md:text-lg max-w-2xl mx-auto">Desde que la clínica crea la orden hasta que el trabajo llega a producción, con trazabilidad completa.</p>
           </div>
 
-          <div className="grid md:grid-cols-4 gap-8">
+          <div className="grid md:grid-cols-4 gap-6">
             {[
-              { num: '01', icon: <Mail size={28} />, title: 'Recibes la Orden', desc: 'La clínica crea una orden técnica con todos los detalles: tipo de trabajo, pieza, color y archivos STL/DICOM adjuntos.' },
-              { num: '02', icon: <Package size={28} />, title: 'Confirmas Recepción', desc: 'Marcas la orden como recibida. La clínica ve en tiempo real que ya tienes el trabajo.' },
-              { num: '03', icon: <Zap size={28} />, title: 'Actualizas el Estado', desc: 'Avanzas el estado (CAD/CAM → Cerámica → Listo) y el dentista recibe notificación automática.' },
-              { num: '04', icon: <CheckCircle2 size={28} />, title: 'Despachas', desc: 'Marcas como despachado. El historial queda registrado para auditoría y trazabilidad.' },
+              { num: '01', icon: <Mail size={24} />, title: 'Recibes la orden', desc: 'La clínica crea una orden técnica con todos los detalles: tipo de trabajo, pieza FDI, color, plazo y archivos STL/DICOM adjuntos.' },
+              { num: '02', icon: <Package size={24} />, title: 'Confirmas recepción', desc: 'Marcas la orden como recibida. La clínica ve en tiempo real que ya tienes el trabajo.' },
+              { num: '03', icon: <MessageSquare size={24} />, title: 'Produces y conversas', desc: 'Avanzas el estado (CAD/CAM, cerámica, listo) y coordinas ajustes por el chat del propio trabajo.' },
+              { num: '04', icon: <CheckCircle2 size={24} />, title: 'Despachas', desc: 'Marcas como despachado, adjuntas lo que corresponda y el historial queda registrado para ambos lados.' },
             ].map((step, i) => (
               <div key={i} className="relative">
-                <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-[2rem] p-8 space-y-4 h-full hover:border-[#46523C]/30 hover:shadow-lg transition-all">
+                <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] p-7 space-y-4 h-full hover:border-[#46523C]/40 hover:shadow-lg transition-all">
                   <div className="flex items-start justify-between">
-                    <div className="w-14 h-14 bg-[#241F1B] text-white rounded-2xl flex items-center justify-center shadow-lg">
+                    <div className="w-12 h-12 bg-[#241F1B] text-white rounded-[3px] flex items-center justify-center">
                       {step.icon}
                     </div>
-                    <span className="text-5xl font-black text-[#D9D2C7] leading-none">{step.num}</span>
+                    <span className="text-4xl font-semibold text-[#D9D2C7] leading-none">{step.num}</span>
                   </div>
-                  <h3 className="text-xl font-black text-[#241F1B]">{step.title}</h3>
-                  <p className="text-[#5E554E] text-sm font-medium leading-relaxed">{step.desc}</p>
+                  <h3 className="text-lg font-bold text-[#241F1B]">{step.title}</h3>
+                  <p className="text-[#5E554E] text-sm leading-relaxed">{step.desc}</p>
                 </div>
                 {i < 3 && (
                   <div className="hidden md:flex absolute top-1/2 -right-4 z-10 w-8 h-8 bg-white border border-[#D9D2C7] rounded-full items-center justify-center shadow-sm">
@@ -226,145 +243,147 @@ export default function LandingLaboratorios({ onLoginClick }) {
         </div>
       </section>
 
-      {/* Features */}
-      <section className="py-32 px-6 max-w-7xl mx-auto">
-        <div className="text-center mb-20 space-y-4">
-          <div className="inline-block px-4 py-1.5 bg-[#D3A9A0]/10 text-[#D3A9A0] rounded-full text-[11px] font-black uppercase tracking-[0.3em]">Herramientas Pro</div>
-          <h2 className="text-5xl md:text-6xl font-black tracking-tighter text-[#241F1B]">Todo lo que necesitas <span className="text-[#46523C]">para crecer.</span></h2>
+      {/* Funciones */}
+      <section id="funciones" className="py-28 px-6 max-w-6xl mx-auto">
+        <div className="text-center mb-16 space-y-4">
+          <div className="inline-block px-4 py-1.5 bg-[#D3A9A0]/20 text-[#241F1B] rounded-full text-[12px] font-semibold">Funciones del portal</div>
+          <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#241F1B]">Lo que el portal <span className="text-[#46523C]">te da hoy.</span></h2>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
           {[
             {
-              icon: <BarChart3 size={32} />,
-              title: 'Panel Kanban de Trabajos',
-              desc: 'Visualiza todos tus trabajos en columnas por estado. Arrastra y actualiza con un clic.',
-              color: 'bg-[#241F1B] text-white',
-              iconBg: 'bg-white/10',
+              icon: <Layers size={26} />,
+              title: 'Catálogo con precios y plazos',
+              desc: 'Publicas tu catálogo de trabajos con precio y plazo de entrega, y las clínicas lo ven al momento de crear la orden. Menos cotizaciones por WhatsApp.',
             },
             {
-              icon: <Shield size={32} />,
-              title: 'Archivos Seguros',
-              desc: 'Recibe STL, DICOM y radiografías con acceso mediante URLs firmadas. Cumplimiento Ley 19.628.',
-              color: 'bg-white border border-[#D9D2C7]',
-              iconBg: 'bg-[#46523C]/10 text-[#46523C]',
+              icon: <MessageSquare size={26} />,
+              title: 'Chat por trabajo',
+              desc: 'Cada orden tiene su propia conversación con la clínica: instrucciones, ajustes de mordida, tono y respuestas archivadas junto al trabajo.',
             },
             {
-              icon: <Smartphone size={32} />,
-              title: '100% Móvil',
-              desc: 'Gestiona tus trabajos desde el taller, en el celular. Sin instalar nada.',
-              color: 'bg-white border border-[#D9D2C7]',
-              iconBg: 'bg-[#D3A9A0]/10 text-[#D3A9A0]',
+              icon: <Scan size={26} />,
+              title: 'Archivos STL y DICOM',
+              desc: 'Recibes escaneos, CBCT y radiografías directamente en la orden, con acceso mediante URLs firmadas. Cumplimiento Ley 19.628.',
             },
             {
-              icon: <Users size={32} />,
-              title: 'Red de Clínicas',
-              desc: 'Conéctate con múltiples clínicas que usan ShiningCloud. Expande tu cartera de clientes.',
-              color: 'bg-white border border-[#D9D2C7]',
-              iconBg: 'bg-[#46523C]/10 text-[#46523C]',
+              icon: <Users size={26} />,
+              title: 'Enlace con múltiples clínicas',
+              desc: 'Conéctate con todas las clínicas que usan ShiningCloud: solicitudes de enlace con aceptación desde ambos lados y filtro por clínica.',
             },
             {
-              icon: <Clock size={32} />,
-              title: 'Historial Completo',
-              desc: 'Registro de todos los trabajos completados con fechas, detalles técnicos y archivos.',
-              color: 'bg-white border border-[#D9D2C7]',
-              iconBg: 'bg-[#241F1B]/10 text-[#241F1B]',
+              icon: <Star size={26} />,
+              title: 'Evaluaciones y reputación pública',
+              desc: 'Las clínicas te evalúan al cerrar cada trabajo. Tu promedio y tus reseñas son visibles en el directorio de laboratorios.',
             },
             {
-              icon: <Lock size={32} />,
-              title: 'Datos Protegidos',
-              desc: 'Tus datos y los de los pacientes están cifrados. Nunca compartimos información con terceros.',
-              color: 'bg-[#46523C] text-white',
-              iconBg: 'bg-white/10',
+              icon: <Lock size={26} />,
+              title: 'Cuenta propia y datos protegidos',
+              desc: 'Tu laboratorio es un tenant independiente: ingreso propio, galería de archivos de entregas y datos cifrados. Nunca compartimos información con terceros.',
             },
           ].map((f, i) => (
-            <div key={i} className={`${f.color} rounded-[2.5rem] p-10 space-y-6 hover:shadow-xl transition-all`}>
-              <div className={`w-16 h-16 ${f.iconBg} rounded-2xl flex items-center justify-center`}>
+            <div key={i} className="bg-white border border-[#D9D2C7] rounded-[3px] p-8 space-y-5 hover:shadow-lg hover:border-[#46523C]/40 transition-all">
+              <div className="w-12 h-12 bg-[#46523C]/10 text-[#46523C] rounded-[3px] flex items-center justify-center">
                 {f.icon}
               </div>
-              <div className="space-y-3">
-                <h3 className="text-2xl font-black tracking-tight">{f.title}</h3>
-                <p className={`text-sm font-medium leading-relaxed ${f.color.includes('bg-[#241F1B]') || f.color.includes('bg-[#46523C]') ? 'opacity-70' : 'text-[#5E554E]'}`}>{f.desc}</p>
+              <div className="space-y-2.5">
+                <h3 className="text-lg font-bold tracking-tight text-[#241F1B]">{f.title}</h3>
+                <p className="text-sm leading-relaxed text-[#5E554E]">{f.desc}</p>
               </div>
             </div>
           ))}
         </div>
+
+        <div className="mt-6 flex flex-col sm:flex-row items-center gap-4 justify-between bg-[#241F1B] text-white rounded-[3px] p-6 sm:p-7">
+          <div className="flex items-center gap-4 text-center sm:text-left">
+            <Shield size={24} className="shrink-0 text-[#D3A9A0]" />
+            <p className="text-sm leading-relaxed text-white/80">
+              Notificaciones en tiempo real: nueva orden, cambio de estado, enlace de clínica y evaluación recibida, dentro de la app y como notificación del navegador.
+            </p>
+          </div>
+          <button
+            onClick={onLoginClick}
+            className="shrink-0 px-6 py-3 bg-white text-[#241F1B] rounded-full font-bold text-[13px] hover:bg-[#FBFAF8] transition-all"
+          >
+            Crear cuenta
+          </button>
+        </div>
       </section>
 
       {/* Planes */}
-      <section id="planes" className="py-32 px-6 bg-white">
+      <section id="planes" className="py-28 px-6 bg-white">
         <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-16 space-y-4">
-            <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[11px] font-black uppercase tracking-[0.3em]">Precios Transparentes</div>
-            <h2 className="text-4xl md:text-5xl font-black tracking-tighter text-[#241F1B]">2 modalidades. <span className="text-[#D3A9A0]">Tú eliges.</span></h2>
+          <div className="text-center mb-14 space-y-4">
+            <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold">Precios transparentes</div>
+            <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#241F1B]">Dos modalidades. <span className="text-[#46523C]">Tú eliges.</span></h2>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-8">
+          <div className="grid md:grid-cols-2 gap-6">
             {/* Plan Gratis */}
-            <div className="bg-[#FBFAF8] border-2 border-[#D9D2C7] rounded-[2.5rem] p-10 space-y-8">
+            <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] p-9 space-y-7">
               <div>
-                <div className="inline-block px-3 py-1 bg-[#46523C]/10 text-[#46523C] rounded-full text-[11px] font-black uppercase tracking-widest mb-4">Socio Gratis</div>
+                <div className="inline-block px-3 py-1 bg-[#46523C]/10 text-[#46523C] rounded-full text-[11px] font-semibold mb-4">Socio gratis</div>
                 <div className="flex items-end gap-2">
-                  <span className="text-7xl font-black text-[#241F1B]">$0</span>
-                  <span className="text-[#5E554E] font-bold mb-2">/mes</span>
+                  <span className="text-5xl font-semibold text-[#241F1B]">$0</span>
+                  <span className="text-[#5E554E] font-semibold mb-1.5">/mes</span>
                 </div>
-                <p className="text-[#5E554E] text-sm font-medium mt-2">Para laboratorios que trabajan con clínicas ShiningCloud.</p>
+                <p className="text-[#5E554E] text-sm mt-2">Para laboratorios que trabajan con clínicas ShiningCloud.</p>
               </div>
-              <ul className="space-y-4">
+              <ul className="space-y-3.5">
                 {[
                   'Recibir órdenes de clínicas conectadas',
-                  'Panel Kanban de trabajos',
-                  'Actualización de estados en tiempo real',
-                  'Acceso seguro a archivos STL/DICOM',
-                  'Historial de trabajos completados',
+                  'Catálogo con precios y plazos',
+                  'Chat por trabajo con la clínica',
+                  'Archivos STL/DICOM con URL firmada',
+                  'Evaluaciones y reputación pública',
                   'Soporte por WhatsApp',
                 ].map((f, i) => (
-                  <li key={i} className="flex items-center gap-3 text-sm font-bold text-[#241F1B]">
+                  <li key={i} className="flex items-center gap-3 text-sm font-semibold text-[#241F1B]">
                     <CheckCircle2 size={16} className="text-[#46523C] shrink-0" /> {f}
                   </li>
                 ))}
               </ul>
               <button
                 onClick={onLoginClick}
-                className="w-full py-5 border-2 border-[#241F1B] text-[#241F1B] rounded-2xl font-black text-xs uppercase tracking-[0.2em] hover:bg-[#241F1B] hover:text-white transition-all"
+                className="w-full py-4 border-2 border-[#241F1B] text-[#241F1B] rounded-[3px] font-bold text-sm hover:bg-[#241F1B] hover:text-white transition-all"
               >
-                Empezar Gratis
+                Empezar gratis
               </button>
             </div>
 
             {/* Plan Pro */}
-            <div className="bg-[#241F1B] rounded-[2.5rem] p-10 space-y-8 text-white relative overflow-hidden shadow-2xl">
+            <div className="bg-[#241F1B] rounded-[3px] p-9 space-y-7 text-white relative overflow-hidden shadow-xl">
               <div className="absolute top-0 right-0 p-8 opacity-5 pointer-events-none">
                 <Star size={200} />
               </div>
               <div className="relative z-10">
-                <div className="inline-block px-3 py-1 bg-[#D3A9A0]/20 text-[#D3A9A0] rounded-full text-[11px] font-black uppercase tracking-widest mb-4">Lab Pro — Próximamente</div>
+                <div className="inline-block px-3 py-1 bg-[#D3A9A0]/20 text-[#D3A9A0] rounded-full text-[11px] font-semibold mb-4">Lab Pro</div>
                 <div className="flex items-end gap-2">
-                  <span className="text-7xl font-black">$12.990</span>
-                  <span className="text-[#5E554E] font-bold mb-2">/mes</span>
+                  <span className="text-5xl font-semibold">$12.990</span>
+                  <span className="text-white/60 font-semibold mb-1.5">/mes</span>
                 </div>
-                <p className="text-[#5E554E] text-sm font-medium mt-2">Para laboratorios que quieren escalar su negocio.</p>
+                <p className="text-white/60 text-sm mt-2">Para laboratorios que quieren escalar su negocio.</p>
               </div>
-              <ul className="space-y-4 relative z-10">
+              <ul className="space-y-3.5 relative z-10">
                 {[
-                  'Todo lo del plan Gratis',
+                  'Todo lo del plan gratis',
                   'Trabajos externos (sin clínica conectada)',
-                  'Facturación electrónica SII',
                   'Multi-técnico interno',
-                  'Análisis de revenue mensual',
                   'Materiales y stock con trazabilidad',
+                  'Análisis de ingresos mensuales',
                   'Onboarding personalizado',
                 ].map((f, i) => (
-                  <li key={i} className="flex items-center gap-3 text-sm font-bold text-white/80">
+                  <li key={i} className="flex items-center gap-3 text-sm font-semibold text-white/80">
                     <CheckCircle2 size={16} className="text-[#D3A9A0] shrink-0" /> {f}
                   </li>
                 ))}
               </ul>
               <button
                 onClick={handleWhatsApp}
-                className="w-full py-5 bg-white text-[#241F1B] rounded-2xl font-black text-xs uppercase tracking-[0.2em] hover:bg-[#FBFAF8] transition-all relative z-10"
+                className="w-full py-4 bg-white text-[#241F1B] rounded-[3px] font-bold text-sm hover:bg-[#FBFAF8] transition-all relative z-10"
               >
-                Notificarme cuando esté listo
+                Consultar por WhatsApp
               </button>
             </div>
           </div>
@@ -372,89 +391,93 @@ export default function LandingLaboratorios({ onLoginClick }) {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="py-32 px-6 max-w-4xl mx-auto">
-        <div className="text-center mb-16 space-y-4">
-          <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[11px] font-black uppercase tracking-[0.3em]">Preguntas Frecuentes</div>
-          <h2 className="text-4xl md:text-5xl font-black tracking-tighter text-[#241F1B]">Dudas <span className="text-[#D3A9A0]">Frecuentes.</span></h2>
+      <section id="faq" className="py-28 px-6 max-w-4xl mx-auto">
+        <div className="text-center mb-14 space-y-4">
+          <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold">Preguntas frecuentes</div>
+          <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#241F1B]">Antes de <span className="text-[#46523C]">empezar.</span></h2>
         </div>
-        <div className="space-y-4">
+        <div className="space-y-3">
           <FAQItem
             question="¿Necesito que la clínica ya use ShiningCloud para registrarme?"
-            answer="En el plan Gratis, sí. Tu cuenta de laboratorio se activa cuando una clínica que usa ShiningCloud te invita o te conecta desde su panel. Con el plan Pro (próximamente), podrás crear trabajos externos de cualquier clínica."
+            answer="En el plan gratis, sí: tu cuenta de laboratorio se activa cuando una clínica que usa ShiningCloud te invita o acepta tu solicitud de enlace. Con el plan Pro puedes además llevar trabajos externos de cualquier clínica."
           />
           <FAQItem
             question="¿Cómo recibo las órdenes de trabajo?"
-            answer="Cuando una clínica te asigna un trabajo, recibes una notificación y aparece automáticamente en tu panel Kanban. Puedes ver todos los detalles: tipo de trabajo, pieza, color, instrucciones y archivos adjuntos (STL, DICOM, imágenes)."
+            answer="Cuando una clínica te asigna un trabajo, recibes una notificación (dentro de la app y, si la pestaña no tiene foco, una notificación del navegador) y la orden aparece en tu panel. Ahí ves tipo de trabajo, pieza, color, instrucciones, plazo y archivos adjuntos."
           />
           <FAQItem
             question="¿Los archivos STL y DICOM son seguros?"
-            answer="Sí. Los archivos se almacenan en un bucket privado de Supabase Storage con políticas RLS. El acceso se genera mediante URLs firmadas con expiración de 1 hora, cumpliendo la Ley 19.628 de Protección de Datos Personales."
+            answer="Sí. Los archivos se almacenan en un bucket privado con políticas de acceso por fila (RLS). El acceso se entrega mediante URLs firmadas con expiración de 1 hora, cumpliendo la Ley 19.628 de Protección de Datos Personales."
           />
           <FAQItem
             question="¿Puedo trabajar con varias clínicas al mismo tiempo?"
-            answer="Sí. Tu panel muestra trabajos de todas las clínicas que te han conectado. Puedes filtrar por clínica, estado y fecha de entrega."
+            answer="Sí. Tu panel muestra trabajos de todas las clínicas enlazadas, con filtro por clínica, estado y fecha de entrega. El enlace se solicita y se acepta desde cualquiera de los dos lados."
+          />
+          <FAQItem
+            question="¿Cómo funciona la reputación pública?"
+            answer="Al cerrar un trabajo, la clínica puede evaluarte con estrellas y comentario. Tu promedio y tus reseñas aparecen en el directorio de laboratorios que ven las clínicas, así que un buen trabajo se nota."
           />
           <FAQItem
             question="¿Hay app móvil?"
-            answer="La plataforma es 100% responsive y funciona perfectamente desde el navegador de tu celular. No necesitas descargar nada."
+            answer="La plataforma es responsive y funciona bien desde el navegador del celular, pensada para revisar y actualizar estados desde el taller."
           />
         </div>
       </section>
 
       {/* CTA Final */}
-      <section className="py-32 px-6 bg-[#241F1B] relative overflow-hidden">
+      <section className="py-28 px-6 bg-[#241F1B] relative overflow-hidden">
         <div className="absolute bottom-[-10%] left-[-5%] opacity-[0.03] pointer-events-none -rotate-12">
           <FlaskConical size={600} />
         </div>
-        <div className="max-w-4xl mx-auto text-center space-y-12 relative z-10">
-          <h2 className="text-4xl md:text-7xl font-black tracking-tighter text-white leading-tight">
+        <div className="max-w-4xl mx-auto text-center space-y-10 relative z-10">
+          <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-white leading-tight">
             Tu laboratorio merece<br/>
             <span className="text-[#D3A9A0]">herramientas profesionales.</span>
           </h2>
-          <div className="flex flex-col sm:flex-row gap-6 justify-center">
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
             <button
               onClick={onLoginClick}
-              className="px-12 py-6 bg-white text-[#241F1B] rounded-[2rem] font-black text-xs uppercase tracking-[0.25em] hover:bg-[#FBFAF8] transition-all shadow-2xl flex items-center justify-center gap-3 group"
+              className="px-10 py-4 bg-white text-[#241F1B] rounded-[3px] font-bold text-[14px] hover:bg-[#FBFAF8] transition-all flex items-center justify-center gap-3 group"
             >
-              Empezar Gratis <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
+              Empezar gratis <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
             </button>
             <button
               onClick={handleWhatsApp}
-              className="px-12 py-6 bg-white/10 text-white border border-white/20 rounded-[2rem] font-black text-xs uppercase tracking-[0.25em] hover:bg-white/20 transition-all flex items-center justify-center gap-3"
+              className="px-10 py-4 bg-white/10 text-white border border-white/20 rounded-[3px] font-bold text-[14px] hover:bg-white/20 transition-all flex items-center justify-center gap-3"
             >
-              Hablar con soporte <MessageCircle size={18} />
+              Hablar con soporte <MessageCircle size={16} />
             </button>
           </div>
-          <p className="text-[11px] font-black uppercase tracking-[0.3em] text-[#5E554E]">
-            Sin tarjeta de crédito · Plan gratis para siempre
+          <p className="text-[12px] text-white/50">
+            Sin tarjeta de crédito · Plan gratis para laboratorios enlazados
           </p>
         </div>
       </section>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-[#D9D2C7] py-16 px-6">
-        <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
+      <footer className="bg-white border-t border-[#D9D2C7] py-14 px-6">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
           <div className="flex items-center gap-2">
-            <div className="w-10 h-10 bg-[#241F1B] rounded-xl flex items-center justify-center shadow-lg">
-              <Cloud className="text-white" size={24} />
+            <div className="w-9 h-9 bg-[#241F1B] rounded-[10px] flex items-center justify-center">
+              <Cloud className="text-white" size={20} strokeWidth={2.2} />
             </div>
-            <span className="text-xl font-black tracking-tighter">ShiningCloud<span className="text-[#46523C]"> Lab</span></span>
+            <span className="text-[17px] font-bold tracking-tight">ShiningCloud<span className="text-[#46523C]"> Lab</span></span>
           </div>
-          <div className="flex gap-6 text-sm font-bold text-[#5E554E]">
-            <a href="/" className="hover:text-[#241F1B] transition-colors">Para Clínicas</a>
+          <div className="flex gap-6 text-sm font-semibold text-[#5E554E]">
+            <a href="/" className="hover:text-[#241F1B] transition-colors">Para clínicas</a>
             <a href={`mailto:${contactEmail}`} className="hover:text-[#241F1B] transition-colors">Contacto</a>
           </div>
-          <div className="flex gap-4">
-            <button onClick={handleWhatsApp} className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-xl flex items-center justify-center hover:bg-[#D9D2C7]/20 transition-colors">
+          <div className="flex gap-3">
+            <button onClick={handleWhatsApp} className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-center justify-center hover:bg-[#D9D2C7]/20 transition-colors">
               <MessageCircle size={18} />
             </button>
-            <a href={`mailto:${contactEmail}`} className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-xl flex items-center justify-center hover:bg-[#D9D2C7]/20 transition-colors">
+            <a href={`mailto:${contactEmail}`} className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-center justify-center hover:bg-[#D9D2C7]/20 transition-colors">
               <Mail size={18} />
             </a>
           </div>
         </div>
-        <div className="max-w-7xl mx-auto mt-8 pt-8 border-t border-[#D9D2C7]/50 text-center">
-          <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">© 2026 ShiningCloud Dental. Todos los derechos reservados.</p>
+        <div className="max-w-6xl mx-auto mt-8 pt-8 border-t border-[#D9D2C7]/50 text-center">
+          <p className="text-[12px] text-[#5E554E]">© 2026 ShiningCloud Dental. Todos los derechos reservados.</p>
         </div>
       </footer>
     </div>
