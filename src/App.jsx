@@ -108,6 +108,12 @@ export default function App() {
   const [readOnlyMode, setReadOnlyMode] = useState(false);
   const [renewingSub, setRenewingSub] = useState(false);
   const restoreGuardRef = useRef(null);
+  // F8/M4: tick de refetch de suscripción. Lo sube el listener de
+  // visibilitychange (vuelta a la pestaña) y la vuelta desde MercadoPago
+  // (?pago=exitoso); el guard L6 re-consulta saas_subscriptions con él.
+  const [subRefreshTick, setSubRefreshTick] = useState(0);
+  // F8/M4: vuelta desde MercadoPago parseada una sola vez al montar.
+  const pagoExitosoRef = useRef(null);
 
   const [patientSearchQuery, setPatientSearchQuery] = useState('');
 
@@ -294,7 +300,7 @@ export default function App() {
               setSubBlocked(data && isVencida(data) ? { kind: 'clinic', email, sub: data } : null);
           });
       return () => { mounted = false; };
-  }, [session, isMasterAdmin, labProfile, userRole]);
+  }, [session, isMasterAdmin, labProfile, userRole, subRefreshTick]);
 
   // L6: guard de escritura global en modo solo lectura. Se activa cuando hay
   // bloqueo (overlay o modo lectura) y se retira al renovar/desbloquear.
@@ -310,6 +316,46 @@ export default function App() {
           setReadOnlyMode(false);
       }
   }, [subBlocked, isMasterAdmin]);
+
+  // F8/M4: refetch de suscripción al volver a la pestaña. Si MercadoPago
+  // confirmó el pago (o llegó el webhook) mientras el usuario estaba fuera,
+  // al pasar a visible se re-consulta saas_subscriptions (clínicas) vía el
+  // guard L6 y el bloqueo se levanta sin recargar. Para labs del modelo
+  // enlazado, LabShell refresca labs.data.subscription por su lado y el
+  // mismo guard re-evalúa al llegar labProfile fresco.
+  useEffect(() => {
+      const onVisible = () => {
+          if (document.visibilityState !== 'visible') return;
+          setSubRefreshTick(t => t + 1);
+      };
+      document.addEventListener('visibilitychange', onVisible);
+      return () => document.removeEventListener('visibilitychange', onVisible);
+  }, []);
+
+  // F8/M4: vuelta desde MercadoPago. saas-subscribe usa back_url
+  // FRONTEND_URL/?pago=exitoso&entity=<tipo>&email=...: al montar se
+  // detecta, se limpia la query de la URL (history.replaceState) y, con
+  // sesión lista, se refresca la suscripción propia (tick del guard L6)
+  // y se avisa al usuario con el notify normal de App.
+  useEffect(() => {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('pago') !== 'exitoso') return;
+      pagoExitosoRef.current = {
+          entity: params.get('entity'),
+          email: params.get('email'),
+      };
+      window.history.replaceState(null, '', window.location.pathname);
+  }, []);
+
+  useEffect(() => {
+      const info = pagoExitosoRef.current;
+      if (!info || !session) return;
+      pagoExitosoRef.current = null;
+      // El guard L6 re-consulta saas_subscriptions (clínicas); para labs,
+      // LabShell recarga el tenant al montar y en visibilitychange.
+      setSubRefreshTick(t => t + 1);
+      notify('Pago registrado; si no se refleja, espera el webhook de Mercado Pago', 'info');
+  }, [session]);
 
   // Marca el lab como aceptado la primera vez que inicia sesión
   const markLabAsAccepted = async (labEmail) => {

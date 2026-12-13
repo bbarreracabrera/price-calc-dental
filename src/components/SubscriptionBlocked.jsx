@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { Toaster } from 'react-hot-toast';
 import { Lock, Loader2, RefreshCw, Eye, Cloud } from 'lucide-react';
 
 /**
@@ -45,6 +46,9 @@ export default function SubscriptionBlocked({ kind = 'clinic', email, subscripti
 
     return (
         <div className="min-h-screen bg-[#FBFAF8] text-[#2A2421] font-sans flex items-center justify-center p-6">
+            {/* F8/M4: Toaster propio — el aviso de pago registrado (?pago=exitoso)
+                también debe verse mientras el bloqueo sigue activo. */}
+            <Toaster position="bottom-center" />
             <div className="w-full max-w-md bg-white border border-[#D9D2C7] rounded-[3px] shadow-md shadow-[#241F1B]/5 p-8 md:p-10 text-center space-y-6 animate-in fade-in slide-in-from-bottom-2">
                 <div className="w-16 h-16 rounded-[3px] bg-[#B92323]/10 border border-[#B92323]/20 flex items-center justify-center mx-auto">
                     <Lock size={26} className="text-[#B92323]" />
