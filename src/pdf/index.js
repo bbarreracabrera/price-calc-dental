@@ -18,6 +18,7 @@ import { construirConsentimiento } from './documents/consent.js';
 import { construirFichaClinica } from './documents/record.js';
 import { construirPeriodontograma } from './documents/perio.js';
 import { construirOrdenLaboratorio } from './documents/labOrder.js';
+import { construirComprobante } from './documents/receipt.js';
 
 const NOTAS_PIE = {
   presupuesto:  'Presupuesto referencial. No constituye documento tributario.',
@@ -26,6 +27,7 @@ const NOTAS_PIE = {
   ficha:        'Ficha clínica — dato sensible. Decreto 41/2012 MINSAL, artículos 6 y 10.',
   perio:        'Registro clínico periodontal. Forma parte de la ficha del paciente.',
   labOrder:     'Orden clínica para trabajo de laboratorio. El folio permite rastrear su emisión en el registro de auditoría de la clínica.',
+  comprobante:  'Comprobante interno de abono. No constituye documento tributario: la boleta se emite por separado.',
 };
 
 const TITULOS_ARCHIVO = {
@@ -35,10 +37,11 @@ const TITULOS_ARCHIVO = {
   ficha: 'ficha_clinica',
   perio: 'periodontograma',
   labOrder: 'orden_laboratorio',
+  comprobante: 'comprobante_abono',
 };
 
 /**
- * @param {'presupuesto'|'receta'|'consentimiento'|'ficha'|'perio'|'labOrder'} tipo
+ * @param {'presupuesto'|'receta'|'consentimiento'|'ficha'|'perio'|'labOrder'|'comprobante'} tipo
  * @param {object} datos      contenido propio del documento
  * @param {object} contexto   { config, session, notify, logAction, selectedPatientId }
  */
@@ -80,6 +83,14 @@ export async function generarDocumento(tipo, datos = {}, contexto = {}) {
         if (!datos.trabajo) { notify?.('No hay trabajo de laboratorio para generar la orden.'); return null; }
         if (!datos.trabajo.labName) { notify?.('Selecciona el laboratorio antes de generar la orden.'); return null; }
         construirOrdenLaboratorio({ doc, g, config, folio, paciente, trabajo: datos.trabajo, opciones: datos.opciones });
+      } else if (tipo === 'comprobante') {
+        // El comprobante necesita al menos el ingreso (fila de financials).
+        // El abono concreto es opcional: sin él sale el resumen del ingreso
+        // con su historial de pagos.
+        if (!datos.ingreso) { notify?.('No hay ingreso seleccionado para generar el comprobante.'); return null; }
+        // El ingreso puede no estar vinculado a una ficha: el constructor
+        // imprime 'Paciente sin identificar' en vez de tumbar el PDF.
+        construirComprobante({ doc, g, config, folio, paciente: paciente || {}, ingreso: datos.ingreso, abono: datos.abono || null });
       } else {
         throw new Error(`Tipo de documento desconocido: ${tipo}`);
       }
@@ -148,6 +159,17 @@ export async function generatePDF(type, data = null, context = {}) {
     case 'record':
       return generarDocumento('ficha', {
         paciente: (data && data.personal) ? data : pacienteActual(),
+      }, context);
+
+    // Comprobante de abono: el ingreso y (opcional) el abono concreto viajan
+    // en `data`; el paciente puede venir en data.paciente o resolverse de la
+    // ficha seleccionada.
+    case 'comprobante':
+    case 'receipt':
+      return generarDocumento('comprobante', {
+        paciente: data?.paciente || pacienteActual(),
+        ingreso: data?.ingreso || data || null,
+        abono: data?.abono || null,
       }, context);
 
     // Tanda de PDFs faltantes: la orden llega con sus datos explícitos en

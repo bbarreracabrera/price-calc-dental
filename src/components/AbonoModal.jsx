@@ -8,7 +8,7 @@ import { PAYMENT_METHODS, DEFAULT_PAYMENT_METHOD } from '../utils/paymentMethods
 export default function AbonoModal({
     themeMode, selectedFinancialRecord, setModal, paymentInput, setPaymentInput,
     financialRecords, setFinancialRecords, saveToSupabase, notify,
-    session, team = [], patientRecords = {}
+    session, team = [], patientRecords = {}, handleGeneratePDF,
 }) {
     // F10 (A6): validación de monto + confirmación de saldo a favor.
     // Estado local (los hooks van antes del early return de abajo).
@@ -257,6 +257,28 @@ export default function AbonoModal({
                                         )}
                                     </div>
                                 )}
+                                {/* Comprobante POR ABONO: usa el monto/método/fecha de
+                                    este pago concreto, no el total del ingreso. El
+                                    guard avisa si no hay abono (no debería pasar:
+                                    viene del map, pero si la fila trajo payments
+                                    corruptos el click no se queda mudo). */}
+                                <button
+                                    onClick={() => {
+                                        if (!p) {
+                                            notify?.('Selecciona un abono para generar su comprobante.', 'error');
+                                            return;
+                                        }
+                                        if (!handleGeneratePDF) return;
+                                        handleGeneratePDF('comprobante', {
+                                            paciente: paciente || null,
+                                            ingreso: selectedFinancialRecord,
+                                            abono: p,
+                                        });
+                                    }}
+                                    className="self-start px-2 py-1 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#241F1B] bg-white border border-[#D9D2C7] hover:border-[#46523C] hover:bg-[#46523C]/5 transition-all"
+                                >
+                                    Comprobante
+                                </button>
                             </div>
                         ))
                     ) : (

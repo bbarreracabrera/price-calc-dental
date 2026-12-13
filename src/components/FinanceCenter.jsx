@@ -23,6 +23,7 @@ export default function FinanceCenter({
     patientRecords, saveToSupabase, notify, onOpenAbonoModal, sendWhatsApp, getPatientPhone, financeTab, setFinanceTab,
     session, team = [], userRole, adminEmail,
     isLoadingFinancials = false, hasOlderData = false, dateRange, setDateRange,
+    handleGeneratePDF,
 }) {
     const { confirm } = useDialog();
     const [newExpense, setNewExpense] = useState({ description: '', amount: '', category: 'Insumos', date: getLocalDate(), patientRef: '', doctor_email: '' });
@@ -499,6 +500,15 @@ export default function FinanceCenter({
                                     setBoletaModal({ open: true, payment: pm, patient: paciente || null });
                                 };
 
+                                const abrirComprobante = () => {
+                                    // Comprobante interno (no tributario) del ingreso
+                                    // completo: resumen + historial de abonos. El
+                                    // PDF por abono concreto vive en AbonoModal.
+                                    if (!handleGeneratePDF) return;
+                                    const paciente = Object.values(patientRecords).find(p => p?.personal?.legalName === h.patientName);
+                                    handleGeneratePDF('comprobante', { ingreso: h, abono: null, paciente: paciente || null });
+                                };
+
                                 const etiquetaBoleta = h.boleta_emitida
                                     ? 'Boleta'
                                     : parcialmenteBoletado
@@ -528,6 +538,15 @@ export default function FinanceCenter({
                                             </p>
                                             <div className="flex items-center gap-2">
                                                 <span className="text-[11px] font-black text-[#8A7F74] uppercase tracking-widest opacity-0 group-hover:opacity-100 transition-opacity">Click para abonar</span>
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        abrirComprobante();
+                                                    }}
+                                                    className="shrink-0 px-2.5 py-1.5 rounded-[3px] text-[11px] font-black uppercase tracking-widest flex items-center gap-1 transition-all border bg-[#FBFAF8] text-[#241F1B] border-[#D9D2C7] hover:border-[#46523C] hover:bg-[#46523C]/5"
+                                                >
+                                                    <FileText size={10} /> Comprobante
+                                                </button>
                                                 <button
                                                     onClick={(e) => {
                                                         e.stopPropagation();
