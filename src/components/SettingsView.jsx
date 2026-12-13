@@ -24,7 +24,8 @@ const readHashCategory = () => {
 
 export default function SettingsView({
     themeMode, t, config, setConfigLocal, logoInputRef, handleLogoUpload,
-    userRole, saveToSupabase, notify, team, setTeam, newMember, setNewMember, session
+    userRole, saveToSupabase, notify, team, setTeam, newMember, setNewMember, session,
+    setModal, setNewLabWork
 }) {
     const { confirm } = useDialog();
 
@@ -340,6 +341,7 @@ export default function SettingsView({
                 laboratories={laboratories} newLab={newLab} setNewLab={setNewLab}
                 handleAddLab={handleAddLab} handleResendInvite={handleResendInvite} handleDeleteLab={handleDeleteLab}
                 clinicEmail={session?.user?.email} notify={notify}
+                setModal={setModal} setNewLabWork={setNewLabWork}
             />
         ),
         payments: (

@@ -8,7 +8,7 @@ import { FindLabsSection } from './FindLabsSection';
 export function LabsSection({
     laboratories, newLab, setNewLab,
     handleAddLab, handleResendInvite, handleDeleteLab,
-    clinicEmail, notify
+    clinicEmail, notify, setModal, setNewLabWork
 }) {
     return (
         <Card className="rounded-[2.5rem] border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
@@ -104,7 +104,7 @@ export function LabsSection({
             {/* Tanda 1 Shining Cloud Labs (L4b): modelo enlazado — labs
                 auto-registrados en public.labs, con estado del enlace en
                 clinic_labs. El flujo invitado de arriba NO se toca. */}
-            <FindLabsSection clinicEmail={clinicEmail} notify={notify} />
+            <FindLabsSection clinicEmail={clinicEmail} notify={notify} setModal={setModal} setNewLabWork={setNewLabWork} />
         </Card>
     );
 }

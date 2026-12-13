@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../supabase';
-import { Search, FlaskConical, UserPlus, Check, Loader2, X } from 'lucide-react';
+import { Search, FlaskConical, UserPlus, Check, Loader2, X, Plus } from 'lucide-react';
+import { getLocalDate } from '../../constants';
 
 /**
  * Tanda 1 Shining Cloud Labs — Buscar laboratorio (modelo enlazado, L4b)
@@ -23,7 +24,7 @@ const ESTADO_STYLE = {
 const nowIso = () => new Date().toISOString();
 const newLinkId = () => `link_${Date.now()}`;
 
-export function FindLabsSection({ clinicEmail, notify }) {
+export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }) {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState([]);
     const [searching, setSearching] = useState(false);
@@ -186,6 +187,23 @@ export function FindLabsSection({ clinicEmail, notify }) {
         setLinks(links.map(l => l.id === existing.id ? { ...l, data: { ...l.data, estado: 'rechazada' } } : l));
     };
 
+    // T2-4: nuevo trabajo en un clic — precarga LabWorkModal con este lab
+    // (labName + lab_email, override ya soportado por el modal desde T2-1).
+    // Guard: sin catálogo del lab abre igual, solo sin autocompletado.
+    const startNewWork = (lab) => {
+        if (!setModal || !setNewLabWork) return;
+        if (!(lab.data?.catalog || []).length) {
+            notify(`${lab.data?.name || lab.admin_email} aún no publica su catálogo: se abrirá el formulario sin autocompletado.`, 'info');
+        }
+        setNewLabWork({
+            patientId: '', patientName: '', workType: '', tooth: '',
+            labName: lab.data?.name || '',
+            lab_email: lab.admin_email,
+            sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null,
+        });
+        setModal('labWork');
+    };
+
     return (
         <div className="mt-10 pt-8 border-t border-[#D9D2C7]/50">
             <h4 className="font-black text-[#241F1B] mb-1 flex items-center gap-2">
@@ -243,6 +261,19 @@ export function FindLabsSection({ clinicEmail, notify }) {
                             <div className="shrink-0 flex items-center gap-2">
                                 {st && (
                                     <span className={`text-[10px] uppercase tracking-widest font-black px-2.5 py-1 rounded-full ${st.chip}`}>{st.label}</span>
+                                )}
+                                {estado === 'activa' && (
+                                    <>
+                                        {/* T2-4: nuevo trabajo en un clic con este lab */}
+                                        <button
+                                            onClick={() => startNewWork(lab)}
+                                            disabled={!setModal || !setNewLabWork}
+                                            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#241F1B] text-white rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-[#1a1512] transition-colors disabled:opacity-50"
+                                            title="Crear un trabajo precargado con este laboratorio"
+                                        >
+                                            <Plus size={12} /> Nuevo trabajo
+                                        </button>
+                                    </>
                                 )}
                                 {!estado && (
                                     <button
