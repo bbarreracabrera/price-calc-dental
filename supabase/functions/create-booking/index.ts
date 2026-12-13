@@ -281,6 +281,11 @@ Deno.serve(async (req) => {
           status: 'pending_payment', // Igual que el flujo original: pendiente de pago si aplica
           cancel_token: cancelToken,
           created_at: nowIso,
+          // FIX C2: data.updated_at es la referencia del cron de expiración
+          // (20261206120000 compara data->>'updated_at'). Sin este campo la cita
+          // nacía con NULL y nunca expiraba; la migración 20261213010000 además
+          // cubre las filas históricas con COALESCE(updated_at, created_at).
+          updated_at: nowIso,
           consent_accepted: consent.accepted === true,
           consent_version: '1.0',
           consent_timestamp: nowIso,
