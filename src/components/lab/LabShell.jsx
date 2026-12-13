@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Cloud, FlaskConical, LogOut } from 'lucide-react';
+import React, { useEffect, useState, useRef } from 'react';
+import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2 } from 'lucide-react';
 import LoadingScreen from '../LoadingScreen';
 
 /**
@@ -9,31 +9,163 @@ import LoadingScreen from '../LoadingScreen';
  * (public.labs). Es INDEPENDIENTE del portal invitado (LabDashboard +
  * team + lab_works): ese flujo sigue intacto para labs invitados.
  *
- * Tanda 1 v1: pestañas "Mi Laboratorio" (perfil) y "Clínicas enlazadas"
- * (clinic_labs), más acceso al portal de producción (kanban existente).
+ * Tanda 1 v1:
+ *  - "Mi Laboratorio": perfil editable (nombre, logo, dirección,
+ *    horarios, especialidades) → UPDATE de labs.data.
+ *  - "Clínicas enlazadas": enlaces clinic_labs del lab con su estado
+ *    (pendiente | activa | rechazada). Las acciones de enlace llegan
+ *    con L4; acá se lista el estado actual.
  */
-export default function LabShell({ supabase, session, labProfile, setLabProfile }) {
+const LAB_SPECIALTIES = [
+    'Prótesis fija',
+    'Prótesis removible',
+    'CAD/CAM y fresado',
+    'Ortodoncia (aparatos)',
+    'Implantes (sobredentaduras)',
+    'Estética dental',
+    'Zirconio',
+    'Ferulización',
+];
+
+const ESTADO_STYLE = {
+    pendiente: { chip: 'bg-[#D9A86C]/10 text-[#9A6E2C] border-[#D9A86C]/30', label: 'Pendiente' },
+    activa:    { chip: 'bg-[#46523C]/10 text-[#46523C] border-[#46523C]/25',  label: 'Activa' },
+    rechazada: { chip: 'bg-[#B92323]/10 text-[#B92323] border-[#B92323]/25',   label: 'Rechazada' },
+};
+
+export default function LabShell({ supabase, session, notify, labProfile, setLabProfile }) {
     const [activeTab, setActiveTab] = useState('perfil');
     const [loading, setLoading] = useState(!labProfile);
+    const [saving, setSaving] = useState(false);
+    const [uploadingLogo, setUploadingLogo] = useState(false);
+    const logoInputRef = useRef(null);
+
+    // Formulario del perfil (fuente: labs.data)
+    const [form, setForm] = useState(null);
+
+    // Enlaces clinic_labs del lab
+    const [links, setLinks] = useState([]);
+    const [linksLoading, setLinksLoading] = useState(true);
+
+    const labEmail = session?.user?.email;
 
     // Recarga el tenant propio (vuelta desde MP, refresh, edición externa).
     useEffect(() => {
-        if (!session?.user?.email) return;
+        if (!labEmail) return;
         let mounted = true;
         supabase
             .from('labs')
             .select('id, admin_email, data')
-            .eq('admin_email', session.user.email)
+            .eq('admin_email', labEmail)
             .is('deleted_at', null)
             .maybeSingle()
             .then(({ data, error }) => {
                 if (!mounted) return;
                 if (error) console.error('[LabShell] error cargando tenant:', error.message);
-                if (data) setLabProfile(data);
+                if (data) {
+                    setLabProfile(data);
+                    setForm({ ...(data.data || {}) });
+                }
                 setLoading(false);
             });
         return () => { mounted = false; };
-    }, [session?.user?.email]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [labEmail]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Form inicial si el perfil ya venía de App.jsx
+    useEffect(() => {
+        if (labProfile?.data && !form) setForm({ ...labProfile.data });
+    }, [labProfile]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Enlaces clinic_labs del lab (RLS: lab_admin_email = mi email)
+    const loadLinks = async () => {
+        if (!labEmail) return;
+        setLinksLoading(true);
+        const { data, error } = await supabase
+            .from('clinic_labs')
+            .select('id, admin_email, lab_admin_email, data, created_at')
+            .eq('lab_admin_email', labEmail)
+            .is('deleted_at', null)
+            .order('created_at', { ascending: false });
+        if (error) {
+            console.error('[LabShell] error clinic_labs:', error.message);
+            setLinks([]);
+        } else {
+            setLinks(data || []);
+        }
+        setLinksLoading(false);
+    };
+
+    useEffect(() => {
+        if (activeTab === 'clinicas') loadLinks();
+    }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    const handleSaveProfile = async () => {
+        if (!form?.name?.trim()) {
+            notify('El nombre del laboratorio es obligatorio', 'error');
+            return;
+        }
+        setSaving(true);
+        const newData = {
+            ...(labProfile?.data || {}),
+            name: form.name.trim(),
+            rut: form.rut || '',
+            phone: form.phone || '',
+            address: form.address || '',
+            schedule: form.schedule || '',
+            logo: form.logo || '',
+            specialties: form.specialties || [],
+        };
+        const { data, error } = await supabase
+            .from('labs')
+            .update({ data: newData })
+            .eq('admin_email', labEmail)
+            .select('id, admin_email, data')
+            .single();
+        setSaving(false);
+        if (error) {
+            console.error('[LabShell] error guardando perfil:', error.message);
+            notify('No se pudo guardar el perfil: ' + error.message, 'error');
+            return;
+        }
+        setLabProfile(data);
+        setForm({ ...data.data });
+        notify('Perfil del laboratorio actualizado');
+    };
+
+    // Logo del lab: mismo bucket público clinic-logos, nombre dedicado.
+    // Validaciones en línea (tamaño/tipo) alineadas con uploadHandlers.js.
+    const handleLogoUpload = async (e) => {
+        const file = e.target.files?.[0];
+        e.target.value = '';
+        if (!file) return;
+        if (file.size > 5 * 1024 * 1024) { notify('El logo es demasiado grande (máximo 5MB)', 'error'); return; }
+        if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
+            notify('Solo se permiten imágenes JPG, PNG, WEBP o GIF', 'error');
+            return;
+        }
+        setUploadingLogo(true);
+        try {
+            const fileExt = file.name.split('.').pop();
+            const fileName = `lab_logo_${crypto.randomUUID()}.${fileExt}`;
+            const { error: uploadError } = await supabase.storage
+                .from('clinic-logos')
+                .upload(fileName, file, { upsert: true });
+            if (uploadError) throw uploadError;
+            const { data: { publicUrl } } = supabase.storage.from('clinic-logos').getPublicUrl(fileName);
+            setForm(prev => ({ ...prev, logo: publicUrl }));
+            notify('Logo cargado. Guarda el perfil para aplicarlo.');
+        } catch (err) {
+            console.error('[LabShell] error subiendo logo:', err);
+            notify('Error subiendo el logo', 'error');
+        } finally {
+            setUploadingLogo(false);
+        }
+    };
+
+    const toggleSpecialty = (s) => {
+        const cur = form?.specialties || [];
+        setForm(prev => ({ ...prev, specialties: cur.includes(s) ? cur.filter(x => x !== s) : [...cur, s] }));
+    };
 
     const handleSignOut = async () => {
         await supabase.auth.signOut();
@@ -49,9 +181,13 @@ export default function LabShell({ supabase, session, labProfile, setLabProfile 
             <header className="bg-white border-b border-[#D9D2C7]/60 sticky top-0 z-30">
                 <div className="max-w-5xl mx-auto px-4 md:px-8 py-4 flex items-center justify-between gap-4">
                     <div className="flex items-center gap-3 min-w-0">
-                        <div className="w-10 h-10 bg-gradient-to-br from-[#46523C] to-[#241F1B] rounded-[3px] flex items-center justify-center shrink-0 shadow-md shadow-[#241F1B]/10">
-                            <Cloud className="text-white" size={20} strokeWidth={2.5} />
-                        </div>
+                        {labData.logo ? (
+                            <img src={labData.logo} alt="Logo" className="w-10 h-10 rounded-[3px] object-cover border border-[#D9D2C7] shrink-0" />
+                        ) : (
+                            <div className="w-10 h-10 bg-gradient-to-br from-[#46523C] to-[#241F1B] rounded-[3px] flex items-center justify-center shrink-0 shadow-md shadow-[#241F1B]/10">
+                                <Cloud className="text-white" size={20} strokeWidth={2.5} />
+                            </div>
+                        )}
                         <div className="min-w-0">
                             <p className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74] leading-tight">Shining Cloud Labs</p>
                             <h1 className="font-black text-[#241F1B] tracking-tight truncate leading-tight">{labData.name || 'Mi Laboratorio'}</h1>
@@ -73,27 +209,166 @@ export default function LabShell({ supabase, session, labProfile, setLabProfile 
             <nav className="max-w-5xl mx-auto w-full px-4 md:px-8 pt-6">
                 <div className="flex gap-2 bg-[#FBFAF8] p-1.5 rounded-[3px] border border-[#D9D2C7]/50 w-fit overflow-x-auto">
                     <TabBtn active={activeTab === 'perfil'} onClick={() => setActiveTab('perfil')} icon={<FlaskConical size={14} />} label="Mi Laboratorio" activeColor="text-[#46523C] border-[#46523C]/30" />
-                    <TabBtn active={activeTab === 'clinicas'} onClick={() => setActiveTab('clinicas')} icon={<Cloud size={14} />} label="Clínicas enlazadas" activeColor="text-[#D3A9A0] border-[#D3A9A0]/30" />
+                    <TabBtn active={activeTab === 'clinicas'} onClick={() => setActiveTab('clinicas')} icon={<Building2 size={14} />} label="Clínicas enlazadas" activeColor="text-[#D3A9A0] border-[#D3A9A0]/30" />
                 </div>
             </nav>
 
             {/* CONTENIDO */}
-            <main className="max-w-5xl mx-auto w-full px-4 md:px-8 py-6 flex-1">
+            <main className="max-w-5xl mx-auto w-full px-4 md:px-8 py-6 flex-1 pb-16">
+                {/* ===== MI LABORATORIO (perfil editable) ===== */}
                 {activeTab === 'perfil' && (
-                    <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-8 text-center">
-                        <FlaskConical size={32} className="text-[#46523C] mx-auto mb-3" />
-                        <h2 className="font-black text-[#241F1B] text-lg">Perfil del laboratorio</h2>
-                        <p className="text-sm text-[#5E554E] mt-1">Sección en construcción (Tanda 1, ítem L3).</p>
+                    <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2">
+                        <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-6 md:p-8 space-y-5">
+                            <SectionTitle icon={<FlaskConical size={13} />} text="Perfil del laboratorio" />
+
+                            {/* LOGO */}
+                            <div className="flex items-center gap-4">
+                                {form?.logo ? (
+                                    <img src={form.logo} alt="Logo del lab" className="w-16 h-16 rounded-[3px] object-cover border border-[#D9D2C7]" />
+                                ) : (
+                                    <div className="w-16 h-16 rounded-[3px] bg-[#FBFAF8] border border-dashed border-[#D9D2C7] flex items-center justify-center">
+                                        <FlaskConical size={22} className="text-[#8A7F74]" />
+                                    </div>
+                                )}
+                                <div>
+                                    <button
+                                        onClick={() => logoInputRef.current?.click()}
+                                        disabled={uploadingLogo}
+                                        className="flex items-center gap-2 px-4 py-2 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-[11px] font-black uppercase tracking-widest text-[#241F1B] hover:border-[#D3A9A0] hover:text-[#241F1B] transition-colors disabled:opacity-50"
+                                    >
+                                        {uploadingLogo ? <Loader2 size={13} className="animate-spin" /> : <Upload size={13} />}
+                                        {uploadingLogo ? 'Subiendo…' : 'Cambiar logo'}
+                                    </button>
+                                    <p className="text-[10px] text-[#8A7F74] font-bold mt-1.5">JPG, PNG, WEBP o GIF · máx. 5MB</p>
+                                    <input ref={logoInputRef} type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="hidden" onChange={handleLogoUpload} />
+                                </div>
+                            </div>
+
+                            <div className="grid md:grid-cols-2 gap-4">
+                                <Field label="Nombre del laboratorio" required>
+                                    <input className={inputCls} value={form?.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Ej: Laboratorio Dental Andes" />
+                                </Field>
+                                <Field label="RUT">
+                                    <input className={inputCls} value={form?.rut || ''} onChange={e => setForm({ ...form, rut: e.target.value })} placeholder="77.123.456-7" />
+                                </Field>
+                                <Field label="Teléfono / WhatsApp">
+                                    <input className={inputCls} value={form?.phone || ''} onChange={e => setForm({ ...form, phone: e.target.value })} placeholder="+56 9 1234 5678" />
+                                </Field>
+                                <Field label="Dirección">
+                                    <input className={inputCls} value={form?.address || ''} onChange={e => setForm({ ...form, address: e.target.value })} placeholder="Av. Ejemplo 123, Oficina 4" />
+                                </Field>
+                            </div>
+
+                            <Field label="Horarios de atención">
+                                <div className="relative">
+                                    <Clock3 size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A7F74]" />
+                                    <input className={`${inputCls} pl-10`} value={form?.schedule || ''} onChange={e => setForm({ ...form, schedule: e.target.value })} placeholder="Lun a Vie 09:00–18:30 · Sáb 09:00–13:00" />
+                                </div>
+                            </Field>
+
+                            <Field label="Especialidades">
+                                <div className="flex flex-wrap gap-2">
+                                    {LAB_SPECIALTIES.map(s => {
+                                        const on = (form?.specialties || []).includes(s);
+                                        return (
+                                            <button
+                                                key={s}
+                                                type="button"
+                                                onClick={() => toggleSpecialty(s)}
+                                                className={`flex items-center gap-1.5 px-3.5 py-2 rounded-[3px] border text-xs font-bold transition-all ${on ? 'bg-[#241F1B] text-white border-[#241F1B]' : 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7] hover:border-[#8A7F74]'}`}
+                                            >
+                                                {on ? <Check size={12} /> : null} {s}
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            </Field>
+
+                            <div className="pt-2 flex justify-end">
+                                <button
+                                    onClick={handleSaveProfile}
+                                    disabled={saving || uploadingLogo}
+                                    className="flex items-center gap-2 px-6 py-3 bg-[#241F1B] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:bg-black transition-colors shadow-md shadow-[#241F1B]/10 disabled:opacity-50"
+                                >
+                                    {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                                    Guardar perfil
+                                </button>
+                            </div>
+                        </div>
                     </div>
                 )}
+
+                {/* ===== CLÍNICAS ENLACADAS (estado actual) ===== */}
                 {activeTab === 'clinicas' && (
-                    <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-8 text-center">
-                        <Cloud size={32} className="text-[#D3A9A0] mx-auto mb-3" />
-                        <h2 className="font-black text-[#241F1B] text-lg">Clínicas enlazadas</h2>
-                        <p className="text-sm text-[#5E554E] mt-1">Sección en construcción (Tanda 1, ítem L4).</p>
+                    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
+                        <SectionTitle icon={<Building2 size={13} />} text="Clínicas enlazadas" />
+                        {linksLoading ? (
+                            <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-10 text-center text-sm font-bold text-[#5E554E]">
+                                Cargando enlaces…
+                            </div>
+                        ) : links.length === 0 ? (
+                            <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-12 text-center">
+                                <div className="w-16 h-16 bg-[#FBFAF8] rounded-full flex items-center justify-center text-[#5E554E] mx-auto mb-4">
+                                    <Building2 size={28} />
+                                </div>
+                                <h3 className="font-black text-[#241F1B] text-lg mb-2">Sin clínicas enlazadas todavía</h3>
+                                <p className="text-sm text-[#5E554E] max-w-md mx-auto leading-relaxed">
+                                    Cuando una clínica te solicite un enlace (o tú lo solicites), aparecerá acá con su estado.
+                                </p>
+                            </div>
+                        ) : (
+                            <div className="space-y-3">
+                                <p className="text-[11px] uppercase tracking-widest text-[#5E554E] font-black ml-1">
+                                    {links.length} {links.length === 1 ? 'clínica enlazada' : 'clínicas enlazadas'}
+                                </p>
+                                {links.map(link => {
+                                    const estado = link.data?.estado || 'pendiente';
+                                    const st = ESTADO_STYLE[estado] || ESTADO_STYLE.pendiente;
+                                    return (
+                                        <div key={link.id} className="bg-white border border-[#D9D2C7] rounded-[3px] p-5 flex items-center justify-between gap-4 hover:shadow-sm transition-shadow">
+                                            <div className="flex items-center gap-3 min-w-0">
+                                                <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-center justify-center shrink-0">
+                                                    <Building2 size={18} className="text-[#8A7F74]" />
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <h3 className="font-black text-[#241F1B] truncate text-sm">{link.admin_email}</h3>
+                                                    <p className="text-[10px] text-[#5E554E] uppercase tracking-widest font-bold mt-0.5">
+                                                        Solicitud de {link.data?.requested_by === 'lab' ? 'este laboratorio' : 'la clínica'}
+                                                        {link.data?.at ? ` · ${new Date(link.data.at).toLocaleDateString('es-CL')}` : ''}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <span className={`shrink-0 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-[3px] border ${st.chip}`}>{st.label}</span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                        )}
                     </div>
                 )}
             </main>
+        </div>
+    );
+}
+
+const inputCls = "w-full p-3.5 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] text-sm focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors";
+
+function SectionTitle({ icon, text }) {
+    return (
+        <div className="flex items-center gap-2">
+            <span className="text-[#46523C]">{icon}</span>
+            <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">{text}</p>
+        </div>
+    );
+}
+
+function Field({ label, required = false, children }) {
+    return (
+        <div>
+            <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1 mb-2 block">
+                {label} {required && <span className="text-[#D3A9A0]">*</span>}
+            </label>
+            {children}
         </div>
     );
 }
