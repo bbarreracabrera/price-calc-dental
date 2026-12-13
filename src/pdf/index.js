@@ -19,6 +19,7 @@ import { construirFichaClinica } from './documents/record.js';
 import { construirPeriodontograma } from './documents/perio.js';
 import { construirOrdenLaboratorio } from './documents/labOrder.js';
 import { construirComprobante } from './documents/receipt.js';
+import { construirCertificado } from './documents/certificate.js';
 
 const NOTAS_PIE = {
   presupuesto:  'Presupuesto referencial. No constituye documento tributario.',
@@ -28,6 +29,7 @@ const NOTAS_PIE = {
   perio:        'Registro clínico periodontal. Forma parte de la ficha del paciente.',
   labOrder:     'Orden clínica para trabajo de laboratorio. El folio permite rastrear su emisión en el registro de auditoría de la clínica.',
   comprobante:  'Comprobante interno de abono. No constituye documento tributario: la boleta se emite por separado.',
+  certificado:  'Documento informativo. No reemplaza ni constituye una licencia médica.',
 };
 
 const TITULOS_ARCHIVO = {
@@ -38,10 +40,11 @@ const TITULOS_ARCHIVO = {
   perio: 'periodontograma',
   labOrder: 'orden_laboratorio',
   comprobante: 'comprobante_abono',
+  certificado: 'certificado_atencion',
 };
 
 /**
- * @param {'presupuesto'|'receta'|'consentimiento'|'ficha'|'perio'|'labOrder'|'comprobante'} tipo
+ * @param {'presupuesto'|'receta'|'consentimiento'|'ficha'|'perio'|'labOrder'|'comprobante'|'certificado'} tipo
  * @param {object} datos      contenido propio del documento
  * @param {object} contexto   { config, session, notify, logAction, selectedPatientId }
  */
@@ -91,6 +94,28 @@ export async function generarDocumento(tipo, datos = {}, contexto = {}) {
         // El ingreso puede no estar vinculado a una ficha: el constructor
         // imprime 'Paciente sin identificar' en vez de tumbar el PDF.
         construirComprobante({ doc, g, config, folio, paciente: paciente || {}, ingreso: datos.ingreso, abono: datos.abono || null });
+      } else if (tipo === 'certificado') {
+        // Un certificado sin fecha no dice nada: 'certifico asistencia el —'
+        // no sirve ni de recuerdo. El nombre sí puede faltar en la ficha si
+        // la cita no está vinculada: el botón de agenda envuelve el nombre
+        // de la cita y el guard de abajo solo corta cuando no hay nombre en
+        // ninguna de las dos fuentes.
+        const pacCert = paciente || (datos.nombrePaciente ? { personal: { legalName: datos.nombrePaciente } } : null);
+        if (!datos.fecha) { notify?.('La cita no tiene fecha registrada: no se puede certificar la asistencia.'); return null; }
+        if (!(pacCert?.personal?.legalName || pacCert?.personal?.name)) {
+          notify?.('La cita no tiene paciente asociado: vincúlala a una ficha antes de emitir el certificado.');
+          return null;
+        }
+        // Igual que en el resto: paciente null no tumba la generación.
+        construirCertificado({
+          doc, g, config, folio,
+          paciente: pacCert || {},
+          fechaCita: datos.fecha,
+          prestacion: datos.prestacion,
+          // Sin dentista declarado en la cita, el responsable es quien emite
+          // (sesión activa).
+          responsable: datos.responsable || session?.user?.email,
+        });
       } else {
         throw new Error(`Tipo de documento desconocido: ${tipo}`);
       }
@@ -170,6 +195,18 @@ export async function generatePDF(type, data = null, context = {}) {
         paciente: data?.paciente || pacienteActual(),
         ingreso: data?.ingreso || data || null,
         abono: data?.abono || null,
+      }, context);
+
+    // Certificado de atención: los datos vienen explícitos desde la agenda
+    // (no depende del paciente seleccionado de la ficha).
+    case 'certificado':
+    case 'certificate':
+      return generarDocumento('certificado', {
+        paciente: data?.paciente || pacienteActual(),
+        nombrePaciente: data?.nombrePaciente,
+        fecha: data?.fecha,
+        prestacion: data?.prestacion,
+        responsable: data?.responsable,
       }, context);
 
     // Tanda de PDFs faltantes: la orden llega con sus datos explícitos en

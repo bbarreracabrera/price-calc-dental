@@ -3,7 +3,7 @@ import AlertasMedicas from './AlertasMedicas';
 import {
     ChevronLeft, ChevronRight, Plus, CalendarClock, Filter, Calendar, Search, X,
     User, Phone, MessageCircle, CalendarDays, CreditCard, Stethoscope, History,
-    Loader, MoreVertical
+    Loader, MoreVertical, ScrollText
 } from 'lucide-react';
 import { supabase } from '../supabase';
 import toast from 'react-hot-toast';
@@ -46,7 +46,7 @@ const waLink = (phone) => {
     return digits ? `https://wa.me/${digits}` : null;
 };
 
-export default function AgendaView({ patientRecords = {}, appointments = [], onOpenModal, team, isLoading = false, onGoToPatient }) {
+export default function AgendaView({ patientRecords = {}, appointments = [], onOpenModal, team, isLoading = false, onGoToPatient, handleGeneratePDF }) {
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedDentistFilter, setSelectedDentistFilter] = useState('all');
     const [viewMode, setViewMode] = useState('week');
@@ -233,6 +233,33 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
         }
         actions.push({ key: 'historial', icon: History, label: 'Historial de citas del paciente', onClick: () => { setActionBarOpenId(null); setHistoryFor(appt); } });
         actions.push({ key: 'reprogramar', icon: CalendarDays, label: 'Reprogramar cita', onClick: () => { setActionBarOpenId(null); onOpenModal(appt); } });
+        if (handleGeneratePDF) {
+            // Certificado de atención por el pipeline central (folio, membrete,
+            // hash y audit_logs). Paciente: la ficha vinculada o, si la cita
+            // solo trae el nombre, se envuelve en { personal: { legalName } }
+            // (normalización como en P1) para que el guard de index.js decida
+            // con lo que haya.
+            actions.push({
+                key: 'certificado',
+                icon: ScrollText,
+                label: 'Certificado de atención',
+                onClick: () => {
+                    setActionBarOpenId(null);
+                    const ficha = getPatientForAppt(appt);
+                    if (!ficha && !appt.name) {
+                        toast.error('La cita no tiene paciente asociado: vincúlala a una ficha antes de emitir el certificado.');
+                        return;
+                    }
+                    handleGeneratePDF('certificado', {
+                        paciente: ficha || null,
+                        nombrePaciente: appt.name || null,
+                        fecha: appt.date,
+                        prestacion: appt.treatment,
+                        responsable: appt.dentist_name || appt.dentist_email || null,
+                    });
+                },
+            });
+        }
         if (phone) {
             actions.push({ key: 'llamar', icon: Phone, label: `Llamar a ${phone}`, href: `tel:${phone.replace(/\s/g, '')}` });
         }
