@@ -234,18 +234,33 @@ export default function PatientEvolutionTab({
         notify("Plantilla aplicada.", "info");
     };
 
-    const toggleLockEvolution = async (evolutionId) => {
+    // BLOQUEO PERMANENTE (requisito legal): una vez bloqueada, una evolución
+    // registra en la ficha y NO vuelve a desbloquearse. Se guarda locked_at y
+    // locked_by como rastro de auditoría de quién selló el registro. El botón
+    // de bloqueo desaparece tras bloquear: no hay toggle de vuelta.
+    const lockEvolution = async (evolutionId) => {
         const updatedPatient = JSON.parse(JSON.stringify(p));
         const evolutions = updatedPatient.clinical?.evolutions || updatedPatient.clinical?.evolution || [];
         const evolutionIndex = evolutions.findIndex(e => e.id === evolutionId);
-        
+
         if (evolutionIndex > -1) {
-            evolutions[evolutionIndex].locked = !evolutions[evolutionIndex].locked;
+            const evo = evolutions[evolutionIndex];
+            // Guard: si ya está bloqueada, no re-sellar (mantiene locked_at original).
+            if (evo.locked) {
+                notify('Esta evolución ya está bloqueada de forma permanente.', 'info');
+                return;
+            }
+            evolutions[evolutionIndex] = {
+                ...evo,
+                locked: true,
+                locked_at: new Date().toISOString(),
+                locked_by: session?.user?.email || 'Desconocido',
+            };
             updatedPatient.clinical.evolutions = evolutions;
             delete updatedPatient.clinical.evolution;
-            
+
             await savePatientData(selectedPatientId, updatedPatient);
-            notify("Estado de evolución actualizado.", "success");
+            notify('Evolución bloqueada de forma permanente. Queda sellada en la ficha y no puede desbloquearse ni eliminarse.', 'success');
         }
     };
 
@@ -368,13 +383,22 @@ export default function PatientEvolutionTab({
                                     <p className="text-sm font-medium text-[#5E554E]">Dr. {evolution.dentist}</p>
                                 </div>
                                 <div className="flex gap-2">
-                                    <button
-                                        onClick={() => toggleLockEvolution(evolution.id)}
-                                        className={`p-2 rounded-md transition-colors ${evolution.locked ? 'text-[#46523C] hover:bg-[#FBFAF8]' : 'text-[#D3A9A0] hover:bg-[#FBFAF8]'}`}
-                                        title={evolution.locked ? 'Desbloquear evolución' : 'Bloquear evolución'}
-                                    >
-                                        <FileLock size={16} />
-                                    </button>
+                                    {evolution.locked ? (
+                                        <span
+                                            className="p-2 text-[#46523C]"
+                                            title="Evolución bloqueada de forma permanente (sellada; no se desbloquea ni elimina)"
+                                        >
+                                            <FileLock size={16} />
+                                        </span>
+                                    ) : (
+                                        <button
+                                            onClick={() => lockEvolution(evolution.id)}
+                                            className="p-2 text-[#D3A9A0] hover:bg-[#FBFAF8] rounded-md transition-colors"
+                                            title="Bloquear evolución (permanente: no se puede desbloquear)"
+                                        >
+                                            <FileLock size={16} />
+                                        </button>
+                                    )}
                                     {!evolution.locked && (
                                         <button
                                             onClick={() => deleteEvolution(evolution.id)}
