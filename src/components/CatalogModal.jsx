@@ -7,7 +7,7 @@ export default function CatalogModal({
 }) {
     return (
         <div className="fixed inset-0 z-[100] bg-[#241F1B]/40 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="w-full max-w-md bg-white border border-[#D9D2C7]/50 rounded-[2rem] shadow-2xl p-8 animate-in zoom-in-95 duration-200">
+            <div className="w-full max-w-md bg-white border border-[#D9D2C7]/50 rounded-[3px] shadow-2xl p-8 animate-in zoom-in-95 duration-200">
                 
                 <div className="flex justify-between items-center mb-6 pb-4 border-b border-[#D9D2C7]/50">
                     <div>
@@ -16,7 +16,7 @@ export default function CatalogModal({
                         </h3>
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Configuración de Arancel</p>
                     </div>
-                    <button onClick={() => setModal(null)} className="p-2 text-[#5E554E] hover:bg-[#FBFAF8] hover:text-[#241F1B] rounded-xl transition-all">
+                    <button onClick={() => setModal(null)} className="p-2 text-[#5E554E] hover:bg-[#FBFAF8] hover:text-[#241F1B] rounded-[3px] transition-all">
                         <X size={20}/>
                     </button>
                 </div>
@@ -25,7 +25,7 @@ export default function CatalogModal({
                     <div>
                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">Nombre del Tratamiento</label>
                         <input 
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" 
+                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" 
                             placeholder="Ej: Endodoncia Birradicular" 
                             value={newCatalogItem.name} 
                             onChange={e=>setNewCatalogItem({...newCatalogItem, name:e.target.value})}
@@ -35,7 +35,7 @@ export default function CatalogModal({
                     <div>
                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">Categoría de Especialidad</label>
                         <select 
-                            className="w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors appearance-none cursor-pointer"
+                            className="w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors appearance-none cursor-pointer"
                             value={newCatalogItem.category || 'Otros'}
                             onChange={e => setNewCatalogItem({...newCatalogItem, category: e.target.value})}
                         >
@@ -58,7 +58,7 @@ export default function CatalogModal({
                             <span className="absolute left-4 top-1/2 -translate-y-1/2 font-black text-[#8A7F74]">$</span>
                             <input 
                                 type="number" 
-                                className="w-full p-4 pl-8 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-black text-xl text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" 
+                                className="w-full p-4 pl-8 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-black text-xl text-[#46523C] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors" 
                                 placeholder="00.000" 
                                 value={newCatalogItem.price} 
                                 onChange={e=>setNewCatalogItem({...newCatalogItem, price:e.target.value})}
@@ -67,7 +67,7 @@ export default function CatalogModal({
                     </div>
                     
                     <button 
-                        className="w-full mt-4 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-[#1a1512] shadow-lg shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2" 
+                        className="w-full mt-4 py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-[#1a1512] shadow-lg shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2" 
                         onClick={async()=>{
                             if(newCatalogItem.name && newCatalogItem.price){
                                 // B6: misma clave natural que CatalogView
