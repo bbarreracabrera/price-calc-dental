@@ -533,7 +533,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                                             )}
                                                         </div>
                                                         {isPaymentPending(appt) && (
-                                                            <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 mt-1 truncate">
+                                                            <p className="text-[10px] font-black uppercase tracking-widest text-[#9A6E2C] mt-1 truncate">
                                                                 Pago pendiente
                                                             </p>
                                                         )}
@@ -650,7 +650,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                                             <p className="text-[11px] font-black text-[#241F1B] truncate leading-none">{appt.name}</p>
                                                             <p className="text-[11px] font-bold text-[#5E554E] truncate mt-1 leading-none">{appt.time} · {appt.treatment}</p>
                                                             {isPaymentPending(appt) && (
-                                                                <p className="text-[10px] font-black uppercase tracking-widest text-amber-700 mt-1 truncate">
+                                                                <p className="text-[10px] font-black uppercase tracking-widest text-[#9A6E2C] mt-1 truncate">
                                                                     Pago pendiente
                                                                 </p>
                                                             )}

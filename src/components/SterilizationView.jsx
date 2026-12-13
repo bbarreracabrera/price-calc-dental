@@ -362,7 +362,7 @@ export default function SterilizationView({
 
                 {kit.status === 'sterile' && (
                     <div className="mb-4">
-                        <span className={`text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-md ${isExpired ? 'bg-red-100 text-red-600' : 'bg-green-50 text-green-600 border border-green-200'}`}>
+                        <span className={`text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-md ${isExpired ? 'bg-red-100 text-red-600' : 'bg-[#5F7A61]/10 text-[#5F7A61] border border-[#5F7A61]/30'}`}>
                             {isExpired ? <span className="inline-flex items-center gap-1"><AlertTriangle size={11} /> CADUCADO</span> : `VENCE: ${expiryStr}`}
                         </span>
                     </div>
@@ -374,7 +374,7 @@ export default function SterilizationView({
                     </button>
                     <button 
                         onClick={() => handleMove(kit, nextStatus)}
-                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-black uppercase tracking-widest transition-all shadow-sm ${nextColor}`}
+                        className={`flex items-center gap-1.5 px-3 py-1.5 rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all shadow-sm ${nextColor}`}
                     >
                         {nextLabel} <ArrowRight size={12}/>
                     </button>
@@ -488,7 +488,7 @@ export default function SterilizationView({
                                 <KitCard 
                                     key={kit.id} kit={kit} 
                                     icon={AlertTriangle} colorClass="bg-red-100 text-red-600"
-                                    nextStatus="sterilizing" nextLabel="A la Máquina" nextColor="bg-amber-500 text-white hover:bg-amber-600"
+                                    nextStatus="sterilizing" nextLabel="A la Máquina" nextColor="bg-[#D9A86C] text-white hover:bg-[#9A6E2C]"
                                 />
                             ))}
                         </div>
@@ -497,17 +497,17 @@ export default function SterilizationView({
                     {/* COLUMNA 2: AUTOCLAVE */}
                     <div className="flex flex-col bg-[#FBFAF8]/50 rounded-[3px] border border-[#D9D2C7]/50 p-4">
                         <div className="flex items-center justify-between mb-4 px-2">
-                            <h3 className="font-black text-amber-800 text-lg flex items-center gap-2">
-                                <Wind size={18} className="text-amber-500"/> En Autoclave
+                            <h3 className="font-black text-[#9A6E2C] text-lg flex items-center gap-2">
+                                <Wind size={18} className="text-[#9A6E2C]"/> En Autoclave
                             </h3>
-                            <span className="w-6 h-6 rounded-full bg-amber-100 text-amber-600 flex items-center justify-center text-[11px] font-black">{sterilizingItems.length}</span>
+                            <span className="w-6 h-6 rounded-full bg-[#D9A86C]/20 text-[#9A6E2C] flex items-center justify-center text-[11px] font-black">{sterilizingItems.length}</span>
                         </div>
                         <div className="flex-1 space-y-3 overflow-y-auto custom-scrollbar pr-1">
                             {sterilizingItems.length === 0 && <p className="text-xs font-bold text-[#8A7F74] text-center mt-10">Máquina vacía.</p>}
                             {sterilizingItems.map(kit => (
                                 <KitCard 
                                     key={kit.id} kit={kit} 
-                                    icon={Wind} colorClass="bg-amber-100 text-amber-600"
+                                    icon={Wind} colorClass="bg-[#D9A86C]/20 text-[#9A6E2C]"
                                     nextStatus="sterile" nextLabel="Finalizar" nextColor="bg-[#46523C] text-white hover:bg-[#4a5342]"
                                 />
                             ))}
@@ -548,7 +548,7 @@ export default function SterilizationView({
                                 </div>
                             ) : (
                                 inventory.map(item => (
-                                    <div key={item.id} className="bg-white p-5 rounded-[1.5rem] border border-[#D9D2C7]/60 shadow-sm flex flex-col gap-4">
+                                    <div key={item.id} className="bg-white p-5 rounded-[3px] border border-[#D9D2C7]/60 shadow-sm flex flex-col gap-4">
                                         <div className="flex justify-between items-start">
                                             <div>
                                                 <h4 className="font-black text-[#241F1B]">{item.item_name}</h4>
@@ -568,13 +568,13 @@ export default function SterilizationView({
                                                 <p className="text-[11px] font-black text-red-500 uppercase">Sucio</p>
                                                 <p className="text-sm font-black text-red-600">{item.dirty_quantity ?? 0}</p>
                                             </div>
-                                            <div className="bg-amber-50 p-2 rounded-[3px] border border-amber-100 text-center">
-                                                <p className="text-[11px] font-black text-amber-600 uppercase">Esteril.</p>
-                                                <p className="text-sm font-black text-amber-700">{item.in_sterilization_quantity}</p>
+                                            <div className="bg-[#D9A86C]/10 p-2 rounded-[3px] border border-[#D9A86C]/25 text-center">
+                                                <p className="text-[11px] font-black text-[#9A6E2C] uppercase">Esteril.</p>
+                                                <p className="text-sm font-black text-[#9A6E2C]">{item.in_sterilization_quantity}</p>
                                             </div>
-                                            <div className="bg-green-50 p-2 rounded-[3px] border border-green-100 text-center">
-                                                <p className="text-[11px] font-black text-green-600 uppercase">Disp.</p>
-                                                <p className="text-sm font-black text-green-700">{item.available_quantity}</p>
+                                            <div className="bg-[#5F7A61]/10 p-2 rounded-[3px] border border-[#5F7A61]/20 text-center">
+                                                <p className="text-[11px] font-black text-[#5F7A61] uppercase">Disp.</p>
+                                                <p className="text-sm font-black text-[#5F7A61]">{item.available_quantity}</p>
                                             </div>
                                         </div>
                                     </div>
@@ -639,21 +639,21 @@ export default function SterilizationView({
                                     />
                                 </div>
                                 <div>
-                                    <label className="text-[11px] font-black uppercase tracking-widest text-amber-600 block mb-1.5 text-center">Esteril.</label>
+                                    <label className="text-[11px] font-black uppercase tracking-widest text-[#9A6E2C] block mb-1.5 text-center">Esteril.</label>
                                     <input 
                                         type="number" 
                                         value={editingItem.in_sterilization_quantity} 
                                         onChange={e => setEditingItem({...editingItem, in_sterilization_quantity: parseInt(e.target.value) || 0})}
-                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px] px-2 py-3 text-sm font-black text-amber-700 text-center outline-none focus:border-amber-500/50"
+                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px] px-2 py-3 text-sm font-black text-[#9A6E2C] text-center outline-none focus:border-[#D9A86C]/50"
                                     />
                                 </div>
                                 <div>
-                                    <label className="text-[11px] font-black uppercase tracking-widest text-green-600 block mb-1.5 text-center">Disp.</label>
+                                    <label className="text-[11px] font-black uppercase tracking-widest text-[#5F7A61] block mb-1.5 text-center">Disp.</label>
                                     <input 
                                         type="number" 
                                         value={editingItem.available_quantity} 
                                         onChange={e => setEditingItem({...editingItem, available_quantity: parseInt(e.target.value) || 0})}
-                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px] px-2 py-3 text-sm font-black text-green-700 text-center outline-none focus:border-green-500/50"
+                                        className="w-full bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-[3px] px-2 py-3 text-sm font-black text-[#5F7A61] text-center outline-none focus:border-[#5F7A61]/50"
                                     />
                                 </div>
                             </div>

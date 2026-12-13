@@ -328,12 +328,12 @@ export default function CatalogView({
                         )}
                         {/* Errores */}
                         {importPreview.errors.length > 0 && (
-                            <div className="mx-6 mt-4 p-3 bg-amber-50 border border-amber-200 rounded-[3px]">
+                            <div className="mx-6 mt-4 p-3 bg-[#D9A86C]/10 border border-[#D9A86C]/35 rounded-[3px]">
                                 <div className="flex items-center gap-2 mb-1">
-                                    <AlertCircle size={14} className="text-amber-600" />
-                                    <span className="text-[11px] font-black uppercase tracking-widest text-amber-700">{importPreview.errors.length} filas omitidas</span>
+                                    <AlertCircle size={14} className="text-[#9A6E2C]" />
+                                    <span className="text-[11px] font-black uppercase tracking-widest text-[#9A6E2C]">{importPreview.errors.length} filas omitidas</span>
                                 </div>
-                                {importPreview.errors.slice(0, 3).map((e, i) => <p key={i} className="text-[11px] font-bold text-amber-600">{e}</p>)}
+                                {importPreview.errors.slice(0, 3).map((e, i) => <p key={i} className="text-[11px] font-bold text-[#9A6E2C]">{e}</p>)}
                             </div>
                         )}
                         {/* Lista de items */}

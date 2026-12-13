@@ -182,7 +182,7 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
                     {/* Footer */}
                     <div className="px-5 py-3 border-t border-[#D9D2C7]/50 bg-[#FBFAF8]/50">
                         <div className="flex items-center gap-1.5">
-                            <div className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
+                            <div className="w-2 h-2 bg-[#5F7A61] rounded-full animate-pulse" />
                             <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Realtime activo · Supabase</p>
                         </div>
                     </div>
