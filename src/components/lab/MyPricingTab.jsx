@@ -108,20 +108,20 @@ export default function MyPricingTab({ pricing, refreshPricing, notify, session 
                         value={searchTerm}
                         onChange={e => setSearchTerm(e.target.value)}
                         placeholder="Buscar servicio..."
-                        className="w-full pl-9 pr-3 py-3 border border-[#D9D2C7] rounded-2xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                        className="w-full pl-9 pr-3 py-3 border border-[#D9D2C7] rounded-[3px] bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                     />
                 </div>
                 <select
                     value={categoryFilter}
                     onChange={e => setCategoryFilter(e.target.value)}
-                    className="px-3 py-3 border border-[#D9D2C7] rounded-2xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                    className="px-3 py-3 border border-[#D9D2C7] rounded-[3px] bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
                 >
                     <option value="all">Todas las categorías</option>
                     {CATEGORIES.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
                 </select>
                 <button
                     onClick={openAdd}
-                    className="flex items-center gap-2 px-4 py-2.5 bg-[#241F1B] text-white rounded-xl font-bold text-sm hover:bg-[#1a1512] transition-colors"
+                    className="flex items-center gap-2 px-4 py-2.5 bg-[#241F1B] text-white rounded-[3px] font-bold text-sm hover:bg-[#1a1512] transition-colors"
                 >
                     <Plus size={16} /> Agregar servicio
                 </button>
@@ -129,8 +129,8 @@ export default function MyPricingTab({ pricing, refreshPricing, notify, session 
 
             {/* Empty state */}
             {pricing.length === 0 && (
-                <div className="bg-white border border-[#D9D2C7] rounded-3xl p-12 text-center">
-                    <div className="w-16 h-16 bg-emerald-50 rounded-full flex items-center justify-center text-emerald-500 mx-auto mb-4">
+                <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-12 text-center">
+                    <div className="w-16 h-16 bg-[#FBFAF8] rounded-md border border-[#D9D2C7] flex items-center justify-center text-[#5F7A61] mx-auto mb-4">
                         <Plus size={32} />
                     </div>
                     <h3 className="font-black text-[#241F1B] text-lg mb-2">Tu arancel está vacío</h3>
@@ -140,7 +140,7 @@ export default function MyPricingTab({ pricing, refreshPricing, notify, session 
                     </p>
                     <button
                         onClick={openAdd}
-                        className="px-6 py-3 bg-[#241F1B] text-white rounded-2xl font-bold text-sm hover:bg-[#1a1512] transition-colors"
+                        className="px-6 py-3 bg-[#241F1B] text-white rounded-[3px] font-bold text-sm hover:bg-[#1a1512] transition-colors"
                     >
                         Agregar primer servicio
                     </button>
@@ -201,14 +201,14 @@ function ServiceCard({ item, onEdit, onDelete }) {
     const formatPrice = (n) => new Intl.NumberFormat('es-CL').format(n || 0);
 
     return (
-        <div className="bg-white border border-[#D9D2C7] rounded-2xl p-4 hover:shadow-sm transition-shadow">
+        <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-4 hover:shadow-sm transition-shadow">
             <div className="flex items-start justify-between gap-2 mb-3">
                 <h4 className="font-bold text-[#241F1B] flex-1 leading-tight">{d.name}</h4>
                 <div className="flex gap-0.5 shrink-0">
-                    <button onClick={onEdit} className="p-1.5 text-[#5E554E] hover:text-[#241F1B] rounded-lg hover:bg-[#FBFAF8] transition-colors" title="Editar">
+                    <button onClick={onEdit} className="p-1.5 text-[#5E554E] hover:text-[#241F1B] rounded-[3px] hover:bg-[#FBFAF8] transition-colors" title="Editar">
                         <Edit2 size={13} />
                     </button>
-                    <button onClick={onDelete} className="p-1.5 text-[#5E554E] hover:text-red-500 rounded-lg hover:bg-red-50 transition-colors" title="Eliminar">
+                    <button onClick={onDelete} className="p-1.5 text-[#5E554E] hover:text-red-500 rounded-[3px] hover:bg-red-50 transition-colors" title="Eliminar">
                         <Trash2 size={13} />
                     </button>
                 </div>
@@ -244,16 +244,16 @@ function PricingModal({ item, onSave, onClose }) {
         onSave(form);
     };
 
-    const inputClass = "w-full px-3 py-3 border border-[#D9D2C7] rounded-2xl bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors";
+    const inputClass = "w-full px-3 py-3 border border-[#D9D2C7] rounded-[3px] bg-[#FBFAF8] text-[#241F1B] font-medium text-sm focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors";
 
     return (
         <div className="fixed inset-0 bg-[#241F1B]/80 z-[200] backdrop-blur-md flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <div className="bg-white rounded-[3px] max-w-md w-full p-6 shadow-2xl">
                 <div className="flex items-center justify-between mb-5">
                     <h2 className="text-xl font-black text-[#241F1B]">
                         {item ? 'Editar servicio' : 'Nuevo servicio'}
                     </h2>
-                    <button onClick={onClose} className="p-1.5 text-[#5E554E] hover:text-[#241F1B] rounded-lg hover:bg-[#FBFAF8] transition-colors">
+                    <button onClick={onClose} className="p-1.5 text-[#5E554E] hover:text-[#241F1B] rounded-[3px] hover:bg-[#FBFAF8] transition-colors">
                         <X size={20} />
                     </button>
                 </div>
@@ -281,10 +281,10 @@ function PricingModal({ item, onSave, onClose }) {
                 </div>
 
                 <div className="flex gap-3 mt-6">
-                    <button onClick={onClose} className="flex-1 py-2.5 border border-[#D9D2C7] text-[#241F1B] font-bold rounded-xl hover:bg-[#FBFAF8] transition-colors text-sm">
+                    <button onClick={onClose} className="flex-1 py-2.5 border border-[#D9D2C7] text-[#241F1B] font-bold rounded-[3px] hover:bg-[#FBFAF8] transition-colors text-sm">
                         Cancelar
                     </button>
-                    <button onClick={handleSubmit} className="flex-1 py-2.5 bg-[#241F1B] text-white font-bold rounded-xl hover:bg-[#1a1512] transition-colors text-sm flex items-center justify-center gap-2">
+                    <button onClick={handleSubmit} className="flex-1 py-2.5 bg-[#241F1B] text-white font-bold rounded-[3px] hover:bg-[#1a1512] transition-colors text-sm flex items-center justify-center gap-2">
                         <Save size={14} /> Guardar
                     </button>
                 </div>

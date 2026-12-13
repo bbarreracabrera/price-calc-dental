@@ -96,10 +96,10 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
     };
 
     const columns = [
-        { id: 'recibido',   title: 'Nuevos / Recibidos',    icon: AlertCircle,  color: 'border-amber-200 bg-amber-50',        textColor: 'text-amber-600',   nextStatus: 'cad_cam',    btnText: 'Confirmar & Iniciar' },
-        { id: 'cad_cam',    title: 'Diseño & Fresado',       icon: MonitorPlay,  color: 'border-blue-200 bg-blue-50',          textColor: 'text-blue-600',    nextStatus: 'ceramica',   btnText: 'A Cerámica' },
-        { id: 'ceramica',   title: 'Cerámica / Terminado',   icon: PaintBucket,  color: 'border-purple-200 bg-purple-50',      textColor: 'text-purple-600',  nextStatus: 'listo',      btnText: 'Aprobado' },
-        { id: 'listo',      title: 'Control & Despacho',     icon: CheckCircle2, color: 'border-emerald-200 bg-emerald-50',    textColor: 'text-emerald-600', nextStatus: 'despachado', btnText: 'Despachar' },
+        { id: 'recibido',   title: 'Nuevos / Recibidos',    icon: AlertCircle,  color: 'border-[#D3A9A0]/30 bg-[#D3A9A0]/10', textColor: 'text-[#9A6E2C]', nextStatus: 'cad_cam',    btnText: 'Confirmar & Iniciar' },
+        { id: 'cad_cam',    title: 'Diseño & Fresado',       icon: MonitorPlay,  color: 'border-[#D9A86C]/30 bg-[#D9A86C]/10', textColor: 'text-[#9A6E2C]', nextStatus: 'ceramica',   btnText: 'A Cerámica' },
+        { id: 'ceramica',   title: 'Cerámica / Terminado',   icon: PaintBucket,  color: 'border-[#46523C]/25 bg-[#46523C]/10', textColor: 'text-[#46523C]', nextStatus: 'listo',      btnText: 'Aprobado' },
+        { id: 'listo',      title: 'Control & Despacho',     icon: CheckCircle2, color: 'border-[#5F7A61]/25 bg-[#5F7A61]/10', textColor: 'text-[#5F7A61]', nextStatus: 'despachado', btnText: 'Despachar' },
         { id: 'despachado', title: 'Despachado',             icon: Truck,        color: 'border-[#D3A9A0]/30 bg-[#D3A9A0]/10', textColor: 'text-[#D3A9A0]',  nextStatus: null,         btnText: null },
     ];
 
@@ -116,9 +116,9 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
                 <div className="flex flex-col lg:flex-row justify-between lg:items-start gap-6">
                     <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
-                            <FlaskConical size={14} className="text-blue-500"/>
-                            <p className="text-[11px] font-black uppercase tracking-widest text-blue-600 bg-blue-50 border border-blue-100 px-3 py-1 rounded-full">Portal de Laboratorio</p>
-                            <button onClick={refreshJobs} className="ml-2 p-1.5 text-[#5E554E] hover:text-blue-600 hover:bg-blue-50 rounded-[3px] transition-all">
+                            <FlaskConical size={14} className="text-[#D3A9A0]"/>
+                            <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] border border-[#D9D2C7] px-3 py-1 rounded-md">Portal de Laboratorio</p>
+                            <button onClick={refreshJobs} className="ml-2 p-1.5 text-[#5E554E] hover:text-[#D3A9A0] hover:bg-[#D3A9A0]/10 rounded-[3px] transition-all">
                                 <RefreshCcw size={14} className={isLoading ? 'animate-spin' : ''}/>
                             </button>
                         </div>
@@ -134,9 +134,9 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
                     </div>
 
                     <div className="flex gap-2 bg-[#FBFAF8] p-1.5 rounded-[3px] border border-[#D9D2C7]/50 w-fit overflow-x-auto shrink-0">
-                        <TabBtn active={activeTab === 'kanban'}   onClick={() => { setActiveTab('kanban'); if (newJobsCount > 0) markNewJobsSeen(); }}   icon={<AlertCircle size={14}/>}  label="Órdenes"    activeColor="text-blue-600 border-blue-100" badge={newJobsCount} />
-                        <TabBtn active={activeTab === 'arancel'}  onClick={() => setActiveTab('arancel')}  icon={<DollarSign size={14}/>}   label="Arancel"  activeColor="text-emerald-600 border-emerald-100" />
-                        <TabBtn active={activeTab === 'clinicas'} onClick={() => setActiveTab('clinicas')} icon={<Users size={14}/>}        label="Clínicas" activeColor="text-purple-600 border-purple-100" />
+                        <TabBtn active={activeTab === 'kanban'}   onClick={() => { setActiveTab('kanban'); if (newJobsCount > 0) markNewJobsSeen(); }}   icon={<AlertCircle size={14}/>}  label="Órdenes"    activeColor="text-[#D3A9A0] border-[#D3A9A0]/30" badge={newJobsCount} />
+                        <TabBtn active={activeTab === 'arancel'}  onClick={() => setActiveTab('arancel')}  icon={<DollarSign size={14}/>}   label="Arancel"  activeColor="text-[#5F7A61] border-[#5F7A61]/30" />
+                        <TabBtn active={activeTab === 'clinicas'} onClick={() => setActiveTab('clinicas')} icon={<Users size={14}/>}        label="Clínicas" activeColor="text-[#5E554E] border-[#5E554E]/30" />
                     </div>
                 </div>
             </div>
@@ -146,7 +146,7 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
                 <div className="flex-1 flex flex-col md:flex-row gap-6 overflow-x-auto pb-4 custom-scrollbar">
                     {isLoading ? (
                         <div className="w-full flex items-center justify-center p-20 text-[#5E554E] font-bold">
-                            <Droplets size={24} className="animate-bounce mr-2 text-blue-400"/> Sincronizando órdenes...
+                            <Droplets size={24} className="animate-bounce mr-2 text-[#D3A9A0]"/> Sincronizando órdenes...
                         </div>
                     ) : columns.map(col => {
                         const columnJobs = jobs.filter(job => normalizeStatus(job.status) === col.id);
@@ -158,7 +158,7 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
                                         <div className={`p-1.5 rounded-[3px] border ${col.color}`}><col.icon size={16} className={col.textColor} /></div>
                                         <h3 className="font-black text-[#241F1B] text-base tracking-tight">{col.title}</h3>
                                     </div>
-                                    <span className="bg-white border border-[#D9D2C7] text-[#5E554E] text-xs font-black px-2.5 py-1 rounded-full shadow-sm">{columnJobs.length}</span>
+                                    <span className="bg-white border border-[#D9D2C7] text-[#5E554E] text-xs font-black px-2.5 py-1 rounded-md shadow-sm">{columnJobs.length}</span>
                                 </div>
 
                                 <div className="flex-1 overflow-y-auto custom-scrollbar space-y-4 pr-2">
@@ -170,7 +170,7 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
                                         <Card
                                             key={job.id}
                                             onClick={() => { setDetailJobId(job.id); markChatRead(job.id); }}
-                                            className="p-4 bg-white border border-[#D9D2C7]/60 shadow-sm hover:shadow-pop hover:border-blue-400/50 transition-all group cursor-pointer rounded-[3px]"
+                                            className="p-4 bg-white border border-[#D9D2C7]/60 shadow-sm hover:shadow-pop hover:border-[#D3A9A0]/60 transition-all group cursor-pointer rounded-[3px]"
                                         >
                                             <div className="flex justify-between items-start mb-2">
                                                 <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] px-2 py-0.5 rounded-[3px] border border-[#D9D2C7]/50">
@@ -188,18 +188,18 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
                                                         ) : null;
                                                     })()}
                                                     <span className={`text-[11px] font-black px-2 py-0.5 rounded-[3px] border flex items-center gap-1 ${
-                                                    new Date(job.expectedDate) < new Date() ? 'text-red-600 bg-red-50 border-red-100' : 'text-amber-600 bg-amber-50 border-amber-100'
+                                                    new Date(job.expectedDate) < new Date() ? 'text-red-600 bg-red-50 border-red-100' : 'text-[#9A6E2C] bg-[#D9A86C]/10 border-[#D9A86C]/30'
                                                 }`}>
                                                     <Clock size={10}/> {formatDueDate(job.expectedDate)}
                                                     </span>
                                                 </div>
                                             </div>
 
-                                            <h4 className="font-black text-[#241F1B] text-sm leading-tight mb-2 group-hover:text-blue-600 transition-colors">{job.workType || 'Trabajo Protésico'}</h4>
+                                            <h4 className="font-black text-[#241F1B] text-sm leading-tight mb-2 group-hover:text-[#5E554E] transition-colors">{job.workType || 'Trabajo Protésico'}</h4>
 
                                             <div className="flex flex-wrap items-center gap-2 text-[11px] font-black uppercase tracking-widest mb-3">
-                                                {job.tooth && <span className="bg-blue-50 text-blue-700 border border-blue-100 px-2 py-0.5 rounded-[3px]">Pz: {job.tooth}</span>}
-                                                {job.shade && job.shade !== 'N/A' && <span className="bg-purple-50 text-purple-700 border border-purple-100 px-2 py-0.5 rounded-[3px]">Color: {job.shade}</span>}
+                                                {job.tooth && <span className="bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7] px-2 py-0.5 rounded-[3px]">Pz: {job.tooth}</span>}
+                                                {job.shade && job.shade !== 'N/A' && <span className="bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7] px-2 py-0.5 rounded-[3px]">Color: {job.shade}</span>}
                                             </div>
 
                                             <div className="border-t border-[#D9D2C7]/40 pt-3 mb-4 flex items-center justify-between text-[11px] font-bold text-[#5E554E]">
@@ -210,7 +210,7 @@ export default function LabDashboard({ config, supabase, notify, session, clinic
                                             {col.nextStatus && (
                                                 <button
                                                     onClick={e => { e.stopPropagation(); updateJobStatus(job.id, col.nextStatus); }}
-                                                    className="w-full py-2 bg-[#241F1B] text-white hover:bg-blue-600 rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-md shadow-blue-900/10"
+                                                    className="w-full py-2 bg-[#241F1B] text-white hover:bg-[#1a1512] rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all flex items-center justify-center gap-2 shadow-md shadow-[#241F1B]/10"
                                                 >
                                                     {col.id === 'listo' && <Truck size={14}/>}
                                                     {col.btnText}
