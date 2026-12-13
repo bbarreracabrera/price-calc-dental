@@ -45,6 +45,14 @@ export function isVencida(sub) {
 
 const MUTATOR_METHODS = ['insert', 'update', 'upsert', 'delete'];
 
+// Error 403 sintético de modo solo lectura (compartido por el guard).
+const blockedError = () => ({
+    message: 'Suscripción vencida: modo solo lectura. Renueva tu plan para volver a guardar cambios.',
+    code: 'SUBSCRIPTION_READONLY',
+    details: null,
+    hint: null,
+});
+
 /**
  * Modo solo lectura: intercepta TODA escritura del cliente de Supabase
  * (insert/update/upsert/delete en cualquier tabla) sin tocar los SELECT.
@@ -65,27 +73,14 @@ export function applyReadOnlyGuard(supabaseClient, onBlocked) {
     if (!supabaseClient || typeof supabaseClient.from !== 'function') return () => {};
     if (supabaseClient.__scReadOnlyGuard) return () => {}; // ya aplicado (StrictMode/re-renders)
 
-    const blockedError = () => ({
-        message: 'Suscripción vencida: modo solo lectura. Renueva tu plan para volver a guardar cambios.',
-        code: 'SUBSCRIPTION_READONLY',
-        details: null,
-        hint: null,
-    });
-
     const origFrom = supabaseClient.from.bind(supabaseClient);
     const guardedFrom = (table) => {
         const builder = origFrom(table);
         for (const method of MUTATOR_METHODS) {
             if (typeof builder?.[method] !== 'function') continue;
-            builder[method] = () => {
+            builder[method] = (...args) => {
                 try { onBlocked?.(method, table); } catch { /* noop */ }
-                return Promise.resolve({
-                    data: null,
-                    error: blockedError(),
-                    count: null,
-                    status: 403,
-                    statusText: 'Forbidden',
-                });
+                return makeBlockedBuilder();
             };
         }
         return builder;
@@ -98,4 +93,42 @@ export function applyReadOnlyGuard(supabaseClient, onBlocked) {
         supabaseClient.from = origFrom;
         supabaseClient.__scReadOnlyGuard = false;
     };
+}
+
+/**
+ * F6/A6: builder bloqueado ENCADENABLE.
+ *
+ * Antes, los mutators devolvían un Promise plano: cualquier encadenamiento
+ * posterior del estilo .update(...).eq('id', id) o .update(...).select()
+ * .single() —el patrón dominante en la app— lanzaba TypeError "...eq is
+ * not a function" en vez del 403 limpio, y el catch existente nunca veía
+ * el error de solo lectura.
+ *
+ * Devuelve un thenable Proxy: cualquier método del query builder de
+ * PostgREST (.eq/.neq/.select/.single/.maybeSingle/.order/.limit/…)
+ * es un no-op que devuelve el mismo builder, y el await resuelve con la
+ * respuesta 403 sintética. Así los catch existentes reciben
+ * error.code = 'SUBSCRIPTION_READONLY' / status 403 y muestran el mensaje
+ * de modo solo lectura sin crash.
+ */
+function makeBlockedBuilder() {
+    const result = () => ({
+        data: null,
+        error: blockedError(),
+        count: null,
+        status: 403,
+        statusText: 'Forbidden',
+    });
+    const promise = () => Promise.resolve(result());
+    const builder = new Proxy({}, {
+        get(_target, prop) {
+            if (prop === 'then') return (onFulfilled, onRejected) => promise().then(onFulfilled, onRejected);
+            if (prop === 'catch') return (onRejected) => promise().catch(onRejected);
+            if (prop === 'finally') return (onFinally) => promise().finally(onFinally);
+            if (typeof prop === 'symbol') return undefined;
+            // Cualquier método encadenable (.eq, .select, .single, …): no-op.
+            return () => builder;
+        },
+    });
+    return builder;
 }
