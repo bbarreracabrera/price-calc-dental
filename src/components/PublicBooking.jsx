@@ -26,6 +26,12 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
     const [returnLoading, setReturnLoading] = useState(false);
     const [returnError, setReturnError] = useState(false);
     const [retrying, setRetrying] = useState(false);
+    // F12 (A9): la reserva se creó pero el pago no pudo iniciarse. Guardamos
+    // appointment_id + cancel_token para la pantalla de reintento.
+    const [pagoPendiente, setPagoPendiente] = useState(null); // { apptId, cancelToken }
+    const [reintentandoPago, setReintentandoPago] = useState(false);
+    const [cancelandoReserva, setCancelandoReserva] = useState(false);
+    const [reservaCancelada, setReservaCancelada] = useState(false);
 
     const [step, setStep] = useState(1);
     const [formData, setFormData] = useState({
@@ -155,6 +161,78 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
         } finally {
             setRetrying(false);
         }
+    };
+
+    // ---------------------------------------------------------------
+    // F12 (A9): reintento del pago desde la pantalla de reserva creada.
+    // Reinvoca create-payment con appointment_id + cancel_token (ambos
+    // soportados por el path anónimo de create-payment; no hace falta
+    // re-crear la reserva).
+    // ---------------------------------------------------------------
+    const reintentarPagoReserva = async () => {
+        if (!pagoPendiente || reintentandoPago) return;
+        setReintentandoPago(true);
+        try {
+            const { data: payData, error: payError } = await supabase.functions.invoke('create-payment', {
+                body: { appointment_id: pagoPendiente.apptId, cancel_token: pagoPendiente.cancelToken },
+            });
+            if (payError || payData?.error) {
+                console.error('Error al reiniciar el pago:', payError || payData?.error);
+                notify?.(payData?.error === 'rate_limited'
+                    ? 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.'
+                    : 'No pudimos iniciar el pago. Inténtalo de nuevo en unos minutos.');
+                return;
+            }
+            if (!payData?.init_point) {
+                console.error('create-payment no devolvió init_point en el reintento');
+                notify?.('No pudimos iniciar el pago. Inténtalo de nuevo en unos minutos.');
+                return;
+            }
+            window.location.href = payData.init_point;
+        } catch (err) {
+            console.error('Error al reiniciar el pago:', err);
+            notify?.('No pudimos iniciar el pago. Inténtalo de nuevo en unos minutos.');
+        } finally {
+            setReintentandoPago(false);
+        }
+    };
+
+    // ---------------------------------------------------------------
+    // F12 (A9): desistir. Cancela la reserva vía cancel_token (Edge
+    // Function cancel-booking) y libera la franja de inmediato, sin
+    // esperar las 2 horas del cron de expiración.
+    // ---------------------------------------------------------------
+    const cancelarReserva = async () => {
+        if (!pagoPendiente?.cancelToken || cancelandoReserva) return;
+        setCancelandoReserva(true);
+        try {
+            const { data, error } = await supabase.functions.invoke('cancel-booking', {
+                body: { cancel_token: pagoPendiente.cancelToken },
+            });
+            if (error || data?.error) {
+                console.error('Error al cancelar la reserva:', error || data?.error);
+                notify?.(data?.error === 'rate_limited'
+                    ? 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.'
+                    : 'No pudimos cancelar la reserva. Inténtalo de nuevo en unos minutos.');
+                return;
+            }
+            setReservaCancelada(true);
+            setPagoPendiente(null);
+        } catch (err) {
+            console.error('Error al cancelar la reserva:', err);
+            notify?.('No pudimos cancelar la reserva. Inténtalo de nuevo en unos minutos.');
+        } finally {
+            setCancelandoReserva(false);
+        }
+    };
+
+    // F12 (A9): volver a reservar desde las pantallas de reintento/cancelación.
+    const reservarOtraHora = () => {
+        setPagoPendiente(null);
+        setReservaCancelada(false);
+        setFormError('');
+        setFormData((f) => ({ ...f, time: '' }));
+        setStep(1);
     };
 
     const generateTimeSlots = (start, end, selectedDate) => {
@@ -369,7 +447,11 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
             if (bookingData.requiresPayment || bookingData.status === 'pending_payment') {
                 const ok = await startPayment(apptId, cancelToken);
                 if (!ok) {
-                    setFormError("No pudimos iniciar el pago. Vuelve a intentarlo en unos minutos.");
+                    // F12 (A9): la cita YA está creada ('pending_payment', la
+                    // franja está tomada por 2 horas hasta que el cron la
+                    // libere): en vez de un error muerto, pantalla de
+                    // reintento con appointment_id + cancel_token.
+                    setPagoPendiente({ apptId, cancelToken });
                 }
                 // Con redirección en la misma pestaña, si el pago arrancó el
                 // navegador ya está saliendo de esta página.
@@ -527,6 +609,64 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                         className={`w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors ${isExpired ? '' : 'mt-4'}`}
                     >
                         <Home size={16} /> Volver al inicio
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    // =====================================================================
+    // F12 (A9): PANTALLA DE PAGO NO INICIADO. La reserva ya existe
+    // ('pending_payment': la franja quedó reservada por 2 horas, hasta que
+    // el cron de expiración la libere). Permite reintentar el pago con el
+    // mismo appointment_id + cancel_token, o cancelar la reserva para
+    // liberar la hora de inmediato.
+    // =====================================================================
+    if (pagoPendiente && !returnState) {
+        return (
+            <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4 font-sans">
+                <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-10 w-full max-w-md text-center">
+                    <AlertTriangle size={48} className="text-[#B08968] mx-auto mb-4" />
+                    <h2 className="text-2xl font-black text-[#241F1B] mb-2">Tu reserva quedó guardada</h2>
+                    <p className="text-[#5E554E] text-sm mb-6">
+                        No pudimos iniciar el pago, pero tu hora quedó reservada por 2 horas (después se libera automáticamente).
+                        Reintenta el pago para confirmarla, o cancela la reserva si prefieres otra hora.
+                    </p>
+                    <button
+                        onClick={reintentarPagoReserva}
+                        disabled={reintentandoPago}
+                        className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#009ee3] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#007ab8] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        {reintentandoPago ? <><Loader size={16} className="animate-spin" /> Redirigiendo a MercadoPago...</> : <>Reintentar el pago <ChevronRight size={16} /></>}
+                    </button>
+                    <button
+                        onClick={cancelarReserva}
+                        disabled={cancelandoReserva}
+                        className="w-full flex items-center justify-center gap-2 px-6 py-3.5 mt-4 border border-[#D9D2C7] text-[#5E554E] font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#FBFAF8] hover:text-[#241F1B] transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                        {cancelandoReserva ? <><Loader size={16} className="animate-spin" /> Cancelando...</> : <>Cancelar reserva</>}
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    // =====================================================================
+    // F12 (A9): confirmación de reserva cancelada. La franja ya está libre
+    // (status 'cancelado' queda fuera de la vista de disponibilidad).
+    // =====================================================================
+    if (reservaCancelada && !returnState) {
+        return (
+            <div className="min-h-screen bg-[#FBFAF8] flex items-center justify-center p-4 font-sans">
+                <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-10 w-full max-w-md text-center">
+                    <CheckCircle2 size={48} className="text-[#46523C] mx-auto mb-4" />
+                    <h2 className="text-2xl font-black text-[#241F1B] mb-2">Reserva cancelada</h2>
+                    <p className="text-[#5E554E] text-sm mb-6">Tu hora quedó liberada. Puedes elegir otra cuando quieras.</p>
+                    <button
+                        onClick={reservarOtraHora}
+                        className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors"
+                    >
+                        <CalendarDays size={16} /> Reservar otra hora
                     </button>
                 </div>
             </div>
