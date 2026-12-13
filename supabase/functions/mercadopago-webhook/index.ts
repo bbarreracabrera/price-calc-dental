@@ -206,6 +206,24 @@ serve(async (req) => {
 
         const currentData = (currentAppt.data ?? {}) as Record<string, unknown>;
 
+        // -----------------------------------------------------------------
+        // FIX C5: NO revivir citas canceladas/expiradas/agendadas.
+        // El webhook solo puede avanzar una cita que esté esperando pago
+        // (status 'pending_payment'). Si la cita ya está 'agendado' (pagada por
+        // otro medio u otro pago), 'cancelado' o 'expirado' (el cron de
+        // expiración ya corrió sobre ella), un evento tardío de MP NO debe
+        // sobreescribir el estado actual: se responde 200 (para que MP deje de
+        // reintentar) con log, sin tocar la fila.
+        // -----------------------------------------------------------------
+        const currentStatus = typeof currentData.status === "string" ? currentData.status : null;
+        if (currentStatus !== "pending_payment") {
+            console.warn(`[mercadopago-webhook] cita ${appointmentId} en estado '${currentStatus}' (no pending_payment): se ignora el evento ${mpStatus} del pago ${paymentId} y NO se revive`);
+            return new Response(
+                JSON.stringify({ success: true, appointment_id: appointmentId, skipped: "appointment_not_pending", current_status: currentStatus }),
+                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+        }
+
         // Idempotencia: MP puede reintentar el mismo evento. Si la cita ya quedó
         // confirmada por ESTE mismo pago, no re-procesar (evita dobles emails).
         if (currentData.status === "agendado" && currentData.mp_payment_id === paymentId) {
