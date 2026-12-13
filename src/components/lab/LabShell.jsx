@@ -207,22 +207,54 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
         loadLinks();
     };
 
+    // ── F3/A3: persistencia merge-safe de labs.data ───────────────
+    // Los saves de perfil/catálogo re-escribían data COMPLETO desde el
+    // snapshot labProfile (stale): un save podía REVERTIR la subscription
+    // escrita por mercadopago-webhook mientras el formulario estaba
+    // abierto. saveLabPatch lee la fila FRESCA justo antes de escribir y
+    // aplica SOLO las claves del patch sobre ese snapshot fresco, con
+    // preservación explícita de subscription. Defensa en profundidad: el
+    // trigger labs_guard_subscription (20261213120000, C1) bloquea la
+    // escritura de subscription desde el cliente aunque el patch la
+    // incluya.
+    const saveLabPatch = async (patch) => {
+        const { data: fresh, error: freshErr } = await supabase
+            .from('labs')
+            .select('id, admin_email, data')
+            .eq('admin_email', labEmail)
+            .is('deleted_at', null)
+            .maybeSingle();
+        if (freshErr || !fresh) {
+            const err = freshErr || new Error('No se encontró el tenant del laboratorio');
+            console.error('[LabShell] error leyendo tenant fresco:', err.message);
+            return { data: null, error: err };
+        }
+        // Merge: claves del patch sobre la fila fresca. subscription (y el
+        // resto de claves que el patch no toca) se preservan del servidor.
+        const nextData = { ...(fresh.data || {}), ...patch };
+        const { data, error } = await supabase
+            .from('labs')
+            .update({ data: nextData })
+            .eq('admin_email', labEmail)
+            .select('id, admin_email, data')
+            .single();
+        if (error) {
+            console.error('[LabShell] error guardando labs.data:', error.message);
+            return { data: null, error };
+        }
+        return { data, error: null };
+    };
+
     // ── T2-1: catálogo de trabajos del lab ────────────────────────────
-    // Persistencia: merge del JSONB de labs.data conservando perfil y
-    // suscripción (el resto del data nunca se reemplaza).
+    // Persistencia vía saveLabPatch (merge fresco; nunca reemplaza el
+    // resto del JSONB ni la subscription).
     const persistCatalog = async (nextCatalog) => {
         if (isVencida(subscription)) {
             notify('Suscripción vencida: modo solo lectura. Renueva Lab Pro para hacer cambios.', 'error');
             return false;
         }
-        const { data, error } = await supabase
-            .from('labs')
-            .update({ data: { ...(labProfile?.data || {}), catalog: nextCatalog } })
-            .eq('admin_email', labEmail)
-            .select('id, admin_email, data')
-            .single();
+        const { data, error } = await saveLabPatch({ catalog: nextCatalog });
         if (error) {
-            console.error('[LabShell] error guardando catálogo:', error.message);
             notify('No se pudo guardar el catálogo: ' + error.message, 'error');
             return false;
         }
@@ -272,8 +304,7 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
             return;
         }
         setSaving(true);
-        const newData = {
-            ...(labProfile?.data || {}),
+        const { data, error } = await saveLabPatch({
             name: form.name.trim(),
             rut: form.rut || '',
             phone: form.phone || '',
@@ -281,13 +312,7 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
             schedule: form.schedule || '',
             logo: form.logo || '',
             specialties: form.specialties || [],
-        };
-        const { data, error } = await supabase
-            .from('labs')
-            .update({ data: newData })
-            .eq('admin_email', labEmail)
-            .select('id, admin_email, data')
-            .single();
+        });
         setSaving(false);
         if (error) {
             console.error('[LabShell] error guardando perfil:', error.message);
