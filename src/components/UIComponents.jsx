@@ -256,7 +256,7 @@ export const SecureFileLink = ({ bucket, filePath, fileName }) => {
             href={secureUrl} 
             target="_blank" 
             rel="noopener noreferrer" 
-            className="inline-flex items-center gap-1 text-[11px] bg-indigo-50 text-indigo-600 hover:bg-indigo-100 px-2 py-0.5 rounded-full font-black border border-indigo-200 transition-colors"
+            className="inline-flex items-center gap-1 text-[11px] bg-[#FBFAF8] text-[#5E554E] hover:bg-[#D9D2C7]/30 px-2 py-0.5 rounded-full font-black border border-[#D9D2C7] transition-colors"
             title={fileName}
         >
             <Paperclip size={10}/> {fileName || 'Archivo Adjunto'}

@@ -354,7 +354,7 @@ export default function SterilizationView({
 
                 {kit.linked_item_id && (
                     <div className="mb-3">
-                        <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-md bg-indigo-50 text-indigo-600 border border-indigo-100">
+                        <span className="inline-flex items-center gap-1 text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-md bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7]">
                             <Link2 size={10}/> {kit.quantity}× {kit.linked_item_name || 'Item vinculado'}
                         </span>
                     </div>

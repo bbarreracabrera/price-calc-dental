@@ -148,8 +148,8 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
     const statusColors = {
         agendado:   'border-l-[#5E554E] bg-[#FBFAF8] text-[#5E554E] hover:bg-white border border-[#D9D2C7]/50 shadow-[0_2px_10px_-4px_rgba(0,0,0,0.05)]',
         confirmado: 'border-l-[#46523C] bg-[#46523C]/10 text-[#241F1B] hover:bg-[#46523C]/20 border border-[#46523C]/20 shadow-[0_2px_10px_-4px_rgba(91,102,81,0.2)]',
-        espera:     'border-l-amber-400 bg-amber-50 text-amber-900 hover:bg-amber-100 border border-amber-200 shadow-[0_2px_10px_-4px_rgba(251,191,36,0.2)]',
-        atendiendo: 'border-l-blue-400 bg-blue-50 text-blue-900 hover:bg-blue-100 border border-blue-200 shadow-[0_2px_10px_-4px_rgba(96,165,250,0.2)]',
+        espera:     'border-l-[#D9A86C] bg-[#D9A86C]/10 text-[#9A6E2C] hover:bg-[#D9A86C]/20 border border-[#D9A86C]/35 shadow-[0_2px_10px_-4px_rgba(217,168,108,0.2)]',
+        atendiendo: 'border-l-[#5F7A61] bg-[#5F7A61]/10 text-[#241F1B] hover:bg-[#5F7A61]/20 border border-[#5F7A61]/30 shadow-[0_2px_10px_-4px_rgba(95,122,97,0.2)]',
         no_asistio: 'border-l-[#D3A9A0] bg-[#D3A9A0]/10 text-[#241F1B] hover:bg-[#D3A9A0]/20 border border-[#D3A9A0]/30 shadow-[0_2px_10px_-4px_rgba(203,170,162,0.2)]'
     };
 
@@ -363,8 +363,8 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                         <div className="hidden lg:flex gap-4 text-[11px] font-black uppercase tracking-widest text-[#5E554E] bg-white px-5 py-3 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm">
                             <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#D9D2C7]"></div>Agendado</span>
                             <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#46523C]"></div>Confirmado</span>
-                            <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-amber-400"></div>Espera</span>
-                            <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-blue-400"></div>En Box</span>
+                            <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#D9A86C]"></div>Espera</span>
+                            <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#5F7A61]"></div>En Box</span>
                             <span className="flex items-center gap-1.5"><div className="w-2.5 h-2.5 rounded-full bg-[#D3A9A0]"></div>No Asistió</span>
                         </div>
 
