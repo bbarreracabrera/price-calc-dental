@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, X, CheckCheck, Trash2, FlaskConical, Cog, Calendar, Truck, CheckCircle2, Link2, Building2, Star } from 'lucide-react';
+import { Bell, X, CheckCheck, Trash2, FlaskConical, Cog, Calendar, Truck, CheckCircle2, Link2, Building2, Star, BellRing, Info } from 'lucide-react';
+import { notificationsSupported, getPermissionState, requestNotifyPermission } from '../utils/pushNotify';
 
 const TYPE_ICONS = {
     lab_new: FlaskConical,
@@ -50,6 +51,17 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
     const buttonRef = useRef(null);
     const panelRef = useRef(null);
     const [panelPosition, setPanelPosition] = useState({ top: 0, left: 0 });
+
+    // Notificaciones nativas del navegador (Notification API). El permiso se
+    // pide SOLO acá, con un botón discreto dentro de la campana: nunca en el
+    // primer load de la app. Si el navegador no soporta la API no se muestra
+    // nada y todo queda como antes.
+    const [perm, setPerm] = useState(() => (notificationsSupported() ? getPermissionState() : 'unsupported'));
+
+    const handleEnableNotifications = async () => {
+        const res = await requestNotifyPermission();
+        setPerm(res);
+    };
 
     const updatePanelPosition = () => {
         if (buttonRef.current) {
@@ -188,11 +200,35 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
                     </div>
 
                     {/* Footer */}
-                    <div className="px-5 py-3 border-t border-[#D9D2C7]/50 bg-[#FBFAF8]/50">
+                    <div className="px-5 py-3 border-t border-[#D9D2C7]/50 bg-[#FBFAF8]/50 space-y-2.5">
                         <div className="flex items-center gap-1.5">
                             <div className="w-2 h-2 bg-[#5F7A61] rounded-full animate-pulse" />
                             <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Realtime activo · Supabase</p>
                         </div>
+
+                        {/* Notificaciones nativas del navegador: opt-in discreto,
+                            solo visible si el navegador soporta la API. */}
+                        {perm === 'default' && (
+                            <button
+                                onClick={handleEnableNotifications}
+                                className="w-full flex items-center gap-2 px-3 py-2 bg-white border border-[#D9D2C7] rounded-[3px] text-[11px] font-bold text-[#5E554E] hover:text-[#241F1B] hover:border-[#46523C]/40 transition-all text-left"
+                                title="Muestra avisos del navegador cuando la app está abierta en otra pestaña"
+                            >
+                                <BellRing size={14} className="shrink-0 text-[#46523C]" />
+                                Activar notificaciones del navegador
+                            </button>
+                        )}
+                        {perm === 'granted' && (
+                            <p className="flex items-center gap-1.5 text-[10.5px] font-bold text-[#46523C]">
+                                <BellRing size={12} className="shrink-0" /> Notificaciones del navegador activas
+                            </p>
+                        )}
+                        {perm === 'denied' && (
+                            <p className="flex items-start gap-1.5 text-[10.5px] font-semibold text-[#5E554E] leading-relaxed">
+                                <Info size={12} className="shrink-0 mt-0.5" />
+                                Notificaciones bloqueadas en este navegador. Actívalas desde el candado de la barra de direcciones.
+                            </p>
+                        )}
                     </div>
                 </div>
             )}

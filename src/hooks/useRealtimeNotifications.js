@@ -9,9 +9,14 @@
  * 
  * Uso:
  *   const { notifications, unreadCount, markAllRead } = useRealtimeNotifications(supabase, session, clinicOwner);
+ *
+ * Cada notificación también dispara una notificación NATIVA del navegador
+ * (src/utils/pushNotify.js) cuando la pestaña NO tiene foco y el usuario
+ * otorgó permiso. Ver showNotification: no-op silencioso en caso contrario.
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { showNotification } from '../utils/pushNotify';
 
 const MAX_NOTIFICATIONS = 50;
 
@@ -25,6 +30,10 @@ export function useRealtimeNotifications(supabase, session, clinicOwner) {
             if (prev.some(n => n.id === notif.id)) return prev;
             return [notif, ...prev].slice(0, MAX_NOTIFICATIONS);
         });
+        // Notificación nativa del navegador (solo pestaña sin foco + permiso;
+        // no-op silencioso en caso contrario). tag por tipo: reemplaza en vez
+        // de apilar duplicados del mismo evento.
+        showNotification(notif.title, { body: notif.body, tag: notif.type });
     }, []);
 
     useEffect(() => {
@@ -215,6 +224,8 @@ export function useLabLinkNotifications(supabase, session) {
             if (prev.some(n => n.id === notif.id)) return prev;
             return [notif, ...prev].slice(0, MAX_NOTIFICATIONS);
         });
+        // Notificación nativa del navegador (ver useRealtimeNotifications).
+        showNotification(notif.title, { body: notif.body, tag: notif.type });
     }, []);
 
     useEffect(() => {
@@ -347,6 +358,8 @@ export function useLabRealtimeNotifications(supabase, session) {
             if (prev.some(n => n.id === notif.id)) return prev;
             return [notif, ...prev].slice(0, MAX_NOTIFICATIONS);
         });
+        // Notificación nativa del navegador (ver useRealtimeNotifications).
+        showNotification(notif.title, { body: notif.body, tag: notif.type });
     }, []);
 
     useEffect(() => {
