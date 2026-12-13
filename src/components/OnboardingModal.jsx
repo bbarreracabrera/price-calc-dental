@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Cloud, ArrowRight, Stethoscope } from 'lucide-react';
+import { Cloud, ArrowRight, Stethoscope, FlaskConical } from 'lucide-react';
 import { formatRUT } from '../constants';
 
 const SPECIALTIES = [
@@ -15,10 +15,29 @@ const SPECIALTIES = [
     'Otra especialidad',
 ];
 
-export default function OnboardingModal({ onSave }) {
-    const [form, setForm] = useState({ name: '', rut: '', specialty: '', phone: '', address: '' });
+// Tanda 1 Shining Cloud Labs: especialidades típicas de un laboratorio
+// protésico (auto-registro como tenant, modelo enlazado).
+const LAB_SPECIALTIES = [
+    'Prótesis fija',
+    'Prótesis removible',
+    'CAD/CAM y fresado',
+    'Ortodoncia (aparatos)',
+    'Implantes (sobredentaduras)',
+    'Estética dental',
+    'Zirconio',
+    'Ferulización',
+];
 
-    const canSave = form.name.trim() && form.specialty;
+export default function OnboardingModal({ onSave }) {
+    const [form, setForm] = useState({ name: '', rut: '', specialty: '', phone: '', address: '', accountType: 'clinic', specialties: [] });
+    const isLab = form.accountType === 'lab';
+
+    const canSave = form.name.trim() && (isLab ? (form.specialties || []).length > 0 : form.specialty);
+
+    const toggleLabSpecialty = (s) => {
+        const cur = form.specialties || [];
+        setForm({ ...form, specialties: cur.includes(s) ? cur.filter(x => x !== s) : [...cur, s] });
+    };
 
     const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1 mb-2 block";
@@ -38,20 +57,42 @@ export default function OnboardingModal({ onSave }) {
                         Bienvenido/a a <span className="text-[#46523C]">ShiningCloud</span>
                     </h1>
                     <p className="text-[#5E554E] text-sm font-medium mt-2 text-center">
-                        Cuéntanos sobre tu consulta para comenzar.
+                        Cuéntanos sobre tu espacio de trabajo para comenzar.
                     </p>
+                </div>
+
+                {/* TANDA 1 SHINING CLOUD LABS: opción de auto-registro como laboratorio.
+                    Los usuarios ya invitados como lab (flujo invitado) no pasan por acá:
+                    siguen entrando directo al portal con userRole 'lab'. */}
+                <div className="grid grid-cols-2 gap-3 mb-1">
+                    <button
+                        type="button"
+                        onClick={() => setForm({ ...form, accountType: 'clinic' })}
+                        className={`flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 font-black text-xs uppercase tracking-widest transition-all ${!isLab ? 'bg-[#46523C] text-white border-[#46523C] shadow-md' : 'bg-white text-[#5E554E] border-[#D9D2C7] hover:border-[#8A7F74]'}`}
+                    >
+                        <Stethoscope size={16} /> Clínica
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setForm({ ...form, accountType: 'lab' })}
+                        className={`flex items-center justify-center gap-2 py-3.5 rounded-2xl border-2 font-black text-xs uppercase tracking-widest transition-all ${isLab ? 'bg-[#241F1B] text-white border-[#241F1B] shadow-md' : 'bg-white text-[#5E554E] border-[#D9D2C7] hover:border-[#8A7F74]'}`}
+                    >
+                        <FlaskConical size={16} /> Soy laboratorio
+                    </button>
                 </div>
 
                 <div className="bg-white rounded-[2.5rem] border border-[#D9D2C7]/60 shadow-xl p-8 sm:p-10 space-y-5">
 
                     <div className="flex items-center gap-2 mb-1">
-                        <Stethoscope size={14} className="text-[#46523C]" />
-                        <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Datos Profesionales</p>
+                        {isLab
+                            ? <FlaskConical size={14} className="text-[#241F1B]" />
+                            : <Stethoscope size={14} className="text-[#46523C]" />}
+                        <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">{isLab ? 'Datos del Laboratorio' : 'Datos Profesionales'}</p>
                     </div>
 
                     <div>
                         <label className={labelClass}>
-                            Nombre del profesional o clínica <span className="text-[#D3A9A0]">*</span>
+                            {isLab ? 'Nombre del laboratorio' : 'Nombre del profesional o clínica'} <span className="text-[#D3A9A0]">*</span>
                         </label>
                         <input
                             className={inputClass}
@@ -62,21 +103,44 @@ export default function OnboardingModal({ onSave }) {
                         />
                     </div>
 
-                    <div>
-                        <label className={labelClass}>
-                            Especialidad <span className="text-[#D3A9A0]">*</span>
-                        </label>
-                        <select
-                            className={`${inputClass} appearance-none`}
-                            value={form.specialty}
-                            onChange={e => setForm({ ...form, specialty: e.target.value })}
-                        >
-                            <option value="">Selecciona una especialidad...</option>
-                            {SPECIALTIES.map(s => (
-                                <option key={s} value={s}>{s}</option>
-                            ))}
-                        </select>
-                    </div>
+                    {isLab ? (
+                        <div>
+                            <label className={labelClass}>
+                                Especialidades del laboratorio <span className="text-[#D3A9A0]">*</span>
+                            </label>
+                            <div className="flex flex-wrap gap-2">
+                                {LAB_SPECIALTIES.map(s => {
+                                    const on = (form.specialties || []).includes(s);
+                                    return (
+                                        <button
+                                            key={s}
+                                            type="button"
+                                            onClick={() => toggleLabSpecialty(s)}
+                                            className={`px-3.5 py-2 rounded-[3px] border text-xs font-bold transition-all ${on ? 'bg-[#241F1B] text-white border-[#241F1B]' : 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7] hover:border-[#8A7F74]'}`}
+                                        >
+                                            {s}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ) : (
+                        <div>
+                            <label className={labelClass}>
+                                Especialidad <span className="text-[#D3A9A0]">*</span>
+                            </label>
+                            <select
+                                className={`${inputClass} appearance-none`}
+                                value={form.specialty}
+                                onChange={e => setForm({ ...form, specialty: e.target.value })}
+                            >
+                                <option value="">Selecciona una especialidad...</option>
+                                {SPECIALTIES.map(s => (
+                                    <option key={s} value={s}>{s}</option>
+                                ))}
+                            </select>
+                        </div>
+                    )}
 
                     <div>
                         <label className={labelClass}>
@@ -104,7 +168,7 @@ export default function OnboardingModal({ onSave }) {
                         </div>
 
                         <div>
-                            <label className={labelClass}>Dirección de la clínica</label>
+                            <label className={labelClass}>{isLab ? 'Dirección del laboratorio' : 'Dirección de la clínica'}</label>
                             <input
                                 className={inputClass}
                                 placeholder="Av. Ejemplo 123, Oficina 4"

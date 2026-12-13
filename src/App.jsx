@@ -20,6 +20,8 @@ import NetworkMonitor from './components/NetworkMonitor';
 import LoadingScreen from './components/LoadingScreen';
 import MainViewManager from './components/MainViewManager';
 const LabDashboard     = lazy(() => import('./components/LabDashboard'));
+// Tanda 1 Shining Cloud Labs: shell del lab auto-registrado (modelo enlazado)
+const LabShell         = lazy(() => import('./components/lab/LabShell'));
 // --- CARGA DIFERIDA (code splitting) ---
 // Rutas públicas y modales condicionales van lazy para no pesar en el bundle inicial.
 const LandingPage = lazy(() => import('./components/LandingPage'));
@@ -84,6 +86,9 @@ export default function App() {
   const [team, setTeam] = useState([]); 
   const [userRole, setUserRole] = useState('admin');
   const [clinicOwner, setClinicOwner] = useState('');
+  // Tanda 1 Shining Cloud Labs: tenant del lab auto-registrado (public.labs).
+  // null = usuario de clínica (o lab invitado, que va por userRole 'lab').
+  const [labProfile, setLabProfile] = useState(null);
 
   // === NOTIFICACIONES REALTIME ===
   const { notifications: rtNotifs, unreadCount: rtUnread, markAllRead: rtMarkAll, markRead: rtMarkOne, clearAll: rtClear } = useRealtimeNotifications(supabase, session, clinicOwner);
@@ -273,6 +278,30 @@ export default function App() {
           markLabAsAccepted(session.user.email);
       }
   }, [session, userRole]);
+
+  // TANDA 1 SHINING CLOUD LABS: detección del tenant de laboratorio.
+  // Si el email de la sesión tiene fila en public.labs, el usuario es un lab
+  // del modelo enlazado (auto-registrado) y la app se enruta al LabShell en
+  // lugar del workspace de clínica. Los labs INVITADOS no tienen fila acá:
+  // siguen por el flujo team/userRole 'lab' intacto. Si la migración aún no
+  // está aplicada (tabla inexistente), data llega null y todo sigue igual.
+  useEffect(() => {
+      const email = session?.user?.email;
+      if (!email) { setLabProfile(null); return; }
+      let mounted = true;
+      supabase
+          .from('labs')
+          .select('id, admin_email, data')
+          .eq('admin_email', email)
+          .is('deleted_at', null)
+          .maybeSingle()
+          .then(({ data, error }) => {
+              if (!mounted) return;
+              if (error && error.code !== '42P01') console.error('[labs] error detectando tenant:', error.message);
+              setLabProfile(data || null);
+          });
+      return () => { mounted = false; };
+  }, [session?.user?.email]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const {
       loadMorePatients, hasMorePatients, patientsLoading, totalPatients,
@@ -653,6 +682,37 @@ const saveToOfflineVault = async (table, id, data) => {
   const saveToSupabaseWrapper = useCallback((t, id, d) => saveToSupabase(t, id, d), [clinicOwner, session]);
 
   const handleOnboardingSave = async (form) => {
+      // TANDA 1 SHINING CLOUD LABS: auto-registro del lab (modelo enlazado).
+      // Se crea fila en public.labs (tenant propio), NO clinic_config/settings.
+      // El enrutado al shell del lab lo hace el intercept de labProfile en el
+      // render; los labs ya invitados (team) siguen por el flujo existente.
+      if (form.accountType === 'lab') {
+          const labId = `lab_${Date.now()}`;
+          const labData = {
+              name: form.name,
+              rut: form.rut || '',
+              phone: form.phone || '',
+              address: form.address || '',
+              schedule: '',
+              logo: '',
+              specialties: form.specialties || [],
+              catalog: [],
+              settings: {},
+          };
+          const { data, error } = await supabase
+              .from('labs')
+              .insert({ id: labId, admin_email: session.user.email, data: labData })
+              .select('id, admin_email, data')
+              .single();
+          if (error) {
+              console.error('[labs] error auto-registro:', error);
+              notify('No se pudo crear el laboratorio: ' + error.message, 'error');
+              return;
+          }
+          setLabProfile(data);
+          notify(`¡Bienvenido/a, ${form.name.split(' ').slice(-1)[0]}! Tu laboratorio está listo.`);
+          return;
+      }
       const newConfig = { ...config, name: form.name, specialty: form.specialty, rut: form.rut, phone: form.phone || config.phone, address: form.address || config.address };
       setConfigLocal(newConfig);
       await saveToSupabase('settings', 'general', newConfig);
@@ -958,6 +1018,28 @@ const saveToOfflineVault = async (table, id, data) => {
   }
   // ------------------------------------------
   
+  // TANDA 1 SHINING CLOUD LABS: shell del lab del modelo enlazado.
+  // Los labs auto-registrados (tenant en public.labs) van acá; los labs
+  // invitados siguen por el intercept de arriba (userRole 'lab'), sin cambios.
+  if (labProfile) {
+      return (
+          <div className="min-h-screen bg-[#FBFAF8] text-[#241F1B] font-sans">
+              <Toaster position="bottom-center" />
+              <main className="min-h-screen overflow-y-auto">
+                  <Suspense fallback={<LoadingScreen />}>
+                      <LabShell
+                          supabase={supabase}
+                          session={session}
+                          notify={notify}
+                          labProfile={labProfile}
+                          setLabProfile={setLabProfile}
+                      />
+                  </Suspense>
+              </main>
+          </div>
+      );
+  }
+  
   const t = THEMES[themeMode] || THEMES.dark;
   const isWorkspaceActive = (activeTab === 'ficha' && selectedPatientId !== null) || activeTab === 'agenda';
 
@@ -1032,7 +1114,7 @@ const saveToOfflineVault = async (table, id, data) => {
           </div>
       )}
 
-      {clinicOwner && config.name === 'Profesional' && (
+      {clinicOwner && config.name === 'Profesional' && !labProfile && (
           <Suspense fallback={null}><OnboardingModal onSave={handleOnboardingSave} /></Suspense>
       )}
 
