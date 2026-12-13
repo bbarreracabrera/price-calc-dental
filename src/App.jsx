@@ -273,7 +273,11 @@ export default function App() {
   useEffect(() => {
       const email = session?.user?.email;
       if (!email || isMasterAdmin) { setSubBlocked(null); return; }
-      if (userRole === 'lab') { setSubBlocked(null); return; }
+      // F5/A5: si el email tiene fila en labs, es lab tenant del modelo
+      // enlazado AUNQUE también esté invitado en un team (userRole 'lab'):
+      // el bloqueo unificado aplica vía labProfile (rama de abajo). Solo el
+      // lab INVITADO puro (sin fila en labs) queda exento del bloqueo.
+      if (userRole === 'lab' && !labProfile) { setSubBlocked(null); return; }
       let mounted = true;
       if (labProfile) {
           const sub = labProfile?.data?.subscription || null;
@@ -1072,7 +1076,35 @@ const saveToOfflineVault = async (table, id, data) => {
       );
   }
 
-  // --- MAGIA: INTERCEPTAMOS AL LABORATORIO ---
+  // TANDA 1 SHINING CLOUD LABS: shell del lab del modelo enlazado.
+  // F5/A5: la detección de tenant se resuelve ANTES del intercept del
+  // portal invitado: si el email tiene fila en labs, el usuario ES lab
+  // tenant → LabShell (con guard de suscripción, ver subBlocked). El
+  // portal invitado (LabDashboard) queda solo para emails SIN fila en
+  // labs: antes, un email con fila en labs E invitado en un team caía
+  // acá y saltaba subBlocked (lab vencido operando sin bloqueo).
+  if (labProfile) {
+      return (
+          <div className="min-h-screen bg-[#FBFAF8] text-[#241F1B] font-sans">
+              <Toaster position="bottom-center" />
+              <main className="min-h-screen overflow-y-auto">
+                  <Suspense fallback={<LoadingScreen />}>
+                      <LabShell
+                          supabase={supabase}
+                          session={session}
+                          notify={notify}
+                          labProfile={labProfile}
+                          setLabProfile={setLabProfile}
+                      />
+                  </Suspense>
+              </main>
+          </div>
+      );
+  }
+  
+  // --- MAGIA: INTERCEPTAMOS AL LABORATORIO (portal invitado) ---
+  // F5/A5: llega acá SOLO un userRole 'lab' SIN fila en labs (invitado
+  // puro, sin cuenta propia): el portal invitado no evalúa suscripción.
   if (userRole === 'lab') {
       return (
           <div className="min-h-screen bg-[#FBFAF8] text-[#241F1B] font-sans">
@@ -1092,28 +1124,6 @@ const saveToOfflineVault = async (table, id, data) => {
       );
   }
   // ------------------------------------------
-  
-  // TANDA 1 SHINING CLOUD LABS: shell del lab del modelo enlazado.
-  // Los labs auto-registrados (tenant en public.labs) van acá; los labs
-  // invitados siguen por el intercept de arriba (userRole 'lab'), sin cambios.
-  if (labProfile) {
-      return (
-          <div className="min-h-screen bg-[#FBFAF8] text-[#241F1B] font-sans">
-              <Toaster position="bottom-center" />
-              <main className="min-h-screen overflow-y-auto">
-                  <Suspense fallback={<LoadingScreen />}>
-                      <LabShell
-                          supabase={supabase}
-                          session={session}
-                          notify={notify}
-                          labProfile={labProfile}
-                          setLabProfile={setLabProfile}
-                      />
-                  </Suspense>
-              </main>
-          </div>
-      );
-  }
   
   const t = THEMES[themeMode] || THEMES.dark;
   const isWorkspaceActive = (activeTab === 'ficha' && selectedPatientId !== null) || activeTab === 'agenda';
