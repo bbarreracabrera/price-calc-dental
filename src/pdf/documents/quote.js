@@ -1,7 +1,7 @@
 // src/pdf/documents/quote.js
 import autoTable from 'jspdf-autotable';
 import { C, T, FUENTE } from '../theme.js';
-import { crearDocumento, dibujarMembrete, dibujarFirmas, texto, pesos, fecha } from '../layout.js';
+import { crearDocumento, dibujarMembrete, dibujarCajaPaciente, dibujarFirmas, texto, pesos, fecha } from '../layout.js';
 import { getQuoteStatus } from '../../utils/quoteStatus.js';
 
 /**

@@ -1,7 +1,7 @@
 // src/pdf/documents/perio.js
 import autoTable from 'jspdf-autotable';
 import { C, T, FUENTE } from '../theme.js';
-import { crearDocumento, dibujarMembrete, texto, fecha } from '../layout.js';
+import { crearDocumento, dibujarMembrete, dibujarCajaPaciente, texto, fecha } from '../layout.js';
 
 // ============================================================================
 // PERIODONTOGRAMA

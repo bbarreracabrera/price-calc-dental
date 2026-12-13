@@ -1,6 +1,6 @@
 // src/pdf/documents/consent.js
 import { C, T } from '../theme.js';
-import { crearDocumento, dibujarMembrete, texto, fechaHora } from '../layout.js';
+import { crearDocumento, dibujarMembrete, dibujarCajaPaciente, texto, fechaHora } from '../layout.js';
 import { NOTA_LEGAL_CONSENTIMIENTO } from '../../constants.js';
 
 /**

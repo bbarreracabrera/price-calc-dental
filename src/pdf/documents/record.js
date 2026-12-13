@@ -1,7 +1,7 @@
 // src/pdf/documents/record.js
 import autoTable from 'jspdf-autotable';
 import { C, T, FUENTE } from '../theme.js';
-import { crearDocumento, dibujarMembrete, texto, fecha, fechaHora } from '../layout.js';
+import { crearDocumento, dibujarMembrete, dibujarCajaPaciente, texto, fecha, fechaHora } from '../layout.js';
 import { CONDICIONES_MEDICAS, formatRUT } from '../../constants.js';
 import { detalleDe } from '../../utils/alertas.js';
 
