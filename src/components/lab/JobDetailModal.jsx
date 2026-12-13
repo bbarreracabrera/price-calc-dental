@@ -185,15 +185,15 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
 
     return (
         <div className="fixed inset-0 bg-[#241F1B]/80 z-[200] backdrop-blur-md flex items-center justify-center p-4 animate-in fade-in duration-150">
-            <div className="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scrollbar shadow-2xl animate-in zoom-in-95 duration-150">
+            <div className="bg-white rounded-[3px] max-w-lg w-full max-h-[90vh] overflow-y-auto custom-scrollbar shadow-2xl animate-in zoom-in-95 duration-150">
 
                 {/* Header sticky */}
-                <div className="sticky top-0 bg-white border-b border-[#D9D2C7] px-6 py-4 flex items-center justify-between rounded-t-3xl z-10">
+                <div className="sticky top-0 bg-white border-b border-[#D9D2C7] px-6 py-4 flex items-center justify-between rounded-t-[3px] z-10">
                     <div>
                         <p className="text-[11px] uppercase tracking-widest text-[#5E554E] font-black">Detalle del trabajo</p>
                         <h2 className="text-lg font-black text-[#241F1B] leading-tight">{job.workType || 'Sin tipo'}</h2>
                     </div>
-                    <button onClick={onClose} className="p-2 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-xl transition-colors">
+                    <button onClick={onClose} className="p-2 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-[3px] transition-colors">
                         <X size={20} />
                     </button>
                 </div>
@@ -201,7 +201,7 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
                 <div className="p-6 space-y-5">
 
                     {/* Estado + avanzar */}
-                    <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-2xl p-4">
+                    <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] p-4">
                         <p className="text-[11px] uppercase tracking-widest text-[#5E554E] font-black mb-1">Estado actual</p>
                         <p className="text-xl font-black text-[#46523C]">
                             {STATUS_LABELS[job.status] || job.status}
@@ -217,7 +217,7 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
                         {nextStatus && (
                             <button
                                 onClick={() => onUpdateStatus(job.id, nextStatus)}
-                                className="mt-4 flex items-center gap-2 px-4 py-2 bg-[#241F1B] text-white rounded-xl text-sm font-black hover:bg-[#1a1512] transition-colors"
+                                className="mt-4 flex items-center gap-2 px-4 py-2 bg-[#241F1B] text-white rounded-[3px] text-sm font-black hover:bg-[#1a1512] transition-colors"
                             >
                                 Avanzar a "{STATUS_LABELS[nextStatus]}" <ArrowRight size={14} />
                             </button>
@@ -257,10 +257,10 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
                         {messages.length === 0 ? (
                             <p className="text-xs text-[#8A7F74] font-bold italic">Sin mensajes aún. Escribe abajo para coordinar este trabajo con la clínica.</p>
                         ) : (
-                            <div className="max-h-64 overflow-y-auto custom-scrollbar bg-[#FBFAF8]/60 border border-[#D9D2C7]/40 rounded-2xl p-3 space-y-2">
+                            <div className="max-h-64 overflow-y-auto custom-scrollbar bg-[#FBFAF8]/60 border border-[#D9D2C7]/40 rounded-[3px] p-3 space-y-2">
                                 {messages.map(m => (
                                     <div key={m.id} className={`flex ${m.from === 'clinic' ? 'justify-end' : 'justify-start'}`}>
-                                        <div className={`max-w-[80%] px-3 py-2 rounded-2xl ${
+                                        <div className={`max-w-[80%] px-3 py-2 rounded-[3px] ${
                                             m.from === 'clinic'
                                                 ? 'bg-[#46523C] text-white rounded-br-sm'
                                                 : 'bg-[#FBFAF8] border border-[#D9D2C7]/70 text-[#241F1B] rounded-bl-sm'
@@ -282,12 +282,12 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
                                 onChange={e => setChatInput(e.target.value)}
                                 onKeyDown={handleChatKeyDown}
                                 placeholder="Escribe un mensaje a la clínica..."
-                                className="flex-1 px-4 py-2.5 bg-white border border-[#D9D2C7] rounded-xl text-sm text-[#241F1B] placeholder-[#8A7F74] focus:outline-none focus:border-[#46523C] transition-colors"
+                                className="flex-1 px-4 py-2.5 bg-white border border-[#D9D2C7] rounded-[3px] text-sm text-[#241F1B] placeholder-[#8A7F74] focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                             />
                             <button
                                 onClick={handleSendChat}
                                 disabled={!chatInput.trim()}
-                                className={`p-2.5 rounded-xl transition-colors ${chatInput.trim() ? 'bg-[#241F1B] text-white hover:bg-[#1a1512]' : 'bg-[#FBFAF8] text-[#D9D2C7] cursor-not-allowed'}`}
+                                className={`p-2.5 rounded-[3px] transition-colors ${chatInput.trim() ? 'bg-[#241F1B] text-white hover:bg-[#1a1512]' : 'bg-[#FBFAF8] text-[#D9D2C7] cursor-not-allowed'}`}
                             >
                                 <Send size={16} />
                             </button>
@@ -326,7 +326,7 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
                                 />
                                 <label
                                     htmlFor="lab-detail-upload"
-                                    className={`inline-flex items-center gap-2 px-4 py-2 bg-[#241F1B] text-white rounded-xl text-xs font-black uppercase tracking-widest hover:bg-[#1a1512] transition-colors cursor-pointer ${uploadingLabFile ? 'opacity-60 cursor-not-allowed' : ''}`}
+                                    className={`inline-flex items-center gap-2 px-4 py-2 bg-[#241F1B] text-white rounded-[3px] text-xs font-black uppercase tracking-widest hover:bg-[#1a1512] transition-colors cursor-pointer ${uploadingLabFile ? 'opacity-60 cursor-not-allowed' : ''}`}
                                 >
                                     {uploadingLabFile ? <Loader2 size={14} className="animate-spin" /> : <UploadCloud size={14} />}
                                     {uploadingLabFile ? 'Subiendo...' : 'Subir archivo'}
