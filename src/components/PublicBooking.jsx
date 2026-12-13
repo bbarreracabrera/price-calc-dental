@@ -299,7 +299,6 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
 
         setIsSubmitting(true);
         try {
-            const needsPayment = requirePayment && appointmentPrice > 0;
             let consentIp = 'unknown';
             try {
                 const ipResponse = await fetch('https://api.ipify.org?format=json', {
@@ -339,7 +338,14 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                 },
             });
 
-            if (bookingError) throw bookingError;
+            // invoke() devuelve error (FunctionsHttpError) para cualquier status
+            // distinto de 2xx: el cuerpo JSON del error viene en error.context.
+            if (bookingError) {
+                let errBody = {};
+                try { errBody = await bookingError.context?.json?.() ?? {}; } catch { /* sin cuerpo */ }
+                if (errBody?.error === 'rate_limited') throw new Error('RATE_LIMITED');
+                throw new Error(errBody?.error || 'booking_failed');
+            }
             if (bookingData?.error === 'rate_limited') {
                 throw new Error('RATE_LIMITED');
             }
@@ -350,10 +356,9 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
             const apptId = bookingData.appointmentId;
             const cancelToken = bookingData.cancelToken;
 
-            // Si requiere pago → NO notificar todavía: la notificación al
-            // dentista sale del webhook de MercadoPago cuando el pago queda
-            // aprobado (la cita nace 'pending_payment', no confirmada).
-            if (needsPayment) {
+            // FIX C3: la rama la decide la respuesta server-side de create-booking
+            // (requiresPayment / status), no el cálculo local del formulario.
+            if (bookingData.requiresPayment || bookingData.status === 'pending_payment') {
                 const ok = await startPayment(apptId, cancelToken);
                 if (!ok) {
                     setFormError("No pudimos iniciar el pago. Vuelve a intentarlo en unos minutos.");
@@ -363,30 +368,14 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                 return;
             }
 
-            // Flujo sin pago: la cita ya nace agendada en create-booking →
-            // notificar al dentista y al paciente (no bloquea el flujo si falla).
-            try {
-                await supabase.functions.invoke('notify-booking', {
-                    body: {
-                        clinic_email: adminEmail,
-                        clinic_name: clinicConfig?.name,
-                        clinic_phone: clinicConfig?.phone,
-                        clinic_address: clinicConfig?.address,
-                        patient_name: formData.name,
-                        patient_email: formData.email || null,
-                        patient_phone: formData.phone,
-                        date: formData.date,
-                        time: formData.time,
-                        treatment: formData.reason || 'Consulta General',
-                        status: 'agendado',
-                        cancel_token: cancelToken,
-                        appointment_id: apptId,
-                    }
-                });
-            } catch (err) {
-                console.error('Error enviando notificación de reserva:', err);
-            }
-
+            // FIX C3 (b): flujo sin pago: create-booking ya insertó la cita como
+            // 'agendado' (server-side). La llamada a 'notify-booking' se elimina:
+            // esa Edge Function NO existe en el repo ni desplegada (la invocación
+            // fallaba siempre en silencio). Las citas creadas manualmente desde la
+            // agenda (ApptModal) tampoco disparan un email automático: la
+            // notificación del lado clínica es la aparición de la cita en la
+            // agenda en tiempo real (realtime de appointments). Un email
+            // automático para el flujo gratis sería un flujo aparte.
             setStep(4);
         } catch (err) {
             const isRateLimited = err?.message === 'RATE_LIMITED' || err?.status === 429 || err?.context?.status === 429;
@@ -680,7 +669,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                         <CheckCircle2 size={48} className="text-[#46523C] mx-auto mb-4" />
                         <h2 className="text-2xl font-black text-[#241F1B] mb-2">¡Cita Agendada!</h2>
                         <p className="text-[#5E554E] text-base">
-                            Tu hora ha sido agendada con éxito. Recibirás un correo de confirmación pronto.
+                            Tu hora ha sido agendada con éxito y la clínica ya recibió tu reserva.
                         </p>
                         <button
                             onClick={() => {

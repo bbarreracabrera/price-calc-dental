@@ -260,6 +260,14 @@ Deno.serve(async (req) => {
     }
 
     // --- 5. Cita: mismo formato exacto que insertaba PublicBooking.jsx
+    // FIX C3: el status inicial se decide server-side según si la cita
+    // requiere pago. Antes se hardcodeaba 'pending_payment' incluso en el
+    // flujo gratis (la cita nunca quedaba 'agendada' para la clínica).
+    // 'agendado' es el status que la app usa para citas confirmadas (es lo
+    // que el webhook escribe tras pago aprobado y el default de ApptModal).
+    const requiresPayment = requirePayment && Number(clinicConfig.appointment_price) > 0;
+    const initialStatus = requiresPayment ? 'pending_payment' : 'agendado';
+
     const apptId = `appt_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     const cancelToken = crypto.randomUUID();
 
@@ -278,7 +286,7 @@ Deno.serve(async (req) => {
           date,
           time,
           duration,
-          status: 'pending_payment', // Igual que el flujo original: pendiente de pago si aplica
+          status: initialStatus, // 'pending_payment' (con pago) | 'agendado' (flujo gratis)
           cancel_token: cancelToken,
           created_at: nowIso,
           // FIX C2: data.updated_at es la referencia del cron de expiración
@@ -305,7 +313,10 @@ Deno.serve(async (req) => {
       appointmentId: apptId,
       patientId,
       cancelToken,
-      requiresPayment: requirePayment && Number(clinicConfig.appointment_price) > 0,
+      // FIX C3: la rama del cliente se decide con la respuesta server-side,
+      // no con el cálculo local del formulario.
+      requiresPayment,
+      status: initialStatus,
     });
   } catch (err) {
     // Error genérico al cliente; detalle solo en logs de la función
