@@ -160,20 +160,47 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
             notify('No puedes enlazarte contigo mismo', 'error');
             return;
         }
-        if (links.some(l => l.admin_email === email && l.data?.estado !== 'rechazada')) {
-            notify('Ya existe un enlace (o solicitud) con esa clínica', 'info');
-            return;
-        }
         setRequesting(true);
         const now = new Date().toISOString();
-        const { error } = await supabase
+        // F4/A4: UNIQUE(admin_email, lab_admin_email) — un INSERT sobre una
+        // fila existente (aunque esté rechazada) da 23505. Se busca la fila
+        // fresca primero: si existe y está rechazada → UPDATE a pendiente
+        // (re-solicitud, requested_by pasa a 'lab'); si existe en otro
+        // estado → aviso; si no existe → INSERT.
+        const { data: existing, error: existingErr } = await supabase
             .from('clinic_labs')
-            .insert({
-                id: `link_${Date.now()}`,
-                admin_email: email,
-                lab_admin_email: labEmail,
-                data: { estado: 'pendiente', requested_by: 'lab', at: now },
-            });
+            .select('id, data')
+            .eq('admin_email', email)
+            .eq('lab_admin_email', labEmail)
+            .is('deleted_at', null)
+            .maybeSingle();
+        if (existingErr) {
+            setRequesting(false);
+            console.error('[LabShell] error buscando enlace previo:', existingErr.message);
+            notify('No se pudo solicitar el enlace: ' + existingErr.message, 'error');
+            return;
+        }
+        let error;
+        if (existing) {
+            if (existing.data?.estado && existing.data.estado !== 'rechazada') {
+                setRequesting(false);
+                notify('Ya existe un enlace (o solicitud) con esa clínica', 'info');
+                return;
+            }
+            ({ error } = await supabase
+                .from('clinic_labs')
+                .update({ data: { ...existing.data, estado: 'pendiente', requested_by: 'lab', at: now } })
+                .eq('id', existing.id));
+        } else {
+            ({ error } = await supabase
+                .from('clinic_labs')
+                .insert({
+                    id: `link_${Date.now()}`,
+                    admin_email: email,
+                    lab_admin_email: labEmail,
+                    data: { estado: 'pendiente', requested_by: 'lab', at: now },
+                }));
+        }
         setRequesting(false);
         if (error) {
             console.error('[LabShell] error solicitando enlace:', error.message);
