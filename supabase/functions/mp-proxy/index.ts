@@ -147,6 +147,13 @@ serve(async (req) => {
             if (!newAccess) return null;
 
             // Persistir el nuevo par de tokens en secure_settings.
+            // FIX A1: el update usaba .eq("id", "general") pero en esta tabla
+            // la PK id ES el admin_email (ver 20261128130000:57-61; settings
+            // usa 'general', secure_settings NO). Con "general" el update no
+            // matcheaba ninguna fila y el token refrescado nunca se
+            // persistía: cada 401 re-fresheaba y MP rota el refresh_token,
+            // así que el anterior guardado dejaba de servir. Se unifica al
+            // id real de la fila, igual que el SELECT de arriba.
             const { error: upErr } = await supabase
                 .from("secure_settings")
                 .update({
@@ -156,7 +163,7 @@ serve(async (req) => {
                         mp_refresh_token: newRefresh || refreshToken,
                     },
                 })
-                .eq("id", "general")
+                .eq("id", user.email)
                 .eq("admin_email", user.email);
             if (upErr) console.error("[mp-proxy] No se pudo guardar el token refrescado:", upErr);
 
