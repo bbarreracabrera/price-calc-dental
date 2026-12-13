@@ -205,6 +205,41 @@ export default function FinanceCenter({
         });
     };
 
+    // D2: exportación de la liquidación de honorarios (rescatado de
+    // CommissionReportView, que nunca se montó). Corre sobre el motor real
+    // (getDentistsCommissions: incomeRecords + egresos Sueldos, histórico B3).
+    const exportLiquidacion = () => {
+        const docs = getDentistsCommissions();
+        if (docs.length === 0) {
+            notify("No hay odontólogos con comisiones configuradas");
+            return;
+        }
+        const rows = docs.map(doc => ({
+            "Profesional": doc.name,
+            "Email": doc.email,
+            "Comisión (%)": doc.commission || 0,
+            "Producción ($)": Math.round(doc.produccion),
+            "Comisión Total ($)": Math.round(doc.comisionTotal),
+            "Pagado ($)": Math.round(doc.pagado),
+            "Saldo por Pagar ($)": Math.round(doc.aPagar),
+        }));
+        rows.push({
+            "Profesional": "TOTALES",
+            "Email": "",
+            "Comisión (%)": "",
+            "Producción ($)": Math.round(docs.reduce((s, d) => s + d.produccion, 0)),
+            "Comisión Total ($)": Math.round(docs.reduce((s, d) => s + d.comisionTotal, 0)),
+            "Pagado ($)": Math.round(docs.reduce((s, d) => s + d.pagado, 0)),
+            "Saldo por Pagar ($)": Math.round(docs.reduce((s, d) => s + d.aPagar, 0)),
+        });
+        const ws = XLSX.utils.json_to_sheet(rows);
+        ws['!cols'] = [ { wch: 24 }, { wch: 28 }, { wch: 13 }, { wch: 15 }, { wch: 18 }, { wch: 13 }, { wch: 18 } ];
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "Liquidación Honorarios");
+        XLSX.writeFile(wb, `Liquidacion_Honorarios_${getLocalDate()}.xlsx`);
+        notify("Liquidación de honorarios exportada");
+    };
+
     const pendingHonorarios = useMemo(() => {
         try { return getDentistsCommissions().some(d => d.aPagar > 0); } catch { return false; }
     }, [incomeRecords, expenseRecords, team, historicoFinanciero]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -726,6 +761,12 @@ export default function FinanceCenter({
                                     Calculado sobre {historicoFinanciero.length} registros históricos
                                 </span>
                             )}
+                            <button
+                                onClick={exportLiquidacion}
+                                className="mt-4 flex items-center gap-2 px-5 py-2.5 bg-[#46523C] text-white text-[11px] font-black uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-all shadow-md shadow-[#46523C]/20"
+                            >
+                                <FileSpreadsheet size={14}/> Exportar Liquidación
+                            </button>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
