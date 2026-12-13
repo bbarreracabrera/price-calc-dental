@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { X, User } from 'lucide-react';
 import { InputField } from './UIComponents';
 import { getLocalDate } from '../constants';
@@ -10,6 +10,10 @@ export default function AbonoModal({
     financialRecords, setFinancialRecords, saveToSupabase, notify,
     session, team = [], patientRecords = {}
 }) {
+    // F10 (A6): validación de monto + confirmación de saldo a favor.
+    // Estado local (los hooks van antes del early return de abajo).
+    const [confirmarExceso, setConfirmarExceso] = useState(false);
+
     if (!selectedFinancialRecord) return null;
 
     const totalPaid = (selectedFinancialRecord.payments || []).reduce((s, p) => s + p.amount, 0)
@@ -25,6 +29,16 @@ export default function AbonoModal({
             || p.name === selectedFinancialRecord.patientName
         ));
     const presupuestosActivos = (paciente?.clinical?.quotes || []).filter(isQuoteActiva);
+
+    // F10 (A6): error inline derivado del valor del input (sin estado extra:
+    // se recalcula en cada render). monto <= 0 o no numérico: bloqueante.
+    const montoIngresado = Number(paymentInput.amount);
+    const montoInvalido = paymentInput.amount === '' || paymentInput.amount === null || Number.isNaN(montoIngresado) || montoIngresado <= 0;
+    // F10 (A6): tope contra el saldo pendiente. Si el abono excede la deuda,
+    // el excedente queda como saldo a favor del paciente: NO se bloquea el
+    // registro (es un caso legítimo, p. ej. abono que cubre copago futuro)
+    // pero exige confirmación explícita para evitar capturas erradas.
+    const excedeSaldo = !montoInvalido && montoIngresado > debt;
 
     return (
         <div className="fixed inset-0 z-[100] bg-[#241F1B]/60 flex items-end md:items-center justify-center p-0 md:p-4">
@@ -86,6 +100,15 @@ export default function AbonoModal({
                             value={paymentInput.amount}
                             onChange={e => setPaymentInput({ ...paymentInput, amount: e.target.value })}
                         />
+                        {/* F10 (A6): error inline boutique bajo el monto */}
+                        <div className="md:col-span-1">
+                            {montoInvalido && paymentInput.amount !== '' && (
+                                <p className="text-[11px] font-black uppercase tracking-widest text-[#B4553F] mt-1">Ingresa un monto mayor a $0</p>
+                            )}
+                            {!montoInvalido && excedeSaldo && (
+                                <p className="text-[11px] font-black uppercase tracking-widest text-[#8A7F74] mt-1">El abono excede la deuda de ${Math.max(debt, 0).toLocaleString()}</p>
+                            )}
+                        </div>
                         <select
                             className="w-full p-3 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] text-[#241F1B] font-bold text-xs outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                             value={paymentInput.method}
@@ -122,10 +145,33 @@ export default function AbonoModal({
                             </select>
                         </div>
                     )}
+                    {/* F10 (A6): confirmación explícita si el abono excede el saldo pendiente */}
+                    {excedeSaldo && (
+                        <label className="flex items-start gap-2 p-2 bg-[#8A7F74]/5 border border-[#8A7F74]/20 rounded-[3px] cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={confirmarExceso}
+                                onChange={e => setConfirmarExceso(e.target.checked)}
+                                className="mt-0.5 accent-[#5E554E]"
+                            />
+                            <span className="text-[11px] font-bold text-[#5E554E] leading-snug">
+                                Registrar igualmente: el excedente (${(montoIngresado - Math.max(debt, 0)).toLocaleString()}) queda como saldo a favor del paciente.
+                            </span>
+                        </label>
+                    )}
                     <button
                         className="w-full py-3 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-xs uppercase tracking-widest rounded-[3px] transition-colors"
                         onClick={async () => {
-                            if (!paymentInput.amount) return;
+                            // F10 (A6): validar monto > 0 (antes aceptaba 0, negativos y vacíos)
+                            if (montoInvalido) {
+                                notify?.('Ingresa un monto de abono válido (mayor a $0)', 'error');
+                                return;
+                            }
+                            // F10 (A6): tope contra el saldo pendiente, con confirmación explícita
+                            if (excedeSaldo && !confirmarExceso) {
+                                notify?.('El abono excede la deuda pendiente. Confirma el saldo a favor para continuar.', 'error');
+                                return;
+                            }
 
                             const autor = session?.user?.email || 'Desconocido';
                             const newPayment = {
@@ -150,8 +196,18 @@ export default function AbonoModal({
                             const newTotalPaid = updatedPayments.reduce((s, p) => s + p.amount, 0);
                             const nr = { ...selectedFinancialRecord, paid: newTotalPaid, payments: updatedPayments };
 
+                            // F10 (A6): el resultado del save se chequea. Antes se
+                            // actualizaba el estado local y se cerraba el modal sin
+                            // mirar si el upsert falló: el abono se perdía al
+                            // recargar. Si falla: revertir el estado optimista,
+                            // notify de error real y NO cerrar el modal.
                             setFinancialRecords(financialRecords.map(h => h.id === nr.id ? nr : h));
-                            await saveToSupabase('financials', nr.id, nr);
+                            const guardadoOk = await saveToSupabase('financials', nr.id, nr);
+                            if (!guardadoOk) {
+                                setFinancialRecords(financialRecords);
+                                notify?.('No se pudo registrar el abono. Revisa tu conexión e intenta de nuevo.', 'error');
+                                return;
+                            }
 
                             setModal(null);
                             setPaymentInput({ amount: '', method: 'Efectivo', date: getLocalDate(), receiptNumber: '', quoteId: null });
