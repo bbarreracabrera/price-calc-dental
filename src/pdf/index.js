@@ -17,6 +17,7 @@ import { construirReceta } from './documents/prescription.js';
 import { construirConsentimiento } from './documents/consent.js';
 import { construirFichaClinica } from './documents/record.js';
 import { construirPeriodontograma } from './documents/perio.js';
+import { construirOrdenLaboratorio } from './documents/labOrder.js';
 
 const NOTAS_PIE = {
   presupuesto:  'Presupuesto referencial. No constituye documento tributario.',
@@ -24,6 +25,7 @@ const NOTAS_PIE = {
   consentimiento: 'Firma electrónica simple, Ley 19.799.',
   ficha:        'Ficha clínica — dato sensible. Decreto 41/2012 MINSAL, artículos 6 y 10.',
   perio:        'Registro clínico periodontal. Forma parte de la ficha del paciente.',
+  labOrder:     'Orden clínica para trabajo de laboratorio. El folio permite rastrear su emisión en el registro de auditoría de la clínica.',
 };
 
 const TITULOS_ARCHIVO = {
@@ -32,10 +34,11 @@ const TITULOS_ARCHIVO = {
   consentimiento: 'consentimiento',
   ficha: 'ficha_clinica',
   perio: 'periodontograma',
+  labOrder: 'orden_laboratorio',
 };
 
 /**
- * @param {'presupuesto'|'receta'|'consentimiento'|'ficha'|'perio'} tipo
+ * @param {'presupuesto'|'receta'|'consentimiento'|'ficha'|'perio'|'labOrder'} tipo
  * @param {object} datos      contenido propio del documento
  * @param {object} contexto   { config, session, notify, logAction, selectedPatientId }
  */
@@ -70,6 +73,13 @@ export async function generarDocumento(tipo, datos = {}, contexto = {}) {
         construirConsentimiento({ doc, g, config, folio, paciente, consentimiento: datos.consentimiento || {} });
       } else if (tipo === 'ficha') {
         construirFichaClinica({ doc, g, config, folio, paciente, opciones: datos.opciones });
+      } else if (tipo === 'labOrder') {
+        // La orden viaja con el trabajo al laboratorio: sin laboratorio
+        // asignado no tiene destino (misma razón por la que el guard del
+        // LabWorkModal obliga a elegirlo antes de guardar).
+        if (!datos.trabajo) { notify?.('No hay trabajo de laboratorio para generar la orden.'); return null; }
+        if (!datos.trabajo.labName) { notify?.('Selecciona el laboratorio antes de generar la orden.'); return null; }
+        construirOrdenLaboratorio({ doc, g, config, folio, paciente, trabajo: datos.trabajo, opciones: datos.opciones });
       } else {
         throw new Error(`Tipo de documento desconocido: ${tipo}`);
       }
@@ -138,6 +148,15 @@ export async function generatePDF(type, data = null, context = {}) {
     case 'record':
       return generarDocumento('ficha', {
         paciente: (data && data.personal) ? data : pacienteActual(),
+      }, context);
+
+    // Tanda de PDFs faltantes: la orden llega con sus datos explícitos en
+    // `data` (no depende del paciente seleccionado de la ficha).
+    case 'labOrder':
+      return generarDocumento('labOrder', {
+        paciente: data?.paciente || pacienteActual(),
+        trabajo: data?.trabajo || data,
+        opciones: data?.opciones || {},
       }, context);
 
     default:

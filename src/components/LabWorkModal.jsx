@@ -25,7 +25,8 @@ export default function LabWorkModal({
     financialRecords = [], 
     setFinancialRecords,
     session,
-    laboratories = [] 
+    laboratories = [],
+    handleGeneratePDF,
 }) {
     // Estados Financieros
     const [labCost, setLabCost] = useState("");
@@ -145,6 +146,34 @@ export default function LabWorkModal({
             await supabase.storage.from('lab-work-files').remove([fileToRemove.path]);
         } catch (_) { /* Si falla el delete en storage, igual quitamos de la UI */ }
         setUploadedFiles(prev => prev.filter((_, i) => i !== index));
+    };
+
+    // ── PDF ORDEN DE LABORATORIO ────────────────────────────────
+    // Sale por el pipeline central (generarDocumento): folio, membrete, hash
+    // y registro en audit_logs como los demás documentos. El trabajo puede no
+    // estar guardado todavía: la orden se arma desde el estado del modal.
+    const handleGenerarOrden = async () => {
+        // Mismo guard que el guardado: sin laboratorio la orden no tiene
+        // destino ni llega al portal del lab.
+        if (!newLabWork.labName) {
+            setLabNameError(true);
+            notify('Selecciona el laboratorio antes de generar la orden.');
+            return;
+        }
+        if (!handleGeneratePDF) return;
+        const paciente = newLabWork.patientId ? patientRecords[newLabWork.patientId] : null;
+        await handleGeneratePDF('labOrder', {
+            paciente,
+            trabajo: {
+                workType: newLabWork.workType,
+                tooth: newLabWork.tooth,
+                labName: newLabWork.labName,
+                sendDate: newLabWork.sendDate,
+                expectedDate: newLabWork.expectedDate,
+                shade,
+                notes,
+            },
+        });
     };
 
     // ── GUARDAR ORDEN ───────────────────────────────────────────
@@ -481,15 +510,25 @@ export default function LabWorkModal({
                         </div>
                     </div>
 
-                    <button
-                        className="w-full mt-2 py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-black shadow-xl shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
-                        onClick={handleSave}
-                        disabled={uploading}
-                    >
-                        <Save size={16}/>
-                        ENVIAR ORDEN TÉCNICA
-                        {uploadedFiles.length > 0 && <span className="ml-1 px-2 py-0.5 bg-white/20 rounded-full text-[11px]">{uploadedFiles.length} archivo(s)</span>}
-                    </button>
+                    <div className="flex gap-3 mt-2">
+                        <button
+                            className="px-5 py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest text-[#241F1B] bg-white border border-[#D9D2C7] hover:border-[#46523C] hover:bg-[#46523C]/5 shadow-sm active:scale-95 transition-all flex items-center justify-center gap-2"
+                            onClick={handleGenerarOrden}
+                            title="Generar la orden en PDF (folio y trazabilidad) para imprimir o enviar al laboratorio"
+                        >
+                            <FileText size={16}/>
+                            PDF ORDEN
+                        </button>
+                        <button
+                            className="flex-1 py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-black shadow-xl shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-60 disabled:cursor-not-allowed"
+                            onClick={handleSave}
+                            disabled={uploading}
+                        >
+                            <Save size={16}/>
+                            ENVIAR ORDEN TÉCNICA
+                            {uploadedFiles.length > 0 && <span className="ml-1 px-2 py-0.5 bg-white/20 rounded-full text-[11px]">{uploadedFiles.length} archivo(s)</span>}
+                        </button>
+                    </div>
                 </div>
             </div>
         </div>
