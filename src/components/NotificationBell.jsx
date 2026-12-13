@@ -1,11 +1,20 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, X, CheckCheck, Trash2 } from 'lucide-react';
+import { Bell, X, CheckCheck, Trash2, FlaskConical, Cog, Calendar, Truck, CheckCircle2 } from 'lucide-react';
 
 const TYPE_ICONS = {
-    lab_new: '🔬',
-    lab_status: '⚙️',
-    appointment_new: '📅',
-    new_order: '🔬',
+    lab_new: FlaskConical,
+    lab_status: Cog,
+    appointment_new: Calendar,
+    new_order: FlaskConical,
+};
+
+// Emojis legados emitidos por useRealtimeNotifications se resuelven a íconos lucide.
+const EMOJI_ICONS = {
+    '🔬': FlaskConical,
+    '⚙️': Cog,
+    '📅': Calendar,
+    '🚚': Truck,
+    '✅': CheckCircle2,
 };
 
 const TYPE_COLORS = {
@@ -150,7 +159,12 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
                                         className={`flex items-start gap-3 p-3 rounded-[3px] border transition-all cursor-pointer ${notif.read ? 'bg-white border-[#D9D2C7]/50 opacity-60' : TYPE_COLORS[notif.type] || 'bg-[#FBFAF8] border-[#D9D2C7]'}`}
                                         onClick={() => onMarkRead && onMarkRead(notif.id)}
                                     >
-                                        <span className="text-xl shrink-0 mt-0.5">{notif.icon || TYPE_ICONS[notif.type] || '🔔'}</span>
+                                        <span className="shrink-0 mt-0.5">
+                                            {(() => {
+                                                const Icon = (typeof notif.icon === 'string' && EMOJI_ICONS[notif.icon]) || TYPE_ICONS[notif.type] || Bell;
+                                                return <Icon size={18} className="text-[#46523C]" />;
+                                            })()}
+                                        </span>
                                         <div className="flex-1 min-w-0">
                                             <p className="text-xs font-black text-[#241F1B] leading-tight">{notif.title}</p>
                                             <p className="text-[11px] text-[#5E554E] font-medium mt-0.5 leading-relaxed line-clamp-2">{notif.body}</p>

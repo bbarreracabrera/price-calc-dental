@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Calculator, Plus, Trash2, Printer, CheckCircle, Check, Layers, X, User, Phone } from 'lucide-react';
+import { Calculator, Plus, Trash2, Printer, CheckCircle, Check, Layers, X, User, Phone, TriangleAlert } from 'lucide-react';
 import { Card } from './UIComponents';
 import { PatientSelect } from './SystemModals';
 import { getLocalDate, formatRUT } from '../constants';
@@ -183,7 +183,7 @@ export default function QuoteView({
 
             {!sessionData.patientId && quoteItems.length > 0 && (
                 <div className="flex items-center gap-3 px-5 py-4 bg-[#D9A86C]/10 border border-[#D9A86C]/35 rounded-[3px] text-[#9A6E2C] animate-in fade-in">
-                    <span className="text-lg shrink-0">⚠️</span>
+                    <TriangleAlert size={18} className="shrink-0" />
                     <p className="text-sm font-bold">Selecciona un paciente antes de guardar el plan de tratamiento.</p>
                 </div>
             )}

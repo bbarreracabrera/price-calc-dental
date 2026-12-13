@@ -66,18 +66,18 @@ export default function OdontogramTab({
         { id: 'brush', label: 'Pincel', icon: Paintbrush, color: 'text-[#D3A9A0]' },
         { id: 'caries', label: 'Caries', dot: 'bg-red-500', isFace: true },
         { id: 'filled', label: 'Resina', dot: 'bg-blue-400', isFace: true },
-        { id: 'sealant', label: 'Sellante', icon: Shield, color: 'text-emerald-500', isFace: true },
-        { id: 'veneer', label: 'Carilla', icon: Layers, color: 'text-yellow-400', isFace: true },
+        { id: 'sealant', label: 'Sellante', icon: Shield, color: 'text-[#5F7A61]', isFace: true },
+        { id: 'veneer', label: 'Carilla', icon: Layers, color: 'text-[#D9A86C]', isFace: true },
         { id: 'endo', label: 'Endodoncia', icon: Minus, color: 'text-red-600' },
-        { id: 'crown', label: 'Corona', icon: Circle, color: 'text-amber-400' },
+        { id: 'crown', label: 'Corona', icon: Circle, color: 'text-[#9A6E2C]' },
         { id: 'implant', label: 'Implante', icon: ArrowDown, color: 'text-gray-500' },
         { id: 'extract', label: 'Ind. Extracción', icon: Scissors, color: 'text-red-500' },
         { id: 'missing', label: 'Ausente', icon: X, color: 'text-[#5E554E]' },
-        { id: 'sano', label: 'Sano / Limpiar', icon: Check, color: 'text-emerald-400' },
-        { id: 'extrusion', label: 'Extrusión', icon: ArrowUp, color: 'text-cyan-500' },
-        { id: 'intrusion', label: 'Intrusión', icon: ArrowDown, color: 'text-cyan-500' },
-        { id: 'mesioversion', label: 'Mesioversión', icon: ArrowLeft, color: 'text-purple-500' },
-        { id: 'distoversion', label: 'Distoversión', icon: ArrowRight, color: 'text-purple-500' },
+        { id: 'sano', label: 'Sano / Limpiar', icon: Check, color: 'text-[#5F7A61]' },
+        { id: 'extrusion', label: 'Extrusión', icon: ArrowUp, color: 'text-[#46523C]' },
+        { id: 'intrusion', label: 'Intrusión', icon: ArrowDown, color: 'text-[#46523C]' },
+        { id: 'mesioversion', label: 'Mesioversión', icon: ArrowLeft, color: 'text-[#5E554E]' },
+        { id: 'distoversion', label: 'Distoversión', icon: ArrowRight, color: 'text-[#5E554E]' },
         { id: 'diastema', label: 'Diastema', icon: ArrowLeftRight, color: 'text-[#5E554E]' },
     ];
 
@@ -242,8 +242,8 @@ export default function OdontogramTab({
 
             {/* ALERTA DE MODO HISTÓRICO (SÓLO SI ESTAMOS VIENDO EL PASADO) */}
             {viewingSnapshotId && (
-                <div className="w-full bg-amber-50 border border-amber-200 p-4 rounded-md flex items-center justify-between shadow-sm animate-in slide-in-from-top">
-                    <div className="flex items-center gap-3 text-amber-700">
+                <div className="w-full bg-[#D9A86C]/10 border border-[#D9A86C]/35 p-4 rounded-md flex items-center justify-between shadow-sm animate-in slide-in-from-top">
+                    <div className="flex items-center gap-3 text-[#9A6E2C]">
                         <History className="animate-spin-slow" size={20}/>
                         <div>
                             <p className="text-xs font-black uppercase tracking-widest leading-none">Modo Máquina del Tiempo (Solo Lectura)</p>
@@ -252,7 +252,7 @@ export default function OdontogramTab({
                     </div>
                     <button 
                         onClick={() => setViewingSnapshotId(null)} 
-                        className="px-4 py-2 bg-amber-500 text-white text-[11px] font-black uppercase tracking-widest rounded-md shadow-sm hover:bg-amber-600 transition-all"
+                        className="px-4 py-2 bg-[#D9A86C] text-white text-[11px] font-black uppercase tracking-widest rounded-md shadow-sm hover:bg-[#9A6E2C] transition-all"
                     >
                         Volver al Presente
                     </button>
@@ -385,7 +385,7 @@ export default function OdontogramTab({
                                 onClick={() => setViewingSnapshotId(snap.id === viewingSnapshotId ? null : snap.id)}
                                 className={`shrink-0 w-48 p-4 rounded-md border cursor-pointer transition-all ${
                                     viewingSnapshotId === snap.id 
-                                    ? 'bg-amber-50 border-amber-300  shadow-sm transform scale-105' 
+                                    ? 'bg-[#D9A86C]/10 border-[#D9A86C]/45  shadow-sm transform scale-105' 
                                     : 'bg-white border-[#D9D2C7]/50 hover:border-[#D3A9A0] hover:shadow-sm'
                                 }`}
                             >

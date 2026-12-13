@@ -29,8 +29,8 @@ export default function MyClinicsTab({ jobs }) {
 
     if (clinicStats.length === 0) {
         return (
-            <div className="bg-white border border-[#D9D2C7] rounded-3xl p-12 text-center">
-                <div className="w-16 h-16 bg-purple-50 rounded-full flex items-center justify-center text-purple-400 mx-auto mb-4">
+            <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-12 text-center">
+                <div className="w-16 h-16 bg-[#FBFAF8] rounded-full flex items-center justify-center text-[#5E554E] mx-auto mb-4">
                     <TrendingUp size={32} />
                 </div>
                 <h3 className="font-black text-[#241F1B] text-lg mb-2">Aún no tienes clínicas conectadas</h3>
@@ -56,10 +56,10 @@ export default function MyClinicsTab({ jobs }) {
 
 function ClinicCard({ clinic }) {
     return (
-        <div className="bg-white border border-[#D9D2C7] rounded-2xl p-5 hover:shadow-sm transition-shadow">
+        <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-5 hover:shadow-sm transition-shadow">
             <div className="flex items-start justify-between gap-3 mb-4">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-xl flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-center justify-center shrink-0">
                         <Building2 size={18} className="text-[#8A7F74]" />
                     </div>
                     <div className="min-w-0">
@@ -71,7 +71,7 @@ function ClinicCard({ clinic }) {
                 </div>
                 <a
                     href={`mailto:${clinic.email}`}
-                    className="p-2 text-[#5E554E] hover:text-[#46523C] hover:bg-[#FBFAF8] rounded-xl transition-colors shrink-0"
+                    className="p-2 text-[#5E554E] hover:text-[#46523C] hover:bg-[#FBFAF8] rounded-[3px] transition-colors shrink-0"
                     title="Contactar por email"
                 >
                     <MessageCircle size={18} />
@@ -80,7 +80,7 @@ function ClinicCard({ clinic }) {
 
             <div className="grid grid-cols-4 gap-2 pt-4 border-t border-[#D9D2C7]/50">
                 <StatPill label="Total"       value={clinic.total}       color="text-[#241F1B]" />
-                <StatPill label="En curso"    value={clinic.en_curso}    color="text-amber-600" />
+                <StatPill label="En curso"    value={clinic.en_curso}    color="text-[#9A6E2C]" />
                 <StatPill label="Listos"      value={clinic.completados} color="text-[#46523C]" />
                 <StatPill label="Despachados" value={clinic.despachados} color="text-[#8A7F74]" />
             </div>

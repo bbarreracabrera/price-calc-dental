@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import PRACalculator from './tools/PRACalculator';
-import { Clock, ChevronDown } from 'lucide-react';
+import { Clock, ChevronDown, TriangleAlert } from 'lucide-react';
 
 const RISK_COLORS = { low: '#46523C', moderate: '#D9A86C', high: '#B92323' };
 const RISK_LABELS = { low: 'Riesgo Bajo', moderate: 'Riesgo Moderado', high: 'Riesgo Alto' };
@@ -211,8 +211,9 @@ function PreflightPRA({ data, onCancel, onConfirm }) {
             </div>
             {(data.age === 0 || data.teethCount === 0) && (
                 <div className="bg-[#FBFAF8] border-l-4 border-[#D9A86C] rounded-r-xl p-3 mb-4">
-                    <p className="text-xs text-[#241F1B]">
-                        ⚠️ Algunos datos están vacíos. Deberás ingresarlos manualmente en la calculadora.
+                    <p className="text-xs text-[#241F1B] flex items-start gap-2">
+                        <TriangleAlert size={14} className="shrink-0 mt-0.5 text-[#9A6E2C]" />
+                        <span>Algunos datos están vacíos. Deberás ingresarlos manualmente en la calculadora.</span>
                     </p>
                 </div>
             )}

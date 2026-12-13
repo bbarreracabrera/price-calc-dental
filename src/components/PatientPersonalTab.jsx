@@ -96,8 +96,8 @@ export default function PatientPersonalTab({
             
             {/* --- BARRA DE ESTADO DE GUARDADO --- */}
             <div className="flex justify-end h-6 -mb-6">
-                {saveStatus === 'saving' && <span className="text-[11px] font-bold text-amber-500 uppercase tracking-widest flex items-center gap-1 animate-pulse"><Save size={14}/> Guardando...</span>}
-                {saveStatus === 'saved' && <span className="text-[11px] font-bold text-green-500 uppercase tracking-widest flex items-center gap-1"><CheckCircle2 size={14}/> Sincronizado</span>}
+                {saveStatus === 'saving' && <span className="text-[11px] font-bold text-[#9A6E2C] uppercase tracking-widest flex items-center gap-1 animate-pulse"><Save size={14}/> Guardando...</span>}
+                {saveStatus === 'saved' && <span className="text-[11px] font-bold text-[#5F7A61] uppercase tracking-widest flex items-center gap-1"><CheckCircle2 size={14}/> Sincronizado</span>}
             </div>
 
             {/* --- SECCIÓN: IDENTIFICACIÓN --- */}
@@ -129,10 +129,10 @@ export default function PatientPersonalTab({
                                     setRutError('');
                                 }
                             }}
-                            className={rutError ? 'border-amber-400' : ''}
+                            className={rutError ? 'border-[#D9A86C]' : ''}
                         />
                         {rutError && (
-                            <p className="text-[11px] font-bold text-amber-600 mt-1 ml-1">{rutError}</p>
+                            <p className="text-[11px] font-bold text-[#9A6E2C] mt-1 ml-1">{rutError}</p>
                         )}
                     </div>
                     <InputField 

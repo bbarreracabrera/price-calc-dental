@@ -81,7 +81,6 @@ export function useRealtimeNotifications(supabase, session, clinicOwner) {
                                 body: `"${data.workType || 'Trabajo'}" de ${data.patientName || 'Paciente'} — ${statusLabels[newStatus] || newStatus}`,
                                 timestamp: new Date().toISOString(),
                                 read: false,
-                                icon: newStatus === 'despachado' ? '🚚' : newStatus === 'listo' ? '✅' : '⚙️',
                             });
                         }
                     }

@@ -35,11 +35,11 @@ export default function LabSubscriptionBanner({ supabase, labEmail }) {
     // Si ya es Pro, mostrar badge discreto
     if (isPro) {
         return (
-            <div className="flex items-center gap-2 px-4 py-2 bg-emerald-50 border border-emerald-100 rounded-2xl">
-                <Star size={14} className="text-emerald-600 fill-emerald-600" />
-                <span className="text-[11px] font-black uppercase tracking-widest text-emerald-700">Lab Pro Activo</span>
+            <div className="flex items-center gap-2 px-4 py-2 bg-[#5F7A61]/10 border border-[#5F7A61]/20 rounded-[3px]">
+                <Star size={14} className="text-[#5F7A61] fill-[#5F7A61]" />
+                <span className="text-[11px] font-black uppercase tracking-widest text-[#5F7A61]">Lab Pro Activo</span>
                 {subscription?.next_billing_date && (
-                    <span className="text-[11px] text-emerald-500 font-bold ml-2">
+                    <span className="text-[11px] text-[#5F7A61] font-bold ml-2">
                         · Próximo cobro: {new Date(subscription.next_billing_date).toLocaleDateString('es-CL')}
                     </span>
                 )}
@@ -53,20 +53,20 @@ export default function LabSubscriptionBanner({ supabase, labEmail }) {
             (new Date(subscription.trial_ends_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
         );
         return (
-            <div className="bg-amber-50 border border-amber-100 rounded-[2rem] p-5">
+            <div className="bg-[#D9A86C]/10 border border-[#D9A86C]/25 rounded-[3px] p-5">
                 <div className="flex items-start justify-between gap-4">
                     <div className="space-y-1">
                         <div className="flex items-center gap-2">
-                            <Zap size={14} className="text-amber-600" />
-                            <span className="text-[11px] font-black uppercase tracking-widest text-amber-700">Trial Pro — {daysLeft} días restantes</span>
+                            <Zap size={14} className="text-[#9A6E2C]" />
+                            <span className="text-[11px] font-black uppercase tracking-widest text-[#9A6E2C]">Trial Pro — {daysLeft} días restantes</span>
                         </div>
-                        <p className="text-xs text-amber-600 font-medium">Estás probando Lab Pro. Activa tu suscripción para no perder el acceso.</p>
+                        <p className="text-xs text-[#9A6E2C] font-medium">Estás probando Lab Pro. Activa tu suscripción para no perder el acceso.</p>
                     </div>
                     <a
                         href={MP_LAB_PRO_URL}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-amber-600 text-white rounded-xl text-[11px] font-black uppercase tracking-widest hover:bg-amber-700 transition-colors"
+                        className="shrink-0 flex items-center gap-1.5 px-4 py-2 bg-[#9A6E2C] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:bg-[#7A5A22] transition-colors"
                     >
                         Activar <ArrowRight size={12} />
                     </a>
@@ -77,7 +77,7 @@ export default function LabSubscriptionBanner({ supabase, labEmail }) {
 
     // Plan Free — mostrar CTA para upgrade
     return (
-        <div className="bg-[#241F1B] rounded-[2rem] p-6 text-white relative overflow-hidden">
+        <div className="bg-[#241F1B] rounded-[3px] p-6 text-white relative overflow-hidden">
             <div className="absolute top-0 right-0 p-6 opacity-5 pointer-events-none">
                 <Star size={120} />
             </div>
@@ -105,7 +105,7 @@ export default function LabSubscriptionBanner({ supabase, labEmail }) {
                     href={MP_LAB_PRO_URL}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="shrink-0 flex items-center gap-2 px-6 py-3 bg-white text-[#241F1B] rounded-xl font-black text-xs uppercase tracking-widest hover:bg-[#FBFAF8] transition-colors shadow-lg"
+                    className="shrink-0 flex items-center gap-2 px-6 py-3 bg-white text-[#241F1B] rounded-[3px] font-black text-xs uppercase tracking-widest hover:bg-[#FBFAF8] transition-colors shadow-lg"
                 >
                     <Star size={14} className="fill-[#241F1B]" />
                     Upgrade a Pro

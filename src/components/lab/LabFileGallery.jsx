@@ -24,9 +24,9 @@ const kindOf = (mimeType, name) => {
 
 const KIND_META = {
     pdf:   { icon: FileText,    label: 'Documento PDF',      color: 'text-red-400' },
-    dicom: { icon: ShieldCheck, label: 'Radiografía DICOM',  color: 'text-blue-400' },
-    stl:   { icon: Sparkles,    label: 'Modelo 3D STL',      color: 'text-emerald-400' },
-    zip:   { icon: Cloud,       label: 'Archivo Comprimido', color: 'text-amber-400' },
+    dicom: { icon: ShieldCheck, label: 'Radiografía DICOM',  color: 'text-[#D3A9A0]' },
+    stl:   { icon: Sparkles,    label: 'Modelo 3D STL',      color: 'text-[#5F7A61]' },
+    zip:   { icon: Cloud,       label: 'Archivo Comprimido', color: 'text-[#D9A86C]' },
     other: { icon: FileText,    label: 'Archivo adjunto',    color: 'text-stone-400' },
 };
 
@@ -51,7 +51,7 @@ function GalleryTile({ file, onOpen, onDelete, busy }) {
 
     return (
         <div
-            className="relative group rounded-xl overflow-hidden border border-[#D9D2C7] bg-[#FBFAF8] hover:border-[#46523C] transition-all"
+            className="relative group rounded-[3px] overflow-hidden border border-[#D9D2C7] bg-[#FBFAF8] hover:border-[#46523C] transition-all"
             style={{ aspectRatio: '1' }}
         >
             <button
@@ -87,7 +87,7 @@ function GalleryTile({ file, onOpen, onDelete, busy }) {
             </span>
 
             {/* Badge de seguridad */}
-            <span className="absolute top-1 right-1 p-0.5 bg-emerald-500 rounded-full pointer-events-none">
+            <span className="absolute top-1 right-1 p-0.5 bg-[#5F7A61] rounded-full pointer-events-none">
                 <Lock size={8} className="text-white" />
             </span>
 
@@ -97,7 +97,7 @@ function GalleryTile({ file, onOpen, onDelete, busy }) {
                     type="button"
                     onClick={(e) => { e.stopPropagation(); onOpen(file); }}
                     title="Ver / Descargar"
-                    className="p-1 bg-white/90 rounded-lg text-[#241F1B] hover:bg-white transition-colors"
+                    className="p-1 bg-white/90 rounded-[3px] text-[#241F1B] hover:bg-white transition-colors"
                 >
                     <Download size={12} />
                 </button>
@@ -107,7 +107,7 @@ function GalleryTile({ file, onOpen, onDelete, busy }) {
                         onClick={(e) => { e.stopPropagation(); onDelete(file); }}
                         title="Eliminar"
                         disabled={busy}
-                        className="p-1 bg-white/90 rounded-lg text-red-500 hover:bg-white transition-colors disabled:opacity-50"
+                        className="p-1 bg-white/90 rounded-[3px] text-red-500 hover:bg-white transition-colors disabled:opacity-50"
                     >
                         {busy ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
                     </button>
@@ -181,7 +181,7 @@ export default function LabFileGallery({
                 ))}
             </div>
 
-            <p className="text-[11px] text-emerald-600 font-bold flex items-center gap-1 mt-2">
+            <p className="text-[11px] text-[#5F7A61] font-bold flex items-center gap-1 mt-2">
                 <Lock size={9} /> Acceso seguro · URLs firmadas · Ley 19.628
             </p>
 
@@ -195,7 +195,7 @@ export default function LabFileGallery({
                         type="button"
                         onClick={() => setPreview(null)}
                         title="Cerrar"
-                        className="absolute top-4 right-4 p-2 text-white hover:bg-white/10 rounded-xl transition-colors"
+                        className="absolute top-4 right-4 p-2 text-white hover:bg-white/10 rounded-[3px] transition-colors"
                     >
                         <X size={22} />
                     </button>
@@ -203,7 +203,7 @@ export default function LabFileGallery({
                         <img
                             src={preview.url}
                             alt={preview.name}
-                            className="max-w-full max-h-[80vh] object-contain rounded-2xl shadow-2xl"
+                            className="max-w-full max-h-[80vh] object-contain rounded-[3px] shadow-2xl"
                         />
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7] truncate max-w-full">
                             {preview.name}

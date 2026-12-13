@@ -114,23 +114,23 @@ export default function PrescriptionView({
 
             {/* --- AVISO LEGAL EXPANDIBLE --- */}
             {showLegalInfo && (
-                <div className="bg-blue-50 border border-blue-200 rounded-[3px] p-6 animate-in slide-in-from-top-2 shrink-0">
+                <div className="bg-[#FBFAF8] border border-[#D3A9A0]/30 rounded-[3px] p-6 animate-in slide-in-from-top-2 shrink-0">
                     <div className="flex items-start gap-3 mb-4">
-                        <div className="p-2 bg-blue-100 rounded-[3px] shrink-0">
-                            <Shield size={18} className="text-blue-600" />
+                        <div className="p-2 bg-[#D3A9A0]/10 rounded-[3px] shrink-0">
+                            <Shield size={18} className="text-[#46523C]" />
                         </div>
                         <div>
-                            <h3 className="font-black text-blue-900 text-base mb-1">Marco Legal: Recetas en Chile (Actualizado 2025)</h3>
-                            <p className="text-xs font-bold text-blue-700 leading-relaxed">
+                            <h3 className="font-black text-[#241F1B] text-base mb-1">Marco Legal: Recetas en Chile (Actualizado 2025)</h3>
+                            <p className="text-xs font-bold text-[#46523C] leading-relaxed">
                                 Según el <strong>Decreto Supremo N°11 del MINSAL (publicado mayo 2025)</strong> y la <strong>Ley 21.267</strong>, en Chile existen dos modalidades válidas:
                             </p>
                         </div>
                     </div>
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                        <div className="bg-white rounded-[3px] p-4 border border-blue-100">
+                        <div className="bg-white rounded-[3px] p-4 border border-[#D3A9A0]/20">
                             <div className="flex items-center gap-2 mb-2">
-                                <div className="w-2 h-2 rounded-full bg-amber-400"></div>
+                                <div className="w-2 h-2 rounded-full bg-[#D9A86C]"></div>
                                 <span className="text-[11px] font-black uppercase tracking-widest text-[#241F1B]">Este módulo (Borrador PDF)</span>
                             </div>
                             <p className="text-xs font-bold text-[#5E554E] leading-relaxed">
@@ -139,9 +139,9 @@ export default function PrescriptionView({
                                 Útil como borrador, copia de respaldo o para tratamientos que no requieren receta retenida.
                             </p>
                         </div>
-                        <div className="bg-white rounded-[3px] p-4 border border-green-100">
+                        <div className="bg-white rounded-[3px] p-4 border border-[#5F7A61]/20">
                             <div className="flex items-center gap-2 mb-2">
-                                <div className="w-2 h-2 rounded-full bg-green-400"></div>
+                                <div className="w-2 h-2 rounded-full bg-[#5F7A61]"></div>
                                 <span className="text-[11px] font-black uppercase tracking-widest text-[#241F1B]">Receta Electrónica Oficial (MINSAL)</span>
                             </div>
                             <p className="text-xs font-bold text-[#5E554E] leading-relaxed">
@@ -152,9 +152,9 @@ export default function PrescriptionView({
                         </div>
                     </div>
 
-                    <div className="flex items-start gap-2 bg-amber-50 border border-amber-200 rounded-[3px] p-3">
-                        <Info size={14} className="text-amber-600 shrink-0 mt-0.5" />
-                        <p className="text-[11px] font-bold text-amber-800 leading-relaxed">
+                    <div className="flex items-start gap-2 bg-[#D9A86C]/10 border border-[#D9A86C]/35 rounded-[3px] p-3">
+                        <Info size={14} className="text-[#9A6E2C] shrink-0 mt-0.5" />
+                        <p className="text-[11px] font-bold text-[#9A6E2C] leading-relaxed">
                             <strong>Recomendación para tus pacientes:</strong> Usa este módulo para preparar y revisar la prescripción, 
                             y luego emítela oficialmente en el sistema MINSAL con tu Clave Única. Así el paciente puede retirar 
                             sus medicamentos en cualquier farmacia del país.
@@ -172,9 +172,9 @@ export default function PrescriptionView({
 
             {/* --- AVISO COMPACTO (siempre visible) --- */}
             {!showLegalInfo && (
-                <div className="flex items-center gap-3 bg-amber-50 border border-amber-200 rounded-[3px] px-4 py-3 shrink-0">
-                    <Info size={14} className="text-amber-600 shrink-0" />
-                    <p className="text-xs font-bold text-amber-800 flex-1">
+                <div className="flex items-center gap-3 bg-[#D9A86C]/10 border border-[#D9A86C]/35 rounded-[3px] px-4 py-3 shrink-0">
+                    <Info size={14} className="text-[#9A6E2C] shrink-0" />
+                    <p className="text-xs font-bold text-[#9A6E2C] flex-1">
                         Este módulo genera un <strong>borrador PDF para uso interno</strong>. Para recetas válidas en farmacias, usa el sistema oficial gratuito del MINSAL.
                     </p>
                     <button
@@ -226,7 +226,7 @@ export default function PrescriptionView({
                                         <p className="text-[11px] font-bold uppercase tracking-widest text-[#5E554E]">RUT: {rxPatient.personal?.rut || 'No registrado'}</p>
                                     </div>
                                 </div>
-                                <div className="text-emerald-500 bg-emerald-50 p-2 rounded-full"><CheckCircle2 size={20}/></div>
+                                <div className="text-[#5F7A61] bg-[#5F7A61]/10 p-2 rounded-full"><CheckCircle2 size={20}/></div>
                             </div>
 
                             {/* Alertas Médicas */}

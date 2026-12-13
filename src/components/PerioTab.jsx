@@ -162,9 +162,9 @@ export default function PerioTab({
                 const stats = getPerioStats();
                 const bop = stats.bop;
                 const bopColor = bop < 10
-                    ? { card: 'bg-green-50 border-green-200', title: 'text-green-600', value: 'text-green-700', sub: 'text-green-500', label: 'Riesgo Bajo' }
+                    ? { card: 'bg-[#5F7A61]/10 border-[#5F7A61]/30', title: 'text-[#5F7A61]', value: 'text-[#5F7A61]', sub: 'text-[#5F7A61]', label: 'Riesgo Bajo' }
                     : bop <= 25
-                    ? { card: 'bg-amber-50 border-amber-200', title: 'text-amber-600', value: 'text-amber-500', sub: 'text-amber-400', label: 'Riesgo Moderado' }
+                    ? { card: 'bg-[#D9A86C]/10 border-[#D9A86C]/35', title: 'text-[#9A6E2C]', value: 'text-[#9A6E2C]', sub: 'text-[#D9A86C]', label: 'Riesgo Moderado' }
                     : { card: 'bg-red-50 border-red-200', title: 'text-red-500', value: 'text-red-600', sub: 'text-red-400', label: 'Riesgo Alto' };
                 return (
                     <div className="grid grid-cols-3 gap-4">
@@ -177,10 +177,10 @@ export default function PerioTab({
                             <h2 className={`text-5xl font-black ${bopColor.value}`}>{bop}%</h2>
                             <p className={`text-[11px] ${bopColor.sub} font-bold mt-2 uppercase tracking-widest`}>{bopColor.label}</p>
                         </Card>
-                        <Card className="bg-amber-50 border-amber-200 text-center py-6 shadow-sm">
-                            <p className="text-amber-600 font-black text-[11px] uppercase tracking-[0.2em] mb-2">Índice de Higiene</p>
-                            <h2 className="text-5xl font-black text-amber-500">{stats.plaque}%</h2>
-                            <p className="text-[11px] text-amber-400 font-bold mt-2 uppercase tracking-widest">O'Leary</p>
+                        <Card className="bg-[#D9A86C]/10 border-[#D9A86C]/35 text-center py-6 shadow-sm">
+                            <p className="text-[#9A6E2C] font-black text-[11px] uppercase tracking-[0.2em] mb-2">Índice de Higiene</p>
+                            <h2 className="text-5xl font-black text-[#9A6E2C]">{stats.plaque}%</h2>
+                            <p className="text-[11px] text-[#D9A86C] font-bold mt-2 uppercase tracking-widest">O'Leary</p>
                         </Card>
                         <Card className="bg-[#FBFAF8] border-[#D9D2C7]/60 text-center py-6 shadow-sm">
                             <p className="text-[#5E554E] font-black text-[11px] uppercase tracking-[0.2em] mb-2">NIC Promedio</p>
@@ -300,7 +300,7 @@ export default function PerioTab({
                                         </div>
                                         <span className="text-[11px] font-black text-[#241F1B] uppercase tracking-widest">{snap.date}</span>
                                     </div>
-                                    <span className="text-[11px] font-bold px-2 py-1 bg-green-50 text-green-600 rounded-md border border-green-100">BOP: {snap.stats?.bop}%</span>
+                                    <span className="text-[11px] font-bold px-2 py-1 bg-[#5F7A61]/10 text-[#5F7A61] rounded-md border border-[#5F7A61]/20">BOP: {snap.stats?.bop}%</span>
                                 </div>
                                 <p className="text-[11px] text-[#5E554E] line-clamp-2 italic">"{snap.notes || 'Sin observaciones adicionales'}"</p>
                             </Card>

@@ -25,10 +25,10 @@ export default function LabView({
     };
 
     const getStatusStyle = (workStatus, isLate, isReceivedOrProgress) => {
-        if (workStatus === 'listo' || workStatus === 'despachado') return 'bg-emerald-100 text-emerald-600 border border-emerald-200';
-        if (isReceivedOrProgress) return 'bg-blue-100 text-blue-600 border border-blue-200';
+        if (workStatus === 'listo' || workStatus === 'despachado') return 'bg-[#5F7A61]/15 text-[#5F7A61] border border-[#5F7A61]/30';
+        if (isReceivedOrProgress) return 'bg-[#D3A9A0]/10 text-[#46523C] border border-[#D3A9A0]/30';
         if (isLate) return 'bg-red-100 text-red-600 border border-red-200';
-        return 'bg-amber-100 text-amber-600 border border-amber-200';
+        return 'bg-[#D9A86C]/20 text-[#9A6E2C] border border-[#D9A86C]/35';
     };
 
     const LAB_STATUS_CHIPS = [
@@ -196,7 +196,7 @@ export default function LabView({
                                             if(labPhone) { sendWhatsApp(labPhone, message); }
                                             else { const p = await prompt("Teléfono del laboratorio:"); if(p) sendWhatsApp(p, message); }
                                         }}
-                                        className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest border border-emerald-200 transition-all"
+                                        className="flex-1 flex items-center justify-center gap-1.5 py-2 bg-[#5F7A61]/10 text-[#5F7A61] hover:bg-[#46523C] hover:text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest border border-[#5F7A61]/30 transition-all"
                                     >
                                         <Send size={13}/> WhatsApp
                                     </button>
@@ -322,7 +322,7 @@ export default function LabView({
                                                     if(labPhone) { sendWhatsApp(labPhone, message); }
                                                     else { const p = await prompt("Teléfono del laboratorio:"); if(p) sendWhatsApp(p, message); }
                                                 }}
-                                                className="p-2 bg-emerald-50 text-emerald-600 hover:bg-emerald-500 hover:text-white rounded-[3px] shadow-sm border border-emerald-200 hover:border-emerald-500 transition-all"
+                                                className="p-2 bg-[#5F7A61]/10 text-[#5F7A61] hover:bg-[#46523C] hover:text-white rounded-[3px] shadow-sm border border-[#5F7A61]/30 hover:border-[#5F7A61] transition-all"
                                                 title="Avisar por WhatsApp"
                                             >
                                                 <Send size={16}/>

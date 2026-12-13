@@ -233,7 +233,7 @@ export default function FinanceCenter({
                     { id: 'ingresos', label: 'Ingresos y Caja', color: 'bg-[#46523C]' },
                     { id: 'deudores', label: 'Cuentas x Cobrar', color: 'bg-red-500' },
                     { id: 'gastos', label: 'Gastos / Lab', color: 'bg-[#8A7F74]' },
-                    { id: 'honorarios', label: 'Honorarios y Comisiones', color: 'bg-indigo-600', dot: pendingHonorarios }
+                    { id: 'honorarios', label: 'Honorarios y Comisiones', color: 'bg-[#5E554E]', dot: pendingHonorarios }
                 ].map(tab => (
                     <button 
                         key={tab.id}
@@ -349,7 +349,7 @@ export default function FinanceCenter({
 
                             <Card className="rounded-[3px] border border-[#D9D2C7]/50 p-6 flex flex-col justify-between bg-white">
                                 <div className="flex justify-between items-start mb-4">
-                                    <div className="p-3 bg-amber-50 text-amber-500 rounded-[3px]"><Plus size={20}/></div>
+                                    <div className="p-3 bg-[#D9A86C]/10 text-[#9A6E2C] rounded-[3px]"><Plus size={20}/></div>
                                     <span className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Deuda Pacientes</span>
                                 </div>
                                 <h2 className="text-3xl font-black text-[#241F1B] tracking-tighter">${totalDebt.toLocaleString()}</h2>
@@ -363,7 +363,7 @@ export default function FinanceCenter({
                             <div className="relative z-10">
                                 <p className="text-[11px] font-bold uppercase tracking-[0.3em] opacity-60 mb-3">Utilidad Real de la Clínica</p>
                                 <h2 className="text-7xl font-black tracking-tighter mb-4">${filteredProfit.toLocaleString()}</h2>
-                                <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-[11px] font-black uppercase tracking-widest ${filteredProfit >= 0 ? 'bg-emerald-500/20 text-emerald-400' : 'bg-white/20 text-white'}`}>
+                                <div className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-[11px] font-black uppercase tracking-widest ${filteredProfit >= 0 ? 'bg-[#5F7A61]/20 text-[#5F7A61]' : 'bg-white/20 text-white'}`}>
                                     {filteredProfit >= 0 ? 'Caja en Positivo' : 'Caja en Negativo'}
                                 </div>
                             </div>
@@ -400,11 +400,11 @@ export default function FinanceCenter({
                             const sinBoleta = incomeRecords.filter(h => !h.boleta_emitida);
                             if (sinBoleta.length === 0) return null;
                             return (
-                                <div className="flex items-center gap-3 p-4 bg-amber-50 rounded-[3px] border border-amber-200">
-                                    <FileText size={18} className="text-amber-500 shrink-0" />
+                                <div className="flex items-center gap-3 p-4 bg-[#D9A86C]/10 rounded-[3px] border border-[#D9A86C]/35">
+                                    <FileText size={18} className="text-[#9A6E2C] shrink-0" />
                                     <div>
-                                        <p className="font-black text-amber-800 text-sm">{sinBoleta.length} {sinBoleta.length === 1 ? 'pago sin boleta' : 'pagos sin boleta'}</p>
-                                        <p className="text-[11px] font-bold text-amber-600 uppercase tracking-widest">Emite las boletas pendientes en el portal SII</p>
+                                        <p className="font-black text-[#9A6E2C] text-sm">{sinBoleta.length} {sinBoleta.length === 1 ? 'pago sin boleta' : 'pagos sin boleta'}</p>
+                                        <p className="text-[11px] font-bold text-[#9A6E2C] uppercase tracking-widest">Emite las boletas pendientes en el portal SII</p>
                                     </div>
                                 </div>
                             );
@@ -454,7 +454,7 @@ export default function FinanceCenter({
                                 return (
                                     <div key={h.id} onClick={()=>onOpenAbonoModal(h, pending)} className="group flex justify-between items-center p-6 bg-white rounded-[3px] border border-[#D9D2C7]/40 hover:border-[#46523C]/50 hover:shadow-lg transition-all cursor-pointer">
                                         <div className="flex items-center gap-5">
-                                            <div className={`w-12 h-12 rounded-[3px] flex items-center justify-center font-black ${pending <= 0 ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}`}>
+                                            <div className={`w-12 h-12 rounded-[3px] flex items-center justify-center font-black ${pending <= 0 ? 'bg-[#5F7A61]/10 text-[#5F7A61]' : 'bg-[#D9A86C]/10 text-[#9A6E2C]'}`}>
                                                 {h.patientName.charAt(0)}
                                             </div>
                                             <div>
@@ -470,7 +470,7 @@ export default function FinanceCenter({
                                             </div>
                                         </div>
                                         <div className="flex flex-col items-end gap-2">
-                                            <p className={`font-black text-lg ${pending <= 0 ? 'text-emerald-500' : 'text-amber-500'}`}>
+                                            <p className={`font-black text-lg ${pending <= 0 ? 'text-[#5F7A61]' : 'text-[#9A6E2C]'}`}>
                                                 {pending <= 0 ? 'PAGADO' : `PENDIENTE: $${pending.toLocaleString()}`}
                                             </p>
                                             <div className="flex items-center gap-2">
@@ -482,7 +482,7 @@ export default function FinanceCenter({
                                                     }}
                                                     className={`shrink-0 px-2.5 py-1.5 rounded-[3px] text-[11px] font-black uppercase tracking-widest flex items-center gap-1 transition-all border ${
                                                         h.boleta_emitida
-                                                            ? 'bg-emerald-50 text-emerald-600 border-emerald-200'
+                                                            ? 'bg-[#5F7A61]/10 text-[#5F7A61] border-[#5F7A61]/30'
                                                             : 'bg-[#FBFAF8] text-[#241F1B] border-[#D9D2C7] hover:border-[#46523C] hover:bg-[#46523C]/5'
                                                     }`}
                                                 >
@@ -706,23 +706,23 @@ export default function FinanceCenter({
                 {/* --- PESTAÑA: HONORARIOS (CON BOTÓN DE LIQUIDACIÓN MÁGICA) --- */}
                 {financeTab === 'honorarios' && (
                     <div className="space-y-6 animate-in slide-in-from-bottom">
-                        <div className="p-8 bg-indigo-50 rounded-[3px] border border-indigo-100 flex flex-col justify-center items-center text-center gap-2 mb-6">
-                            <div className="w-16 h-16 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-500 mb-2">
+                        <div className="p-8 bg-[#FBFAF8] rounded-[3px] border border-[#D9D2C7] flex flex-col justify-center items-center text-center gap-2 mb-6">
+                            <div className="w-16 h-16 bg-[#5E554E]/10 rounded-full flex items-center justify-center text-[#5E554E] mb-2">
                                 <Calculator size={32} />
                             </div>
-                            <h3 className="text-indigo-900 font-black text-2xl tracking-tight">Liquidación de Honorarios</h3>
-                            <p className="text-xs text-indigo-600/80 font-bold uppercase tracking-widest max-w-md mx-auto">
+                            <h3 className="text-[#241F1B] font-black text-2xl tracking-tight">Liquidación de Honorarios</h3>
+                            <p className="text-xs text-[#5E554E]/80 font-bold uppercase tracking-widest max-w-md mx-auto">
                                 Descuenta automáticamente los pagos realizados para evitar pagos dobles y mantener tu caja al día.
                             </p>
                             {/* B3: el cálculo corre sobre el histórico completo (fetch sin
                                 filtro de fecha). Mientras llega, lo mostramos. */}
                             {cargandoHistorico && (
-                                <span className="inline-flex items-center gap-2 mt-1 text-[11px] font-black uppercase tracking-widest text-indigo-500">
+                                <span className="inline-flex items-center gap-2 mt-1 text-[11px] font-black uppercase tracking-widest text-[#5E554E]">
                                     <Loader size={12} className="animate-spin" /> Cargando histórico completo...
                                 </span>
                             )}
                             {!cargandoHistorico && historicoFinanciero && (
-                                <span className="text-[11px] font-bold uppercase tracking-widest text-indigo-400 mt-1">
+                                <span className="text-[11px] font-bold uppercase tracking-widest text-[#5E554E] mt-1">
                                     Calculado sobre {historicoFinanciero.length} registros históricos
                                 </span>
                             )}
@@ -735,7 +735,7 @@ export default function FinanceCenter({
                                 </div>
                             ) : (
                                 getDentistsCommissions().map(doc => (
-                                    <Card key={doc.email} className="rounded-[3px] border border-[#D9D2C7]/60 bg-white p-6 shadow-sm hover:border-indigo-200 hover:shadow-lg transition-all flex flex-col justify-between">
+                                    <Card key={doc.email} className="rounded-[3px] border border-[#D9D2C7]/60 bg-white p-6 shadow-sm hover:border-[#D9D2C7] hover:shadow-lg transition-all flex flex-col justify-between">
                                         <div className="flex justify-between items-start border-b border-[#D9D2C7]/40 pb-4 mb-4">
                                             <div>
                                                 <h4 className="font-black text-xl text-[#241F1B] capitalize">Dr. {doc.name.split(' ')[0]}</h4>
@@ -743,7 +743,7 @@ export default function FinanceCenter({
                                                     Comisión: {doc.commission || 0}%
                                                 </span>
                                             </div>
-                                            <div className="w-10 h-10 rounded-full bg-indigo-50 flex items-center justify-center font-black text-indigo-400">
+                                            <div className="w-10 h-10 rounded-full bg-[#FBFAF8] flex items-center justify-center font-black text-[#5E554E]">
                                                 {doc.name.charAt(0).toUpperCase()}
                                             </div>
                                         </div>
@@ -761,8 +761,8 @@ export default function FinanceCenter({
                                             </div>
                                             
                                             <div className="pt-4 border-t border-dashed border-[#D9D2C7]">
-                                                <p className="text-[11px] font-black uppercase tracking-widest text-indigo-400 mb-1">Saldo por Pagar</p>
-                                                <h3 className="font-black text-indigo-600 text-3xl tracking-tighter">${doc.aPagar.toLocaleString()}</h3>
+                                                <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-1">Saldo por Pagar</p>
+                                                <h3 className="font-black text-[#5E554E] text-3xl tracking-tighter">${doc.aPagar.toLocaleString()}</h3>
                                             </div>
 
                                             {/* BOTÓN MÁGICO DE LIQUIDACIÓN */}
@@ -786,14 +786,14 @@ export default function FinanceCenter({
                                                             notify(`Honorarios liquidados con éxito`);
                                                         }
                                                     }}
-                                                    className="w-full mt-4 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-[3px] font-black text-[11px] uppercase tracking-widest transition-all shadow-md shadow-indigo-600/20 flex items-center justify-center gap-2"
+                                                    className="w-full mt-4 py-3 bg-[#46523C] hover:bg-[#1a1512] text-white rounded-[3px] font-black text-[11px] uppercase tracking-widest transition-all shadow-md shadow-[#46523C]/20 flex items-center justify-center gap-2"
                                                 >
                                                     <Wallet size={16}/> Liquidar Saldo
                                                 </button>
                                             )}
 
                                             {doc.aPagar === 0 && (
-                                                <div className="w-full mt-4 py-3 bg-emerald-50 text-emerald-500 rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 border border-emerald-100">
+                                                <div className="w-full mt-4 py-3 bg-[#5F7A61]/10 text-[#5F7A61] rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 border border-[#5F7A61]/20">
                                                     <CheckCircle2 size={16}/> Pagos al Día
                                                 </div>
                                             )}

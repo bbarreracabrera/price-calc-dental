@@ -200,7 +200,7 @@ function ToothSitePopover({ n, perio, align = 'bottom' }) {
                                 </td>
                                 <td className="text-center">
                                     {r.pus[idx]
-                                        ? <span className="inline-block w-2 h-2 rounded-sm bg-amber-500" title="Supuración" />
+                                        ? <span className="inline-block w-2 h-2 rounded-sm bg-[#D9A86C]" title="Supuración" />
                                         : <span className="inline-block w-2 h-2 rounded-sm border border-[#D9D2C7]" />}
                                 </td>
                             </tr>
@@ -310,8 +310,8 @@ function severityClass(v) {
     if (v === null || v === undefined || v === '') return 'text-[#241F1B]';
     const n = parseFloat(v);
     if (n >= 6) return 'text-red-600 font-extrabold';
-    if (n >= 4) return 'text-amber-600 font-bold';
-    return 'text-emerald-700';
+    if (n >= 4) return 'text-[#9A6E2C] font-bold';
+    return 'text-[#5F7A61]';
 }
 
 function isMissing(patient, n) {
@@ -410,7 +410,7 @@ function SiteToggleCell({ active, shape, onToggle, title }) {
     return (
         <button onClick={onToggle} title={title} className="w-full h-full flex items-center justify-center">
             {active
-                ? <span className={`w-[6px] h-[6px] inline-block ${shape === 'circle' ? 'rounded-full bg-red-600' : 'rounded-sm bg-amber-600'}`} />
+                ? <span className={`w-[6px] h-[6px] inline-block ${shape === 'circle' ? 'rounded-full bg-red-600' : 'rounded-sm bg-[#9A6E2C]'}`} />
                 : <span className="w-[6px] h-[6px] inline-block rounded-sm border border-[#D9D2C7] opacity-50" />}
         </button>
     );
@@ -459,7 +459,7 @@ function soloCell(rowType, patient, n, onUpdateTooth, onToggleImplant) {
         return (
             <button onClick={() => onToggleImplant(n)} title="Implante" className="w-full h-full flex items-center justify-center">
                 {active
-                    ? <span className="w-[6px] h-[6px] rounded-full bg-blue-500 inline-block" />
+                    ? <span className="w-[6px] h-[6px] rounded-full bg-[#46523C] inline-block" />
                     : <span className="w-[6px] h-[6px] rounded-full border border-[#D9D2C7] opacity-50 inline-block" />}
             </button>
         );
@@ -602,8 +602,8 @@ export function PerioSummaryPanel({ stats, patient, teeth }) {
     const bolsasPct = sitios > 0 ? Math.round((bolsas / sitios) * 100) : 0;
     const oLeary = stats?.plaque ?? 0;
 
-    const bolsasColor = bolsas === 0 ? 'text-emerald-700' : bolsasPct <= 15 ? 'text-amber-600' : 'text-red-600';
-    const olearyColor = oLeary < 15 ? 'text-emerald-700' : oLeary <= 25 ? 'text-amber-600' : 'text-red-600';
+    const bolsasColor = bolsas === 0 ? 'text-[#5F7A61]' : bolsasPct <= 15 ? 'text-[#9A6E2C]' : 'text-red-600';
+    const olearyColor = oLeary < 15 ? 'text-[#5F7A61]' : oLeary <= 25 ? 'text-[#9A6E2C]' : 'text-red-600';
 
     return (
         <div className="flex flex-col items-stretch gap-3 bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-md p-4 shadow-sm">
@@ -613,13 +613,13 @@ export function PerioSummaryPanel({ stats, patient, teeth }) {
                     <p className="text-[10px] font-black uppercase tracking-widest text-[#5E554E]">Sangrado (BOP)</p>
                     <p className="text-[10px] text-[#8A7F74] font-bold">Riesgo {'<'}10% bajo · 10–25% moderado · {'>'}25% alto</p>
                 </div>
-                <p className={`text-3xl font-black ${stats.bop < 10 ? 'text-emerald-700' : stats.bop <= 25 ? 'text-amber-500' : 'text-red-600'}`}>
+                <p className={`text-3xl font-black ${stats.bop < 10 ? 'text-[#5F7A61]' : stats.bop <= 25 ? 'text-[#9A6E2C]' : 'text-red-600'}`}>
                     {stats.bop}%
                 </p>
             </div>
             <div className="w-full h-1.5 bg-[#EDE6DB] rounded-full overflow-hidden">
                 <div
-                    className={`h-full rounded-full ${stats.bop < 10 ? 'bg-emerald-500' : stats.bop <= 25 ? 'bg-amber-400' : 'bg-red-500'}`}
+                    className={`h-full rounded-full ${stats.bop < 10 ? 'bg-[#5F7A61]' : stats.bop <= 25 ? 'bg-[#D9A86C]' : 'bg-red-500'}`}
                     style={{ width: `${Math.min(100, stats.bop)}%` }}
                 />
             </div>

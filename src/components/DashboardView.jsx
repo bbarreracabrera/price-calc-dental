@@ -116,7 +116,7 @@ export default function DashboardView({
                 <Card className="p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
                     <div className="flex justify-between items-end mb-6 border-b border-[#D9D2C7]/50 pb-4">
                         <div className="flex items-center gap-4">
-                            <div className={`p-3 rounded-[3px] shadow-sm border ${hasExpired ? 'bg-red-50 text-red-600 border-red-200' : hasNearExpiry ? 'bg-amber-50 text-amber-500 border-amber-200' : 'bg-[#FBFAF8] text-[#D3A9A0] border-[#D9D2C7]'}`}>
+                            <div className={`p-3 rounded-[3px] shadow-sm border ${hasExpired ? 'bg-red-50 text-red-600 border-red-200' : hasNearExpiry ? 'bg-[#D9A86C]/10 text-[#9A6E2C] border-[#D9A86C]/35' : 'bg-[#FBFAF8] text-[#D3A9A0] border-[#D9D2C7]'}`}>
                                 <AlertTriangle size={24} className={hasExpired ? "animate-pulse" : ""}/>
                             </div>
                             <div>
@@ -154,16 +154,16 @@ export default function DashboardView({
 
                                 {/* 2. Por Vencer (Amarillo) */}
                                 {expirationAlerts?.near?.map((item, idx) => (
-                                    <div key={`near-${idx}`} className="flex justify-between items-center p-3 rounded-[3px] bg-amber-50 border border-amber-200">
-                                        <span className="text-sm font-bold text-amber-800 flex items-center gap-2">
-                                            <Clock size={14} className="text-amber-500"/>
+                                    <div key={`near-${idx}`} className="flex justify-between items-center p-3 rounded-[3px] bg-[#D9A86C]/10 border border-[#D9A86C]/35">
+                                        <span className="text-sm font-bold text-[#9A6E2C] flex items-center gap-2">
+                                            <Clock size={14} className="text-[#9A6E2C]"/>
                                             {item.name}
                                         </span>
                                         <div className="text-right">
-                                            <span className="text-xs font-black text-amber-600">
+                                            <span className="text-xs font-black text-[#9A6E2C]">
                                                 Vence: {item.batch.expiry.split('-').reverse().join('/')}
                                             </span>
-                                            <p className="text-[11px] font-bold text-amber-500 uppercase tracking-widest mt-1">
+                                            <p className="text-[11px] font-bold text-[#9A6E2C] uppercase tracking-widest mt-1">
                                                 Lote: {item.batch.barcode || 'N/A'}
                                             </p>
                                         </div>
