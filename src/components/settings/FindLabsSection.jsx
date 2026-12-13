@@ -4,6 +4,8 @@ import { Search, FlaskConical, UserPlus, Check, Loader2, X, Plus, Star } from 'l
 import { getLocalDate } from '../../constants';
 import StarRating from '../StarRating';
 import LabReviewModal from './LabReviewModal';
+import { ConfirmModal } from '../UIComponents';
+import { setEstadoEnlace } from '../../utils/clinicLabs';
 
 /**
  * Tanda 1 Shining Cloud Labs — Buscar laboratorio (modelo enlazado, L4b)
@@ -37,6 +39,8 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
     const [ratings, setRatings] = useState({});
     // T3-3: lab cuya evaluación está abierta en el modal
     const [reviewLab, setReviewLab] = useState(null);
+    // F7: enlace activa cuya terminación está en confirmación
+    const [terminarConfirm, setTerminarConfirm] = useState(null);
 
     // Enlaces actuales de esta clínica (para pintar el estado por lab)
     useEffect(() => {
@@ -176,6 +180,15 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
     const acceptLink = async (lab) => {
         const existing = linkFor(lab.admin_email);
         if (!existing) return;
+        // F7/M1: transición validada — pendiente → activa SOLO por el
+        // destinatario (requester 'clinic' ≠ requested_by). Bloquea
+        // auto-aceptar y estados stale.
+        const check = setEstadoEnlace(existing.data?.estado || 'pendiente', 'activa', 'clinic', existing.data?.requested_by);
+        if (!check.ok) {
+            console.warn('[FindLabs] transición de enlace bloqueada:', check.motivo);
+            notify('Acción no permitida: ' + check.motivo, 'error');
+            return;
+        }
         setBusyId(lab.id);
         const { error } = await supabase
             .from('clinic_labs')
@@ -194,6 +207,14 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
     const rejectLink = async (lab) => {
         const existing = linkFor(lab.admin_email);
         if (!existing) return;
+        // F7/M1: transición validada — pendiente → rechazada por la clínica
+        // (destinataria de la solicitud del lab).
+        const check = setEstadoEnlace(existing.data?.estado || 'pendiente', 'rechazada', 'clinic', existing.data?.requested_by);
+        if (!check.ok) {
+            console.warn('[FindLabs] transición de enlace bloqueada:', check.motivo);
+            notify('Acción no permitida: ' + check.motivo, 'error');
+            return;
+        }
         setBusyId(lab.id);
         const { error } = await supabase
             .from('clinic_labs')
@@ -207,6 +228,34 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
         }
         notify('Solicitud rechazada');
         setLinks(links.map(l => l.id === existing.id ? { ...l, data: { ...l.data, estado: 'rechazada' } } : l));
+    };
+
+    // F7: la clínica termina un enlace activa (con confirm boutique).
+    // Estado → 'rechazada' con at nuevo y nota terminado_por:
+    // 'terminado_por_clinica' en data; los trabajos históricos se conservan.
+    const terminarEnlace = async (lab) => {
+        const existing = linkFor(lab.admin_email);
+        if (!existing) return;
+        // F7/M1: activa → rechazada es una transición válida para cualquiera
+        // de las partes (terminar enlace).
+        const check = setEstadoEnlace(existing.data?.estado || 'pendiente', 'rechazada', 'clinic', existing.data?.requested_by);
+        if (!check.ok) {
+            notify('Acción no permitida: ' + check.motivo, 'error');
+            return;
+        }
+        setBusyId(lab.id);
+        const { error } = await supabase
+            .from('clinic_labs')
+            .update({ data: { ...existing.data, estado: 'rechazada', at: nowIso(), terminado_por: 'terminado_por_clinica' } })
+            .eq('id', existing.id);
+        setBusyId(null);
+        if (error) {
+            console.error('[FindLabs] error terminando enlace:', error.message);
+            notify('No se pudo terminar el enlace: ' + error.message, 'error');
+            return;
+        }
+        notify(`Enlace con ${lab.name || lab.admin_email} terminado. Los trabajos históricos se conservan.`, 'info');
+        setLinks(links.map(l => l.id === existing.id ? { ...l, data: { ...l.data, estado: 'rechazada', terminado_por: 'terminado_por_clinica' } } : l));
     };
 
     // T2-4: nuevo trabajo en un clic — precarga LabWorkModal con este lab
@@ -310,6 +359,15 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
                                         >
                                             <Star size={12} /> Evaluar
                                         </button>
+                                        {/* F7: terminar el enlace (con confirm boutique) */}
+                                        <button
+                                            onClick={() => setTerminarConfirm(lab)}
+                                            disabled={busyId === lab.id}
+                                            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7] rounded-lg text-[10px] font-black uppercase tracking-widest hover:text-[#B92323] hover:border-[#B92323]/40 transition-colors disabled:opacity-50"
+                                            title="Termina el enlace: deja de operar con este laboratorio (los trabajos históricos se conservan)"
+                                        >
+                                            <X size={12} /> Terminar
+                                        </button>
                                     </>
                                 )}
                                 {!estado && (
@@ -372,6 +430,23 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
                     clinicEmail={clinicEmail}
                     notify={notify}
                     onClose={() => setReviewLab(null)}
+                />
+            )}
+
+            {/* F7: confirmación boutique de "Terminar" (activa → rechazada con
+                nota terminado_por: 'terminado_por_clinica' en data) */}
+            {terminarConfirm && (
+                <ConfirmModal
+                    title="Terminar enlace"
+                    message={`¿Terminar el enlace con ${terminarConfirm.name || terminarConfirm.admin_email}? Los trabajos históricos se conservan.`}
+                    confirmLabel="Terminar enlace"
+                    danger
+                    onConfirm={() => {
+                        const lab = terminarConfirm;
+                        setTerminarConfirm(null);
+                        terminarEnlace(lab);
+                    }}
+                    onCancel={() => setTerminarConfirm(null)}
                 />
             )}
         </div>

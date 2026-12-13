@@ -8,6 +8,7 @@ import NotificationBell from '../NotificationBell';
 import { useLabLinkNotifications } from '../../hooks/useRealtimeNotifications';
 import LoadingScreen from '../LoadingScreen';
 import { isVencida } from '../../utils/subscriptionGuard';
+import { setEstadoEnlace } from '../../utils/clinicLabs';
 
 /**
  * Shining Cloud Labs — Shell del laboratorio (modelo enlazado, Tanda 1)
@@ -40,6 +41,11 @@ const ESTADO_STYLE = {
     rechazada: { chip: 'bg-[#B92323]/10 text-[#B92323] border-[#B92323]/25',   label: 'Rechazada' },
 };
 
+// F7/M2: validación de formato de email (el destinatario del enlace es el
+// admin_email de la clínica; un typo acá crea enlaces que nunca se pueden
+// aceptar). Se valida sobre el valor ya en minúsculas.
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 export default function LabShell({ supabase, session, notify, labProfile, setLabProfile }) {
     // T2-3: notificaciones realtime de enlaces (clinic_labs) del lab
     const { notifications, unreadCount, markAllRead, markRead, clearAll } = useLabLinkNotifications(supabase, session);
@@ -58,6 +64,8 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
     // Solicitud de enlace a una clínica (L4a)
     const [clinicQuery, setClinicQuery] = useState('');
     const [requesting, setRequesting] = useState(false);
+    // F7: enlace activa cuya terminación está en confirmación
+    const [terminarConfirm, setTerminarConfirm] = useState(null);
 
     // ── T2-1: catálogo de trabajos del lab (labs.data.catalog) ──────
     const [catalogSearch, setCatalogSearch] = useState('');
@@ -143,6 +151,28 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
         if (activeTab === 'clinicas') loadLinks();
     }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
 
+    // F8/M4: refetch de la suscripción del lab al volver a la pestaña.
+    // labs.data.subscription la escribe mercadopago-webhook; si el pago se
+    // confirmó mientras el usuario estaba fuera (o el webhook llegó tarde),
+    // al volver a visible se recarga el tenant (labProfile) y el guard L6
+    // de App.jsx re-evalúa el bloqueo con el dato fresco. No toca el form
+    // en edición: setForm solo se llena si estaba vacío.
+    useEffect(() => {
+        if (!labEmail) return;
+        const onVisible = () => {
+            if (document.visibilityState !== 'visible') return;
+            supabase
+                .from('labs')
+                .select('id, admin_email, data')
+                .eq('admin_email', labEmail)
+                .is('deleted_at', null)
+                .maybeSingle()
+                .then(({ data }) => { if (data) setLabProfile(data); });
+        };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => document.removeEventListener('visibilitychange', onVisible);
+    }, [labEmail]); // eslint-disable-line react-hooks/exhaustive-deps
+
     // L4a: el lab solicita enlace con una clínica (queda pendiente hasta que
     // la clínica lo acepte). Insert en clinic_labs con requested_by 'lab'.
     const requestClinicLink = async () => {
@@ -152,8 +182,13 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
             return;
         }
         const email = clinicQuery.trim().toLowerCase();
-        if (!email || !email.includes('@')) {
-            notify('Ingresa el email del administrador de la clínica', 'error');
+        // F7/M2: validación de formato + lowercase. Lowercase además garantiza
+        // que el UNIQUE(admin_email, lab_admin_email) y el match con la sesión
+        // de la clínica no diverjan por mayúsculas. Invitar a una clínica que
+        // aún no está registrada es válido (queda pendiente hasta que exista):
+        // no se intenta adivinar "clínicas conocidas".
+        if (!EMAIL_RE.test(email)) {
+            notify('Ingresa un email válido del administrador de la clínica', 'error');
             return;
         }
         if (email === labEmail) {
@@ -213,7 +248,9 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
     };
 
     // L4a: el lab acepta o rechaza una solicitud (o retira la propia).
-    const setLinkEstado = async (linkId, estado) => {
+    // F7: `extra.data` permite adjuntar notas al UPDATE (p. ej.
+    // terminado_por: 'terminado_por_lab' al terminar un enlace activa).
+    const setLinkEstado = async (linkId, estado, extra = {}) => {
         // L6: bloqueo unificado — suscripción vencida = escritura bloqueada.
         if (isVencida(subscription)) {
             notify('Suscripción vencida: modo solo lectura. Renueva Lab Pro para hacer cambios.', 'error');
@@ -221,16 +258,32 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
         }
         const link = links.find(l => l.id === linkId);
         if (!link) return;
+        // F7/M1: transición validada. requester = 'lab' (esta parte);
+        // requested_by de la fila determina el destinatario de la solicitud:
+        // solo él puede aceptar (bloquea auto-aceptar) y solo él rechaza una
+        // solicitud ajena (el creador puede retirar la propia).
+        const check = setEstadoEnlace(link.data?.estado || 'pendiente', estado, 'lab', link.data?.requested_by);
+        if (!check.ok) {
+            console.warn('[LabShell] transición de enlace bloqueada:', check.motivo);
+            notify('Acción no permitida: ' + check.motivo, 'error');
+            loadLinks(); // refresca por si el estado local quedó stale
+            return;
+        }
+        const now = new Date().toISOString();
         const { error } = await supabase
             .from('clinic_labs')
-            .update({ data: { ...link.data, estado, at: new Date().toISOString() } })
+            .update({ data: { ...link.data, estado, at: now, ...(extra.data || {}) } })
             .eq('id', linkId);
         if (error) {
             console.error('[LabShell] error actualizando enlace:', error.message);
             notify('No se pudo actualizar el enlace: ' + error.message, 'error');
             return;
         }
-        notify(estado === 'activa' ? 'Enlace con la clínica activado' : estado === 'rechazada' ? 'Solicitud rechazada' : 'Enlace actualizado');
+        if (extra.data?.terminado_por) {
+            notify(`Enlace con ${link.admin_email} terminado. Los trabajos históricos se conservan.`, 'info');
+        } else {
+            notify(estado === 'activa' ? 'Enlace con la clínica activado' : estado === 'rechazada' ? 'Solicitud rechazada' : 'Enlace actualizado');
+        }
         loadLinks();
     };
 
@@ -639,6 +692,18 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                                                     </button>
                                                 </div>
                                             )}
+                                            {/* F7: terminar un enlace activa (con confirm boutique) */}
+                                            {estado === 'activa' && (
+                                                <div className="flex gap-2 mt-4 pt-4 border-t border-[#D9D2C7]/50">
+                                                    <button
+                                                        onClick={() => setTerminarConfirm(link)}
+                                                        className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7] rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:text-[#B92323] hover:border-[#B92323]/40 transition-colors"
+                                                        title="Termina el enlace: deja de operar con esta clínica (los trabajos históricos se conservan)"
+                                                    >
+                                                        <X size={13} /> Terminar enlace
+                                                    </button>
+                                                </div>
+                                            )}
                                         </div>
                                     );
                                 })}
@@ -826,6 +891,23 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                     danger
                     onConfirm={deleteCatalogItem}
                     onCancel={() => setCatalogConfirm(null)}
+                />
+            )}
+
+            {/* F7: confirmación boutique de "Terminar enlace" (activa → rechazada
+                con nota terminado_por: 'terminado_por_lab' en data) */}
+            {terminarConfirm && (
+                <ConfirmModal
+                    title="Terminar enlace"
+                    message={`¿Terminar el enlace con ${terminarConfirm.admin_email}? Los trabajos históricos se conservan.`}
+                    confirmLabel="Terminar enlace"
+                    danger
+                    onConfirm={() => {
+                        const link = terminarConfirm;
+                        setTerminarConfirm(null);
+                        setLinkEstado(link.id, 'rechazada', { data: { terminado_por: 'terminado_por_lab' } });
+                    }}
+                    onCancel={() => setTerminarConfirm(null)}
                 />
             )}
         </div>
