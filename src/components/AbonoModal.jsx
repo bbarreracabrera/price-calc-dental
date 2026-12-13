@@ -28,7 +28,7 @@ export default function AbonoModal({
 
     return (
         <div className="fixed inset-0 z-[100] bg-[#241F1B]/60 flex items-end md:items-center justify-center p-0 md:p-4">
-            <div className="bg-white rounded-t-3xl md:rounded-3xl w-full md:max-w-md p-6 max-h-[95vh] overflow-y-auto shadow-2xl border border-[#D9D2C7]/50">
+            <div className="bg-white rounded-[3px] w-full md:max-w-md p-6 max-h-[95vh] overflow-y-auto shadow-2xl border border-[#D9D2C7]/50">
 
                 {/* Header */}
                 <div className="flex justify-between items-center border-b border-[#D9D2C7]/50 pb-4 mb-5">
@@ -53,22 +53,22 @@ export default function AbonoModal({
 
                 {/* Stat boxes */}
                 <div className="grid grid-cols-3 gap-2 text-center mb-5">
-                    <div className="p-3 bg-[#FBFAF8] border border-[#D9D2C7]/50 rounded-2xl">
+                    <div className="p-3 bg-[#FBFAF8] border border-[#D9D2C7]/50 rounded-[3px]">
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-1">Total</p>
                         <p className="font-black text-[#241F1B]">${(selectedFinancialRecord.total || 0).toLocaleString()}</p>
                     </div>
-                    <div className="p-3 bg-[#46523C]/5 border border-[#46523C]/20 rounded-2xl">
+                    <div className="p-3 bg-[#46523C]/5 border border-[#46523C]/20 rounded-[3px]">
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#46523C] mb-1">Pagado</p>
                         <p className="font-black text-[#46523C]">${totalPaid.toLocaleString()}</p>
                     </div>
-                    <div className="p-3 bg-[#D3A9A0]/10 border border-[#D3A9A0]/20 rounded-2xl">
+                    <div className="p-3 bg-[#D3A9A0]/10 border border-[#D3A9A0]/20 rounded-[3px]">
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#D3A9A0] mb-1">Deuda</p>
                         <p className="font-black text-[#D3A9A0]">${debt.toLocaleString()}</p>
                     </div>
                 </div>
 
                 {/* New payment form */}
-                <div className="bg-[#FBFAF8] border border-[#D9D2C7]/50 rounded-2xl p-4 mb-5 space-y-3">
+                <div className="bg-[#FBFAF8] border border-[#D9D2C7]/50 rounded-[3px] p-4 mb-5 space-y-3">
                     <h4 className="font-black text-sm text-[#241F1B]">Registrar Nuevo Abono</h4>
                     <div className="space-y-1">
                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] block">Fecha del pago</label>
@@ -76,7 +76,7 @@ export default function AbonoModal({
                             type="date"
                             value={paymentInput.date}
                             onChange={e => setPaymentInput({ ...paymentInput, date: e.target.value })}
-                            className="w-full p-3 border border-[#D9D2C7] rounded-2xl bg-white text-[#241F1B] font-bold text-sm outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                            className="w-full p-3 border border-[#D9D2C7] rounded-[3px] bg-[#FBFAF8] text-[#241F1B] font-bold text-sm outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                         />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -87,7 +87,7 @@ export default function AbonoModal({
                             onChange={e => setPaymentInput({ ...paymentInput, amount: e.target.value })}
                         />
                         <select
-                            className="w-full p-3 rounded-2xl bg-white border border-[#D9D2C7] text-[#241F1B] font-bold text-xs outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                            className="w-full p-3 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] text-[#241F1B] font-bold text-xs outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                             value={paymentInput.method}
                             onChange={e => setPaymentInput({ ...paymentInput, method: e.target.value })}
                         >
@@ -109,7 +109,7 @@ export default function AbonoModal({
                         <div className="space-y-1">
                             <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] block">Imputar a presupuesto (opcional)</label>
                             <select
-                                className="w-full p-3 rounded-2xl bg-white border border-[#D9D2C7] text-[#241F1B] font-bold text-xs outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                                className="w-full p-3 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] text-[#241F1B] font-bold text-xs outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
                                 value={paymentInput.quoteId || ''}
                                 onChange={e => setPaymentInput({ ...paymentInput, quoteId: e.target.value || null })}
                             >
@@ -123,7 +123,7 @@ export default function AbonoModal({
                         </div>
                     )}
                     <button
-                        className="w-full py-3 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-xs uppercase tracking-widest rounded-2xl transition-colors"
+                        className="w-full py-3 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-xs uppercase tracking-widest rounded-[3px] transition-colors"
                         onClick={async () => {
                             if (!paymentInput.amount) return;
 
@@ -167,7 +167,7 @@ export default function AbonoModal({
                     <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Historial de Pagos</p>
                     {(selectedFinancialRecord.payments || []).length > 0 ? (
                         selectedFinancialRecord.payments.map((p, i) => (
-                            <div key={i} className="flex flex-col gap-1 p-3 bg-[#FBFAF8] border border-[#D9D2C7]/40 rounded-2xl">
+                            <div key={i} className="flex flex-col gap-1 p-3 bg-[#FBFAF8] border border-[#D9D2C7]/40 rounded-[3px]">
                                 <div className="flex justify-between items-center text-xs">
                                     <div className="flex gap-2 items-center">
                                         <span className="text-[#5E554E] font-bold">{p.date}</span>
