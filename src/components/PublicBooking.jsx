@@ -344,6 +344,14 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                 let errBody = {};
                 try { errBody = await bookingError.context?.json?.() ?? {}; } catch { /* sin cuerpo */ }
                 if (errBody?.error === 'rate_limited') throw new Error('RATE_LIMITED');
+                if (errBody?.error === 'slot_taken') {
+                    // FIX C4: la hora la tomó otra persona (409 server-side):
+                    // mensaje claro + refresco de la disponibilidad del día.
+                    setFormError('Esa hora acaba de ser tomada por otra persona. Vuelve atrás y elige otro horario disponible.');
+                    setFormData((f) => ({ ...f, time: '' }));
+                    if (formData.date) handleDateSelect(formData.date);
+                    return;
+                }
                 throw new Error(errBody?.error || 'booking_failed');
             }
             if (bookingData?.error === 'rate_limited') {
