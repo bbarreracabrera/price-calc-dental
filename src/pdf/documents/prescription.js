@@ -1,7 +1,7 @@
 // src/pdf/documents/prescription.js
 import autoTable from 'jspdf-autotable';
 import { C, T, FUENTE } from '../theme.js';
-import { crearDocumento, dibujarMembrete, dibujarFirmas, texto, fecha } from '../layout.js';
+import { crearDocumento, dibujarMembrete, dibujarCajaPaciente, dibujarFirmas, texto, fecha } from '../layout.js';
 
 /**
  * Receta odontológica.
