@@ -48,6 +48,41 @@ export function FindLabsSection({ clinicEmail, notify }) {
         return () => { mounted = false; };
     }, [clinicEmail]);
 
+    // T2-3: realtime sobre clinic_labs de esta clínica. Cuando el lab
+    // acepta o rechaza una solicitud pedida por la clínica, refresca la
+    // lista y dispara un toast (el badge de la campana lo agrega por su
+    // lado useRealtimeNotifications con el tipo 'lab_link').
+    useEffect(() => {
+        if (!clinicEmail) return;
+        const channel = supabase
+            .channel(`find-labs-${clinicEmail}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'clinic_labs',
+                    filter: `admin_email=eq.${clinicEmail}`,
+                },
+                (payload) => {
+                    const { eventType, new: row } = payload;
+                    const d = row?.data || {};
+                    if (eventType === 'UPDATE' && d.requested_by === 'clinic') {
+                        if (d.estado === 'activa') notify(`${d.lab_admin_email || 'El laboratorio'} aceptó el enlace. Ya puedes crear trabajos con su catálogo.`);
+                        if (d.estado === 'rechazada') notify(`${d.lab_admin_email || 'El laboratorio'} rechazó el enlace con tu clínica.`, 'error');
+                    }
+                    supabase
+                        .from('clinic_labs')
+                        .select('id, admin_email, lab_admin_email, data')
+                        .eq('admin_email', clinicEmail)
+                        .is('deleted_at', null)
+                        .then(({ data }) => setLinks(data || []));
+                }
+            )
+            .subscribe();
+        return () => { supabase.removeChannel(channel); };
+    }, [clinicEmail, notify]);
+
     const linkFor = (labEmail) => links.find(l => l.lab_admin_email === labEmail);
 
     const searchLabs = async () => {
@@ -217,6 +252,11 @@ export function FindLabsSection({ clinicEmail, notify }) {
                                     >
                                         {busyId === lab.id ? <Loader2 size={12} className="animate-spin" /> : <UserPlus size={12} />} Solicitar enlace
                                     </button>
+                                )}
+                                {estado === 'pendiente' && link?.data?.requested_by === 'lab' && (
+                                    <span className="flex items-center gap-1.5 text-[10px] font-black text-[#B92323] uppercase tracking-widest px-2.5 py-1 rounded-full bg-[#B92323]/10 border border-[#B92323]/25">
+                                        <span className="w-1.5 h-1.5 bg-[#B92323] rounded-full animate-pulse" /> Nueva solicitud
+                                    </span>
                                 )}
                                 {estado === 'pendiente' && link?.data?.requested_by === 'clinic' && (
                                     <span className="text-[10px] font-bold text-[#9A6E2C] uppercase tracking-widest">Esperando al lab</span>

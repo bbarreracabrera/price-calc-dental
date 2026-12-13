@@ -87,7 +87,59 @@ export function useRealtimeNotifications(supabase, session, clinicOwner) {
                 }
             )
 
-            // ── Nuevas citas agendadas ──────────────────────────────────
+            // ── T2-3: enlaces clínica↔lab (clinic_labs) ─────────────
+            // INSERT: el lab solicita enlace con la clínica. UPDATE: el lab
+            // acepta/rechaza una solicitud pedida por la clínica (la clínica
+            // nunca se auto-notifica sus propias acciones).
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'clinic_labs',
+                    filter: `admin_email=eq.${clinicOwner}`,
+                },
+                (payload) => {
+                    const { eventType, new: row } = payload;
+                    const d = row?.data || {};
+
+                    if (eventType === 'INSERT' && d.requested_by === 'lab' && d.estado === 'pendiente') {
+                        addNotification({
+                            id: `lablink-ins-${row.id}-${Date.now()}`,
+                            type: 'lab_link',
+                            title: 'Solicitud de enlace de laboratorio',
+                            body: `El laboratorio ${row.lab_admin_email} quiere enlazarse con tu clínica. Acéptalo o recházalo en Ajustes → Laboratorios.`,
+                            timestamp: new Date().toISOString(),
+                            read: false,
+                        });
+                    }
+
+                    if (eventType === 'UPDATE' && d.requested_by === 'clinic') {
+                        if (d.estado === 'activa') {
+                            addNotification({
+                                id: `lablink-act-${row.id}-${Date.now()}`,
+                                type: 'lab_link',
+                                title: 'Enlace con laboratorio activado',
+                                body: `El laboratorio ${row.lab_admin_email} aceptó tu solicitud. Ya puedes ver su catálogo al crear trabajos.`,
+                                timestamp: new Date().toISOString(),
+                                read: false,
+                            });
+                        }
+                        if (d.estado === 'rechazada') {
+                            addNotification({
+                                id: `lablink-rech-${row.id}-${Date.now()}`,
+                                type: 'lab_link',
+                                title: 'Solicitud de enlace rechazada',
+                                body: `El laboratorio ${row.lab_admin_email} rechazó el enlace con tu clínica.`,
+                                timestamp: new Date().toISOString(),
+                                read: false,
+                            });
+                        }
+                    }
+                }
+            )
+
+            // ── Nuevas citas agendadas ───────────────────────────────────
             .on(
                 'postgres_changes',
                 {
@@ -138,6 +190,105 @@ export function useRealtimeNotifications(supabase, session, clinicOwner) {
     const clearAll = useCallback(() => {
         setNotifications([]);
     }, []);
+
+    return { notifications, unreadCount, markAllRead, markRead, clearAll };
+}
+
+/**
+ * useLabLinkNotifications (T2-3)
+ * ==============================
+ * Notificaciones de enlace clínica↔lab para el shell del laboratorio
+ * (LabShell, modelo enlazado). Escucha clinic_labs del lab:
+ *  - INSERT con requested_by 'clinic': la clínica solicita enlace.
+ *  - UPDATE de una solicitud pedida por el lab: la clínica la acepta o
+ *    rechaza (el lab nunca se auto-notifica sus propias acciones).
+ *
+ * Mismo patrón postgres_changes que useRealtimeNotifications.
+ */
+export function useLabLinkNotifications(supabase, session) {
+    const [notifications, setNotifications] = useState([]);
+    const channelRef = useRef(null);
+    const labEmail = session?.user?.email;
+
+    const addNotification = useCallback((notif) => {
+        setNotifications(prev => {
+            if (prev.some(n => n.id === notif.id)) return prev;
+            return [notif, ...prev].slice(0, MAX_NOTIFICATIONS);
+        });
+    }, []);
+
+    useEffect(() => {
+        if (!labEmail) return;
+
+        if (channelRef.current) {
+            supabase.removeChannel(channelRef.current);
+        }
+
+        const channel = supabase
+            .channel(`lab-link-notifications-${labEmail}`)
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'clinic_labs',
+                    filter: `lab_admin_email=eq.${labEmail}`,
+                },
+                (payload) => {
+                    const { eventType, new: row } = payload;
+                    const d = row?.data || {};
+
+                    if (eventType === 'INSERT' && d.requested_by === 'clinic' && d.estado === 'pendiente') {
+                        addNotification({
+                            id: `lablink-ins-${row.id}-${Date.now()}`,
+                            type: 'clinic_link',
+                            title: 'Nueva solicitud de enlace',
+                            body: `La clínica ${row.admin_email} quiere enlazarse contigo. Acéptala o recházala en Clínicas enlazadas.`,
+                            timestamp: new Date().toISOString(),
+                            read: false,
+                        });
+                    }
+
+                    if (eventType === 'UPDATE' && d.requested_by === 'lab') {
+                        if (d.estado === 'activa') {
+                            addNotification({
+                                id: `lablink-act-${row.id}-${Date.now()}`,
+                                type: 'clinic_link',
+                                title: 'Enlace con clínica activado',
+                                body: `La clínica ${row.admin_email} aceptó tu solicitud de enlace.`,
+                                timestamp: new Date().toISOString(),
+                                read: false,
+                            });
+                        }
+                        if (d.estado === 'rechazada') {
+                            addNotification({
+                                id: `lablink-rech-${row.id}-${Date.now()}`,
+                                type: 'clinic_link',
+                                title: 'Solicitud de enlace rechazada',
+                                body: `La clínica ${row.admin_email} rechazó tu solicitud de enlace.`,
+                                timestamp: new Date().toISOString(),
+                                read: false,
+                            });
+                        }
+                    }
+                }
+            )
+            .subscribe();
+
+        channelRef.current = channel;
+
+        return () => {
+            if (channelRef.current) {
+                supabase.removeChannel(channelRef.current);
+                channelRef.current = null;
+            }
+        };
+    }, [labEmail, supabase, addNotification]);
+
+    const unreadCount = notifications.filter(n => !n.read).length;
+    const markAllRead = useCallback(() => setNotifications(prev => prev.map(n => ({ ...n, read: true }))), []);
+    const markRead = useCallback((id) => setNotifications(prev => prev.map(n => n.id === id ? { ...n, read: true } : n)), []);
+    const clearAll = useCallback(() => setNotifications([]), []);
 
     return { notifications, unreadCount, markAllRead, markRead, clearAll };
 }

@@ -3,6 +3,8 @@ import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3,
 import { ConfirmModal } from '../UIComponents';
 import { CATALOGO_CATEGORIAS, normalizeCatalogItem, fmtPrecio } from './catalog';
 import LabResumenTab from './LabResumenTab';
+import NotificationBell from '../NotificationBell';
+import { useLabLinkNotifications } from '../../hooks/useRealtimeNotifications';
 import LoadingScreen from '../LoadingScreen';
 import { isVencida } from '../../utils/subscriptionGuard';
 
@@ -38,6 +40,8 @@ const ESTADO_STYLE = {
 };
 
 export default function LabShell({ supabase, session, notify, labProfile, setLabProfile }) {
+    // T2-3: notificaciones realtime de enlaces (clinic_labs) del lab
+    const { notifications, unreadCount, markAllRead, markRead, clearAll } = useLabLinkNotifications(supabase, session);
     const [activeTab, setActiveTab] = useState('perfil');
     const [loading, setLoading] = useState(!labProfile);
     const [saving, setSaving] = useState(false);
@@ -365,6 +369,14 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                         </div>
                     </div>
                     <div className="flex items-center gap-2 shrink-0">
+                        {/* T2-3: campana de notificaciones de enlaces clínica↔lab */}
+                        <NotificationBell
+                            notifications={notifications}
+                            unreadCount={unreadCount}
+                            onMarkAllRead={markAllRead}
+                            onMarkRead={markRead}
+                            onClearAll={clearAll}
+                        />
                         <button
                             onClick={handleSignOut}
                             className="flex items-center gap-1.5 px-3 py-2 rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] text-[11px] font-black uppercase tracking-widest text-[#5E554E] hover:text-[#241F1B] hover:border-[#8A7F74] transition-colors"
