@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus, Zap, CreditCard } from 'lucide-react';
+import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus, Zap, CreditCard, Package, Plus, Pencil, Trash2, DollarSign, Clock } from 'lucide-react';
+import { ConfirmModal } from '../UIComponents';
+import { CATALOGO_CATEGORIAS, normalizeCatalogItem, fmtPrecio } from './catalog';
 import LoadingScreen from '../LoadingScreen';
 import { isVencida } from '../../utils/subscriptionGuard';
 
@@ -50,6 +52,14 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
     // Solicitud de enlace a una clínica (L4a)
     const [clinicQuery, setClinicQuery] = useState('');
     const [requesting, setRequesting] = useState(false);
+
+    // ── T2-1: catálogo de trabajos del lab (labs.data.catalog) ──────
+    const [catalogSearch, setCatalogSearch] = useState('');
+    const [catalogCat, setCatalogCat] = useState('all');
+    // modal = { item, isNew } · confirmDelete = ítem a eliminar
+    const [catalogModal, setCatalogModal] = useState(null);
+    const [catalogConfirm, setCatalogConfirm] = useState(null);
+    const [catalogSaving, setCatalogSaving] = useState(false);
 
     // L5: suscripción Lab Pro (labs.data.subscription, escrita por el
     // dispatcher de preapproval de mercadopago-webhook con external_reference
@@ -191,6 +201,60 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
         loadLinks();
     };
 
+    // ── T2-1: catálogo de trabajos del lab ────────────────────────────
+    // Persistencia: merge del JSONB de labs.data conservando perfil y
+    // suscripción (el resto del data nunca se reemplaza).
+    const persistCatalog = async (nextCatalog) => {
+        if (isVencida(subscription)) {
+            notify('Suscripción vencida: modo solo lectura. Renueva Lab Pro para hacer cambios.', 'error');
+            return false;
+        }
+        const { data, error } = await supabase
+            .from('labs')
+            .update({ data: { ...(labProfile?.data || {}), catalog: nextCatalog } })
+            .eq('admin_email', labEmail)
+            .select('id, admin_email, data')
+            .single();
+        if (error) {
+            console.error('[LabShell] error guardando catálogo:', error.message);
+            notify('No se pudo guardar el catálogo: ' + error.message, 'error');
+            return false;
+        }
+        setLabProfile(data);
+        return true;
+    };
+
+    const saveCatalogItem = async (formData) => {
+        if (isVencida(subscription)) {
+            notify('Suscripción vencida: modo solo lectura. Renueva Lab Pro para hacer cambios.', 'error');
+            return;
+        }
+        if (!formData.nombre?.trim()) {
+            notify('El nombre del trabajo es obligatorio', 'error');
+            return;
+        }
+        setCatalogSaving(true);
+        const item = normalizeCatalogItem(formData);
+        const current = labProfile?.data?.catalog || [];
+        const next = formData.id
+            ? current.map(c => (c.id === formData.id ? item : c))
+            : [...current, item];
+        const ok = await persistCatalog(next);
+        setCatalogSaving(false);
+        if (ok) {
+            setCatalogModal(null);
+            notify(formData.id ? 'Trabajo actualizado en el catálogo' : 'Trabajo agregado al catálogo');
+        }
+    };
+
+    const deleteCatalogItem = async () => {
+        const item = catalogConfirm;
+        if (!item) return;
+        setCatalogConfirm(null);
+        const ok = await persistCatalog((labProfile?.data?.catalog || []).filter(c => c.id !== item.id));
+        if (ok) notify(`"${item.nombre}" eliminado del catálogo`);
+    };
+
     const handleSaveProfile = async () => {
         // L6: bloqueo unificado — suscripción vencida = escritura bloqueada.
         if (isVencida(subscription)) {
@@ -271,6 +335,15 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
     if (loading) return <LoadingScreen />;
 
     const labData = labProfile?.data || {};
+    const catalogItems = labData.catalog || [];
+    const filteredCatalog = catalogItems.filter(item => {
+        const matchesSearch = !catalogSearch ||
+            item.nombre?.toLowerCase().includes(catalogSearch.toLowerCase()) ||
+            item.material?.toLowerCase().includes(catalogSearch.toLowerCase()) ||
+            item.notas?.toLowerCase().includes(catalogSearch.toLowerCase());
+        const matchesCat = catalogCat === 'all' || item.categoria === catalogCat;
+        return matchesSearch && matchesCat;
+    });
 
     return (
         <div className="min-h-screen flex flex-col">
@@ -307,6 +380,7 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                 <div className="flex gap-2 bg-[#FBFAF8] p-1.5 rounded-[3px] border border-[#D9D2C7]/50 w-fit overflow-x-auto">
                     <TabBtn active={activeTab === 'perfil'} onClick={() => setActiveTab('perfil')} icon={<FlaskConical size={14} />} label="Mi Laboratorio" activeColor="text-[#46523C] border-[#46523C]/30" />
                     <TabBtn active={activeTab === 'clinicas'} onClick={() => setActiveTab('clinicas')} icon={<Building2 size={14} />} label="Clínicas enlazadas" activeColor="text-[#D3A9A0] border-[#D3A9A0]/30" />
+                    <TabBtn active={activeTab === 'catalogo'} onClick={() => setActiveTab('catalogo')} icon={<Package size={14} />} label="Catálogo" activeColor="text-[#46523C] border-[#46523C]/30" />
                     <TabBtn active={activeTab === 'suscripcion'} onClick={() => setActiveTab('suscripcion')} icon={<Zap size={14} />} label="Lab Pro" activeColor="text-[#9A6E2C] border-[#9A6E2C]/30" />
                 </div>
             </nav>
@@ -505,6 +579,103 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                     </div>
                 )}
 
+                {/* ===== CATÁLOGO DE TRABAJOS (T2-1) ===== */}
+                {activeTab === 'catalogo' && (
+                    <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
+                        <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-5">
+                            <div className="flex items-start justify-between gap-4 flex-wrap mb-4">
+                                <div>
+                                    <SectionTitle icon={<Package size={13} />} text="Catálogo de trabajos" />
+                                    <p className="text-[11px] text-[#8A7F74] font-bold mt-1.5">
+                                        Lo que ve la clínica al crear un trabajo enlazado: nombre, material, precio y plazo estimado.
+                                    </p>
+                                </div>
+                                <button
+                                    onClick={() => setCatalogModal({ item: null, isNew: true })}
+                                    className="flex items-center gap-1.5 px-4 py-2.5 bg-[#241F1B] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:bg-black transition-colors shadow-sm"
+                                >
+                                    <Plus size={14} /> Nuevo trabajo
+                                </button>
+                            </div>
+
+                            {/* Búsqueda + filtro por categoría */}
+                            <div className="flex flex-col sm:flex-row gap-2 mb-4">
+                                <div className="relative flex-1">
+                                    <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A7F74]" />
+                                    <input
+                                        className={`${inputCls} pl-10`}
+                                        placeholder="Buscar por nombre, material o nota…"
+                                        value={catalogSearch}
+                                        onChange={e => setCatalogSearch(e.target.value)}
+                                    />
+                                </div>
+                                <select
+                                    className={`${inputCls} sm:w-56`}
+                                    value={catalogCat}
+                                    onChange={e => setCatalogCat(e.target.value)}
+                                >
+                                    <option value="all">Todas las categorías</option>
+                                    {CATALOGO_CATEGORIAS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                                </select>
+                            </div>
+
+                            {filteredCatalog.length === 0 ? (
+                                <div className="border-2 border-dashed border-[#D9D2C7] bg-[#FBFAF8] rounded-[3px] p-10 text-center">
+                                    <Package size={28} className="text-[#D3A9A0] mx-auto mb-3" />
+                                    <h3 className="font-black text-[#241F1B] text-base mb-1">
+                                        {catalogItems.length === 0 ? 'Catálogo vacío' : 'Sin resultados'}
+                                    </h3>
+                                    <p className="text-xs text-[#5E554E] font-bold max-w-sm mx-auto">
+                                        {catalogItems.length === 0
+                                            ? 'Agrega los trabajos que ofreces (coronas, bridges, prótesis…): tus clínicas enlazadas los verán al crear una orden.'
+                                            : 'Ajusta la búsqueda o el filtro de categoría.'}
+                                    </p>
+                                </div>
+                            ) : (
+                                <div className="space-y-2">
+                                    <p className="text-[11px] uppercase tracking-widest text-[#5E554E] font-black ml-1">
+                                        {filteredCatalog.length} trabajo{filteredCatalog.length !== 1 ? 's' : ''}
+                                    </p>
+                                    {filteredCatalog.map(item => (
+                                        <div key={item.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 bg-white border border-[#D9D2C7]/60 rounded-[3px] hover:border-[#46523C] transition-colors">
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center gap-2 flex-wrap">
+                                                    <p className="font-black text-[#241F1B] text-sm truncate">{item.nombre}</p>
+                                                    <span className="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded-[3px] bg-[#46523C]/10 text-[#46523C] border border-[#46523C]/20">
+                                                        {CATALOGO_CATEGORIAS.find(c => c.id === item.categoria)?.label || item.categoria}
+                                                    </span>
+                                                </div>
+                                                <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1 text-[11px] font-bold text-[#5E554E]">
+                                                    {item.material && <span>Material: {item.material}</span>}
+                                                    <span className="flex items-center gap-1"><Clock size={11} /> {item.duracion_estimada_dias} día{item.duracion_estimada_dias === 1 ? '' : 's'}</span>
+                                                    {item.precio > 0 && <span className="text-[#241F1B]">{fmtPrecio(item.precio)}</span>}
+                                                </div>
+                                                {item.notas && <p className="text-[11px] text-[#8A7F74] font-bold mt-1 truncate" title={item.notas}>{item.notas}</p>}
+                                            </div>
+                                            <div className="flex items-center gap-2 shrink-0">
+                                                <button
+                                                    onClick={() => setCatalogModal({ item, isNew: false })}
+                                                    className="p-2 text-[#5E554E] hover:text-[#46523C] hover:bg-[#FBFAF8] rounded-[3px] transition-colors"
+                                                    title="Editar"
+                                                >
+                                                    <Pencil size={15} />
+                                                </button>
+                                                <button
+                                                    onClick={() => setCatalogConfirm(item)}
+                                                    className="p-2 text-[#D9D2C7] hover:text-[#B92323] hover:bg-[#B92323]/5 rounded-[3px] transition-colors"
+                                                    title="Eliminar"
+                                                >
+                                                    <Trash2 size={15} />
+                                                </button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                )}
+
                 {/* ===== LAB PRO (L5: suscripción MercadoPago) ===== */}
                 {activeTab === 'suscripcion' && (
                     <div className="space-y-5 animate-in fade-in slide-in-from-bottom-2">
@@ -557,6 +728,28 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                     </div>
                 )}
             </main>
+
+            {/* T2-1: modal boutique de alta/edición de ítem del catálogo */}
+            {catalogModal && (
+                <CatalogItemModal
+                    modal={catalogModal}
+                    saving={catalogSaving}
+                    onClose={() => setCatalogModal(null)}
+                    onSave={saveCatalogItem}
+                />
+            )}
+
+            {/* T2-1: confirmación de eliminación */}
+            {catalogConfirm && (
+                <ConfirmModal
+                    title="Eliminar del catálogo"
+                    message={`¿Eliminar "${catalogConfirm.nombre}"? Las clínicas dejarán de verlo al crear trabajos.`}
+                    confirmLabel="Eliminar"
+                    danger
+                    onConfirm={deleteCatalogItem}
+                    onCancel={() => setCatalogConfirm(null)}
+                />
+            )}
         </div>
     );
 }
@@ -592,5 +785,103 @@ function TabBtn({ active, onClick, icon, label, activeColor }) {
         >
             {icon} {label}
         </button>
+    );
+}
+
+// ── T2-1: modal de alta/edición de un ítem del catálogo ────────────────
+// Boutique: tinta #241F1B, foco #D3A9A0, rounded-[3px], lucide icons.
+function CatalogItemModal({ modal, saving, onClose, onSave }) {
+    const editing = modal.item;
+    const [form, setForm] = useState(() => ({
+        id: editing?.id || null,
+        nombre: editing?.nombre || '',
+        categoria: editing?.categoria || 'corona',
+        material: editing?.material || '',
+        precio: editing?.precio != null ? String(editing.precio) : '',
+        duracion_estimada_dias: editing?.duracion_estimada_dias != null ? String(editing.duracion_estimada_dias) : '',
+        notas: editing?.notas || '',
+    }));
+
+    const set = (k) => (e) => setForm(prev => ({ ...prev, [k]: e.target.value }));
+
+    return (
+        <div className="fixed inset-0 z-[150] bg-[#241F1B]/50 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200" onClick={onClose}>
+            <div
+                className="w-full max-w-lg bg-white border border-[#D9D2C7]/50 rounded-[3px] shadow-2xl p-7 animate-in zoom-in-95 duration-200 overflow-y-auto max-h-[90vh] custom-scrollbar"
+                onClick={e => e.stopPropagation()}
+            >
+                <div className="flex justify-between items-center mb-5 pb-4 border-b border-[#D9D2C7]/50">
+                    <div>
+                        <h3 className="font-black text-xl text-[#241F1B] tracking-tight flex items-center gap-2">
+                            <Package className="text-[#D3A9A0]" size={20} />
+                            {editing ? 'Editar trabajo' : 'Nuevo trabajo del catálogo'}
+                        </h3>
+                        <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Lo verán tus clínicas enlazadas</p>
+                    </div>
+                    <button onClick={onClose} className="p-2 text-[#5E554E] hover:bg-[#FBFAF8] hover:text-[#241F1B] rounded-[3px] transition-all">
+                        <X size={18} />
+                    </button>
+                </div>
+
+                <div className="space-y-4">
+                    <div>
+                        <label className={labelCls}>Nombre del trabajo *</label>
+                        <input className={inputCls} placeholder="Ej: Corona zirconio unitaria" value={form.nombre} onChange={set('nombre')} />
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label className={labelCls}>Categoría</label>
+                            <select className={inputCls} value={form.categoria} onChange={set('categoria')}>
+                                {CATALOGO_CATEGORIAS.map(c => <option key={c.id} value={c.id}>{c.label}</option>)}
+                            </select>
+                        </div>
+                        <div>
+                            <label className={labelCls}>Material</label>
+                            <input className={inputCls} placeholder="Ej: Zirconio monocromo" value={form.material} onChange={set('material')} />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                            <label className={labelCls}>Precio sugerido</label>
+                            <div className="relative">
+                                <DollarSign size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A7F74]" />
+                                <input type="number" min="0" className={`${inputCls} pl-10`} placeholder="0" value={form.precio} onChange={set('precio')} />
+                            </div>
+                        </div>
+                        <div>
+                            <label className={labelCls}>Plazo estimado (días)</label>
+                            <div className="relative">
+                                <Clock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A7F74]" />
+                                <input type="number" min="0" className={`${inputCls} pl-10`} placeholder="Ej: 7" value={form.duracion_estimada_dias} onChange={set('duracion_estimada_dias')} />
+                            </div>
+                        </div>
+                    </div>
+
+                    <div>
+                        <label className={labelCls}>Notas para la clínica</label>
+                        <textarea className={`${inputCls} resize-none h-20`} placeholder="Ej: Incluye prueba de estructura…" value={form.notas} onChange={set('notas')} />
+                    </div>
+
+                    <div className="flex gap-3 pt-2">
+                        <button
+                            onClick={onClose}
+                            className="px-5 py-3 rounded-[3px] font-black text-[11px] uppercase tracking-widest text-[#5E554E] bg-[#FBFAF8] border border-[#D9D2C7] hover:text-[#241F1B] transition-colors"
+                        >
+                            Cancelar
+                        </button>
+                        <button
+                            onClick={() => onSave(form)}
+                            disabled={saving}
+                            className="flex-1 py-3 rounded-[3px] font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-black shadow-md shadow-[#241F1B]/15 transition-colors disabled:opacity-60 flex items-center justify-center gap-2"
+                        >
+                            {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
+                            Guardar en el catálogo
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
     );
 }

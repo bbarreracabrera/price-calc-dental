@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { X, FlaskConical, Save, DollarSign, UploadCloud, Paperclip, Loader2, Info, Trash2, FileText, Image, File } from 'lucide-react';
+import { X, FlaskConical, Save, DollarSign, UploadCloud, Paperclip, Loader2, Info, Trash2, FileText, Image, File, Package } from 'lucide-react';
 import { getLocalDate } from '../constants';
 import LabFileGallery from './lab/LabFileGallery';
+import { fechaSugerida, fmtPrecio } from './lab/catalog';
 
 // Icono según tipo MIME
 function FileIcon({ mimeType, size = 16 }) {
@@ -28,6 +29,62 @@ export default function LabWorkModal({
     laboratories = [],
     handleGeneratePDF,
 }) {
+    // ── T2-1c: LABS ENLAZADOS (clinic_labs activa) + su catálogo ─────
+    // La clínica elige (y autocompleta) desde el catálogo del lab con el
+    // que tiene enlace ACTIVO. El flujo invitado (directorio config.
+    // laboratories) sigue disponible debajo como fallback.
+    const [linkedLabs, setLinkedLabs] = useState([]); // [{ admin_email, data }]
+
+    useEffect(() => {
+        if (!clinicOwner) { setLinkedLabs([]); return; }
+        let cancelled = false;
+        (async () => {
+            // 1. Enlaces activos de esta clínica (RLS: admin_email = yo)
+            const { data: links, error: linksError } = await supabase
+                .from('clinic_labs')
+                .select('lab_admin_email, data')
+                .eq('admin_email', clinicOwner)
+                .is('deleted_at', null);
+            if (cancelled) return;
+            if (linksError) {
+                console.error('[LabWorkModal] error clinic_labs:', linksError.message);
+                setLinkedLabs([]);
+                return;
+            }
+            const activos = (links || [])
+                .filter(l => l.data?.estado === 'activa')
+                .map(l => l.lab_admin_email);
+            if (activos.length === 0) { setLinkedLabs([]); return; }
+            // 2. Tenant de cada lab enlazado (directorio público de labs;
+            // data.catalog es el catálogo comercial que el lab publica)
+            const { data: labsRows, error: labsError } = await supabase
+                .from('labs')
+                .select('admin_email, data')
+                .is('deleted_at', null)
+                .in('admin_email', activos);
+            if (cancelled) return;
+            if (labsError) console.error('[LabWorkModal] error labs:', labsError.message);
+            setLinkedLabs(labsRows || []);
+        })();
+        return () => { cancelled = true; };
+    }, [clinicOwner, supabase]);
+
+    // Lab enlazado elegido + su catálogo (si tiene)
+    const selectedLinkedLab = linkedLabs.find(l => l.data?.name === newLabWork.labName);
+    const catalogoLab = selectedLinkedLab?.data?.catalog || [];
+
+    // Aplica un ítem del catálogo: tipo de trabajo + precio sugerido
+    // (costo del lab) + fecha prometida sugerida (hoy + duración estimada).
+    const aplicarCatalogo = (item) => {
+        if (!item) return;
+        setNewLabWork({
+            ...newLabWork,
+            workType: item.nombre || newLabWork.workType,
+            expectedDate: fechaSugerida(item.duracion_estimada_dias),
+        });
+        if (Number(item.precio) > 0) setLabCost(String(item.precio));
+    };
+
     // Estados Financieros
     const [labCost, setLabCost] = useState("");
     const [autoExpense, setAutoExpense] = useState(true); 
@@ -196,7 +253,15 @@ export default function LabWorkModal({
         const autor = session?.user?.email || 'Desconocido';
         
         const selectedLab = laboratories.find(l => l.name === newLabWork.labName);
-        const emailDelLaboratorio = selectedLab ? selectedLab.email : null;
+        // T2-4: si la orden nace desde un lab enlazado (o se elige del grupo
+        // "Labs enlazados"), el email viene precargado aunque el lab no esté
+        // en el directorio local de la clínica.
+        const emailDelLaboratorio = selectedLab?.email || newLabWork.lab_email || null;
+
+        // T2-2: si el tipo de trabajo coincide con un ítem del catálogo del
+        // lab enlazado, guardamos el precio sugerido en data.precio para que
+        // el dashboard del lab pueda computar su producción del mes.
+        const catalogHit = (selectedLinkedLab?.data?.catalog || []).find(c => c.nombre === newLabWork.workType);
 
         // Compatibilidad legacy: primer archivo en columnas top-level de lab_works
         const firstFile = uploadedFiles[0] || null;
@@ -228,6 +293,8 @@ export default function LabWorkModal({
                 // Espejo JSONB de status: useClinicData/useLabData priorizan job.data
                 status: 'sent',
                 file_count: uploadedFiles.length,
+                // T2-2: precio del catálogo del lab (si el trabajo coincide con un ítem)
+                ...(catalogHit ? { precio: Number(catalogHit.precio) || 0, catalogo_id: catalogHit.id } : {}),
             },
         };
 
@@ -325,10 +392,28 @@ export default function LabWorkModal({
                             <select
                                 className={`${inputClass} ${labNameError ? '!border-red-400 ring-4 ring-red-100' : ''}`}
                                 value={newLabWork.labName || ""}
-                                onChange={e => { setNewLabWork({...newLabWork, labName: e.target.value}); if (labNameError) setLabNameError(false); }}
+                                onChange={e => {
+                                    const v = e.target.value;
+                                    const linked = linkedLabs.find(l => l.data?.name === v);
+                                    setNewLabWork({ ...newLabWork, labName: v, lab_email: linked ? linked.admin_email : null });
+                                    if (labNameError) setLabNameError(false);
+                                }}
                             >
-                                <option value="">Seleccionar del Directorio...</option>
-                                {laboratories.map((lab, idx) => <option key={idx} value={lab.name}>{lab.name}</option>)}
+                                <option value="">Seleccionar laboratorio...</option>
+                                {linkedLabs.length > 0 && (
+                                    <optgroup label="Labs enlazados (activos)">
+                                        {linkedLabs.map(lab => (
+                                            <option key={lab.admin_email} value={lab.data?.name || lab.admin_email}>
+                                                {lab.data?.name || lab.admin_email}
+                                            </option>
+                                        ))}
+                                    </optgroup>
+                                )}
+                                {laboratories.length > 0 && (
+                                    <optgroup label="Directorio">
+                                        {laboratories.map((lab, idx) => <option key={idx} value={lab.name}>{lab.name}</option>)}
+                                    </optgroup>
+                                )}
                             </select>
                             {labNameError && (
                                 <p className="text-[11px] font-black text-red-500 mt-1.5 ml-2">
@@ -342,7 +427,12 @@ export default function LabWorkModal({
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div>
                             <label className={labelClass}>2. Tipo de Prótesis/Aparato</label>
-                            <input type="text" placeholder="Ej: Corona Zirconio Oclusal" className={inputClass} value={newLabWork.workType} onChange={e=>setNewLabWork({...newLabWork, workType:e.target.value})}/>
+                            <input type="text" list="lab-catalog-datalist" placeholder="Ej: Corona Zirconio Oclusal" className={inputClass} value={newLabWork.workType} onChange={e=>setNewLabWork({...newLabWork, workType:e.target.value})}/>
+                            {catalogoLab.length > 0 && (
+                                <datalist id="lab-catalog-datalist">
+                                    {catalogoLab.map(item => <option key={item.id} value={item.nombre} />)}
+                                </datalist>
+                            )}
                         </div>
                         <div>
                             <label className={labelClass}>Vincular con Mi Catálogo</label>
@@ -352,6 +442,36 @@ export default function LabWorkModal({
                             </select>
                         </div>
                     </div>
+
+                    {/* ── T2-1c: AUTOCOMPLETADO DESDE EL CATÁLOGO DEL LAB ENLAZADO ── */}
+                    {catalogoLab.length > 0 && (
+                        <div className="p-6 bg-[#46523C]/5 border border-[#46523C]/20 rounded-[3px] space-y-3">
+                            <div className="flex items-center gap-2">
+                                <Package size={14} className="text-[#46523C]" />
+                                <h4 className="text-[11px] font-black uppercase tracking-widest text-[#46523C]">
+                                    Catálogo del laboratorio ({catalogoLab.length} trabajo{catalogoLab.length !== 1 ? 's' : ''})
+                                </h4>
+                            </div>
+                            <select
+                                className={inputClass}
+                                value=""
+                                onChange={e => {
+                                    const item = catalogoLab.find(c => c.id === e.target.value);
+                                    aplicarCatalogo(item);
+                                }}
+                            >
+                                <option value="">Autocompletar desde el catálogo del lab…</option>
+                                {catalogoLab.map(item => (
+                                    <option key={item.id} value={item.id}>
+                                        {item.nombre}{item.material ? ` · ${item.material}` : ''}{Number(item.precio) > 0 ? ` · ${fmtPrecio(item.precio)}` : ''}{item.duracion_estimada_dias ? ` · ${item.duracion_estimada_dias}d` : ''}
+                                    </option>
+                                ))}
+                            </select>
+                            <p className="text-[11px] text-[#5E554E] font-bold">
+                                Al elegir un trabajo se sugiere el precio del lab y la fecha de entrega estimada; puedes ajustarlos antes de enviar.
+                            </p>
+                        </div>
+                    )}
 
                     {/* Especificaciones Técnicas */}
                     <div className="p-6 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] space-y-4">
