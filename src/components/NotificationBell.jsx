@@ -9,10 +9,10 @@ const TYPE_ICONS = {
 };
 
 const TYPE_COLORS = {
-    lab_new: 'bg-blue-50 border-blue-100',
-    lab_status: 'bg-amber-50 border-amber-100',
-    appointment_new: 'bg-emerald-50 border-emerald-100',
-    new_order: 'bg-blue-50 border-blue-100',
+    lab_new: 'bg-[#FBFAF8] border-[#D3A9A0]/20',
+    lab_status: 'bg-[#D9A86C]/10 border-[#D9A86C]/25',
+    appointment_new: 'bg-[#5F7A61]/10 border-[#5F7A61]/20',
+    new_order: 'bg-[#FBFAF8] border-[#D3A9A0]/20',
 };
 
 function formatRelativeTime(timestamp) {
@@ -75,7 +75,7 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
             <button
                 ref={buttonRef}
                 onClick={handleOpen}
-                className="relative p-2.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-xl transition-all"
+                className="relative p-2.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-[3px] transition-all"
                 title="Notificaciones"
             >
                 <Bell size={20} />
@@ -90,7 +90,7 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
             {isOpen && (
                 <div
                     ref={panelRef}
-                    className="fixed z-50 bg-white border border-[#D9D2C7] rounded-[2rem] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+                    className="fixed z-50 bg-white border border-[#D9D2C7] rounded-[3px] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
                     style={{
                         top: panelPosition.top,
                         left: panelPosition.left,
@@ -110,7 +110,7 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
                             {unreadCount > 0 && (
                                 <button
                                     onClick={onMarkAllRead}
-                                    className="p-1.5 text-[#5E554E] hover:text-[#46523C] hover:bg-[#46523C]/10 rounded-lg transition-colors"
+                                    className="p-1.5 text-[#5E554E] hover:text-[#46523C] hover:bg-[#46523C]/10 rounded-[3px] transition-colors"
                                     title="Marcar todas como leídas"
                                 >
                                     <CheckCheck size={14} />
@@ -119,7 +119,7 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
                             {notifications.length > 0 && (
                                 <button
                                     onClick={onClearAll}
-                                    className="p-1.5 text-[#5E554E] hover:text-red-500 hover:bg-red-50 rounded-lg transition-colors"
+                                    className="p-1.5 text-[#5E554E] hover:text-red-500 hover:bg-red-50 rounded-[3px] transition-colors"
                                     title="Limpiar todas"
                                 >
                                     <Trash2 size={14} />
@@ -127,7 +127,7 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
                             )}
                             <button
                                 onClick={() => setIsOpen(false)}
-                                className="p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-lg transition-colors"
+                                className="p-1.5 text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] rounded-[3px] transition-colors"
                             >
                                 <X size={14} />
                             </button>
@@ -147,7 +147,7 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
                                 {notifications.map((notif) => (
                                     <div
                                         key={notif.id}
-                                        className={`flex items-start gap-3 p-3 rounded-2xl border transition-all cursor-pointer ${notif.read ? 'bg-white border-[#D9D2C7]/50 opacity-60' : TYPE_COLORS[notif.type] || 'bg-[#FBFAF8] border-[#D9D2C7]'}`}
+                                        className={`flex items-start gap-3 p-3 rounded-[3px] border transition-all cursor-pointer ${notif.read ? 'bg-white border-[#D9D2C7]/50 opacity-60' : TYPE_COLORS[notif.type] || 'bg-[#FBFAF8] border-[#D9D2C7]'}`}
                                         onClick={() => onMarkRead && onMarkRead(notif.id)}
                                     >
                                         <span className="text-xl shrink-0 mt-0.5">{notif.icon || TYPE_ICONS[notif.type] || '🔔'}</span>
@@ -157,7 +157,7 @@ export default function NotificationBell({ notifications = [], unreadCount = 0, 
                                             <p className="text-[11px] text-[#D9D2C7] font-bold mt-1 uppercase tracking-widest">{formatRelativeTime(notif.timestamp)}</p>
                                         </div>
                                         {!notif.read && (
-                                            <div className="w-2 h-2 bg-blue-500 rounded-full shrink-0 mt-1.5" />
+                                            <div className="w-2 h-2 bg-[#46523C] rounded-full shrink-0 mt-1.5" />
                                         )}
                                     </div>
                                 ))}

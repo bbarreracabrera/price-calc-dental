@@ -11,7 +11,7 @@ export default function AddItemModal({
     const [batchInput, setBatchInput] = useState({ qty: '', barcode: '', expiry: '' });
     const [showScanner, setShowScanner] = useState(false);
 
-    const inputClass = "w-full p-4 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
+    const inputClass = "w-full p-4 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors shadow-sm";
     const labelClass = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block";
 
     // --- LÓGICA DEL ESCÁNER POR CÁMARA (NIVEL ENTERPRISE) ---
@@ -114,7 +114,7 @@ export default function AddItemModal({
 
     return (
         <div className="fixed inset-0 z-[100] bg-[#241F1B]/40 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-200">
-            <div className="w-full max-w-lg bg-white border border-[#D9D2C7]/50 rounded-[2.5rem] shadow-2xl p-6 sm:p-8 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto custom-scrollbar flex flex-col">
+            <div className="w-full max-w-lg bg-white border border-[#D9D2C7]/50 rounded-[3px] shadow-2xl p-6 sm:p-8 animate-in zoom-in-95 duration-200 max-h-[90vh] overflow-y-auto custom-scrollbar flex flex-col">
                 
                 {/* --- HEADER --- */}
                 <div className="flex justify-between items-center mb-6 pb-4 border-b border-[#D9D2C7]/50 shrink-0">
@@ -125,7 +125,7 @@ export default function AddItemModal({
                         </h3>
                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Gestión de Stock por Lotes</p>
                     </div>
-                    <button aria-label="Cerrar modal" onClick={()=>{setModal(null); setShowScanner(false); setNewItem({name:'', stock:0, min:5, unit:'u', id:null, batches:[]});}} className="p-2 text-[#5E554E] hover:bg-[#FBFAF8] hover:text-[#241F1B] rounded-xl transition-all">
+                    <button aria-label="Cerrar modal" onClick={()=>{setModal(null); setShowScanner(false); setNewItem({name:'', stock:0, min:5, unit:'u', id:null, batches:[]});}} className="p-2 text-[#5E554E] hover:bg-[#FBFAF8] hover:text-[#241F1B] rounded-[3px] transition-all">
                         <X size={20}/>
                     </button>
                 </div>
@@ -141,7 +141,7 @@ export default function AddItemModal({
                             <div>
                                 <label htmlFor="itemMin" className={labelClass}>Mínimo de Alerta</label>
                                 <div className="relative">
-                                    <AlertTriangle size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-amber-500/50" />
+                                    <AlertTriangle size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#9A6E2C]/50" />
                                     <input id="itemMin" type="number" className={`${inputClass} pl-11`} placeholder="5" value={newItem.min} onChange={e=>setNewItem({...newItem, min:Number(e.target.value)})}/>
                                 </div>
                             </div>
@@ -165,7 +165,7 @@ export default function AddItemModal({
                     </div>
 
                     {/* --- MÓDULO DE ESCANEO / COMPRA --- */}
-                    <div className="p-5 bg-[#46523C]/5 border border-[#46523C]/20 rounded-3xl space-y-4">
+                    <div className="p-5 bg-[#46523C]/5 border border-[#46523C]/20 rounded-[3px] space-y-4">
                         <h4 className="text-xs font-black text-[#46523C] uppercase tracking-widest flex items-center gap-2">
                             <Barcode size={16}/> Nuevo Lote (Escáner o Cámara)
                         </h4>
@@ -173,13 +173,13 @@ export default function AddItemModal({
                         <div className="grid grid-cols-2 gap-4">
                             <div className="col-span-1">
                                 <label htmlFor="batchQty" className="text-[11px] font-black uppercase tracking-widest text-[#46523C]/60 block mb-1">Cantidad</label>
-                                <input id="batchQty" type="number" placeholder="+0" className="w-full p-3 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" value={batchInput.qty} onChange={e=>setBatchInput({...batchInput, qty:e.target.value})} />
+                                <input id="batchQty" type="number" placeholder="+0" className="w-full p-3 rounded-[3px] bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" value={batchInput.qty} onChange={e=>setBatchInput({...batchInput, qty:e.target.value})} />
                             </div>
                             <div className="col-span-1">
                                 <label htmlFor="batchExpiry" className="text-[11px] font-black uppercase tracking-widest text-[#46523C]/60 block mb-1">Vencimiento</label>
                                 <div className="relative">
                                     <CalendarDays size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#46523C]/40" />
-                                    <input id="batchExpiry" type="date" className="w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" value={batchInput.expiry} onChange={e=>setBatchInput({...batchInput, expiry:e.target.value})} />
+                                    <input id="batchExpiry" type="date" className="w-full p-3 pl-9 rounded-[3px] bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" value={batchInput.expiry} onChange={e=>setBatchInput({...batchInput, expiry:e.target.value})} />
                                 </div>
                             </div>
                             
@@ -192,7 +192,7 @@ export default function AddItemModal({
                                             id="batchBarcode" 
                                             type="text" 
                                             placeholder="Usa el lector físico o la cámara..." 
-                                            className="w-full p-3 pl-9 rounded-xl bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" 
+                                            className="w-full p-3 pl-9 rounded-[3px] bg-white border border-[#46523C]/20 outline-none font-bold text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 text-sm" 
                                             value={batchInput.barcode} 
                                             onChange={e=>setBatchInput({...batchInput, barcode:e.target.value})} 
                                         />
@@ -201,7 +201,7 @@ export default function AddItemModal({
                                         type="button"
                                         aria-label={showScanner ? "Detener escáner" : "Escanear código de barras"}
                                         onClick={() => setShowScanner(!showScanner)}
-                                        className={`p-3 rounded-xl transition-all shadow-sm ${showScanner ? 'bg-red-500 text-white' : 'bg-white text-[#46523C] border border-[#46523C]/20 hover:bg-[#46523C] hover:text-white'}`}
+                                        className={`p-3 rounded-[3px] transition-all shadow-sm ${showScanner ? 'bg-red-500 text-white' : 'bg-white text-[#46523C] border border-[#46523C]/20 hover:bg-[#46523C] hover:text-white'}`}
                                         title="Activar Cámara del Teléfono/PC"
                                     >
                                         {showScanner ? <StopCircle size={20}/> : <Camera size={20}/>}
@@ -212,7 +212,7 @@ export default function AddItemModal({
 
                         {/* --- ÁREA DEL VISOR DE CÁMARA MEJORADO --- */}
                         {showScanner && (
-                            <div className="mt-4 overflow-hidden rounded-2xl border-2 border-[#46523C] bg-black">
+                            <div className="mt-4 overflow-hidden rounded-[3px] border-2 border-[#46523C] bg-black">
                                 <div id="reader" className="w-full h-auto"></div>
                                 <p className="p-3 text-center text-[11px] text-white font-bold bg-[#241F1B] flex items-center justify-center gap-2">
                                     <span className="w-2 h-2 rounded-full bg-red-500 animate-pulse"></span>
@@ -225,7 +225,7 @@ export default function AddItemModal({
                     {/* --- BOTONES DE ACCIÓN --- */}
                     <div className="flex gap-3 pt-2 shrink-0">
                         <button 
-                            className="flex-1 py-4 rounded-2xl font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-[#1a1512] shadow-xl shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2" 
+                            className="flex-1 py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest text-white bg-[#241F1B] hover:bg-[#1a1512] shadow-xl shadow-[#241F1B]/20 active:scale-95 transition-all flex items-center justify-center gap-2" 
                             onClick={handleSave}
                         >
                             <Save size={16}/> GUARDAR REGISTRO
@@ -235,7 +235,7 @@ export default function AddItemModal({
                             <button
                                 aria-label="Eliminar insumo"
                                 onClick={handleDelete}
-                                className="px-6 bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-colors rounded-2xl"
+                                className="px-6 bg-red-50 text-red-500 hover:bg-red-500 hover:text-white transition-colors rounded-[3px]"
                                 title="Eliminar producto por completo"
                             >
                                 <Trash2 size={20}/>

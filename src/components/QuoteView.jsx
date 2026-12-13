@@ -182,7 +182,7 @@ export default function QuoteView({
             </div>
 
             {!sessionData.patientId && quoteItems.length > 0 && (
-                <div className="flex items-center gap-3 px-5 py-4 bg-amber-50 border border-amber-200 rounded-[3px] text-amber-800 animate-in fade-in">
+                <div className="flex items-center gap-3 px-5 py-4 bg-[#D9A86C]/10 border border-[#D9A86C]/35 rounded-[3px] text-[#9A6E2C] animate-in fade-in">
                     <span className="text-lg shrink-0">⚠️</span>
                     <p className="text-sm font-bold">Selecciona un paciente antes de guardar el plan de tratamiento.</p>
                 </div>

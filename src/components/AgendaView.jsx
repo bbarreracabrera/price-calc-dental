@@ -539,7 +539,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                                         )}
                                                         {(appt.duration || 60) >= 45 && appt.dentist_name && (
                                                             <p className="text-[11px] font-black uppercase tracking-widest opacity-60 mt-1 truncate">
-                                                                👨‍⚕️ Dr. {appt.dentist_name.split(' ')[0]}
+                                                                Dr. {appt.dentist_name.split(" ")[0]}
                                                             </p>
                                                         )}
 

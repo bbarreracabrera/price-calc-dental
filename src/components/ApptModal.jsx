@@ -27,8 +27,8 @@ export default function ApptModal({
             if (email) {
                 notify("Enviando recordatorio por email...");
                 const res = await sendEmailReminder(email, newAppt.name, newAppt.date, newAppt.time, adminEmail);
-                if (res.success) notify("✅ Recordatorio enviado");
-                else notify("❌ Error al enviar email");
+                if (res.success) notify("Recordatorio enviado");
+                else notify("Error al enviar email", "error");
             } else {
                 notify("El paciente no tiene un email registrado");
             }
@@ -62,7 +62,7 @@ export default function ApptModal({
                     
                     {/* SELECCIÓN DE PACIENTE */}
                     {!newAppt.id && (
-                        <div className="bg-[#FBFAF8] p-4 rounded-2xl border border-[#D9D2C7]/40">
+                        <div className="bg-[#FBFAF8] p-4 rounded-[3px] border border-[#D9D2C7]/40">
                             <label className="text-[11px] font-bold uppercase tracking-widest text-[#5E554E] mb-2 block ml-1">Seleccionar Paciente</label>
                             <PatientSelect
                                 theme={themeMode}
@@ -95,7 +95,7 @@ export default function ApptModal({
                     )}
 
                     {newPatId && (
-                        <div className="bg-[#46523C]/5 border border-[#46523C]/20 rounded-2xl p-3 animate-in fade-in">
+                        <div className="bg-[#46523C]/5 border border-[#46523C]/20 rounded-[3px] p-3 animate-in fade-in">
                             <label className="text-[11px] font-black uppercase tracking-widest text-[#46523C] block mb-2">Teléfono del nuevo paciente</label>
                             <InputField
                                 icon={MessageCircle}
@@ -130,7 +130,7 @@ export default function ApptModal({
                             <div className="relative">
                                 <Stethoscope size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D9D2C7]" />
                                 <select 
-                                    className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-bold text-[#241F1B] text-sm appearance-none cursor-pointer" 
+                                    className="w-full pl-11 pr-4 py-3.5 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-bold text-[#241F1B] text-sm appearance-none cursor-pointer" 
                                     value={newAppt.dentist_email || ''} 
                                     onChange={e => {
                                         const selectedDoc = team.find(m => m.email === e.target.value);
@@ -152,7 +152,7 @@ export default function ApptModal({
                                     <CalendarDays size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D9D2C7]" />
                                     <input 
                                         type="date" 
-                                        className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-medium text-[#241F1B] text-sm" 
+                                        className="w-full pl-11 pr-4 py-3.5 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-medium text-[#241F1B] text-sm" 
                                         value={newAppt.date} 
                                         onChange={e => setNewAppt({...newAppt, date: e.target.value})}
                                     />
@@ -165,7 +165,7 @@ export default function ApptModal({
                                     <Clock size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D9D2C7]" />
                                     <input 
                                         type="time" 
-                                        className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-medium text-[#241F1B] text-sm" 
+                                        className="w-full pl-11 pr-4 py-3.5 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-medium text-[#241F1B] text-sm" 
                                         value={newAppt.time} 
                                         onChange={e => setNewAppt({...newAppt, time: e.target.value})}
                                     />
@@ -177,7 +177,7 @@ export default function ApptModal({
                                 <div className="relative">
                                     <Activity size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-[#D9D2C7]" />
                                     <select 
-                                        className="w-full pl-11 pr-4 py-3.5 rounded-2xl border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-bold text-[#241F1B] text-sm appearance-none cursor-pointer" 
+                                        className="w-full pl-11 pr-4 py-3.5 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-all font-bold text-[#241F1B] text-sm appearance-none cursor-pointer" 
                                         value={newAppt.duration} 
                                         onChange={e => setNewAppt({...newAppt, duration: Number(e.target.value)})}
                                     >
@@ -194,21 +194,21 @@ export default function ApptModal({
                             <div className="space-y-1.5">
                                 <label className="text-[11px] font-bold uppercase tracking-widest text-[#5E554E] ml-1">Estado</label>
                                 <select 
-                                    className={`w-full px-4 py-3.5 rounded-2xl border focus:ring-4 outline-none transition-all font-bold text-sm appearance-none cursor-pointer ${
+                                    className={`w-full px-4 py-3.5 rounded-[3px] border focus:ring-4 outline-none transition-all font-bold text-sm appearance-none cursor-pointer ${
                                         newAppt.status === 'agendado' ? 'bg-[#FBFAF8] text-[#5E554E] border-[#D9D2C7]/70 focus:border-[#5E554E] focus:ring-[#5E554E]/20' :
                                         newAppt.status === 'confirmado' ? 'bg-[#46523C]/10 text-[#46523C] border-[#46523C]/30 focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 focus:ring-[#D3A9A0]/10' :
-                                        newAppt.status === 'espera' ? 'bg-amber-50 text-amber-700 border-amber-200 focus:border-amber-500 focus:ring-amber-200' :
-                                        newAppt.status === 'atendiendo' ? 'bg-blue-50 text-blue-700 border-blue-200 focus:border-blue-500 focus:ring-blue-200' :
+                                        newAppt.status === 'espera' ? 'bg-[#D9A86C]/10 text-[#9A6E2C] border-[#D9A86C]/35 focus:border-[#D9A86C] focus:ring-[#D9A86C]/30' :
+                                        newAppt.status === 'atendiendo' ? 'bg-[#FBFAF8] text-[#46523C] border-[#D3A9A0]/30 focus:border-[#D3A9A0] focus:ring-[#D3A9A0]/20' :
                                         'bg-[#D3A9A0]/10 text-[#D3A9A0] border-[#D3A9A0]/30 focus:border-[#D3A9A0] focus:ring-[#D3A9A0]/20'
                                     }`} 
                                     value={newAppt.status} 
                                     onChange={e => setNewAppt({...newAppt, status: e.target.value})}
                                 >
-                                    <option value="agendado">⚪ Agendado</option>
-                                    <option value="confirmado">🟢 Confirmado</option>
-                                    <option value="espera">🟡 En Espera</option>
-                                    <option value="atendiendo">🔵 En Box</option>
-                                    <option value="no_asistio">🔴 No Asistió</option>
+                                    <option value="agendado">Agendado</option>
+                                    <option value="confirmado">Confirmado</option>
+                                    <option value="espera">En Espera</option>
+                                    <option value="atendiendo">En Box</option>
+                                    <option value="no_asistio">No Asistió</option>
                                 </select>
                             </div>
                         </div>
@@ -221,13 +221,13 @@ export default function ApptModal({
                         <div className="flex gap-2 mb-2">
                             <button 
                                 onClick={() => handleSendReminder('whatsapp')}
-                                className="flex-1 py-2 bg-[#25D366]/10 text-[#128C7E] border border-[#25D366]/20 rounded-xl text-[11px] font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-[#25D366]/20 transition-all"
+                                className="flex-1 py-2 bg-[#25D366]/10 text-[#128C7E] border border-[#25D366]/20 rounded-[3px] text-[11px] font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-[#25D366]/20 transition-all"
                             >
                                 <MessageCircle size={14}/> Recordatorio WhatsApp
                             </button>
                             <button 
                                 onClick={() => handleSendReminder('email')}
-                                className="flex-1 py-2 bg-blue-50 text-blue-600 border border-blue-100 rounded-xl text-[11px] font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-blue-100 transition-all"
+                                className="flex-1 py-2 bg-[#FBFAF8] text-[#46523C] border border-[#D3A9A0]/20 rounded-[3px] text-[11px] font-black uppercase tracking-widest flex items-center justify-center gap-2 hover:bg-[#D3A9A0]/10 transition-all"
                             >
                                 <FileText size={14}/> Recordatorio Email
                             </button>
@@ -265,7 +265,7 @@ export default function ApptModal({
                                     const { checkAppointmentConflict } = await import('../utils/appointmentAutomation');
                                     const conflict = checkAppointmentConflict(appointments, newAppt);
                                     if (conflict) {
-                                        notify(`⚠️ Conflicto: El Dr/a ya tiene una cita a esta hora.`);
+                                        notify("Conflicto: El Dr/a ya tiene una cita a esta hora.", "error");
                                         return;
                                     }
 
@@ -292,7 +292,7 @@ export default function ApptModal({
                                 e.stopPropagation();
                                 sendWhatsApp(getPatientPhone(newAppt.patient_id, newAppt.name), `Hola ${newAppt.name}, le escribimos de ShiningCloud Dental para confirmar su cita con el/la Dr/a. ${newAppt.dentist_name || ''} para el ${newAppt.date.split('-').reverse().join('/')} a las ${newAppt.time}. ¿Nos confirma su asistencia?`);
                             }}
-                            className="w-full flex items-center justify-center gap-2 text-[11px] bg-[#46523C]/5 border border-[#46523C]/10 py-3 rounded-2xl hover:bg-[#46523C]/10 text-[#46523C] transition-colors font-bold uppercase tracking-widest"
+                            className="w-full flex items-center justify-center gap-2 text-[11px] bg-[#46523C]/5 border border-[#46523C]/10 py-3 rounded-[3px] hover:bg-[#46523C]/10 text-[#46523C] transition-colors font-bold uppercase tracking-widest"
                         >
                             <MessageCircle size={16} /> Enviar WhatsApp
                         </button>

@@ -590,7 +590,7 @@ export default function DSDStudio({
 
         // Verificar que la altura sea válida
         if (toothHeightPx < 1) {
-            notify('❌ La altura del diente es muy pequeña. Revisa los puntos del asistente.', 'error');
+            notify('La altura del diente es muy pequeña. Revisa los puntos del asistente.', 'error');
             return;
         }
 
@@ -817,7 +817,7 @@ export default function DSDStudio({
                                 <Target size={16} /> Abrir Asistente
                             </button>
                             <p className="text-gray-400 text-[11px] text-center">
-                                {referencePoints ? '✅ Puntos establecidos' : '❌ Sin puntos'}
+                                {referencePoints ? 'Puntos establecidos' : 'Sin puntos'}
                             </p>
                         </div>
 
@@ -1069,7 +1069,7 @@ export default function DSDStudio({
                                 }}
                                 className="p-2 bg-red-700 hover:bg-red-800 rounded text-white text-xs"
                             >
-                                🗑️
+                                <Trash2 size={14} />
                             </button>
                         </div>
 
@@ -1080,7 +1080,7 @@ export default function DSDStudio({
                                 }}
                                 className={`flex-1 py-2 rounded text-xs font-bold transition ${overlays.toothShapes ? 'bg-purple-600 text-white' : 'bg-gray-700 text-gray-300 hover:bg-gray-600'}`}
                             >
-                                {overlays.toothShapes ? '👁️ Siluetas ON' : '👁️ Siluetas OFF'}
+                                {overlays.toothShapes ? 'Siluetas ON' : 'Siluetas OFF'}
                             </button>
                             <button
                                 onClick={() => {
@@ -1271,7 +1271,7 @@ export default function DSDStudio({
                                     setPixelPerMM(ratio);
                                     notify(`Calibración automática: ${ratio.toFixed(2)} px/mm (ajustable en el panel)`, 'info');
                                 } else {
-                                    notify('⚠️ La altura del diente es 0. Verifica los puntos.', 'error');
+                                    notify('La altura del diente es 0. Verifica los puntos.', 'error');
                                 }
                             }
                         }
@@ -1286,7 +1286,7 @@ export default function DSDStudio({
                         if (points.midline && points.commissure && points.tooth_height) {
                             setTimeout(() => generateAutoDesign(), 500);
                         }
-                        notify('✅ Puntos guardados. El diseño se ha generado automáticamente.');
+                        notify('Puntos guardados. El diseño se ha generado automáticamente.');
                     }}
                     onClose={() => setShowAssistant(false)}
                     selectedStyleId={selectedStyleId}

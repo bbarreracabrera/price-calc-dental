@@ -56,7 +56,7 @@ export default function CatalogView({
             await upsertCatalogBatch(actualizados);
             setCatalog(prev => prev.map(c => actualizados.find(a => a.id === c.id) || c));
             setPriceAdjust(null);
-            notify(`✅ ${actualizados.length} precios ajustados (${pct > 0 ? '+' : ''}${pct}%).`);
+            notify(`${actualizados.length} precios ajustados (${pct > 0 ? '+' : ''}${pct}%).`);
         } catch (err) {
             console.error('Error ajustando precios:', err);
             notify('Error al ajustar precios', 'error');
@@ -221,7 +221,7 @@ export default function CatalogView({
                 return [...mapa.values(), ...nuevos];
             });
             setImportPreview(null);
-            notify(`✅ Importación: ${actualizados.length} actualizados, ${nuevos.length} nuevos${duplicados ? `, ${duplicados} duplicados ignorados` : ''}.`);
+            notify(`Importación: ${actualizados.length} actualizados, ${nuevos.length} nuevos${duplicados ? `, ${duplicados} duplicados ignorados` : ''}.`);
         } catch (err) {
             console.error('Error importando catálogo:', err);
             notify('Error al importar el arancel', 'error');

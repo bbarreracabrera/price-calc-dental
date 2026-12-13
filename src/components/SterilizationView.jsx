@@ -270,8 +270,8 @@ export default function SterilizationView({
             await syncKitsFromItem(updatedItem);
 
             if (newStatus === 'sterile') notify(`Esterilizado. Válido por ${config?.sterilizationDays || 30} días`);
-            else if (newStatus === 'dirty') notify(`Enviado a área sucia 🔴`);
-            else notify(`Ciclo de autoclave iniciado ♨️`);
+            else if (newStatus === 'dirty') notify(`Enviado a área sucia`);
+            else notify(`Ciclo de autoclave iniciado`);
             return;
         }
 
@@ -285,7 +285,7 @@ export default function SterilizationView({
         } else if (newStatus === 'dirty') {
             notify(`Kit enviado a área sucia 🔴`);
         } else {
-            notify(`Ciclo de autoclave iniciado ♨️`);
+            notify(`Ciclo de autoclave iniciado`);
         }
 
         setSterilizationItems(sterilizationItems.map(i => i.id === kit.id ? updatedKit : i));
@@ -363,7 +363,7 @@ export default function SterilizationView({
                 {kit.status === 'sterile' && (
                     <div className="mb-4">
                         <span className={`text-[11px] font-black uppercase tracking-widest px-2 py-1 rounded-md ${isExpired ? 'bg-red-100 text-red-600' : 'bg-green-50 text-green-600 border border-green-200'}`}>
-                            {isExpired ? '⚠️ CADUCADO' : `VENCE: ${expiryStr}`}
+                            {isExpired ? <span className="inline-flex items-center gap-1"><AlertTriangle size={11} /> CADUCADO</span> : `VENCE: ${expiryStr}`}
                         </span>
                     </div>
                 )}

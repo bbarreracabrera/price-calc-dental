@@ -46,9 +46,9 @@ export default function Sidebar({
                 </button>
                 
                 {/* Logo */}
-                <div className={`rounded-2xl flex items-center justify-center shadow-sm bg-gradient-to-br from-[#5E554E] to-[#46523C] text-white border border-[#D9D2C7] transition-all ${isWorkspaceActive ? 'w-10 h-10' : 'w-14 h-14'}`}>
+                <div className={`rounded-[3px] flex items-center justify-center shadow-sm bg-gradient-to-br from-[#5E554E] to-[#46523C] text-white border border-[#D9D2C7] transition-all ${isWorkspaceActive ? 'w-10 h-10' : 'w-14 h-14'}`}>
                     {config?.logo ? (
-                        <img src={config.logo} className="w-full h-full object-contain rounded-2xl" alt="Logo"/>
+                        <img src={config.logo} className="w-full h-full object-contain rounded-[3px]" alt="Logo"/>
                     ) : (
                         <Cloud size={isWorkspaceActive ? 20 : 28} strokeWidth={2.5}/>
                     )}
@@ -63,8 +63,8 @@ export default function Sidebar({
             
             {/* --- PERFIL DE USUARIO --- */}
             <div className={`px-4 py-5 ${isWorkspaceActive ? 'px-2' : ''}`}>
-                <div className={`flex items-center gap-3 p-3 rounded-2xl bg-[#FBFAF8] border border-[#D9D2C7]/60 shadow-sm hover:border-[#D3A9A0]/50 transition-colors ${centerIcons}`}>
-                    <div className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center font-bold text-white shadow-sm ${userRole === 'admin' ? 'bg-[#241F1B]' : userRole === 'dentist' ? 'bg-[#46523C]' : 'bg-[#5E554E]'}`}>
+                <div className={`flex items-center gap-3 p-3 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7]/60 shadow-sm hover:border-[#D3A9A0]/50 transition-colors ${centerIcons}`}>
+                    <div className={`w-9 h-9 shrink-0 rounded-[3px] flex items-center justify-center font-bold text-white shadow-sm ${userRole === 'admin' ? 'bg-[#241F1B]' : userRole === 'dentist' ? 'bg-[#46523C]' : 'bg-[#5E554E]'}`}>
                         {session?.user?.email?.[0]?.toUpperCase() || 'U'}
                     </div>
                     <div className={`overflow-hidden flex-1 ${hideOnCollapse}`}>
@@ -99,7 +99,7 @@ export default function Sidebar({
                                 if(item.id !== 'ficha') setSelectedPatientId(null); 
                                 setMobileMenuOpen(false); 
                             }} 
-                            className={`w-full flex items-center gap-3 py-3.5 rounded-2xl font-bold text-xs transition-all duration-200 group ${centerIcons} ${isActive ? 'bg-[#46523C]/10 text-[#46523C] border border-[#46523C]/20' : 'text-[#5E554E] hover:bg-[#FBFAF8] hover:text-[#241F1B] border border-transparent'} ${isWorkspaceActive ? 'px-0' : 'px-4'}`}
+                            className={`w-full flex items-center gap-3 py-3.5 rounded-[3px] font-bold text-xs transition-all duration-200 group ${centerIcons} ${isActive ? 'bg-[#46523C]/10 text-[#46523C] border border-[#46523C]/20' : 'text-[#5E554E] hover:bg-[#FBFAF8] hover:text-[#241F1B] border border-transparent'} ${isWorkspaceActive ? 'px-0' : 'px-4'}`}
                         >
                             <item.icon size={18} className={`shrink-0 transition-transform duration-300 ${isActive ? 'text-[#46523C] scale-110' : 'text-[#5E554E] group-hover:text-[#D3A9A0] group-hover:scale-110'}`}/>
                             <span className={`mt-0.5 flex-1 ${hideOnCollapse}`}>{item.label}</span>
@@ -121,7 +121,7 @@ export default function Sidebar({
                     <button
                         title={isWorkspaceActive ? "Panel Maestro" : ""}
                         onClick={() => { setActiveTab('master_panel'); setMobileMenuOpen(false); }}
-                        className={`w-full p-4 rounded-2xl transition-all font-black text-[11px] uppercase tracking-widest flex items-center gap-3 ${centerIcons} ${
+                        className={`w-full p-4 rounded-[3px] transition-all font-black text-[11px] uppercase tracking-widest flex items-center gap-3 ${centerIcons} ${
                             activeTab === 'master_panel'
                             ? 'bg-[#46523C] text-white shadow-md border border-[#36402F]'
                             : 'bg-[#241F1B] text-[#8A7F74] border border-[#1a1512] hover:bg-black hover:scale-[1.02] shadow-sm'
@@ -136,7 +136,7 @@ export default function Sidebar({
                 <button
                     title={isWorkspaceActive ? "Cerrar Sesión" : ""}
                     onClick={() => supabase.auth.signOut()}
-                    className={`w-full p-4 rounded-2xl bg-white border border-[#D9D2C7]/50 text-[#5E554E] font-bold text-xs transition-all hover:bg-[#D3A9A0]/10 hover:text-[#241F1B] hover:border-[#D3A9A0]/40 flex items-center gap-3 ${centerIcons}`}
+                    className={`w-full p-4 rounded-[3px] bg-white border border-[#D9D2C7]/50 text-[#5E554E] font-bold text-xs transition-all hover:bg-[#D3A9A0]/10 hover:text-[#241F1B] hover:border-[#D3A9A0]/40 flex items-center gap-3 ${centerIcons}`}
                 >
                     <LogOut size={18} className="text-[#D3A9A0] shrink-0"/>
                     <span className={`mt-0.5 ${hideOnCollapse}`}>CERRAR SESIÓN</span>
@@ -147,13 +147,13 @@ export default function Sidebar({
                     <button
                         title="Atajos de teclado"
                         onClick={() => setShowShortcuts(s => !s)}
-                        className={`w-full p-3 rounded-xl text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] transition-colors flex items-center gap-3 text-[11px] font-bold ${centerIcons}`}
+                        className={`w-full p-3 rounded-[3px] text-[#5E554E] hover:text-[#241F1B] hover:bg-[#FBFAF8] transition-colors flex items-center gap-3 text-[11px] font-bold ${centerIcons}`}
                     >
                         <HelpCircle size={15} className="shrink-0"/>
                         <span className={hideOnCollapse}>Atajos de teclado</span>
                     </button>
                     {showShortcuts && (
-                        <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#241F1B] text-white rounded-2xl p-4 shadow-2xl z-50 text-[11px] space-y-1.5">
+                        <div className="absolute bottom-full left-0 mb-2 w-52 bg-[#241F1B] text-white rounded-[3px] p-4 shadow-2xl z-50 text-[11px] space-y-1.5">
                             <p className="font-black uppercase tracking-widest text-[#8A7F74] mb-2">Atajos</p>
                             {[
                                 ['Ctrl/⌘ + K', 'Buscar paciente'],

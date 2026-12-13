@@ -1,5 +1,5 @@
 import React, { lazy, Suspense, useRef, useState, useEffect } from 'react';
-import { BarChart2, Trash2 } from 'lucide-react';
+import { BarChart2, Trash2, PenLine } from 'lucide-react';
 
 // --- TARJETA BASE ---
 export const Card = ({ children, className = "", theme, onClick, ...props }) => { 
@@ -150,7 +150,7 @@ export const SignaturePad = ({ onSignatureChange }) => {
             <div className="border-2 border-dashed border-[#D9D2C7] rounded-[3px] bg-white relative overflow-hidden">
                 {!hasSignature && (
                     <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                        <p className="text-[#5E554E] text-sm italic">✍️ Firma aquí</p>
+                        <p className="text-[#5E554E] text-sm italic inline-flex items-center gap-1.5"><PenLine size={14} /> Firma aquí</p>
                     </div>
                 )}
                 <canvas

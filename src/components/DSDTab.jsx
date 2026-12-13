@@ -165,7 +165,7 @@ export default function DSDTab({
             await savePatientData(selectedPatientId, { ...p, images: updatedImages });
 
             setActiveFolder('Diseños Sonrisa');
-            notify('✅ Diseño guardado exitosamente en la galería del paciente.');
+            notify('Diseño guardado exitosamente en la galería del paciente.');
             setDsdModalOpen(false);
             setSelectedImage(null);
 
