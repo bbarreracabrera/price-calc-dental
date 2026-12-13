@@ -37,9 +37,16 @@ export default function FinanceCenter({
     // dedicado SIN filtro de fecha y calculamos con ese histórico.
     const [historicoFinanciero, setHistoricoFinanciero] = useState(null); // null = aún no cargado
     const [cargandoHistorico, setCargandoHistorico] = useState(false);
+    // F8 (A4): si el fetch del histórico falla, NO caemos a un vacío
+    // silencioso (antes se seteaba [] y la liquidación mostraba $0 de
+    // producción como si fuera real). Guardamos el error, mostramos un
+    // banner con Reintentar y el cálculo queda sobre los datos del rango
+    // activo, claramente señalado como incompleto.
+    const [errorHistorico, setErrorHistorico] = useState(null);
+    const [historicoIntento, setHistoricoIntento] = useState(0);
 
     useEffect(() => {
-        if (financeTab !== 'honorarios' || historicoFinanciero || cargandoHistorico || !adminEmail) return;
+        if (financeTab !== 'honorarios' || historicoFinanciero || cargandoHistorico || errorHistorico || !adminEmail) return;
         let cancelado = false;
         setCargandoHistorico(true);
         (async () => {
@@ -61,14 +68,25 @@ export default function FinanceCenter({
                 }
             } catch (err) {
                 console.error('Error cargando histórico financiero para honorarios:', err.message);
-                // Sin histórico caemos a los registros cargados por rango
-                if (!cancelado) setHistoricoFinanciero([]);
+                // F8 (A4): no setear [] (vacío silencioso). Marcamos el error:
+                // el guard de arriba impide reintentos automáticos en bucle y
+                // el banner ofrece el reintento manual (historicoIntento).
+                if (!cancelado) {
+                    setErrorHistorico(err?.message || 'No se pudo cargar el histórico financiero.');
+                    setHistoricoFinanciero(null);
+                }
             } finally {
                 if (!cancelado) setCargandoHistorico(false);
             }
         })();
         return () => { cancelado = true; };
-    }, [financeTab, adminEmail, historicoFinanciero, cargandoHistorico]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [financeTab, adminEmail, historicoFinanciero, cargandoHistorico, errorHistorico, historicoIntento]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // F8 (A4): reintento manual del fetch del histórico.
+    const reintentarHistorico = () => {
+        setErrorHistorico(null);
+        setHistoricoIntento(i => i + 1);
+    };
 
     // Egresos filtrados por búsqueda (descripción, categoría o autor).
     const filteredEgressList = useMemo(() => {
@@ -760,6 +778,21 @@ export default function FinanceCenter({
                                 <span className="text-[11px] font-bold uppercase tracking-widest text-[#5E554E] mt-1">
                                     Calculado sobre {historicoFinanciero.length} registros históricos
                                 </span>
+                            )}
+                            {/* F8 (A4): fetch del histórico fallido: banner con
+                                reintento en vez de calcular sobre vacío en silencio. */}
+                            {!cargandoHistorico && errorHistorico && (
+                                <div className="mt-2 w-full max-w-lg border border-[#B4553F]/30 bg-[#B4553F]/5 rounded-[3px] px-4 py-3 flex flex-col items-center gap-2">
+                                    <span className="text-[11px] font-bold uppercase tracking-widest text-[#B4553F] text-center">
+                                        No se pudo cargar el histórico completo. La liquidación de abajo usa solo los registros del período seleccionado y puede subestimar la producción.
+                                    </span>
+                                    <button
+                                        onClick={reintentarHistorico}
+                                        className="flex items-center gap-2 px-4 py-1.5 border border-[#B4553F]/40 text-[#B4553F] text-[10px] font-black uppercase tracking-widest rounded-[3px] hover:bg-[#B4553F]/10 transition-all"
+                                    >
+                                        <Loader size={12} /> Reintentar
+                                    </button>
+                                </div>
                             )}
                             <button
                                 onClick={exportLiquidacion}
