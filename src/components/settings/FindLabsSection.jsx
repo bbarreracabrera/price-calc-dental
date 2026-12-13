@@ -3,6 +3,7 @@ import { supabase } from '../../supabase';
 import { Search, FlaskConical, UserPlus, Check, Loader2, X, Plus, Star } from 'lucide-react';
 import { getLocalDate } from '../../constants';
 import StarRating from '../StarRating';
+import LabReviewModal from './LabReviewModal';
 
 /**
  * Tanda 1 Shining Cloud Labs — Buscar laboratorio (modelo enlazado, L4b)
@@ -34,6 +35,8 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
     const [busyId, setBusyId] = useState(null);
     // T3-2: promedio y conteo de evaluaciones por lab (vista lab_ratings)
     const [ratings, setRatings] = useState({});
+    // T3-3: lab cuya evaluación está abierta en el modal
+    const [reviewLab, setReviewLab] = useState(null);
 
     // Enlaces actuales de esta clínica (para pintar el estado por lab)
     useEffect(() => {
@@ -297,6 +300,14 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
                                         >
                                             <Plus size={12} /> Nuevo trabajo
                                         </button>
+                                        {/* T3-3: evaluar laboratorio (enlace activa) */}
+                                        <button
+                                            onClick={() => setReviewLab(lab)}
+                                            className="flex items-center gap-1.5 px-3.5 py-2 bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] rounded-lg text-[10px] font-black uppercase tracking-widest hover:border-[#D3A9A0] hover:bg-[#D3A9A0]/10 transition-colors"
+                                            title="Evaluar este laboratorio"
+                                        >
+                                            <Star size={12} /> Evaluar
+                                        </button>
                                     </>
                                 )}
                                 {!estado && (
@@ -348,6 +359,17 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
                     );
                 })}
             </div>
+
+            {/* T3-3: modal de evaluación del lab (solo enlaces activas) */}
+            {reviewLab && (
+                <LabReviewModal
+                    lab={reviewLab}
+                    linkEstado={linkFor(reviewLab.admin_email)?.data?.estado}
+                    clinicEmail={clinicEmail}
+                    notify={notify}
+                    onClose={() => setReviewLab(null)}
+                />
+            )}
         </div>
     );
 }

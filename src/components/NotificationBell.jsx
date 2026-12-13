@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Bell, X, CheckCheck, Trash2, FlaskConical, Cog, Calendar, Truck, CheckCircle2, Link2, Building2 } from 'lucide-react';
+import { Bell, X, CheckCheck, Trash2, FlaskConical, Cog, Calendar, Truck, CheckCircle2, Link2, Building2, Star } from 'lucide-react';
 
 const TYPE_ICONS = {
     lab_new: FlaskConical,
@@ -9,6 +9,8 @@ const TYPE_ICONS = {
     // T2-3: enlaces clínica↔lab (tabla clinic_labs, realtime)
     lab_link: Link2,      // lado clínica: solicitud / acepta / rechaza el lab
     clinic_link: Building2, // lado lab: solicitud / acepta / rechaza la clínica
+    // T3-3: evaluación de clínica a lab (lab_reviews, realtime)
+    review_received: Star,
 };
 
 // Emojis legados emitidos por useRealtimeNotifications se resuelven a íconos lucide.
@@ -27,6 +29,7 @@ const TYPE_COLORS = {
     new_order: 'bg-[#FBFAF8] border-[#D3A9A0]/20',
     lab_link: 'bg-[#FBFAF8] border-[#D3A9A0]/25',
     clinic_link: 'bg-[#5F7A61]/10 border-[#5F7A61]/20',
+    review_received: 'bg-[#D9A86C]/10 border-[#D9A86C]/25',
 };
 
 function formatRelativeTime(timestamp) {

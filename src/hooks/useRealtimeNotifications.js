@@ -273,6 +273,44 @@ export function useLabLinkNotifications(supabase, session) {
                     }
                 }
             )
+
+            // ── T3-3/T3-4: evaluaciones recibidas (lab_reviews) ──────
+            // INSERT: la clínica evalúa al lab por primera vez. UPDATE:
+            // la clínica re-evaluó (su reseña es editable). RLS de
+            // lab_reviews permite SELECT a autenticados, así que el
+            // realtime entrega la fila con el filtro por lab_admin_email.
+            .on(
+                'postgres_changes',
+                {
+                    event: '*',
+                    schema: 'public',
+                    table: 'lab_reviews',
+                    filter: `lab_admin_email=eq.${labEmail}`,
+                },
+                (payload) => {
+                    const { eventType, new: row } = payload;
+                    if (eventType === 'INSERT') {
+                        addNotification({
+                            id: `review-ins-${row.id}-${Date.now()}`,
+                            type: 'review_received',
+                            title: 'Nueva evaluación recibida',
+                            body: `La clínica ${row.admin_email} te evaluó con ${row.rating}/5 estrellas.${row.comentario ? ` "${String(row.comentario).slice(0, 80)}"` : ''} Mírala en Reputación.`,
+                            timestamp: new Date().toISOString(),
+                            read: false,
+                        });
+                    }
+                    if (eventType === 'UPDATE') {
+                        addNotification({
+                            id: `review-upd-${row.id}-${Date.now()}`,
+                            type: 'review_received',
+                            title: 'Evaluación actualizada',
+                            body: `La clínica ${row.admin_email} actualizó su evaluación: ahora ${row.rating}/5 estrellas.`,
+                            timestamp: new Date().toISOString(),
+                            read: false,
+                        });
+                    }
+                }
+            )
             .subscribe();
 
         channelRef.current = channel;
