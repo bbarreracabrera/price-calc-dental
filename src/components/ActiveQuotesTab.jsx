@@ -57,6 +57,12 @@ export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePat
         const servicio = (catalog || []).find(c => c.name === item.name);
         const dentista = (team || []).find(m => m.email === form.dentist_email);
         const apptId = Date.now().toString();
+        // F9 (A5): payload PLANO. saveToSupabase('appointments', id, nd) guarda
+        // nd completo en la columna data (App.jsx: payload.data = dataObj), y
+        // la carga de citas lee { ...r.data, id }. Con el objeto anidado
+        // anterior, quote_id quedaba en data->data->>quote_id y el vínculo era
+        // invisible para cualquier lectura SQL/RLS sobre data->>quote_id.
+        // Los campos del vínculo van al nivel superior del dataObj.
         const nd = {
             id: apptId,
             name: patient.personal?.legalName || patient.name,
@@ -68,14 +74,12 @@ export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePat
             status: 'agendado',
             dentist_email: form.dentist_email || null,
             dentist_name: dentista ? dentista.name : '',
-            // Vínculo presupuesto → cita, todo en el JSONB data de la cita
-            data: {
-                quote_id: String(quote.id),
-                quote_item_id: String(item.id),
-                tooth: item.tooth || '',
-                service: servicio?.name || item.name,
-                price: Number(item.price ?? servicio?.price ?? 0),
-            },
+            // Vínculo presupuesto → cita, plano en el JSONB data de la cita
+            quote_id: String(quote.id),
+            quote_item_id: String(item.id),
+            tooth: item.tooth || '',
+            service: servicio?.name || item.name,
+            price: Number(item.price ?? servicio?.price ?? 0),
         };
         // Misma validación de conflictos que usa ApptModal
         const { checkAppointmentConflict } = await import('../utils/appointmentAutomation');
@@ -85,9 +89,18 @@ export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePat
         }
         setIsAgendando(true);
         try {
-            // Flujo de guardado de citas existente (estado local + saveToSupabase)
+            // Flujo de guardado de citas existente (estado local + saveToSupabase).
+            // F9 (A5): la marca 'en_curso' + appointment_id se condiciona al
+            // ÉXITO del guardado (saveToSupabase devuelve true/false; false
+            // también cubre modo offline en bóveda). Si falla: notify de error
+            // y revertir la cita optimista del estado local.
             setAppointments?.(prev => [...(Array.isArray(prev) ? prev : []), nd]);
-            await saveToSupabase?.('appointments', apptId, nd);
+            const guardadoOk = await saveToSupabase?.('appointments', apptId, nd);
+            if (!guardadoOk) {
+                setAppointments?.(prev => (Array.isArray(prev) ? prev.filter(a => a.id !== apptId) : prev));
+                notify?.('No se pudo guardar la cita. Revisa tu conexión e intenta de nuevo; el presupuesto NO quedó marcado.', 'error');
+                return;
+            }
             // Marca el ítem 'en curso' y deja el guard de doble conversión
             const actual = getPatient(selectedPatientId);
             const quotesActualizados = (actual.clinical?.quotes || []).map(q => {
