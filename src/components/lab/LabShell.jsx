@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus, Zap, CreditCard, Package, Plus, Pencil, Trash2, DollarSign, Clock } from 'lucide-react';
+import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus, Zap, CreditCard, Package, Plus, Pencil, Trash2, DollarSign, Clock, LayoutDashboard } from 'lucide-react';
 import { ConfirmModal } from '../UIComponents';
 import { CATALOGO_CATEGORIAS, normalizeCatalogItem, fmtPrecio } from './catalog';
+import LabResumenTab from './LabResumenTab';
 import LoadingScreen from '../LoadingScreen';
 import { isVencida } from '../../utils/subscriptionGuard';
 
@@ -379,6 +380,7 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
             <nav className="max-w-5xl mx-auto w-full px-4 md:px-8 pt-6">
                 <div className="flex gap-2 bg-[#FBFAF8] p-1.5 rounded-[3px] border border-[#D9D2C7]/50 w-fit overflow-x-auto">
                     <TabBtn active={activeTab === 'perfil'} onClick={() => setActiveTab('perfil')} icon={<FlaskConical size={14} />} label="Mi Laboratorio" activeColor="text-[#46523C] border-[#46523C]/30" />
+                    <TabBtn active={activeTab === 'resumen'} onClick={() => setActiveTab('resumen')} icon={<LayoutDashboard size={14} />} label="Resumen" activeColor="text-[#241F1B] border-[#241F1B]/30" />
                     <TabBtn active={activeTab === 'clinicas'} onClick={() => setActiveTab('clinicas')} icon={<Building2 size={14} />} label="Clínicas enlazadas" activeColor="text-[#D3A9A0] border-[#D3A9A0]/30" />
                     <TabBtn active={activeTab === 'catalogo'} onClick={() => setActiveTab('catalogo')} icon={<Package size={14} />} label="Catálogo" activeColor="text-[#46523C] border-[#46523C]/30" />
                     <TabBtn active={activeTab === 'suscripcion'} onClick={() => setActiveTab('suscripcion')} icon={<Zap size={14} />} label="Lab Pro" activeColor="text-[#9A6E2C] border-[#9A6E2C]/30" />
@@ -577,6 +579,11 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                             </div>
                         )}
                     </div>
+                )}
+
+                {/* ===== RESUMEN (T2-2: dashboard del lab) ===== */}
+                {activeTab === 'resumen' && (
+                    <LabResumenTab supabase={supabase} labEmail={labEmail} labName={labData.name} />
                 )}
 
                 {/* ===== CATÁLOGO DE TRABAJOS (T2-1) ===== */}
