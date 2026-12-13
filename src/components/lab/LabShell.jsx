@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus, Zap, CreditCard } from 'lucide-react';
 import LoadingScreen from '../LoadingScreen';
+import { isVencida } from '../../utils/subscriptionGuard';
 
 /**
  * Shining Cloud Labs — Shell del laboratorio (modelo enlazado, Tanda 1)
@@ -129,6 +130,11 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
     // L4a: el lab solicita enlace con una clínica (queda pendiente hasta que
     // la clínica lo acepte). Insert en clinic_labs con requested_by 'lab'.
     const requestClinicLink = async () => {
+        // L6: bloqueo unificado — suscripción vencida = escritura bloqueada.
+        if (isVencida(subscription)) {
+            notify('Suscripción vencida: modo solo lectura. Renueva Lab Pro para hacer cambios.', 'error');
+            return;
+        }
         const email = clinicQuery.trim().toLowerCase();
         if (!email || !email.includes('@')) {
             notify('Ingresa el email del administrador de la clínica', 'error');
@@ -165,6 +171,11 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
 
     // L4a: el lab acepta o rechaza una solicitud (o retira la propia).
     const setLinkEstado = async (linkId, estado) => {
+        // L6: bloqueo unificado — suscripción vencida = escritura bloqueada.
+        if (isVencida(subscription)) {
+            notify('Suscripción vencida: modo solo lectura. Renueva Lab Pro para hacer cambios.', 'error');
+            return;
+        }
         const link = links.find(l => l.id === linkId);
         if (!link) return;
         const { error } = await supabase
@@ -181,6 +192,11 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
     };
 
     const handleSaveProfile = async () => {
+        // L6: bloqueo unificado — suscripción vencida = escritura bloqueada.
+        if (isVencida(subscription)) {
+            notify('Suscripción vencida: modo solo lectura. Renueva Lab Pro para hacer cambios.', 'error');
+            return;
+        }
         if (!form?.name?.trim()) {
             notify('El nombre del laboratorio es obligatorio', 'error');
             return;

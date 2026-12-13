@@ -22,6 +22,10 @@ import MainViewManager from './components/MainViewManager';
 const LabDashboard     = lazy(() => import('./components/LabDashboard'));
 // Tanda 1 Shining Cloud Labs: shell del lab auto-registrado (modelo enlazado)
 const LabShell         = lazy(() => import('./components/lab/LabShell'));
+// L6: pantalla de bloqueo por suscripción vencida (unificada clínicas/labs)
+const SubscriptionBlocked = lazy(() => import('./components/SubscriptionBlocked'));
+import { isVencida, applyReadOnlyGuard } from './utils/subscriptionGuard';
+import { ReadOnlyChip } from './components/SubscriptionBlocked';
 // --- CARGA DIFERIDA (code splitting) ---
 // Rutas públicas y modales condicionales van lazy para no pesar en el bundle inicial.
 const LandingPage = lazy(() => import('./components/LandingPage'));
@@ -95,6 +99,15 @@ export default function App() {
 
   // === LA LLAVE MAESTRA — verificada server-side vía Edge Function ===
   const [isMasterAdmin, setIsMasterAdmin] = useState(false);
+
+  // L6: bloqueo unificado por suscripción vencida.
+  // null = sin bloqueo; { kind: 'clinic'|'lab', sub } = bloqueado.
+  const [subBlocked, setSubBlocked] = useState(null);
+  // Tras "Ver mis datos en modo lectura": el overlay se retira pero el
+  // guard de escritura (applyReadOnlyGuard) sigue activo.
+  const [readOnlyMode, setReadOnlyMode] = useState(false);
+  const [renewingSub, setRenewingSub] = useState(false);
+  const restoreGuardRef = useRef(null);
 
   const [patientSearchQuery, setPatientSearchQuery] = useState('');
 
@@ -249,6 +262,50 @@ export default function App() {
           .then(({ data }) => setIsMasterAdmin(data?.is_master === true))
           .catch(() => setIsMasterAdmin(false));
   }, [session]);
+
+  // L6: detección de suscripción vencida (bloqueo unificado).
+  // - Clínicas: fila saas_subscriptions propia (policy SELECT de la migración
+  //   20261213100000). Sin fila (clínicas legacy previas al gate) NO bloquea.
+  // - Labs del modelo enlazado (labProfile): labs.data.subscription.
+  // - Labs INVITADOS (userRole 'lab', sin fila en labs): nunca se bloquean.
+  // - Override master: isMasterAdmin (verificado server-side vía verify-master)
+  //   nunca se bloquea.
+  useEffect(() => {
+      const email = session?.user?.email;
+      if (!email || isMasterAdmin) { setSubBlocked(null); return; }
+      if (userRole === 'lab') { setSubBlocked(null); return; }
+      let mounted = true;
+      if (labProfile) {
+          const sub = labProfile?.data?.subscription || null;
+          setSubBlocked(isVencida(sub) ? { kind: 'lab', email, sub } : null);
+          return;
+      }
+      supabase
+          .from('saas_subscriptions')
+          .select('status, next_billing_date, mp_preapproval_id')
+          .eq('clinic_email', email)
+          .maybeSingle()
+          .then(({ data }) => {
+              if (!mounted) return;
+              setSubBlocked(data && isVencida(data) ? { kind: 'clinic', email, sub: data } : null);
+          });
+      return () => { mounted = false; };
+  }, [session, isMasterAdmin, labProfile, userRole]);
+
+  // L6: guard de escritura global en modo solo lectura. Se activa cuando hay
+  // bloqueo (overlay o modo lectura) y se retira al renovar/desbloquear.
+  useEffect(() => {
+      const blocked = !!subBlocked && !isMasterAdmin;
+      if (blocked && !restoreGuardRef.current) {
+          restoreGuardRef.current = applyReadOnlyGuard(supabase, () => {
+              toast.error('Suscripción vencida: modo solo lectura. Renueva tu plan para guardar cambios.');
+          });
+      } else if (!blocked && restoreGuardRef.current) {
+          restoreGuardRef.current();
+          restoreGuardRef.current = null;
+          setReadOnlyMode(false);
+      }
+  }, [subBlocked, isMasterAdmin]);
 
   // Marca el lab como aceptado la primera vez que inicia sesión
   const markLabAsAccepted = async (labEmail) => {
@@ -997,6 +1054,24 @@ const saveToOfflineVault = async (table, id, data) => {
       );
   }
 
+  // L6: pantalla de bloqueo boutique por suscripción vencida (clínicas y
+  // labs del modelo enlazado; el master override nunca se bloquea y los
+  // labs invitados llegan a acá con subBlocked null). "Ver mis datos en
+  // modo lectura" entra al workspace con el guard de escritura activo.
+  if (subBlocked && !isMasterAdmin && !readOnlyMode) {
+      return (
+          <Suspense fallback={<LoadingScreen />}>
+              <SubscriptionBlocked
+                  kind={subBlocked.kind}
+                  email={subBlocked.email}
+                  subscription={subBlocked.sub}
+                  supabase={supabase}
+                  onEnterReadOnly={() => setReadOnlyMode(true)}
+              />
+          </Suspense>
+      );
+  }
+
   // --- MAGIA: INTERCEPTAMOS AL LABORATORIO ---
   if (userRole === 'lab') {
       return (
@@ -1046,6 +1121,27 @@ const saveToOfflineVault = async (table, id, data) => {
   return (
     <div className="h-full flex bg-[#FBFAF8] text-[#2A2421] transition-all duration-500 font-sans overflow-hidden">
       <Toaster position="bottom-center" reverseOrder={false} />
+
+      {readOnlyMode && subBlocked && (
+          <ReadOnlyChip
+              renewing={renewingSub}
+              onRenew={async () => {
+                  const email = session?.user?.email;
+                  if (!email || renewingSub) return;
+                  setRenewingSub(true);
+                  try {
+                      const body = { email };
+                      if (subBlocked?.kind === 'lab') body.entity_type = 'lab';
+                      const { data } = await supabase.functions.invoke('saas-subscribe', { body });
+                      if (data?.init_point) window.location.href = data.init_point;
+                      else throw new Error('sin init_point');
+                  } catch {
+                      toast.error('No se pudo iniciar la renovación. Intenta más tarde.');
+                      setRenewingSub(false);
+                  }
+              }}
+          />
+      )}
       
       {mobileMenuOpen && <div className="fixed inset-0 z-40 bg-[#2A2421]/30 backdrop-blur-sm md:hidden" onClick={()=>setMobileMenuOpen(false)}></div>}
       
