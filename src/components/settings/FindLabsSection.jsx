@@ -99,12 +99,14 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
             return;
         }
         setSearching(true);
-        // Directorio público de labs registrados (RLS: lectura para búsqueda)
+        // Directorio público de labs (F2/A2): vista lab_directory (SECURITY
+        // DEFINER) que proyecta SOLO columnas comerciales — nunca
+        // subscription/mp_preapproval_id, que vivían en labs.data y eran
+        // expuestos por la antigua policy "Directorio".
         const { data, error } = await supabase
-            .from('labs')
-            .select('id, admin_email, data')
-            .is('deleted_at', null)
-            .or(`data->>name.ilike.%${q}%,admin_email.ilike.%${q}%`)
+            .from('lab_directory')
+            .select('id, admin_email, name, logo, address, schedule, specialties, catalog')
+            .or(`name.ilike.%${q}%,admin_email.ilike.%${q}%`)
             .limit(10);
         setSearching(false);
         setSearched(true);
@@ -161,7 +163,7 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
             notify('No se pudo solicitar el enlace: ' + error.message, 'error');
             return;
         }
-        notify(`Solicitud de enlace enviada a ${lab.data?.name || lab.admin_email}`);
+        notify(`Solicitud de enlace enviada a ${lab.name || lab.admin_email}`);
         const { data: refreshed } = await supabase
             .from('clinic_labs')
             .select('id, admin_email, lab_admin_email, data')
@@ -212,12 +214,12 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
     // Guard: sin catálogo del lab abre igual, solo sin autocompletado.
     const startNewWork = (lab) => {
         if (!setModal || !setNewLabWork) return;
-        if (!(lab.data?.catalog || []).length) {
-            notify(`${lab.data?.name || lab.admin_email} aún no publica su catálogo: se abrirá el formulario sin autocompletado.`, 'info');
+        if (!(lab.catalog || []).length) {
+            notify(`${lab.name || lab.admin_email} aún no publica su catálogo: se abrirá el formulario sin autocompletado.`, 'info');
         }
         setNewLabWork({
             patientId: '', patientName: '', workType: '', tooth: '',
-            labName: lab.data?.name || '',
+            labName: lab.name || '',
             lab_email: lab.admin_email,
             sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null,
         });
@@ -264,17 +266,17 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
                     const link = linkFor(lab.admin_email);
                     const estado = link?.data?.estado;
                     const st = estado ? (ESTADO_STYLE[estado] || ESTADO_STYLE.pendiente) : null;
-                    const specialties = Array.isArray(lab.data?.specialties) ? lab.data.specialties : [];
+                    const specialties = Array.isArray(lab.specialties) ? lab.specialties : [];
                     return (
                         <div key={lab.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 bg-white rounded-2xl border border-[#D9D2C7]/40 hover:border-[#46523C] transition-all shadow-sm">
                             <div className="flex items-center gap-3 flex-1 min-w-0">
-                                {lab.data?.logo ? (
-                                    <img src={lab.data.logo} alt="" className="w-10 h-10 rounded-xl object-cover border border-[#D9D2C7] shrink-0" />
+                                {lab.logo ? (
+                                    <img src={lab.logo} alt="" className="w-10 h-10 rounded-xl object-cover border border-[#D9D2C7] shrink-0" />
                                 ) : (
                                     <div className="w-10 h-10 rounded-xl bg-[#46523C]/10 flex items-center justify-center text-[#46523C] shrink-0"><FlaskConical size={18} /></div>
                                 )}
                                 <div className="min-w-0">
-                                    <p className="font-black text-[#241F1B] truncate text-sm">{lab.data?.name || lab.admin_email}</p>
+                                    <p className="font-black text-[#241F1B] truncate text-sm">{lab.name || lab.admin_email}</p>
                                     <p className="text-[11px] font-bold text-[#5E554E] truncate">{lab.admin_email}{specialties.length ? ` · ${specialties.join(', ')}` : ''}</p>
                                     {/* T3-2: reputación en el directorio */}
                                     <div className="mt-1">
@@ -360,10 +362,12 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
                 })}
             </div>
 
-            {/* T3-3: modal de evaluación del lab (solo enlaces activas) */}
+            {/* T3-3: modal de evaluación del lab (solo enlaces activas).
+                LabReviewModal espera la forma labs {data:{name}}: se le pasa
+                un shim con los campos de la vista lab_directory (F2). */}
             {reviewLab && (
                 <LabReviewModal
-                    lab={reviewLab}
+                    lab={{ ...reviewLab, data: { name: reviewLab.name, catalog: reviewLab.catalog || [] } }}
                     linkEstado={linkFor(reviewLab.admin_email)?.data?.estado}
                     clinicEmail={clinicEmail}
                     notify={notify}

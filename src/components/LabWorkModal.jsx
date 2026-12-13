@@ -33,7 +33,7 @@ export default function LabWorkModal({
     // La clínica elige (y autocompleta) desde el catálogo del lab con el
     // que tiene enlace ACTIVO. El flujo invitado (directorio config.
     // laboratories) sigue disponible debajo como fallback.
-    const [linkedLabs, setLinkedLabs] = useState([]); // [{ admin_email, data }]
+    const [linkedLabs, setLinkedLabs] = useState([]); // [{ admin_email, name, catalog }]
 
     useEffect(() => {
         if (!clinicOwner) { setLinkedLabs([]); return; }
@@ -55,12 +55,12 @@ export default function LabWorkModal({
                 .filter(l => l.data?.estado === 'activa')
                 .map(l => l.lab_admin_email);
             if (activos.length === 0) { setLinkedLabs([]); return; }
-            // 2. Tenant de cada lab enlazado (directorio público de labs;
-            // data.catalog es el catálogo comercial que el lab publica)
+            // 2. Tenant de cada lab enlazado — vía lab_directory (F2/A2):
+            // vista SECURITY DEFINER con SOLO columnas comerciales (name,
+            // catalog…), nunca labs.data completo (subscription/mp_*).
             const { data: labsRows, error: labsError } = await supabase
-                .from('labs')
-                .select('admin_email, data')
-                .is('deleted_at', null)
+                .from('lab_directory')
+                .select('admin_email, name, catalog')
                 .in('admin_email', activos);
             if (cancelled) return;
             if (labsError) console.error('[LabWorkModal] error labs:', labsError.message);
@@ -70,8 +70,8 @@ export default function LabWorkModal({
     }, [clinicOwner, supabase]);
 
     // Lab enlazado elegido + su catálogo (si tiene)
-    const selectedLinkedLab = linkedLabs.find(l => l.data?.name === newLabWork.labName);
-    const catalogoLab = selectedLinkedLab?.data?.catalog || [];
+    const selectedLinkedLab = linkedLabs.find(l => l.name === newLabWork.labName);
+    const catalogoLab = selectedLinkedLab?.catalog || [];
 
     // Aplica un ítem del catálogo: tipo de trabajo + precio sugerido
     // (costo del lab) + fecha prometida sugerida (hoy + duración estimada).
@@ -261,7 +261,7 @@ export default function LabWorkModal({
         // T2-2: si el tipo de trabajo coincide con un ítem del catálogo del
         // lab enlazado, guardamos el precio sugerido en data.precio para que
         // el dashboard del lab pueda computar su producción del mes.
-        const catalogHit = (selectedLinkedLab?.data?.catalog || []).find(c => c.nombre === newLabWork.workType);
+        const catalogHit = (selectedLinkedLab?.catalog || []).find(c => c.nombre === newLabWork.workType);
 
         // Compatibilidad legacy: primer archivo en columnas top-level de lab_works
         const firstFile = uploadedFiles[0] || null;
@@ -394,7 +394,7 @@ export default function LabWorkModal({
                                 value={newLabWork.labName || ""}
                                 onChange={e => {
                                     const v = e.target.value;
-                                    const linked = linkedLabs.find(l => l.data?.name === v);
+                                    const linked = linkedLabs.find(l => l.name === v);
                                     setNewLabWork({ ...newLabWork, labName: v, lab_email: linked ? linked.admin_email : null });
                                     if (labNameError) setLabNameError(false);
                                 }}
@@ -403,8 +403,8 @@ export default function LabWorkModal({
                                 {linkedLabs.length > 0 && (
                                     <optgroup label="Labs enlazados (activos)">
                                         {linkedLabs.map(lab => (
-                                            <option key={lab.admin_email} value={lab.data?.name || lab.admin_email}>
-                                                {lab.data?.name || lab.admin_email}
+                                            <option key={lab.admin_email} value={lab.name || lab.admin_email}>
+                                                {lab.name || lab.admin_email}
                                             </option>
                                         ))}
                                     </optgroup>
