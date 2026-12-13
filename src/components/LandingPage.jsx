@@ -1,32 +1,35 @@
 import { useEffect, useRef, useState } from 'react';
-import { Menu, X, Check, Plus, Cloud } from 'lucide-react';
+import { Menu, X, Check, Plus, Cloud, Layers, Wallet, CalendarDays, Download, MessageSquare, Star, ArrowRight, FlaskConical } from 'lucide-react';
 
 // ============================================================================
 // LANDING PAGE
 // ----------------------------------------------------------------------------
-// Reemplaza la versión anterior, que tenía casi todos los tics típicos de una
-// página "hecha por IA": etiquetas en mayúsculas sobre cada título, un grid de
-// tarjetas idénticas, un mockup de ventana de navegador genérico, el mismo
-// botón negro con flecha repetido cuatro veces, y — más grave que el estilo —
-// afirmaciones falsas ("+80 odontólogos ya digitalizaron su clínica",
-// "Certificación CENS en Proceso") en un producto que hoy no tiene un solo
-// cliente ni ha iniciado ese trámite.
+// Actualización de contenido: la landing anterior describía una versión
+// temprana del producto. Esta versión muestra los puntos fuertes REALES que
+// hoy existen en la app (todo verificado en el código, nada es promesa):
 //
-// Esta versión:
-//   · Usa Fraunces (serif editorial) para titulares, solo aquí — el resto de
-//     la app se queda en Plus Jakarta Sans.
-//   · Reemplaza el mockup de navegador por un panel de lectura en vivo, en la
-//     línea de un instrumento clínico, no de un producto de software genérico.
-//   · Un solo momento de animación orquestado en el hero (titular + panel);
-//     nada de scroll-reveal repetido en cada sección.
-//   · El precio se muestra como una cotización real, con el mismo lenguaje
-//     visual que ya usan los PDF de presupuesto de la app.
-//   · Cero cifras inventadas. El framing es "cuentas fundadoras", que es
-//     honesto para una etapa pre-lanzamiento.
+//   · Ficha clínica completa: odontograma anatómico con modo pincel,
+//     periodontograma con 6 sitios por diente, gráficos SEPA y O'Leary,
+//     historial comparado con diff visible y PDFs con folio + hash.
+//   · Dictado por voz en español chileno (odontograma y periodontograma,
+//     validación FDI, lexicón dental local, "deshacer", modo estricto).
+//   · Visor DICOM/CBCT con MPR y visor STL con secciones y mediciones,
+//     ambos dentro de la ficha del paciente.
+//   · Importación desde Dentalink y Clinic Cloud con dedupe y reporte.
+//   · Agenda pública por clínica (publicSlug) con notificaciones realtime.
+//   · Plan de tratamiento con piezas FDI, estados y abonos con saldo en PDF.
+//   · Caja: honorarios sobre histórico completo, boletas por abono, XLSX.
+//   · Pagos con Mercado Pago (pago previo opcional, reintentos, expiración).
+//   · Shining Cloud Labs: marketplace de laboratorios (ver /laboratorios).
+//
+// Se conserva la estructura y el sistema visual boutique-clínico: Fraunces
+// para titulares, un solo momento de animación en el hero, cero cifras
+// inventadas y copy sobrio en español chileno.
 // ============================================================================
 
 const NAV_LINKS = [
   { href: '#funciones', label: 'Funciones' },
+  { href: '#labs', label: 'Laboratorios' },
   { href: '#comparativa', label: 'Comparativa' },
   { href: '#precio', label: 'Precio' },
   { href: '#faq', label: 'Preguntas' },
@@ -39,7 +42,11 @@ const WHATSAPP_URL =
 const FAQS = [
   {
     q: '¿Es difícil migrar mis pacientes desde otro sistema?',
-    a: 'No. Hay un asistente que importa tus pacientes desde Excel o desde Dentalink, Reservo o AgendaPro, valida los datos y evita duplicados automáticamente.',
+    a: 'No. Hay un asistente de importación que trae tus pacientes desde Dentalink o Clinic Cloud, con mapeo inteligente de campos, detección de duplicados y un reporte de errores fila por fila. También acepta planillas Excel.',
+  },
+  {
+    q: '¿El dictado por voz funciona de verdad?',
+    a: 'Sí, y está pensado para el consultorio: dictado en español chileno con lexicón dental local, comandos para el odontograma y el periodontograma, validación de numeración FDI, "deshacer" y un modo estricto que confirma antes de registrar.',
   },
   {
     q: '¿Cumple con la normativa chilena?',
@@ -73,6 +80,193 @@ function useCountUp(target, { prefix = '', suffix = '', duration = 1400, reduceM
   }, [target, duration, reduceMotion]);
   return `${prefix}${value.toLocaleString('es-CL')}${suffix}`;
 }
+
+/* --- Visuales de las filas de funciones (mock estáticos, no imágenes) --- */
+
+// Odontograma: fila de piezas FDI con hallazgos de colores distintos.
+function OdontogramaMock() {
+  const piezas = [
+    { fdi: '18', mark: 'line-strong' }, { fdi: '17', mark: 'rose' }, { fdi: '16', mark: 'line-strong' },
+    { fdi: '15', mark: 'accent' }, { fdi: '14', mark: 'line-strong' }, { fdi: '13', mark: 'rose' },
+    { fdi: '12', mark: 'line-strong' }, { fdi: '11', mark: 'accent' },
+  ];
+  return (
+    <div className="w-full max-w-[300px]">
+      <div className="mb-3 flex items-center justify-between text-[11.5px] font-bold text-muted">
+        <span>Odontograma · FDI</span>
+        <span className="rounded-[3px] bg-accent-soft px-2 py-0.5 text-accent">Modo pincel</span>
+      </div>
+      <div className="grid grid-cols-4 gap-2.5">
+        {piezas.map(p => (
+          <div key={p.fdi} className={`rounded-[3px] border bg-surface p-2 text-center ${p.mark === 'rose' ? 'border-rose' : p.mark === 'accent' ? 'border-accent' : 'border-line'}`}>
+            <svg viewBox="0 0 200 220" fill="currentColor" className={`mx-auto h-8 w-7 ${p.mark === 'rose' ? 'text-rose' : p.mark === 'accent' ? 'text-accent' : 'text-line-strong'}`}>
+              <path d="M100 10C70 10 45 35 45 65c0 20 8 38 20 50L55 210h90l-10-95c12-12 20-30 20-50 0-30-25-55-55-55z" />
+            </svg>
+            <p className="mt-1 text-[10.5px] font-bold text-muted">{p.fdi}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center gap-3 text-[10.5px] font-semibold text-muted">
+        <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-rose" /> Caries</span>
+        <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-accent" /> Restaurado</span>
+        <span className="flex items-center gap-1"><span className="h-2 w-2 rounded-full bg-line-strong" /> Sano</span>
+      </div>
+    </div>
+  );
+}
+
+// Dictado: burbujas de transcripción con chip FDI validado y botón deshacer.
+function DictadoMock() {
+  return (
+    <div className="w-full max-w-[320px] space-y-2.5">
+      <div className="flex items-center justify-between text-[11.5px] font-bold text-muted">
+        <span>Dictado · español (Chile)</span>
+        <span className="flex items-center gap-1.5 rounded-[3px] bg-rose-soft px-2 py-0.5 text-rose">
+          <span className="h-1.5 w-1.5 animate-pulse-dot rounded-full bg-rose" /> Escuchando
+        </span>
+      </div>
+      <div className="rounded-[3px] border border-line bg-surface p-3">
+        <p className="text-[13px] font-semibold text-ink">"Distal oclusal, caries en dieciséis"</p>
+      </div>
+      <div className="flex items-center gap-2 rounded-[3px] border border-accent/30 bg-accent-soft p-3">
+        <Check size={14} className="shrink-0 text-accent" />
+        <p className="text-[12.5px] font-bold text-accent">Pieza 16 · Cara D-O · Caries</p>
+        <span className="ml-auto rounded-[3px] border border-accent/30 px-2 py-0.5 text-[10.5px] font-bold text-accent">Deshacer</span>
+      </div>
+      <div className="rounded-[3px] border border-line bg-surface p-3">
+        <p className="text-[13px] font-semibold text-ink">"Sangrado en el tres de veinticuatro"</p>
+      </div>
+      <div className="flex items-center gap-2 rounded-[3px] border border-line bg-canvas p-3">
+        <Check size={14} className="shrink-0 text-muted" />
+        <p className="text-[12.5px] font-semibold text-muted">Perio · Pieza 24 · Sitio 3 · Sangrado</p>
+      </div>
+    </div>
+  );
+}
+
+// MPR: tres paneles axial / coronal / sagital + chip de medición STL.
+function VisoresMock() {
+  const planos = ['Axial', 'Coronal', 'Sagital'];
+  return (
+    <div className="w-full max-w-[320px]">
+      <div className="mb-3 flex items-center justify-between text-[11.5px] font-bold text-muted">
+        <span>Visor DICOM · CBCT</span>
+        <span className="rounded-[3px] bg-sky-soft px-2 py-0.5 text-sky">MPR</span>
+      </div>
+      <div className="grid grid-cols-3 gap-2">
+        {planos.map((p, i) => (
+          <div key={p} className="rounded-[3px] border border-line bg-ink p-2">
+            <div className="relative h-16 overflow-hidden rounded-[2px] bg-[#111]">
+              <div className={`absolute ${i === 0 ? 'left-2 right-2 top-1/2 h-5 rounded-[50%] bg-white/10' : i === 1 ? 'left-1/2 top-2 h-12 w-7 -translate-x-1/2 rounded-t-full bg-white/10' : 'left-1/2 top-1/2 h-10 w-6 -translate-x-1/2 -translate-y-1/2 rounded bg-white/10'}`} />
+              <div className="absolute left-1/2 top-0 h-full w-px bg-white/20" />
+              <div className="absolute left-0 top-1/2 h-px w-full bg-white/20" />
+            </div>
+            <p className="mt-1.5 text-center text-[10px] font-bold text-white/70">{p}</p>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between rounded-[3px] border border-line bg-surface px-3 py-2.5">
+        <span className="text-[11.5px] font-bold text-muted">Visor STL</span>
+        <span className="text-[11px] font-semibold text-muted">Sección activa · medida <b className="text-ink">7,2 mm</b></span>
+      </div>
+    </div>
+  );
+}
+
+// Plan: líneas de presupuesto con abono y saldo, estilo PDF.
+function PlanMock() {
+  const lineas = [
+    { pieza: '16', item: 'Corona metal-porcelana', total: 320000, abonado: 160000 },
+    { pieza: '26', item: 'Endodoncia', total: 180000, abonado: 180000 },
+    { pieza: '37', item: 'Incrustación cerámica', total: 240000, abonado: 0 },
+  ];
+  return (
+    <div className="w-full max-w-[320px] rounded-[3px] border border-line bg-surface p-4">
+      <p className="mb-3 text-[11.5px] font-bold text-muted">Plan de tratamiento · Presupuesto 001</p>
+      <div className="space-y-2.5">
+        {lineas.map(l => (
+          <div key={l.pieza} className="flex items-baseline gap-2 text-[12px] font-semibold">
+            <span className="w-7 shrink-0 rounded-[3px] bg-raised px-1.5 py-0.5 text-center text-[10.5px] font-bold text-muted">{l.pieza}</span>
+            <span className="truncate text-ink">{l.item}</span>
+            <span className="mb-1 flex-1 border-b-[1.5px] border-dotted border-line" />
+            <span className={l.abonado >= l.total ? 'text-ok' : 'text-ink'}>
+              ${(l.total - l.abonado).toLocaleString('es-CL')}
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-3 flex items-center justify-between border-t border-line pt-3 text-[12px]">
+        <span className="font-bold text-muted">Saldo en PDF</span>
+        <span className="font-extrabold text-ink">$400.000</span>
+      </div>
+    </div>
+  );
+}
+
+// Caja: filas de honorarios + chip XLSX.
+function CajaMock() {
+  const filas = [
+    { who: 'Dra. Riquelme', base: '$860.000', pct: '50%', tot: '$430.000' },
+    { who: 'Dr. Fuentes', base: '$1.140.000', pct: '60%', tot: '$684.000' },
+  ];
+  return (
+    <div className="w-full max-w-[300px]">
+      <div className="mb-3 flex items-center justify-between text-[11.5px] font-bold text-muted">
+        <span>Liquidación de honorarios</span>
+        <span className="rounded-[3px] bg-ok-soft px-2 py-0.5 text-ok">Export XLSX</span>
+      </div>
+      <div className="overflow-hidden rounded-[3px] border border-line bg-surface">
+        {filas.map(f => (
+          <div key={f.who} className="flex items-center justify-between border-b border-line px-3 py-2.5 last:border-b-0">
+            <span className="text-[12px] font-bold text-ink">{f.who}</span>
+            <span className="text-[11.5px] font-semibold text-muted">{f.base} · {f.pct}</span>
+            <span className="text-[12.5px] font-extrabold text-accent">{f.tot}</span>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-[11px] leading-relaxed text-muted">Calculado sobre el histórico completo, con boleta emitida por abono.</p>
+    </div>
+  );
+}
+
+function FeatureRow({ tag, title, text, visual, flip }) {
+  return (
+    <div className="group grid grid-cols-1 items-center gap-10 border-t border-line py-12 md:grid-cols-[0.85fr_1.15fr] md:gap-14">
+      <div className={`flex min-h-[220px] items-center justify-center rounded-[20px] border border-line bg-raised p-8 transition-transform duration-300 ease-out group-hover:-translate-y-1 ${flip ? 'md:order-2' : ''}`}>
+        <div className="w-full">{visual}</div>
+      </div>
+      <div className={flip ? 'md:order-1' : ''}>
+        <span className="mb-4 inline-block rounded-[3px] bg-accent-soft px-3 py-1.5 text-[12.5px] font-bold text-accent">{tag}</span>
+        <h3 className="mb-3 text-[27px] font-semibold tracking-tight">{title}</h3>
+        <p className="max-w-[44ch] text-[15.5px] leading-relaxed text-muted">{text}</p>
+      </div>
+    </div>
+  );
+}
+
+const OPERACION_ITEMS = [
+  {
+    icon: Download,
+    title: 'Importación desde Dentalink y Clinic Cloud',
+    text: 'Mapeo inteligente de campos, deduplicación de pacientes y reporte de errores fila por fila. Dejas el sistema anterior con todo dentro.',
+  },
+  {
+    icon: CalendarDays,
+    title: 'Agenda pública por clínica',
+    text: 'Cada clínica tiene su link de reserva (publicSlug) y las citas nuevas llegan con notificaciones en tiempo real, dentro y fuera de la app.',
+  },
+  {
+    icon: Wallet,
+    title: 'Pagos con Mercado Pago',
+    text: 'Reserva con pago previo opcional, reintentos ante fallas, expiración automática de horas y pantalla de reintento para el paciente.',
+  },
+];
+
+const LAB_ITEMS = [
+  { icon: Layers, title: 'Catálogo con precios y plazos', text: 'Cada laboratorio publica su catálogo y la clínica lo ve al crear el trabajo, con precio y plazo de entrega.' },
+  { icon: MessageSquare, title: 'Chat por trabajo', text: 'Conversación directa sobre cada orden: instrucciones, ajustes y archivos, sin salir de la ficha del trabajo.' },
+  { icon: Star, title: 'Evaluaciones y reputación pública', text: 'Las clínicas evalúan cada trabajo y la reputación del laboratorio es visible en el directorio.' },
+];
 
 export default function LandingPage({ onLoginClick }) {
   const [scrolled, setScrolled] = useState(false);
@@ -162,9 +356,15 @@ export default function LandingPage({ onLoginClick }) {
 
           <div className="hidden items-center gap-8 md:flex">
             {NAV_LINKS.map(l => (
-              <a key={l.href} href={l.href} className="text-sm font-semibold text-muted transition-colors hover:text-ink">
-                {l.label}
-              </a>
+              l.href === '#labs' ? (
+                <a key={l.href} href="/laboratorios" className="text-sm font-semibold text-muted transition-colors hover:text-ink">
+                  {l.label}
+                </a>
+              ) : (
+                <a key={l.href} href={l.href} className="text-sm font-semibold text-muted transition-colors hover:text-ink">
+                  {l.label}
+                </a>
+              )
             ))}
           </div>
 
@@ -189,12 +389,21 @@ export default function LandingPage({ onLoginClick }) {
         {mobileOpen && (
           <div className="flex flex-col gap-0.5 border-b border-line bg-canvas/98 px-6 pb-5 backdrop-blur-md md:hidden">
             {NAV_LINKS.map(l => (
-              <a
-                key={l.href} href={l.href} onClick={closeMobile}
-                className="border-t border-line py-3.5 text-[15.5px] font-bold text-ink"
-              >
-                {l.label}
-              </a>
+              l.href === '#labs' ? (
+                <a
+                  key={l.href} href="/laboratorios" onClick={closeMobile}
+                  className="border-t border-line py-3.5 text-[15.5px] font-bold text-ink"
+                >
+                  {l.label}
+                </a>
+              ) : (
+                <a
+                  key={l.href} href={l.href} onClick={closeMobile}
+                  className="border-t border-line py-3.5 text-[15.5px] font-bold text-ink"
+                >
+                  {l.label}
+                </a>
+              )
             ))}
             <button
               onClick={() => { closeMobile(); onLoginClick?.(); }}
@@ -247,7 +456,7 @@ export default function LandingPage({ onLoginClick }) {
             </h1>
 
             <p className="mt-6 max-w-[46ch] animate-fade-up-in text-lg font-medium leading-relaxed text-muted opacity-0 [animation-delay:.5s]">
-              ShiningCloud reemplaza el cuaderno y el Excel por un sistema clínico que cumple la Ley 20.584 desde el primer paciente que registras.
+              Ficha clínica con odontograma y periodontograma, dictado por voz, visores DICOM y STL, plan de tratamiento y caja. Un sistema completo que cumple la Ley 20.584 desde el primer paciente que registras.
             </p>
 
             <div className="mt-9 flex flex-wrap items-center gap-7 animate-fade-up-in opacity-0 [animation-delay:.65s]">
@@ -318,6 +527,15 @@ export default function LandingPage({ onLoginClick }) {
                     />
                   ))}
                 </div>
+
+                {/* Notificación realtime de ejemplo: es un flujo real de la app */}
+                <div className="mt-4 flex items-start gap-2.5 rounded-[3px] border border-line bg-canvas p-3">
+                  <CalendarDays size={15} className="mt-0.5 shrink-0 text-accent" />
+                  <div>
+                    <p className="text-[12px] font-bold text-ink">Nueva cita agendada</p>
+                    <p className="text-[11px] font-medium text-muted">Reserva pública · martes 10:30</p>
+                  </div>
+                </div>
               </div>
 
               <div className="flex justify-between border-t border-line bg-canvas px-5.5 py-3.5 text-xs text-muted">
@@ -340,79 +558,126 @@ export default function LandingPage({ onLoginClick }) {
         </div>
       </div>
 
-      {/* ===== FUNCIONES: filas alternadas, no tarjetas idénticas ===== */}
+      {/* ===== FUNCIONES: filas alternadas con visuales reales ===== */}
       <section id="funciones" className="py-24 sm:py-28">
         <div className="mx-auto max-w-[1180px] px-6">
           <div className="mb-16 max-w-[640px]">
             <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[40px]">
-              Todo lo que hoy haces a mano, en un solo lugar.
+              Un sistema clínico completo, no una agenda con extras.
             </h2>
             <p className="mt-4 max-w-[52ch] text-base leading-relaxed text-muted sm:text-[16.5px]">
-              No es una lista de funciones. Es lo que reemplaza al cuaderno, la carpeta de fichas y el Excel de cobros.
+              Todo lo que está acá abajo ya está construido y funciona dentro de la app. Sin lista de deseos: es lo que reemplaza al cuaderno, la carpeta de fichas y el Excel de cobros.
             </p>
           </div>
 
-          {/* Ficha clínica */}
-          <div className="group grid grid-cols-1 items-center gap-10 border-t border-line py-12 md:grid-cols-[0.85fr_1.15fr] md:gap-14">
-            <div className="flex min-h-[220px] items-center justify-center rounded-[20px] border border-line bg-raised p-8 transition-transform duration-300 ease-out group-hover:-translate-y-1">
-              <div className="relative w-40 rounded-[10px] border border-line-strong bg-surface p-4">
-                <div className="mb-2 h-1.5 w-full rounded bg-line" />
-                <div className="mb-2 h-1.5 w-[70%] rounded bg-line" />
-                <div className="h-1.5 w-[85%] rounded bg-line" />
-                <div className="absolute -bottom-3 -right-3 flex h-11 w-11 items-center justify-center rounded-full bg-rose text-center text-[10px] font-extrabold leading-tight text-white shadow-[0_6px_16px_-4px_rgba(125,74,67,.5)]">
-                  LEY<br />20.584
+          {/* 1 — Ficha clínica */}
+          <FeatureRow
+            tag="Ficha clínica"
+            title="La ficha completa, diente por diente"
+            text="Odontograma anatómico con modo pincel, periodontograma con 6 sitios por diente y gráficos SEPA y O'Leary. El historial se compara entre sesiones con un diff visible, y cada PDF sale con folio y hash de trazabilidad."
+            visual={<OdontogramaMock />}
+          />
+
+          {/* 2 — Dictado por voz */}
+          <FeatureRow
+            flip
+            tag="Dictado por voz"
+            title="Dicta el registro sin soltar el instrumental"
+            text="Dictado en español chileno con lexicón dental local: comandos para el odontograma y el periodontograma, validación de numeración FDI, 'deshacer' de inmediato y modo estricto que confirma antes de guardar nada."
+            visual={<DictadoMock />}
+          />
+
+          {/* 3 — Visores DICOM/STL */}
+          <FeatureRow
+            tag="Visores DICOM y STL"
+            title="El CBCT y el escaneo, dentro de la ficha"
+            text="Visor DICOM/CBCT con reconstrucción multiplanar (axial, coronal y sagital) y visor STL con secciones y mediciones en milímetros. Todo dentro de la ficha del paciente, sin descargar nada ni cambiar de programa."
+            visual={<VisoresMock />}
+          />
+
+          {/* 4 — Plan de tratamiento */}
+          <FeatureRow
+            flip
+            tag="Plan de tratamiento"
+            title="Presupuesto por pieza, cobrado por abonos"
+            text="El plan se arma por piezas FDI con su ciclo de estados. Los abonos se imputan al plan y el PDF de presupuesto muestra el saldo real: lo abonado, lo pendiente y qué falta por hacer."
+            visual={<PlanMock />}
+          />
+
+          {/* 5 — Caja */}
+          <FeatureRow
+            tag="Caja"
+            title="Honorarios y boletas, sin planilla paralela"
+            text="Los honorarios se calculan sobre el histórico completo de la clínica, cada abono genera su boleta y la liquidación sale como export XLSX lista para revisar o enviar."
+            visual={<CajaMock />}
+          />
+
+          {/* 6 — Operación diaria: tres tarjetas compactas */}
+          <div className="border-t border-line pt-12">
+            <h3 className="mb-8 font-serif text-[24px] font-medium tracking-tight sm:text-[28px]">La operación diaria, resuelta</h3>
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {OPERACION_ITEMS.map(item => (
+                <div key={item.title} className="rounded-[3px] border border-line bg-surface p-6">
+                  <item.icon size={22} strokeWidth={1.8} className="mb-4 text-accent" />
+                  <h4 className="mb-2 text-[15.5px] font-bold">{item.title}</h4>
+                  <p className="text-[13.5px] leading-relaxed text-muted">{item.text}</p>
                 </div>
-              </div>
-            </div>
-            <div>
-              <span className="mb-4 inline-block rounded-lg bg-accent-soft px-3 py-1.5 text-[12.5px] font-bold text-accent">Ficha clínica</span>
-              <h3 className="mb-3 text-[27px] font-semibold tracking-tight">Legal desde el primer registro</h3>
-              <p className="max-w-[44ch] text-[15.5px] leading-relaxed text-muted">
-                Identificación completa, registro cronológico y consentimientos firmados. La estructura que exige el Decreto 41, sin que tengas que memorizarlo.
-              </p>
+              ))}
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* Odontograma */}
-          <div className="group grid grid-cols-1 items-center gap-10 border-t border-line py-12 md:grid-cols-[1.15fr_0.85fr] md:gap-14">
-            <div className="order-2 flex min-h-[220px] items-center justify-center rounded-[20px] border border-line bg-raised p-8 transition-transform duration-300 ease-out group-hover:-translate-y-1 md:order-1">
-              <div className="grid grid-cols-4 gap-2.5">
-                {['line-strong', 'rose', 'line-strong', 'accent', 'line-strong', 'line-strong', 'rose', 'line-strong'].map((c, i) => (
-                  <svg key={i} viewBox="0 0 200 220" fill="currentColor" className={`h-[42px] w-9 ${
-                    c === 'rose' ? 'text-rose' : c === 'accent' ? 'text-accent' : 'text-line-strong'
-                  }`}>
-                    <path d="M100 10C70 10 45 35 45 65c0 20 8 38 20 50L55 210h90l-10-95c12-12 20-30 20-50 0-30-25-55-55-55z" />
-                  </svg>
-                ))}
-              </div>
-            </div>
-            <div className="order-1 md:order-2">
-              <span className="mb-4 inline-block rounded-lg bg-accent-soft px-3 py-1.5 text-[12.5px] font-bold text-accent">Odontograma</span>
-              <h3 className="mb-3 text-[27px] font-semibold tracking-tight">Estado por pieza, no por ficha entera</h3>
-              <p className="max-w-[44ch] text-[15.5px] leading-relaxed text-muted">
-                Marca hallazgos, tratamientos y evolución diente por diente. En la próxima cita, el historial completo aparece solo.
-              </p>
-            </div>
-          </div>
-
-          {/* Finanzas */}
-          <div className="group grid grid-cols-1 items-center gap-10 border-y border-line py-12 md:grid-cols-[0.85fr_1.15fr] md:gap-14">
-            <div className="flex min-h-[220px] items-center justify-center rounded-[20px] border border-line bg-raised p-8 transition-transform duration-300 ease-out group-hover:-translate-y-1">
-              <div className="w-[170px]">
-                <p className="mb-2.5 font-serif text-[26px] font-medium">$1.240.000</p>
-                <div className="flex h-11 items-end gap-1.5">
-                  {[40, 60, 35, 75, 55, 90].map((h, i) => (
-                    <div key={i} className={`flex-1 rounded-t-[3px] ${i === 5 ? 'bg-sky' : 'bg-sky-soft'}`} style={{ height: `${h}%` }} />
+      {/* ===== SHINING CLOUD LABS ===== */}
+      <section id="labs" className="py-24 sm:py-28">
+        <div className="mx-auto max-w-[1180px] px-6">
+          <div className="overflow-hidden rounded-[20px] bg-ink text-white">
+            <div className="grid grid-cols-1 gap-10 p-10 sm:p-14 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
+              <div>
+                <div className="mb-5 flex items-center gap-2.5 text-[12.5px] font-bold uppercase tracking-[0.18em] text-white/60">
+                  <FlaskConical size={16} /> Shining Cloud Labs
+                </div>
+                <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[40px]">
+                  El laboratorio, conectado a la clínica.
+                </h2>
+                <p className="mt-4 max-w-[48ch] text-[15.5px] leading-relaxed text-white/70">
+                  Los laboratorios entran como usuarios propios de la plataforma: reciben las órdenes técnicas, comparten archivos STL y DICOM, y conversan cada trabajo con la clínica. Sin correos ni llamadas para preguntar "¿cómo va la corona?".
+                </p>
+                <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {LAB_ITEMS.map(item => (
+                    <div key={item.title} className="rounded-[3px] border border-white/15 bg-white/[0.04] p-4">
+                      <item.icon size={18} strokeWidth={1.8} className="mb-3 text-[#D3A9A0]" />
+                      <h4 className="mb-1.5 text-[13.5px] font-bold">{item.title}</h4>
+                      <p className="text-[12px] leading-relaxed text-white/60">{item.text}</p>
+                    </div>
                   ))}
                 </div>
+                <a
+                  href="/laboratorios"
+                  className="mt-9 inline-flex items-center gap-2.5 rounded-2xl bg-white px-6 py-3.5 text-[14px] font-bold text-ink transition-colors hover:bg-white/90"
+                >
+                  Ver la landing de laboratorios <ArrowRight size={16} />
+                </a>
               </div>
-            </div>
-            <div>
-              <span className="mb-4 inline-block rounded-lg bg-accent-soft px-3 py-1.5 text-[12.5px] font-bold text-accent">Control financiero</span>
-              <h3 className="mb-3 text-[27px] font-semibold tracking-tight">Presupuestos, abonos y saldos</h3>
-              <p className="max-w-[44ch] text-[15.5px] leading-relaxed text-muted">
-                Cotiza un tratamiento, cobra en cuotas y sabe exactamente quién te debe qué. Integrado con boleta electrónica del SII.
-              </p>
+
+              {/* Mock del flujo clínica → lab */}
+              <div className="space-y-3 rounded-[14px] border border-white/10 bg-white/[0.04] p-6">
+                <div className="rounded-[3px] border border-white/10 bg-ink/60 p-3.5">
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-white/40">Orden enviada</p>
+                  <p className="mt-1 text-[13px] font-semibold text-white">Corona zirconio · pieza 36</p>
+                  <p className="text-[11.5px] text-white/50">Color A2 · STL adjunto · entrega viernes</p>
+                </div>
+                <div className="rounded-[3px] border border-white/10 bg-ink/60 p-3.5">
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-white/40">Estado</p>
+                  <p className="mt-1 text-[13px] font-semibold text-white">En cerámica</p>
+                  <p className="text-[11.5px] text-white/50">El dentista recibe la actualización al instante</p>
+                </div>
+                <div className="rounded-[3px] border border-[#D3A9A0]/30 bg-[#D3A9A0]/10 p-3.5">
+                  <p className="text-[11px] font-bold uppercase tracking-widest text-[#D3A9A0]/70">Evaluación</p>
+                  <p className="mt-1 text-[13px] font-semibold text-white">5 / 5 · "Ajuste perfecto, quedó contactal"</p>
+                  <p className="text-[11.5px] text-white/50">Suma a la reputación pública del lab</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>
@@ -442,10 +707,12 @@ export default function LandingPage({ onLoginClick }) {
               </thead>
               <tbody>
                 {[
-                  ['Ficha que cumple la Ley 20.584', 'no', 'a veces', 'si'],
-                  ['Odontograma digital por pieza', 'no', 'si', 'si'],
-                  ['Recordatorios automáticos', 'no', 'a veces', 'si'],
-                  ['Boleta electrónica SII', 'no', 'no', 'si'],
+                  ['Ficha con odontograma, perio y diff de historial', 'no', 'a veces', 'si'],
+                  ['Dictado por voz en español', 'no', 'no', 'si'],
+                  ['Visor DICOM y STL dentro de la ficha', 'no', 'a veces', 'si'],
+                  ['Plan con abonos y saldo en PDF', 'no', 'a veces', 'si'],
+                  ['Importación desde Dentalink y Clinic Cloud', 'no', 'a veces', 'si'],
+                  ['Laboratorios conectados con chat por trabajo', 'no', 'no', 'si'],
                   ['Soporte en español, por WhatsApp', 'no', 'no', 'si'],
                 ].map(([label, a, b, c], i, arr) => (
                   <tr key={label}>
@@ -500,7 +767,14 @@ export default function LandingPage({ onLoginClick }) {
             </div>
 
             <div className="space-y-0.5 px-8 pb-2.5 pt-6">
-              {['Pacientes ilimitados', 'Ficha clínica legal', 'Agenda multiprofesional', 'Facturación SII', 'Soporte por WhatsApp'].map(item => (
+              {[
+                'Ficha clínica legal con odontograma y periodontograma',
+                'Dictado por voz y visores DICOM / STL',
+                'Plan de tratamiento, caja y boletas',
+                'Agenda pública con pagos por Mercado Pago',
+                'Importación desde Dentalink y Clinic Cloud',
+                'Soporte por WhatsApp',
+              ].map(item => (
                 <div key={item} className="flex items-baseline gap-2 py-2 text-[14.5px] font-semibold text-muted">
                   {item}
                   <span className="mb-1 flex-1 border-b-[1.5px] border-dotted border-line-strong" />
@@ -583,7 +857,11 @@ export default function LandingPage({ onLoginClick }) {
 
           <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-7 text-[12.5px] font-semibold text-muted">
             <span>© 2026 ShiningCloud Dental</span>
-            <span>Hecho en Valdivia, Chile</span>
+            <span className="flex items-center gap-4">
+              <a href="/laboratorios" className="transition-colors hover:text-ink">Shining Cloud Labs</a>
+              <a href="/privacidad" className="transition-colors hover:text-ink">Privacidad</a>
+              <span>Hecho en Valdivia, Chile</span>
+            </span>
           </div>
         </div>
       </footer>
