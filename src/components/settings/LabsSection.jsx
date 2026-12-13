@@ -2,11 +2,13 @@ import React from 'react';
 import { FlaskConical, Plus, Mail, Phone, Trash2 } from 'lucide-react';
 import { Card } from '../UIComponents';
 import { labelClass } from './ui';
+import { FindLabsSection } from './FindLabsSection';
 
 // --- DIRECTORIO DE LABORATORIOS ---
 export function LabsSection({
     laboratories, newLab, setNewLab,
-    handleAddLab, handleResendInvite, handleDeleteLab
+    handleAddLab, handleResendInvite, handleDeleteLab,
+    clinicEmail, notify
 }) {
     return (
         <Card className="rounded-[2.5rem] border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
@@ -98,6 +100,11 @@ export function LabsSection({
                     })
                 )}
             </div>
+
+            {/* Tanda 1 Shining Cloud Labs (L4b): modelo enlazado — labs
+                auto-registrados en public.labs, con estado del enlace en
+                clinic_labs. El flujo invitado de arriba NO se toca. */}
+            <FindLabsSection clinicEmail={clinicEmail} notify={notify} />
         </Card>
     );
 }

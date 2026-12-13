@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2 } from 'lucide-react';
+import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus } from 'lucide-react';
 import LoadingScreen from '../LoadingScreen';
 
 /**
@@ -46,6 +46,9 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
     // Enlaces clinic_labs del lab
     const [links, setLinks] = useState([]);
     const [linksLoading, setLinksLoading] = useState(true);
+    // Solicitud de enlace a una clínica (L4a)
+    const [clinicQuery, setClinicQuery] = useState('');
+    const [requesting, setRequesting] = useState(false);
 
     const labEmail = session?.user?.email;
 
@@ -98,6 +101,60 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
     useEffect(() => {
         if (activeTab === 'clinicas') loadLinks();
     }, [activeTab]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // L4a: el lab solicita enlace con una clínica (queda pendiente hasta que
+    // la clínica lo acepte). Insert en clinic_labs con requested_by 'lab'.
+    const requestClinicLink = async () => {
+        const email = clinicQuery.trim().toLowerCase();
+        if (!email || !email.includes('@')) {
+            notify('Ingresa el email del administrador de la clínica', 'error');
+            return;
+        }
+        if (email === labEmail) {
+            notify('No puedes enlazarte contigo mismo', 'error');
+            return;
+        }
+        if (links.some(l => l.admin_email === email && l.data?.estado !== 'rechazada')) {
+            notify('Ya existe un enlace (o solicitud) con esa clínica', 'info');
+            return;
+        }
+        setRequesting(true);
+        const now = new Date().toISOString();
+        const { error } = await supabase
+            .from('clinic_labs')
+            .insert({
+                id: `link_${Date.now()}`,
+                admin_email: email,
+                lab_admin_email: labEmail,
+                data: { estado: 'pendiente', requested_by: 'lab', at: now },
+            });
+        setRequesting(false);
+        if (error) {
+            console.error('[LabShell] error solicitando enlace:', error.message);
+            notify('No se pudo solicitar el enlace: ' + error.message, 'error');
+            return;
+        }
+        setClinicQuery('');
+        notify('Solicitud de enlace enviada a la clínica');
+        loadLinks();
+    };
+
+    // L4a: el lab acepta o rechaza una solicitud (o retira la propia).
+    const setLinkEstado = async (linkId, estado) => {
+        const link = links.find(l => l.id === linkId);
+        if (!link) return;
+        const { error } = await supabase
+            .from('clinic_labs')
+            .update({ data: { ...link.data, estado, at: new Date().toISOString() } })
+            .eq('id', linkId);
+        if (error) {
+            console.error('[LabShell] error actualizando enlace:', error.message);
+            notify('No se pudo actualizar el enlace: ' + error.message, 'error');
+            return;
+        }
+        notify(estado === 'activa' ? 'Enlace con la clínica activado' : estado === 'rechazada' ? 'Solicitud rechazada' : 'Enlace actualizado');
+        loadLinks();
+    };
 
     const handleSaveProfile = async () => {
         if (!form?.name?.trim()) {
@@ -302,6 +359,35 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                 {activeTab === 'clinicas' && (
                     <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2">
                         <SectionTitle icon={<Building2 size={13} />} text="Clínicas enlazadas" />
+
+                        {/* L4a: solicitar enlace con una clínica */}
+                        <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-5">
+                            <label className={labelCls}>Solicitar enlace con una clínica</label>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                                <div className="relative flex-1">
+                                    <Search size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8A7F74]" />
+                                    <input
+                                        className={`${inputCls} pl-10`}
+                                        placeholder="Email del administrador de la clínica"
+                                        value={clinicQuery}
+                                        onChange={e => setClinicQuery(e.target.value)}
+                                        onKeyDown={e => { if (e.key === 'Enter') requestClinicLink(); }}
+                                    />
+                                </div>
+                                <button
+                                    onClick={requestClinicLink}
+                                    disabled={requesting}
+                                    className="flex items-center justify-center gap-2 px-5 py-3 bg-[#46523C] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:bg-[#38412f] transition-colors disabled:opacity-50 shrink-0"
+                                >
+                                    {requesting ? <Loader2 size={14} className="animate-spin" /> : <UserPlus size={14} />}
+                                    Solicitar enlace
+                                </button>
+                            </div>
+                            <p className="text-[11px] text-[#8A7F74] font-bold mt-2">
+                                La clínica recibe la solicitud pendiente y la acepta o rechaza desde su sección de laboratorios.
+                            </p>
+                        </div>
+
                         {linksLoading ? (
                             <div className="bg-white border border-[#D9D2C7] rounded-[3px] p-10 text-center text-sm font-bold text-[#5E554E]">
                                 Cargando enlaces…
@@ -324,21 +410,52 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                                 {links.map(link => {
                                     const estado = link.data?.estado || 'pendiente';
                                     const st = ESTADO_STYLE[estado] || ESTADO_STYLE.pendiente;
+                                    const pendientePropia = estado === 'pendiente' && link.data?.requested_by === 'clinic';
+                                    const pendienteAjena = estado === 'pendiente' && link.data?.requested_by === 'lab';
                                     return (
-                                        <div key={link.id} className="bg-white border border-[#D9D2C7] rounded-[3px] p-5 flex items-center justify-between gap-4 hover:shadow-sm transition-shadow">
-                                            <div className="flex items-center gap-3 min-w-0">
-                                                <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-center justify-center shrink-0">
-                                                    <Building2 size={18} className="text-[#8A7F74]" />
+                                        <div key={link.id} className="bg-white border border-[#D9D2C7] rounded-[3px] p-5 hover:shadow-sm transition-shadow">
+                                            <div className="flex items-center justify-between gap-4">
+                                                <div className="flex items-center gap-3 min-w-0">
+                                                    <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-center justify-center shrink-0">
+                                                        <Building2 size={18} className="text-[#8A7F74]" />
+                                                    </div>
+                                                    <div className="min-w-0">
+                                                        <h3 className="font-black text-[#241F1B] truncate text-sm">{link.admin_email}</h3>
+                                                        <p className="text-[10px] text-[#5E554E] uppercase tracking-widest font-bold mt-0.5">
+                                                            Solicitud de {link.data?.requested_by === 'lab' ? 'este laboratorio' : 'la clínica'}
+                                                            {link.data?.at ? ` · ${new Date(link.data.at).toLocaleDateString('es-CL')}` : ''}
+                                                        </p>
+                                                    </div>
                                                 </div>
-                                                <div className="min-w-0">
-                                                    <h3 className="font-black text-[#241F1B] truncate text-sm">{link.admin_email}</h3>
-                                                    <p className="text-[10px] text-[#5E554E] uppercase tracking-widest font-bold mt-0.5">
-                                                        Solicitud de {link.data?.requested_by === 'lab' ? 'este laboratorio' : 'la clínica'}
-                                                        {link.data?.at ? ` · ${new Date(link.data.at).toLocaleDateString('es-CL')}` : ''}
-                                                    </p>
-                                                </div>
+                                                <span className={`shrink-0 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-[3px] border ${st.chip}`}>{st.label}</span>
                                             </div>
-                                            <span className={`shrink-0 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-[3px] border ${st.chip}`}>{st.label}</span>
+                                            {/* L4a: acciones del lab sobre el enlace */}
+                                            {pendientePropia && (
+                                                <div className="flex gap-2 mt-4 pt-4 border-t border-[#D9D2C7]/50">
+                                                    <button
+                                                        onClick={() => setLinkEstado(link.id, 'activa')}
+                                                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-[#46523C] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:bg-[#38412f] transition-colors"
+                                                    >
+                                                        <Check size={13} /> Aceptar enlace
+                                                    </button>
+                                                    <button
+                                                        onClick={() => setLinkEstado(link.id, 'rechazada')}
+                                                        className="flex-1 flex items-center justify-center gap-1.5 py-2.5 bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7] rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:text-[#B92323] hover:border-[#B92323]/40 transition-colors"
+                                                    >
+                                                        <X size={13} /> Rechazar
+                                                    </button>
+                                                </div>
+                                            )}
+                                            {pendienteAjena && (
+                                                <div className="flex gap-2 mt-4 pt-4 border-t border-[#D9D2C7]/50">
+                                                    <button
+                                                        onClick={() => setLinkEstado(link.id, 'rechazada')}
+                                                        className="flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7] rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:text-[#B92323] hover:border-[#B92323]/40 transition-colors"
+                                                    >
+                                                        <X size={13} /> Retirar solicitud
+                                                    </button>
+                                                </div>
+                                            )}
                                         </div>
                                     );
                                 })}
@@ -352,6 +469,7 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
 }
 
 const inputCls = "w-full p-3.5 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] outline-none font-bold text-[#241F1B] text-sm focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors";
+const labelCls = "text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1 mb-2 block";
 
 function SectionTitle({ icon, text }) {
     return (

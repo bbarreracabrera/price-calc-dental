@@ -1,0 +1,258 @@
+import React, { useState, useEffect } from 'react';
+import { supabase } from '../../supabase';
+import { Search, FlaskConical, UserPlus, Check, Loader2, X } from 'lucide-react';
+
+/**
+ * Tanda 1 Shining Cloud Labs — Buscar laboratorio (modelo enlazado, L4b)
+ * =====================================================================
+ * Búsqueda sobre public.labs (tenant de labs auto-registrados) con el
+ * estado del enlace (public.clinic_labs) y acción "Solicitar enlace".
+ *
+ * NO toca el flujo invitado: el directorio de arriba (settings.data.
+ * laboratories + invite-lab) sigue funcionando igual.
+ */
+const ESTADO_STYLE = {
+    pendiente: { chip: 'bg-[#D9A86C]/20 text-[#9A6E2C]', label: 'Pendiente' },
+    activa:    { chip: 'bg-[#46523C]/20 text-[#46523C]', label: 'Activa' },
+    rechazada: { chip: 'bg-[#B92323]/10 text-[#B92323]', label: 'Rechazada' },
+};
+
+// Helpers de ids/timestamps a nivel de módulo (el plugin react-hooks/purity
+// marca falsos positivos con new Date()/Date.now() dentro de handlers async
+// definidos en el cuerpo del componente).
+const nowIso = () => new Date().toISOString();
+const newLinkId = () => `link_${Date.now()}`;
+
+export function FindLabsSection({ clinicEmail, notify }) {
+    const [query, setQuery] = useState('');
+    const [results, setResults] = useState([]);
+    const [searching, setSearching] = useState(false);
+    const [searched, setSearched] = useState(false);
+    const [links, setLinks] = useState([]);
+    const [busyId, setBusyId] = useState(null);
+
+    // Enlaces actuales de esta clínica (para pintar el estado por lab)
+    useEffect(() => {
+        if (!clinicEmail) return;
+        let mounted = true;
+        supabase
+            .from('clinic_labs')
+            .select('id, admin_email, lab_admin_email, data')
+            .eq('admin_email', clinicEmail)
+            .is('deleted_at', null)
+            .then(({ data, error }) => {
+                if (!mounted) return;
+                if (error) console.error('[FindLabs] error clinic_labs:', error.message);
+                setLinks(data || []);
+            });
+        return () => { mounted = false; };
+    }, [clinicEmail]);
+
+    const linkFor = (labEmail) => links.find(l => l.lab_admin_email === labEmail);
+
+    const searchLabs = async () => {
+        const q = query.trim().replace(/[,()]/g, '');
+        if (q.length < 2) {
+            notify('Escribe al menos 2 caracteres para buscar', 'info');
+            return;
+        }
+        setSearching(true);
+        // Directorio público de labs registrados (RLS: lectura para búsqueda)
+        const { data, error } = await supabase
+            .from('labs')
+            .select('id, admin_email, data')
+            .is('deleted_at', null)
+            .or(`data->>name.ilike.%${q}%,admin_email.ilike.%${q}%`)
+            .limit(10);
+        setSearching(false);
+        setSearched(true);
+        if (error) {
+            console.error('[FindLabs] error búsqueda:', error.message);
+            notify('No se pudo buscar laboratorios: ' + error.message, 'error');
+            setResults([]);
+            return;
+        }
+        setResults(data || []);
+    };
+
+    // Crear o re-activar la solicitud de enlace (requested_by 'clinic')
+    const requestLink = async (lab) => {
+        if (!clinicEmail) return;
+        setBusyId(lab.id);
+        const now = nowIso();
+        const linkId = newLinkId();
+        const existing = linkFor(lab.admin_email);
+        let error;
+        if (existing) {
+            // Rechazada → volver a solicitar (misma fila, vuelve a pendiente)
+            ({ error } = await supabase
+                .from('clinic_labs')
+                .update({ data: { ...existing.data, estado: 'pendiente', requested_by: 'clinic', at: now } })
+                .eq('id', existing.id));
+        } else {
+            ({ error } = await supabase
+                .from('clinic_labs')
+                .insert({
+                    id: linkId,
+                    admin_email: clinicEmail,
+                    lab_admin_email: lab.admin_email,
+                    data: { estado: 'pendiente', requested_by: 'clinic', at: now },
+                }));
+        }
+        setBusyId(null);
+        if (error) {
+            console.error('[FindLabs] error solicitando enlace:', error.message);
+            notify('No se pudo solicitar el enlace: ' + error.message, 'error');
+            return;
+        }
+        notify(`Solicitud de enlace enviada a ${lab.data?.name || lab.admin_email}`);
+        const { data: refreshed } = await supabase
+            .from('clinic_labs')
+            .select('id, admin_email, lab_admin_email, data')
+            .eq('admin_email', clinicEmail)
+            .is('deleted_at', null);
+        setLinks(refreshed || []);
+    };
+
+    // La clínica acepta un enlace solicitado por el lab
+    const acceptLink = async (lab) => {
+        const existing = linkFor(lab.admin_email);
+        if (!existing) return;
+        setBusyId(lab.id);
+        const { error } = await supabase
+            .from('clinic_labs')
+            .update({ data: { ...existing.data, estado: 'activa', at: nowIso() } })
+            .eq('id', existing.id);
+        setBusyId(null);
+        if (error) {
+            console.error('[FindLabs] error aceptando enlace:', error.message);
+            notify('No se pudo aceptar el enlace: ' + error.message, 'error');
+            return;
+        }
+        notify('Enlace activado');
+        setLinks(links.map(l => l.id === existing.id ? { ...l, data: { ...l.data, estado: 'activa' } } : l));
+    };
+
+    const rejectLink = async (lab) => {
+        const existing = linkFor(lab.admin_email);
+        if (!existing) return;
+        setBusyId(lab.id);
+        const { error } = await supabase
+            .from('clinic_labs')
+            .update({ data: { ...existing.data, estado: 'rechazada', at: nowIso() } })
+            .eq('id', existing.id);
+        setBusyId(null);
+        if (error) {
+            console.error('[FindLabs] error rechazando enlace:', error.message);
+            notify('No se pudo rechazar el enlace: ' + error.message, 'error');
+            return;
+        }
+        notify('Solicitud rechazada');
+        setLinks(links.map(l => l.id === existing.id ? { ...l, data: { ...l.data, estado: 'rechazada' } } : l));
+    };
+
+    return (
+        <div className="mt-10 pt-8 border-t border-[#D9D2C7]/50">
+            <h4 className="font-black text-[#241F1B] mb-1 flex items-center gap-2">
+                <Search size={16} className="text-[#46523C]" /> Buscar laboratorio registrado
+            </h4>
+            <p className="text-xs text-[#5E554E] font-bold mb-4">
+                Laboratorios con cuenta propia en Shining Cloud Labs. Solicita el enlace y queda pendiente hasta que ellos lo acepten.
+            </p>
+
+            <div className="flex flex-col sm:flex-row gap-2 mb-4">
+                <div className="relative flex-1">
+                    <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#D9D2C7]" />
+                    <input
+                        className="w-full pl-10 pr-3 py-3.5 rounded-xl bg-white border border-[#D9D2C7] outline-none font-bold text-sm text-[#241F1B] focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
+                        placeholder="Nombre o email del laboratorio…"
+                        value={query}
+                        onChange={e => setQuery(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') searchLabs(); }}
+                    />
+                </div>
+                <button
+                    onClick={searchLabs}
+                    disabled={searching}
+                    className="px-6 h-[50px] bg-[#241F1B] hover:bg-black text-white rounded-xl font-black text-[11px] uppercase tracking-widest transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                >
+                    {searching ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />} Buscar
+                </button>
+            </div>
+
+            {searched && results.length === 0 && (
+                <p className="text-xs text-[#5E554E] font-bold py-4 text-center border-2 border-dashed border-[#D9D2C7] rounded-2xl bg-[#FBFAF8]">
+                    Sin resultados. El laboratorio debe haberse registrado con la opción "Soy laboratorio".
+                </p>
+            )}
+
+            <div className="space-y-2">
+                {results.map(lab => {
+                    const link = linkFor(lab.admin_email);
+                    const estado = link?.data?.estado;
+                    const st = estado ? (ESTADO_STYLE[estado] || ESTADO_STYLE.pendiente) : null;
+                    const specialties = Array.isArray(lab.data?.specialties) ? lab.data.specialties : [];
+                    return (
+                        <div key={lab.id} className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 bg-white rounded-2xl border border-[#D9D2C7]/40 hover:border-[#46523C] transition-all shadow-sm">
+                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                                {lab.data?.logo ? (
+                                    <img src={lab.data.logo} alt="" className="w-10 h-10 rounded-xl object-cover border border-[#D9D2C7] shrink-0" />
+                                ) : (
+                                    <div className="w-10 h-10 rounded-xl bg-[#46523C]/10 flex items-center justify-center text-[#46523C] shrink-0"><FlaskConical size={18} /></div>
+                                )}
+                                <div className="min-w-0">
+                                    <p className="font-black text-[#241F1B] truncate text-sm">{lab.data?.name || lab.admin_email}</p>
+                                    <p className="text-[11px] font-bold text-[#5E554E] truncate">{lab.admin_email}{specialties.length ? ` · ${specialties.join(', ')}` : ''}</p>
+                                </div>
+                            </div>
+                            <div className="shrink-0 flex items-center gap-2">
+                                {st && (
+                                    <span className={`text-[10px] uppercase tracking-widest font-black px-2.5 py-1 rounded-full ${st.chip}`}>{st.label}</span>
+                                )}
+                                {!estado && (
+                                    <button
+                                        onClick={() => requestLink(lab)}
+                                        disabled={busyId === lab.id}
+                                        className="flex items-center gap-1.5 px-3.5 py-2 bg-[#46523C] text-white rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-[#38412f] transition-colors disabled:opacity-50"
+                                    >
+                                        {busyId === lab.id ? <Loader2 size={12} className="animate-spin" /> : <UserPlus size={12} />} Solicitar enlace
+                                    </button>
+                                )}
+                                {estado === 'pendiente' && link?.data?.requested_by === 'clinic' && (
+                                    <span className="text-[10px] font-bold text-[#9A6E2C] uppercase tracking-widest">Esperando al lab</span>
+                                )}
+                                {estado === 'pendiente' && link?.data?.requested_by === 'lab' && (
+                                    <>
+                                        <button
+                                            onClick={() => acceptLink(lab)}
+                                            disabled={busyId === lab.id}
+                                            className="flex items-center gap-1 px-3 py-2 bg-[#46523C] text-white rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-[#38412f] transition-colors disabled:opacity-50"
+                                        >
+                                            <Check size={12} /> Aceptar
+                                        </button>
+                                        <button
+                                            onClick={() => rejectLink(lab)}
+                                            disabled={busyId === lab.id}
+                                            className="flex items-center gap-1 px-3 py-2 bg-[#FBFAF8] text-[#5E554E] border border-[#D9D2C7] rounded-lg text-[10px] font-black uppercase tracking-widest hover:text-[#B92323] hover:border-[#B92323]/40 transition-colors disabled:opacity-50"
+                                        >
+                                            <X size={12} /> Rechazar
+                                        </button>
+                                    </>
+                                )}
+                                {estado === 'rechazada' && (
+                                    <button
+                                        onClick={() => requestLink(lab)}
+                                        disabled={busyId === lab.id}
+                                        className="flex items-center gap-1.5 px-3.5 py-2 bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] rounded-lg text-[10px] font-black uppercase tracking-widest hover:border-[#8A7F74] transition-colors disabled:opacity-50"
+                                    >
+                                        <UserPlus size={12} /> Volver a solicitar
+                                    </button>
+                                )}
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
+    );
+}

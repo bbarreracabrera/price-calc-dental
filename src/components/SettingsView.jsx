@@ -339,6 +339,7 @@ export default function SettingsView({
             <LabsSection
                 laboratories={laboratories} newLab={newLab} setNewLab={setNewLab}
                 handleAddLab={handleAddLab} handleResendInvite={handleResendInvite} handleDeleteLab={handleDeleteLab}
+                clinicEmail={session?.user?.email} notify={notify}
             />
         ),
         payments: (
