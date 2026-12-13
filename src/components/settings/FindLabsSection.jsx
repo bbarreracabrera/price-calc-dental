@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { supabase } from '../../supabase';
-import { Search, FlaskConical, UserPlus, Check, Loader2, X, Plus } from 'lucide-react';
+import { Search, FlaskConical, UserPlus, Check, Loader2, X, Plus, Star } from 'lucide-react';
 import { getLocalDate } from '../../constants';
+import StarRating from '../StarRating';
 
 /**
  * Tanda 1 Shining Cloud Labs — Buscar laboratorio (modelo enlazado, L4b)
@@ -31,6 +32,8 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
     const [searched, setSearched] = useState(false);
     const [links, setLinks] = useState([]);
     const [busyId, setBusyId] = useState(null);
+    // T3-2: promedio y conteo de evaluaciones por lab (vista lab_ratings)
+    const [ratings, setRatings] = useState({});
 
     // Enlaces actuales de esta clínica (para pintar el estado por lab)
     useEffect(() => {
@@ -109,6 +112,20 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
             return;
         }
         setResults(data || []);
+        // T3-2: reputación de los labs del resultado (UNA query extra sobre
+        // la vista lab_ratings: promedio + conteo agregados server-side).
+        const emails = (data || []).map(l => l.admin_email);
+        if (emails.length) {
+            const { data: ratingsRows } = await supabase
+                .from('lab_ratings')
+                .select('lab_admin_email, promedio, conteo')
+                .in('lab_admin_email', emails);
+            const map = {};
+            (ratingsRows || []).forEach(r => { map[r.lab_admin_email] = r; });
+            setRatings(map);
+        } else {
+            setRatings({});
+        }
     };
 
     // Crear o re-activar la solicitud de enlace (requested_by 'clinic')
@@ -256,6 +273,13 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
                                 <div className="min-w-0">
                                     <p className="font-black text-[#241F1B] truncate text-sm">{lab.data?.name || lab.admin_email}</p>
                                     <p className="text-[11px] font-bold text-[#5E554E] truncate">{lab.admin_email}{specialties.length ? ` · ${specialties.join(', ')}` : ''}</p>
+                                    {/* T3-2: reputación en el directorio */}
+                                    <div className="mt-1">
+                                        <StarRating
+                                            value={ratings[lab.admin_email]?.promedio ?? 0}
+                                            count={ratings[lab.admin_email]?.conteo ?? 0}
+                                        />
+                                    </div>
                                 </div>
                             </div>
                             <div className="shrink-0 flex items-center gap-2">
