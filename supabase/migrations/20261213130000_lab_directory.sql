@@ -31,7 +31,7 @@
 
 DROP VIEW IF EXISTS public.lab_directory;
 CREATE VIEW public.lab_directory
-    WITH (security_barrier = true, security_definer = true) AS
+    WITH (security_barrier = true) AS
 SELECT
     labs.id,
     labs.admin_email,
@@ -45,7 +45,7 @@ FROM public.labs
 WHERE labs.deleted_at IS NULL;
 
 COMMENT ON VIEW public.lab_directory IS
-'Chequeo 2 (A2/F2): directorio público de labs para clínicas (búsqueda + catálogo al crear trabajos). SECURITY DEFINER: proyecta SOLO columnas comerciales de labs.data (nunca subscription/mp_preapproval_id/settings) y sustituye a la antigua policy "Directorio" (dropeada: el SELECT directo a labs queda limitado a la fila propia). Consumida por FindLabsSection y LabWorkModal.';
+'Chequeo 2 (A2/F2): directorio público de labs para clínicas (búsqueda + catálogo al crear trabajos). Definida por el propietario de la tabla (la vista hereda el acceso a labs sin exponer columnas): proyecta SOLO columnas comerciales de labs.data (nunca subscription/mp_preapproval_id/settings) y sustituye a la antigua policy "Directorio" (dropeada: el SELECT directo a labs queda limitado a la fila propia). Consumida por FindLabsSection y LabWorkModal.';
 
 REVOKE ALL ON public.lab_directory FROM anon;
 GRANT SELECT ON public.lab_directory TO authenticated;
