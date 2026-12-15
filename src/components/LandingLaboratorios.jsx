@@ -5,6 +5,48 @@ import {
   Package, Star, Users, Lock,
   MessageSquare, Layers, Scan
 } from 'lucide-react';
+import ScreenShot, { CatalogoMock, ChatMock, ReputacionMock } from './ScreenShot';
+
+// Mock del dashboard del lab (fallback del slot labs-dashboard: se conserva
+// intacto y solo se muestra mientras no exista /public/screenshots/labs-dashboard.png).
+function DashboardLabMock() {
+  return (
+    <div className="bg-white rounded-[16px] shadow-[0_2px_4px_rgba(70,82,60,.05),0_24px_60px_-20px_rgba(36,31,27,.18)] border border-[#D9D2C7] overflow-hidden transform rotate-[1.5deg] hover:rotate-0 transition-transform duration-700">
+      <div className="bg-[#241F1B] px-6 py-3.5 flex items-center gap-2">
+        <div className="w-2 h-2 rounded-full bg-[#D3A9A0]"></div>
+        <span className="ml-3 text-[11px] text-white/40 font-mono tracking-widest uppercase">Panel del laboratorio</span>
+      </div>
+      <div className="p-7 bg-[#FBFAF8]/60 space-y-4">
+        <div className="flex justify-between items-center">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-widest text-[#5E554E]">Trabajos activos</p>
+            <p className="text-lg font-bold">7 órdenes en proceso</p>
+          </div>
+          <div className="px-3 py-1.5 bg-[#46523C]/10 text-[#46523C] text-[11px] font-semibold rounded-full">En línea</div>
+        </div>
+        <div className="space-y-2.5">
+          {[
+            { tipo: 'Corona zirconio', paciente: 'J. Rodríguez', estado: 'CAD/CAM', color: 'bg-[#46523C]/10 text-[#46523C]' },
+            { tipo: 'Prótesis total', paciente: 'M. González', estado: 'Cerámica', color: 'bg-[#D3A9A0]/15 text-[#241F1B]' },
+            { tipo: 'Incrustación', paciente: 'P. Soto', estado: 'Listo', color: 'bg-[#46523C]/10 text-[#46523C]' },
+          ].map((item, i) => (
+            <div key={i} className="flex items-center justify-between p-3 bg-white rounded-[3px] border border-[#D9D2C7]/60">
+              <div>
+                <p className="text-xs font-bold text-[#241F1B]">{item.tipo}</p>
+                <p className="text-[11px] text-[#5E554E]">{item.paciente}</p>
+              </div>
+              <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${item.color}`}>{item.estado}</span>
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center gap-2.5 rounded-[3px] border border-[#D9D2C7]/60 bg-white p-3">
+          <MessageSquare size={15} className="shrink-0 text-[#46523C]" />
+          <p className="text-[11.5px] text-[#5E554E]"><b className="text-[#241F1B]">Clínica Los Castaños:</b> "¿con contactal en la 36? gracias"</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 // ============================================================================
 // LANDING LABORATORIOS (/laboratorios)
@@ -164,42 +206,13 @@ export default function LandingLaboratorios({ onLoginClick }) {
               </div>
             </div>
 
-            {/* Mockup Dashboard Lab */}
+            {/* Captura real del panel del lab (slot labs-dashboard, con fallback al mock) */}
             <div className="relative hidden lg:block">
-              <div className="bg-white rounded-[16px] shadow-[0_2px_4px_rgba(70,82,60,.05),0_24px_60px_-20px_rgba(36,31,27,.18)] border border-[#D9D2C7] overflow-hidden transform rotate-[1.5deg] hover:rotate-0 transition-transform duration-700">
-                <div className="bg-[#241F1B] px-6 py-3.5 flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-[#D3A9A0]"></div>
-                  <span className="ml-3 text-[11px] text-white/40 font-mono tracking-widest uppercase">Panel del laboratorio</span>
-                </div>
-                <div className="p-7 bg-[#FBFAF8]/60 space-y-4">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <p className="text-[11px] font-semibold uppercase tracking-widest text-[#5E554E]">Trabajos activos</p>
-                      <p className="text-lg font-bold">7 órdenes en proceso</p>
-                    </div>
-                    <div className="px-3 py-1.5 bg-[#46523C]/10 text-[#46523C] text-[11px] font-semibold rounded-full">En línea</div>
-                  </div>
-                  <div className="space-y-2.5">
-                    {[
-                      { tipo: 'Corona zirconio', paciente: 'J. Rodríguez', estado: 'CAD/CAM', color: 'bg-[#46523C]/10 text-[#46523C]' },
-                      { tipo: 'Prótesis total', paciente: 'M. González', estado: 'Cerámica', color: 'bg-[#D3A9A0]/15 text-[#241F1B]' },
-                      { tipo: 'Incrustación', paciente: 'P. Soto', estado: 'Listo', color: 'bg-[#46523C]/10 text-[#46523C]' },
-                    ].map((item, i) => (
-                      <div key={i} className="flex items-center justify-between p-3 bg-white rounded-[3px] border border-[#D9D2C7]/60">
-                        <div>
-                          <p className="text-xs font-bold text-[#241F1B]">{item.tipo}</p>
-                          <p className="text-[11px] text-[#5E554E]">{item.paciente}</p>
-                        </div>
-                        <span className={`px-2.5 py-1 rounded-full text-[11px] font-semibold ${item.color}`}>{item.estado}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="flex items-center gap-2.5 rounded-[3px] border border-[#D9D2C7]/60 bg-white p-3">
-                    <MessageSquare size={15} className="shrink-0 text-[#46523C]" />
-                    <p className="text-[11.5px] text-[#5E554E]"><b className="text-[#241F1B]">Clínica Los Castaños:</b> "¿con contactal en la 36? gracias"</p>
-                  </div>
-                </div>
-              </div>
+              <ScreenShot
+                slot="labs-dashboard"
+                caption="Panel del laboratorio · órdenes en proceso"
+                fallback={<DashboardLabMock />}
+              />
             </div>
           </div>
         </div>
@@ -293,6 +306,19 @@ export default function LandingLaboratorios({ onLoginClick }) {
               </div>
             </div>
           ))}
+        </div>
+
+        {/* Capturas reales del portal (slots con fallback a mock) */}
+        <div className="mt-14 border-t border-[#D9D2C7] pt-12">
+          <h3 className="mb-2 text-center font-serif text-[24px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[28px]">El portal, tal como es</h3>
+          <p className="mx-auto mb-8 max-w-[62ch] text-center text-[13.5px] leading-relaxed text-[#5E554E]">
+            Capturas reales de la aplicación corriendo, no maquetas: catálogo, chat por trabajo y reputación tal como los ves al usar el portal.
+          </p>
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <ScreenShot slot="labs-catalogo" caption="Catálogo con precios y plazos" fallback={<CatalogoMock />} />
+            <ScreenShot slot="labs-chat" caption="Chat por trabajo" fallback={<ChatMock />} />
+            <ScreenShot slot="labs-reputacion" caption="Evaluaciones y reputación pública" fallback={<ReputacionMock />} />
+          </div>
         </div>
 
         <div className="mt-6 flex flex-col sm:flex-row items-center gap-4 justify-between bg-[#241F1B] text-white rounded-[3px] p-6 sm:p-7">

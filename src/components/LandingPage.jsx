@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Menu, X, Check, Plus, Cloud, Layers, Wallet, CalendarDays, Download, MessageSquare, Star, ArrowRight, FlaskConical } from 'lucide-react';
+import ScreenShot, { FichaMock, PerioMock, StlMock } from './ScreenShot';
 
 // ============================================================================
 // LANDING PAGE
@@ -575,7 +576,7 @@ export default function LandingPage({ onLoginClick }) {
             tag="Ficha clínica"
             title="La ficha completa, diente por diente"
             text="Odontograma anatómico con modo pincel, periodontograma con 6 sitios por diente y gráficos SEPA y O'Leary. El historial se compara entre sesiones con un diff visible, y cada PDF sale con folio y hash de trazabilidad."
-            visual={<OdontogramaMock />}
+            visual={<ScreenShot slot="dental-odontograma" fallback={<OdontogramaMock />} />}
           />
 
           {/* 2 — Dictado por voz */}
@@ -592,7 +593,7 @@ export default function LandingPage({ onLoginClick }) {
             tag="Visores DICOM y STL"
             title="El CBCT y el escaneo, dentro de la ficha"
             text="Visor DICOM/CBCT con reconstrucción multiplanar (axial, coronal y sagital) y visor STL con secciones y mediciones en milímetros. Todo dentro de la ficha del paciente, sin descargar nada ni cambiar de programa."
-            visual={<VisoresMock />}
+            visual={<ScreenShot slot="dental-dicom" fallback={<VisoresMock />} />}
           />
 
           {/* 4 — Plan de tratamiento */}
@@ -601,7 +602,7 @@ export default function LandingPage({ onLoginClick }) {
             tag="Plan de tratamiento"
             title="Presupuesto por pieza, cobrado por abonos"
             text="El plan se arma por piezas FDI con su ciclo de estados. Los abonos se imputan al plan y el PDF de presupuesto muestra el saldo real: lo abonado, lo pendiente y qué falta por hacer."
-            visual={<PlanMock />}
+            visual={<ScreenShot slot="dental-presupuesto" fallback={<PlanMock />} />}
           />
 
           {/* 5 — Caja */}
@@ -609,10 +610,23 @@ export default function LandingPage({ onLoginClick }) {
             tag="Caja"
             title="Honorarios y boletas, sin planilla paralela"
             text="Los honorarios se calculan sobre el histórico completo de la clínica, cada abono genera su boleta y la liquidación sale como export XLSX lista para revisar o enviar."
-            visual={<CajaMock />}
+            visual={<ScreenShot slot="dental-caja" fallback={<CajaMock />} />}
           />
 
-          {/* 6 — Operación diaria: tres tarjetas compactas */}
+          {/* 6 — Capturas reales de la ficha (slots con fallback a mock) */}
+          <div className="mt-4 border-t border-line pt-12">
+            <h3 className="mb-2 font-serif text-[24px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[28px]">La ficha, tal como es</h3>
+            <p className="mb-8 max-w-[62ch] text-[13.5px] leading-relaxed text-muted">
+              Capturas reales de la aplicación corriendo, no maquetas: la ficha completa, el periodontograma y el visor STL tal como los ves al usar el sistema.
+            </p>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+              <ScreenShot slot="dental-ficha" caption="Ficha del paciente · resumen y pestañas" fallback={<FichaMock />} />
+              <ScreenShot slot="dental-periodontograma" caption="Periodontograma · 6 sitios por diente" fallback={<PerioMock />} />
+              <ScreenShot slot="dental-stl" caption="Visor STL · secciones y medición" fallback={<StlMock />} />
+            </div>
+          </div>
+
+          {/* 7 — Operación diaria: tres tarjetas compactas */}
           <div className="border-t border-line pt-12">
             <h3 className="mb-8 font-serif text-[24px] font-medium tracking-tight sm:text-[28px]">La operación diaria, resuelta</h3>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
