@@ -1056,7 +1056,29 @@ const saveToOfflineVault = async (table, id, data) => {
     return <Suspense fallback={null}><PrivacyPolicy /></Suspense>;
   }
 
-  if (window.location.pathname === '/laboratorios') {
+  // F-A: la ruta /laboratorios solo renderizaba la landing: onLoginClick
+  // hacía setShowLogin(true) pero el bloque de login (if !session, más
+  // abajo) era inalcanzable desde acá, así que los CTA no hacían nada.
+  // FIX: con showLogin se renderiza el MISMO patrón del bloque !session
+  // (min-h-screen flex + botón Volver + <AuthScreen />). El botón Volver
+  // usa setShowLogin(false): el estado no cambia la ruta, así que queda en
+  // /laboratorios (vuelve a la landing de labs, no a la de clínicas).
+  // El botón va con z-[200] porque AuthScreen es fixed inset-0 z-[100] y lo
+  // taparía (en el patrón original del if !session quedaba debajo).
+  // Tras autenticarse (session ≠ null) el flujo cae al enrutado de abajo:
+  // labProfile → LabShell (lab tenant) o shell de clínica, según el tipo de
+  // cuenta, exactamente como el resto de los logins.
+  if (window.location.pathname === '/laboratorios' && !session) {
+    if (showLogin) {
+      return (
+          <div className="min-h-screen flex bg-[#FBFAF8] text-[#2A2421] transition-all duration-500 font-sans">
+              <button onClick={() => setShowLogin(false)} className="absolute top-6 left-6 z-[200] text-[#5C544D] hover:text-[#2A2421] flex items-center gap-2 font-bold text-sm transition-colors bg-white px-4 py-2 rounded-xl shadow-sm border border-stone-200">
+                  <ArrowLeft size={16}/> Volver
+              </button>
+              <AuthScreen />
+          </div>
+      );
+    }
     return <Suspense fallback={null}><LandingLaboratorios onLoginClick={() => setShowLogin(true)} /></Suspense>;
   }
 
