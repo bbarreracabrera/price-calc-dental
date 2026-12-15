@@ -175,7 +175,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
                 Para técnicos dentales en Chile
               </div>
 
-              <h1 className="text-4xl md:text-6xl font-semibold tracking-tight leading-[1.05] text-[#241F1B]">
+              <h1 className="font-serif text-[38px] font-medium leading-[1.04] tracking-[-0.02em] text-[#241F1B] sm:text-[52px] lg:text-[66px]">
                 Tu laboratorio,<br/>
                 <span className="text-[#46523C]">conectado a las clínicas.</span>
               </h1>
@@ -223,7 +223,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
         <div className="max-w-5xl mx-auto">
           <div className="text-center mb-16 space-y-4">
             <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold">Flujo de trabajo</div>
-            <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#241F1B]">De la orden a la entrega, <span className="text-[#46523C]">en un solo flujo.</span></h2>
+            <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] text-[#241F1B] sm:text-[40px]">De la orden a la entrega, <span className="text-[#46523C]">en un solo flujo.</span></h2>
             <p className="text-[#5E554E] text-base md:text-lg max-w-2xl mx-auto">Desde que la clínica crea la orden hasta que el trabajo llega a producción, con trazabilidad completa.</p>
           </div>
 
@@ -260,7 +260,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
       <section id="funciones" className="py-28 px-6 max-w-6xl mx-auto">
         <div className="text-center mb-16 space-y-4">
           <div className="inline-block px-4 py-1.5 bg-[#D3A9A0]/20 text-[#241F1B] rounded-full text-[12px] font-semibold">Funciones del portal</div>
-          <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#241F1B]">Lo que el portal <span className="text-[#46523C]">te da hoy.</span></h2>
+          <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] text-[#241F1B] sm:text-[40px]">Lo que el portal <span className="text-[#46523C]">te da hoy.</span></h2>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -342,7 +342,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-14 space-y-4">
             <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold">Precios transparentes</div>
-            <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#241F1B]">Dos modalidades. <span className="text-[#46523C]">Tú eliges.</span></h2>
+            <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] text-[#241F1B] sm:text-[40px]">Dos modalidades. <span className="text-[#46523C]">Tú eliges.</span></h2>
           </div>
 
           <div className="grid md:grid-cols-2 gap-6">
@@ -386,7 +386,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
               <div className="relative z-10">
                 <div className="inline-block px-3 py-1 bg-[#D3A9A0]/20 text-[#D3A9A0] rounded-full text-[11px] font-semibold mb-4">Lab Pro</div>
                 <div className="flex items-end gap-2">
-                  <span className="text-5xl font-semibold">$12.990</span>
+                  <span className="font-serif text-4xl font-medium">$12.990</span>
                   <span className="text-white/60 font-semibold mb-1.5">/mes</span>
                 </div>
                 <p className="text-white/60 text-sm mt-2">Para laboratorios que quieren escalar su negocio.</p>
@@ -420,7 +420,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
       <section id="faq" className="py-28 px-6 max-w-4xl mx-auto">
         <div className="text-center mb-14 space-y-4">
           <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold">Preguntas frecuentes</div>
-          <h2 className="text-3xl md:text-4xl font-semibold tracking-tight text-[#241F1B]">Antes de <span className="text-[#46523C]">empezar.</span></h2>
+          <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] text-[#241F1B] sm:text-[40px]">Antes de <span className="text-[#46523C]">empezar.</span></h2>
         </div>
         <div className="space-y-3">
           <FAQItem
@@ -456,7 +456,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
           <FlaskConical size={600} />
         </div>
         <div className="max-w-4xl mx-auto text-center space-y-10 relative z-10">
-          <h2 className="text-3xl md:text-5xl font-semibold tracking-tight text-white leading-tight">
+          <h2 className="font-serif text-[32px] font-medium leading-[1.12] tracking-[-0.02em] text-white sm:text-[42px]">
             Tu laboratorio merece<br/>
             <span className="text-[#D3A9A0]">herramientas profesionales.</span>
           </h2>
