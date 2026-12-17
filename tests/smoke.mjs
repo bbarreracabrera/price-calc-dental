@@ -16,6 +16,10 @@ import {
     applyWindowLUT, distanceMm, inferSpacingZ, vectorMm, angleDeg, densityStats, PRESETS, frameHasContent,
 } from '../src/utils/dicomCore.js';
 import { parseStl, boundsOf, dist3, splitJaws } from '../src/utils/stlCore.js';
+import {
+    quantizeVolume, catmullRomSpline, resampleByStep, sampleOblique, suggestCurveColumns,
+} from '../src/utils/dicomCore.js';
+import { sliceMesh, stitchSegments, planeFrame, projectSegments } from '../src/utils/stlCore.js';
 
 let passed = 0;
 const failures = [];
@@ -398,6 +402,212 @@ test('vectorMm y angleDeg: ángulos exactos con spacing anisotrópico', () => {
     assert.ok(Math.abs(dC - 45) > 1, `coronal debía desviarse de 45, vino ${dC}`);
     const d45 = angleDeg({ u: 2, v: 0 }, { u: 0, v: 0 }, { u: 2, v: 2 }, sp, 'axial');
     assert.ok(Math.abs(d45 - 45) < 1e-6, `45° vino ${d45}`);
+});
+
+// ======================================================================
+// V2: quantizeVolume (clamp + mapping a 8 bits para DVR/MIP)
+// ======================================================================
+test('quantizeVolume: mapping 8-bit exacto y clamp fuera de rango', () => {
+    // rango simétrico -500..500 => scale = 255/1000 = 0.255
+    const v = Float32Array.from([-600, -500, -100, 0, 100, 500, 600]);
+    const q = quantizeVolume(v, -500, 500);
+    assert.equal(q[0], 0, 'clamp bajo');
+    assert.equal(q[1], 0, 'borde inferior');
+    assert.equal(q[2], Math.floor(400 * 0.255)); // 102
+    assert.equal(q[3], Math.floor(500 * 0.255)); // 127 (127.5 truncado)
+    assert.equal(q[4], Math.floor(600 * 0.255)); // 153
+    assert.equal(q[5], 255, 'borde superior');
+    assert.equal(q[6], 255, 'clamp alto');
+    // rango por defecto HU: -1000..3095
+    const d = quantizeVolume(Float32Array.from([-1000, 3095, -2000, 5000]));
+    assert.equal(d[0], 0);
+    assert.equal(d[1], 255);
+    assert.equal(d[2], 0, 'HU -2000 clamp a 0');
+    assert.equal(d[3], 255, 'HU 5000 clamp a 255');
+    // monotonía estricta dentro del rango
+    assert.ok(q[2] < q[3] && q[3] < q[4] && q[4] < q[5]);
+});
+
+// ======================================================================
+// V3: sliceMesh sobre cubo unitario (12 triángulos)
+// ======================================================================
+function cubeTriangles() {
+    const V = [
+        [0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0],
+        [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1],
+    ];
+    const faces = [
+        [0, 1, 2, 3], // z=0
+        [4, 5, 6, 7], // z=1
+        [0, 1, 5, 4], // y=0
+        [3, 2, 6, 7], // y=1
+        [0, 3, 7, 4], // x=0
+        [1, 2, 6, 5], // x=1
+    ];
+    const tris = [];
+    for (const [a, b, c, d] of faces) {
+        tris.push(V[a], V[b], V[c], V[a], V[c], V[d]);
+    }
+    return Float32Array.from(tris.flat());
+}
+function perimeterOfLoop(lines) {
+    let per = 0;
+    for (const line of lines) {
+        const n = line.length / 2;
+        for (let i = 1; i < n; i++) {
+            per += Math.hypot(line[2 * i] - line[2 * i - 2], line[2 * i + 1] - line[2 * i - 1]);
+        }
+        // cerrar el lazo si el último punto vuelve al primero
+        if (n > 2 && Math.hypot(line[2 * n - 2] - line[0], line[2 * n - 1] - line[1]) < 1e-6) {
+            per += Math.hypot(line[2 * n - 2] - line[0], line[2 * n - 1] - line[1]);
+        }
+    }
+    return per;
+}
+
+test('sliceMesh cubo: plano axial medio da 8 segmentos (2 por cara) y perímetro 4.0', () => {
+    const tris = cubeTriangles();
+    const segs = sliceMesh(tris, 12, [0.5, 0, 0], [1, 0, 0]);
+    assert.equal(segs.length / 6, 8, `esperaba 8 segmentos, vino ${segs.length / 6}`);
+    // proyectar al plano (u = +Y, v = +Z, origen en el corte) y coser
+    const { u, v } = planeFrame([1, 0, 0]);
+    const segs2 = projectSegments(segs, [0.5, 0, 0], u, v);
+    const lines = stitchSegments(segs2);
+    assert.equal(lines.length, 1, 'el cuadrado debe coserse en 1 sola polilínea');
+    const pts = lines[0].length / 2;
+    assert.ok(pts >= 4, `la polilínea debe tener >=4 vértices, vino ${pts}`);
+    const per = perimeterOfLoop(lines);
+    assert.ok(Math.abs(per - 4.0) < 1e-6, `perímetro esperado 4.0, vino ${per}`);
+    // todos los puntos del corte viven en x = 0.5
+    for (let i = 0; i < segs.length; i += 3) assert.ok(Math.abs(segs[i] - 0.5) < 1e-6);
+});
+
+test('sliceMesh cubo: plano oblicuo (1,1,1) da hexágono cerrado de perímetro 6·√0.5', () => {
+    const tris = cubeTriangles();
+    const segs = sliceMesh(tris, 12, [0.5, 0.5, 0.5], [1, 1, 1]);
+    // 6 caras x 2 triángulos: 1 segmento por triángulo -> 12 segmentos crudos,
+    // que comparten extremos y cosen en el mismo hexágono de 6 vértices
+    assert.equal(segs.length / 6, 12, `esperaba 12 segmentos crudos (2 por cara), vino ${segs.length / 6}`);
+    const { u, v } = planeFrame([1, 1, 1]);
+    const segs2 = projectSegments(segs, [0.5, 0.5, 0.5], u, v);
+    const lines = stitchSegments(segs2);
+    assert.equal(lines.length, 1, 'el hexágono debe coserse en 1 sola polilínea');
+    // vértices únicos del hexágono
+    const verts = new Set();
+    for (let i = 0; i < segs.length; i += 6) {
+        verts.add(`${segs[i].toFixed(6)},${segs[i + 1].toFixed(6)},${segs[i + 2].toFixed(6)}`);
+        verts.add(`${segs[i + 3].toFixed(6)},${segs[i + 4].toFixed(6)},${segs[i + 5].toFixed(6)}`);
+    }
+    // 12 vértices únicos: las 6 esquinas reales (sobre aristas del cubo, con dos
+    // coordenadas en {0,1}) + los 6 cruces de diagonales de cara, colineales sobre
+    // los lados del hexágono (no cambian el perímetro)
+    assert.equal(verts.size, 12, `esperaba 12 vértices únicos, vino ${verts.size}`);
+    const corners = [...verts].filter((k) => {
+        const [x, y, z] = k.split(',').map(Number);
+        return [x, y, z].filter((c) => c === 0 || c === 1).length >= 2;
+    });
+    assert.equal(corners.length, 6, `esperaba 6 esquinas reales sobre aristas, vino ${corners.length}`);
+    const per = perimeterOfLoop(lines);
+    const expected = 6 * Math.SQRT1_2;
+    assert.ok(Math.abs(per - expected) < 1e-6, `perímetro esperado ${expected}, vino ${per}`);
+});
+
+test('sliceMesh: 0 segmentos si el plano no cruza la malla', () => {
+    const tris = cubeTriangles();
+    assert.equal(sliceMesh(tris, 12, [5, 0, 0], [1, 0, 0]).length, 0, 'plano lejos en +x');
+    assert.equal(sliceMesh(tris, 12, [-5, 0, 0], [1, 0, 0]).length, 0, 'plano lejos en -x');
+    assert.equal(sliceMesh(tris, 12, [0.5, 0.5, 5], [0, 0, 1]).length, 0, 'plano lejos en +z');
+});
+
+// ======================================================================
+// V4: catmullRomSpline / resampleByStep / sampleOblique / suggestCurveColumns
+// ======================================================================
+test('catmullRomSpline: pasa exactamente por los puntos de control', () => {
+    const ctrl = Float32Array.from([0, 0, 10, 5, 20, 0]);
+    const sp = catmullRomSpline(ctrl, 16);
+    assert.equal(sp.length, 2 * 16 * 2 + 2, `longitud (n-1)*16*2+2, vino ${sp.length}`);
+    // el inicio de cada segmento (t=0) cae exactamente en el control i
+    assert.equal(sp[0], 0); assert.equal(sp[1], 0);
+    assert.equal(sp[32], 10, 'el punto de control (10,5) debe aparecer exacto');
+    assert.equal(sp[33], 5);
+    assert.equal(sp[64], 20); assert.equal(sp[65], 0, 'el último punto es el control final');
+    // continuidad: la muestra previa al control 1 se acerca a él
+    assert.ok(Math.abs(sp[30] - 10) < 1 && Math.abs(sp[31] - 5) < 1);
+});
+
+test('resampleByStep: re-muestreo a 5 mm exactos con spacing anisotrópico', () => {
+    // recta de 25 voxels * 0.4 mm = 10 mm -> pasos de 5 mm: 3 puntos (0, 5, 10)
+    const line = Float32Array.from([0, 0, 25, 0]);
+    const r = resampleByStep(line, 5, { x: 0.4, y: 0.4 });
+    assert.equal(r.count, 3, `esperaba 3 puntos, vino ${r.count}`);
+    assert.ok(Math.abs(r.totalMm - 10) < 1e-9, `totalMm esperado 10, vino ${r.totalMm}`);
+    assert.equal(r.cum[0], 0);
+    assert.ok(Math.abs(r.cum[1] - 5) < 1e-6, `cum[1] esperado 5, vino ${r.cum[1]}`);
+    assert.ok(Math.abs(r.cum[2] - 10) < 1e-6);
+    assert.ok(Math.abs(r.pts[2] - 12.5) < 1e-5, `punto a 5 mm = voxel 12.5, vino ${r.pts[2]}`);
+    assert.ok(Math.abs(r.pts[4] - 25) < 1e-6, 'el último punto original siempre se incluye');
+    // total menor que el paso: al menos 2 puntos (inicio y algo)
+    const r2 = resampleByStep(Float32Array.from([0, 0, 10, 0]), 5, { x: 0.4, y: 0.4 });
+    assert.ok(r2.count >= 2);
+    assert.ok(Math.abs(r2.totalMm - 4) < 1e-9);
+    assert.equal(r2.pts[0], 0); assert.equal(r2.pts[1], 0);
+});
+
+test('sampleOblique: cross-section perpendicular sobre rampa HU = 250·z (centro = 2000 HU)', () => {
+    const dims = { x: 16, y: 16, z: 16 };
+    const vol = new Float32Array(dims.x * dims.y * dims.z);
+    for (let z = 0; z < dims.z; z++) {
+        for (let y = 0; y < dims.y; y++) {
+            for (let x = 0; x < dims.x; x++) vol[(z * dims.y + y) * dims.x + x] = 250 * z;
+        }
+    }
+    const spacing = { x: 0.5, y: 0.5, z: 0.5 };
+    const o = { px: 8, py: 8, pz: 8, nX: 0, nY: 1, wMm: 5, hMm: 5, stepMm: 0.5 };
+    const cs = sampleOblique(vol, dims, spacing, o);
+    assert.equal(cs.w, 11); assert.equal(cs.h, 11);
+    const cx = 5, cy = 5; // centro de la grilla 11x11
+    assert.ok(Math.abs(cs.data[cy * cs.w + cx] - 2000) < 1e-6,
+        `centro de la rampa esperado 2000 HU, vino ${cs.data[cy * cs.w + cx]}`);
+    // eje vertical = z: cada fila baja 0.5 mm = 1 voxel = 250 HU
+    assert.ok(Math.abs(cs.data[0 * cs.w + cx] - 750) < 1e-6, `fila superior esperado 750, vino ${cs.data[0 * cs.w + cx]}`);
+    assert.ok(Math.abs(cs.data[10 * cs.w + cx] - 3250) < 1e-6, `fila inferior esperado 3250, vino ${cs.data[10 * cs.w + cx]}`);
+    // la rampa es solo en z: toda la fila central vale 2000 (la normal in-plane no cambia HU)
+    for (let i = 0; i < cs.w; i++) {
+        assert.ok(Math.abs(cs.data[cy * cs.w + i] - 2000) < 1e-6, `columna ${i} de la fila central debía ser 2000`);
+    }
+});
+
+test('suggestCurveColumns: anillo sintético de hueso cae en y=15', () => {
+    const dims = { x: 32, y: 32, z: 4 };
+    const vol = new Float32Array(dims.x * dims.y * dims.z);
+    // anillo centrado en (16,15), radio ~10, grosor ~1.6 voxels, HU 1000
+    for (let z = 0; z < dims.z; z++) {
+        for (let y = 0; y < dims.y; y++) {
+            for (let x = 0; x < dims.x; x++) {
+                const d = Math.hypot(x - 16, y - 15);
+                if (d >= 9.2 && d <= 10.8) vol[(z * dims.y + y) * dims.x + x] = 1000;
+            }
+        }
+    }
+    const cands = suggestCurveColumns(vol, dims, { threshold: 350 });
+    assert.ok(cands.length >= 9, `debe sugerir varias columnas, vino ${cands.length / 3}`);
+    // columna central x=16: corta el anillo en y=5 y y=25 -> centroide exacto y=15
+    let found = null, hasX2 = false;
+    for (let i = 0; i < cands.length; i += 3) {
+        if (cands[i] === 16) found = cands[i + 1];
+        if (cands[i] === 2) hasX2 = true;
+    }
+    assert.ok(found !== null, 'la columna x=16 debe aparecer');
+    assert.ok(Math.abs(found - 15) < 0.01, `centroide esperado y=15, vino ${found}`);
+    assert.ok(!hasX2, 'las columnas sin hueso no deben emitirse (x=2 está fuera del anillo)');
+    // la sugerencia es simétrica alrededor del centro del anillo
+    let foundL = null, foundR = null;
+    for (let i = 0; i < cands.length; i += 3) {
+        if (cands[i] === 12) foundL = cands[i + 1];
+        if (cands[i] === 20) foundR = cands[i + 1];
+    }
+    assert.ok(foundL !== null && foundR !== null, 'columnas x=12 y x=20 deben aparecer');
+    assert.ok(Math.abs(foundL - foundR) < 1e-6, `simetría y=${foundL} vs y=${foundR}`);
 });
 
 // ======================================================================
