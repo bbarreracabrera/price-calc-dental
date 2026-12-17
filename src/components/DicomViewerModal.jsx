@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2, AlertCircle, RotateCcw, Contrast, Move, Ruler, Camera, Layers, Info } from 'lucide-react';
+import { X, Loader2, AlertCircle, RotateCcw, Contrast, Move, Ruler, Camera, Layers, Info, Circle, Triangle } from 'lucide-react';
 import {
     buildDicomVolume, extractAxial, extractCoronal, extractSagittal,
-    applyWindowLUT, distanceMm, PRESETS, CLAMP,
+    applyWindowLUT, distanceMm, vectorMm, angleDeg, densityStats, PRESETS, CLAMP,
 } from '../utils/dicomCore';
 
 /**
@@ -75,7 +75,7 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
     const [status, setStatus] = useState('loading'); // loading | ready | fallback-loading | fallback-ready | error
     const [errorMsg, setErrorMsg] = useState('');
     const [notice, setNotice] = useState('');
-    const [tool, setTool] = useState('wl'); // wl | pan | measure
+    const [tool, setTool] = useState('wl'); // wl | pan | measure | roi | angle
     const [presetId, setPresetId] = useState('auto');
     const [window_, setWindow] = useState({ wc: 500, ww: 2500 });
     const [invert, setInvert] = useState(false);
@@ -92,7 +92,8 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
     const fallbackElRef = useRef(null);  // div del modo respaldo
     const fallbackVpRef = useRef(null);  // viewport cornerstone del respaldo
     const pendingFileRef = useRef(null); // File para el modo respaldo
-    const pendingMeasureRef = useRef(null); // { panel, a:{u,v} } medición en curso
+    const pendingMeasureRef = useRef(null); // { panel, mode:'dist'|'angle', a/pts } medición en curso
+    const roiPreviewRef = useRef(null); // { panel, cx, cy, r } ROI en curso
     const liveRafRef = useRef(0);
 
     const showToast = useCallback((msg) => {
@@ -416,13 +417,66 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
             ctx.fillStyle = '#7FC8A9';
             ctx.fillText(label, mx - tw / 2 + 5, my - 9);
         };
-        for (const m of (measurements[key] || [])) drawSeg(m.a, m.b, `${m.mm.toFixed(1)} mm`);
+        for (const m of (measurements[key] || [])) {
+            if (m.type === 'roi') {
+                // ROI circular con densidad HU (V1)
+                const [cx, cy] = [dx + (m.c.u + 0.5) * scale, dy + (m.c.v + 0.5) * scale];
+                ctx.strokeStyle = '#E8C468';
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.arc(cx, cy, m.r * scale, 0, Math.PI * 2); ctx.stroke();
+                const label = `${m.stats.mean.toFixed(0)} HU (σ ${m.stats.sd.toFixed(0)})`;
+                ctx.font = 'bold 12px ui-sans-serif, system-ui, sans-serif';
+                const tw = ctx.measureText(label).width + 10;
+                ctx.fillStyle = 'rgba(11, 10, 9, 0.85)';
+                ctx.fillRect(cx - tw / 2, cy - m.r * scale - 24, tw, 17);
+                ctx.fillStyle = '#E8C468';
+                ctx.fillText(label, cx - tw / 2 + 5, cy - m.r * scale - 11);
+            } else if (m.type === 'angle') {
+                // Ángulo 3 puntos, vértice en b (V1)
+                const P = (pt) => [dx + (pt.u + 0.5) * scale, dy + (pt.v + 0.5) * scale];
+                const [axp, ayp] = P(m.a), [bxp, byp] = P(m.b), [cxp, cyp] = P(m.c);
+                ctx.strokeStyle = '#8FA8E8';
+                ctx.lineWidth = 2;
+                ctx.beginPath(); ctx.moveTo(axp, ayp); ctx.lineTo(bxp, byp); ctx.lineTo(cxp, cyp); ctx.stroke();
+                ctx.fillStyle = '#8FA8E8';
+                for (const [px, py] of [[axp, ayp], [bxp, byp], [cxp, cyp]]) {
+                    ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+                }
+                // arco en el vértice
+                const a1 = Math.atan2(ayp - byp, axp - bxp), a2 = Math.atan2(cyp - byp, cxp - bxp);
+                ctx.beginPath(); ctx.arc(bxp, byp, 16, a1, a2, Math.abs(a2 - a1) > Math.PI); ctx.stroke();
+                const label = `${m.deg.toFixed(1)}°`;
+                ctx.font = 'bold 12px ui-sans-serif, system-ui, sans-serif';
+                const mid = (a1 + a2) / 2;
+                const lx = bxp + Math.cos(mid) * 34, ly = byp + Math.sin(mid) * 34;
+                const tw = ctx.measureText(label).width + 10;
+                ctx.fillStyle = 'rgba(11, 10, 9, 0.85)';
+                ctx.fillRect(lx - tw / 2, ly - 8, tw, 17);
+                ctx.fillStyle = '#8FA8E8';
+                ctx.fillText(label, lx - tw / 2 + 5, ly + 5);
+            } else {
+                drawSeg(m.a, m.b, `${m.mm.toFixed(1)} mm`);
+            }
+        }
+        // ROI en curso (preview del arrastre)
+        const rp = roiPreviewRef.current;
+        if (rp && rp.panel === key && rp.r > 0) {
+            const [cx, cy] = [dx + (rp.cx + 0.5) * scale, dy + (rp.cy + 0.5) * scale];
+            ctx.strokeStyle = '#E8C468';
+            ctx.lineWidth = 1.5;
+            ctx.setLineDash([4, 4]);
+            ctx.beginPath(); ctx.arc(cx, cy, rp.r * scale, 0, Math.PI * 2); ctx.stroke();
+            ctx.setLineDash([]);
+        }
         const pend = pendingMeasureRef.current;
         if (pend && pend.panel === key) {
-            const px = dx + (pend.a.u + 0.5) * scale;
-            const py = dy + (pend.a.v + 0.5) * scale;
-            ctx.fillStyle = '#D3A9A0';
-            ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+            const pts = pend.mode === 'angle' ? (pend.pts || []) : [pend.a];
+            for (const pt of pts) {
+                const px = dx + (pt.u + 0.5) * scale;
+                const py = dy + (pt.v + 0.5) * scale;
+                ctx.fillStyle = pend.mode === 'angle' ? '#8FA8E8' : '#D3A9A0';
+                ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
+            }
         }
     }, [slices, window_, invert, measurements]);
 
@@ -476,6 +530,13 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
         const p = panelsRef.current?.[key];
         if (!p) return;
         e.currentTarget.setPointerCapture?.(e.pointerId);
+        if (tool === 'roi') {
+            const pt = voxelFromEvent(key, e);
+            if (!pt) return;
+            p.drag = { x: e.clientX, y: e.clientY, mode: 'roi', cx: pt.u, cy: pt.v, moved: false };
+            roiPreviewRef.current = { panel: key, cx: pt.u, cy: pt.v, r: 0 };
+            return;
+        }
         p.drag = { x: e.clientX, y: e.clientY, mode: tool, panX: p.panX, panY: p.panY, moved: false };
         if (tool === 'wl') {
             p.drag.startW = window_.ww;
@@ -503,14 +564,38 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
             p.panX = d.panX + dx;
             p.panY = d.panY + dy;
             drawPanel(key);
+        } else if (d.mode === 'roi') {
+            const pt = voxelFromEvent(key, e);
+            if (pt) {
+                roiPreviewRef.current = {
+                    panel: key,
+                    cx: d.cx, cy: d.cy,
+                    r: Math.hypot(pt.u - d.cx, pt.v - d.cy),
+                };
+                drawPanel(key);
+            }
         }
-    }, [drawPanel]);
+    }, [drawPanel, voxelFromEvent]);
 
     const onPanelPointerUp = useCallback((key, e) => {
         const p = panelsRef.current?.[key];
         const d = p?.drag;
         if (!p || !d) return;
         p.drag = null;
+
+        // ROI: commit al soltar (V1)
+        if (d.mode === 'roi') {
+            const rp = roiPreviewRef.current;
+            roiPreviewRef.current = null;
+            if (d.moved && rp && rp.panel === key && rp.r >= 1) {
+                const stats = densityStats(p.src, p.w, p.h, { cx: rp.cx, cy: rp.cy, r: rp.r });
+                if (stats) {
+                    setMeasurements((ms) => ({ ...ms, [key]: [...ms[key], { type: 'roi', c: { u: rp.cx, v: rp.cy }, r: rp.r, stats }] }));
+                }
+            }
+            requestAnimationFrame(() => drawPanel(key));
+            return;
+        }
         if (d.moved) return; // fue arrastre, no click
 
         const pt = voxelFromEvent(key, e);
@@ -526,15 +611,32 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
         });
         setFocused(key);
 
-        if (tool === 'measure') {
+        if (tool === 'measure' || tool === 'angle') {
             const point2D = { u: pt.u, v: pt.v };
-            const pend = pendingMeasureRef.current;
-            if (pend && pend.panel === key) {
-                const mm = distanceMm(point2D.u - pend.a.u, point2D.v - pend.a.v, volumeRef.current.spacing, key);
-                setMeasurements((ms) => ({ ...ms, [key]: [...ms[key], { a: pend.a, b: point2D, mm }] }));
-                pendingMeasureRef.current = null;
+            if (tool === 'measure') {
+                const pend = pendingMeasureRef.current;
+                if (pend && pend.panel === key) {
+                    const mm = distanceMm(point2D.u - pend.a.u, point2D.v - pend.a.v, volumeRef.current.spacing, key);
+                    setMeasurements((ms) => ({ ...ms, [key]: [...ms[key], { type: 'dist', a: pend.a, b: point2D, mm }] }));
+                    pendingMeasureRef.current = null;
+                } else {
+                    pendingMeasureRef.current = { panel: key, mode: 'dist', a: point2D };
+                }
             } else {
-                pendingMeasureRef.current = { panel: key, a: point2D };
+                // ángulo: 3 clicks, vértice en el 2° (V1)
+                const pend = pendingMeasureRef.current;
+                if (pend && pend.mode === 'angle' && pend.panel === key) {
+                    const pts = [...pend.pts, point2D];
+                    if (pts.length < 3) {
+                        pendingMeasureRef.current = { panel: key, mode: 'angle', pts };
+                    } else {
+                        const deg = angleDeg(pts[0], pts[1], pts[2], volumeRef.current.spacing, key);
+                        setMeasurements((ms) => ({ ...ms, [key]: [...ms[key], { type: 'angle', a: pts[0], b: pts[1], c: pts[2], deg }] }));
+                        pendingMeasureRef.current = null;
+                    }
+                } else {
+                    pendingMeasureRef.current = { panel: key, mode: 'angle', pts: [point2D] };
+                }
             }
             // redibujar para mostrar el punto pendiente
             requestAnimationFrame(() => drawPanel(key));
@@ -570,6 +672,7 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
         setInvert(false);
         setMeasurements({ ax: [], co: [], sa: [] });
         pendingMeasureRef.current = null;
+        roiPreviewRef.current = null;
         const built = volumeRef.current;
         if (built) {
             applyPresetValues(built, 'auto');
@@ -597,6 +700,7 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
     const clearMeasurements = useCallback(() => {
         setMeasurements({ ax: [], co: [], sa: [] });
         pendingMeasureRef.current = null;
+        roiPreviewRef.current = null;
     }, []);
 
     // =====================================================================
@@ -670,6 +774,11 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                         {toolBtn('wl', <Contrast size={13} />, 'W/L', 'Arrastre horizontal: ancho (W), vertical: centro (L)')}
                         {toolBtn('pan', <Move size={13} />, 'Pan', 'Arrastra para desplazar')}
                         {toolBtn('measure', <Ruler size={13} />, 'Medir', 'Click en 2 puntos para medir en mm')}
+                        {toolBtn('roi', <Circle size={13} />, 'HU', 'Arrastra un círculo: densidad HU promedio, σ, mín/máx')}
+                        {toolBtn('angle', <Triangle size={13} />, 'Ángulo', 'Click en 3 puntos: ángulo en el segundo punto')}
+                        {tool === 'roi' && status === 'ready' && (
+                            <span className="text-[9px] font-bold uppercase tracking-widest text-[#E8C468]/90 shrink-0" title="Los HU de CBCT no son densidad absoluta (difieren de MDCT entre equipos)">HU orientativo, no diagnóstico</span>
+                        )}
                         <div className="w-px h-5 bg-[#3a332e] mx-0.5 shrink-0" />
                         {PRESETS.map((p) => (
                             <button
@@ -834,7 +943,7 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                         <div className="h-px bg-[#3a332e] my-3" />
                         <div className="space-y-1 text-[9px] font-bold text-[#D9D2C7]/40 uppercase tracking-wider leading-relaxed">
                             <p>Rueda: corte · Shift+rueda: zoom</p>
-                            <p>Arrastre: {tool === 'pan' ? 'pan' : tool === 'measure' ? 'click 2 puntos' : 'W/L'}</p>
+                            <p>Arrastre: {tool === 'pan' ? 'pan' : tool === 'measure' ? 'click 2 puntos' : tool === 'angle' ? 'click 3 puntos' : tool === 'roi' ? 'arrastra círculo HU' : 'W/L'}</p>
                             <p>Click: mueve crosshair</p>
                             <p>I: invertir · R: reset · Esc: cerrar</p>
                             <p>Flechas: corte (Shift ×10)</p>

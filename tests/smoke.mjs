@@ -13,7 +13,7 @@
 import assert from 'node:assert/strict';
 import {
     buildDicomVolume, extractAxial, extractCoronal, extractSagittal,
-    applyWindowLUT, distanceMm, inferSpacingZ, PRESETS, frameHasContent,
+    applyWindowLUT, distanceMm, inferSpacingZ, vectorMm, angleDeg, densityStats, PRESETS, frameHasContent,
 } from '../src/utils/dicomCore.js';
 import { parseStl, boundsOf, dist3, splitJaws } from '../src/utils/stlCore.js';
 
@@ -356,6 +356,48 @@ test('splitJaws: dos losas separadas en Y -> split upper/lower', () => {
     // el superior debe ser el de mayor Y
     const tri = (t) => tris[t][1];
     assert.ok(tri(r.upper.tris[0]) > tri(r.lower.tris[0]));
+});
+
+// ======================================================================
+// V1: densityStats / vectorMm / angleDeg
+// ======================================================================
+test('densityStats: media/sd/min/max sobre ROI circular (buffer HU exacto)', () => {
+    // panel 5x4 lleno de HU = índice; ROI r=1.5 centrado en (2,1)
+    const w = 5, h = 4;
+    const src = new Float32Array(w * h);
+    for (let i = 0; i < src.length; i++) src[i] = i;
+    const s = densityStats(src, w, h, { cx: 2, cy: 1, r: 1.5 });
+    assert.ok(s && s.n > 0, 'sin voxels');
+    // voxels dentro: dist <= 1.5 de (2,1)
+    const inside = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        if ((x - 2) ** 2 + (y - 1) ** 2 <= 1.5 ** 2) inside.push(y * w + x);
+    }
+    assert.equal(s.n, inside.length);
+    const mean = inside.reduce((a, i) => a + i, 0) / inside.length;
+    assert.ok(Math.abs(s.mean - mean) < 1e-9, `mean ${s.mean} vs ${mean}`);
+    assert.equal(s.min, Math.min(...inside));
+    assert.equal(s.max, Math.max(...inside));
+    const sd = Math.sqrt(inside.reduce((a, i) => a + (i - mean) ** 2, 0) / inside.length);
+    assert.ok(Math.abs(s.sd - sd) < 1e-9);
+    assert.equal(densityStats(src, w, h, { cx: 100, cy: 100, r: 2 }), null); // fuera del panel
+});
+
+test('vectorMm y angleDeg: ángulos exactos con spacing anisotrópico', () => {
+    const sp = { x: 0.4, y: 0.4, z: 0.5 };
+    const v = vectorMm(3, 0, sp, 'axial');
+    assert.ok(Math.abs(v.x - 1.2) < 1e-9 && v.y === 0);
+    // ángulo recto en el vértice b
+    const d90 = angleDeg({ u: 0, v: 0 }, { u: 2, v: 2 }, { u: 4, v: 0 }, sp, 'axial');
+    assert.ok(Math.abs(d90 - 90) < 1e-6, `90° vino ${d90}`);
+    // con spacing anisotrópico el ángulo cambia vs. usar píxeles crudos:
+    // a=(1,1) c=(0,1) vértice (0,0): axial (0.4,0.4) -> 45°; coronal (0.4,0.5) vs (0,0.5) -> ~38.7°
+    const dA = angleDeg({ u: 1, v: 1 }, { u: 0, v: 0 }, { u: 0, v: 1 }, sp, 'axial');
+    assert.ok(Math.abs(dA - 45) < 1e-6, `axial 45° vino ${dA}`);
+    const dC = angleDeg({ u: 1, v: 1 }, { u: 0, v: 0 }, { u: 0, v: 1 }, sp, 'coronal');
+    assert.ok(Math.abs(dC - 45) > 1, `coronal debía desviarse de 45, vino ${dC}`);
+    const d45 = angleDeg({ u: 2, v: 0 }, { u: 0, v: 0 }, { u: 2, v: 2 }, sp, 'axial');
+    assert.ok(Math.abs(d45 - 45) < 1e-6, `45° vino ${d45}`);
 });
 
 // ======================================================================

@@ -326,13 +326,68 @@ export function applyWindowLUT(src, srcLen, out, wc, ww, invert, offset = 0) {
     }
 }
 
-// Distancia en mm entre dos voxels, según el plano y el espaciado
+// Vector en mm entre dos puntos del panel (coords voxel/fraccionales), según el plano
 // plane: 'axial' (dx=spacing.x, dy=spacing.y) | 'coronal' (dx=spacing.x, dy=spacing.z) | 'sagittal' (dx=spacing.y, dy=spacing.z)
-export function distanceMm(dxVox, dyVox, spacing, plane) {
+export function vectorMm(dxVox, dyVox, spacing, plane) {
     const sx = plane === 'sagittal' ? spacing.y : spacing.x;
     const sy = plane === 'axial' ? spacing.y : spacing.z;
-    const a = dxVox * sx, b = dyVox * sy;
-    return Math.sqrt(a * a + b * b);
+    return { x: dxVox * sx, y: dyVox * sy };
+}
+
+// Distancia en mm entre dos voxels, según el plano y el espaciado
+export function distanceMm(dxVox, dyVox, spacing, plane) {
+    const v = vectorMm(dxVox, dyVox, spacing, plane);
+    return Math.sqrt(v.x * v.x + v.y * v.y);
+}
+
+/**
+ * angleDeg(a, b, c, spacing, plane) -> ángulo en grados con vértice en b.
+ * Puntos {u,v} en coords voxel del panel; los vectores se llevan a mm con el
+ * spacing del plano (si no, un voxel anisotrópico distorsionaría el ángulo).
+ */
+export function angleDeg(a, b, c, spacing, plane) {
+    const va = vectorMm(a.u - b.u, a.v - b.v, spacing, plane);
+    const vc = vectorMm(c.u - b.u, c.v - b.v, spacing, plane);
+    const la = Math.hypot(va.x, va.y);
+    const lc = Math.hypot(vc.x, vc.y);
+    if (la < 1e-9 || lc < 1e-9) return 0;
+    const cos = (va.x * vc.x + va.y * vc.y) / (la * lc);
+    return Math.acos(CLAMP(cos, -1, 1)) * (180 / Math.PI);
+}
+
+/**
+ * densityStats(src, w, h, roi) -> estadísticas de densidad HU dentro de un ROI
+ * circular sobre el buffer HU del panel (Float32Array de w*h, exacto, no LUT).
+ * roi: { cx, cy, r } en voxels del panel (centro fraccional, radio en voxels).
+ * Devuelve { n, mean, min, max, sd } o null si el ROI no cubre ningún voxel.
+ */
+export function densityStats(src, w, h, roi) {
+    if (!src || !w || !h || !roi) return null;
+    const r = Math.max(0.5, roi.r);
+    const x0 = Math.max(0, Math.floor(roi.cx - r));
+    const x1 = Math.min(w - 1, Math.ceil(roi.cx + r));
+    const y0 = Math.max(0, Math.floor(roi.cy - r));
+    const y1 = Math.min(h - 1, Math.ceil(roi.cy + r));
+    if (x1 < x0 || y1 < y0) return null;
+    const r2 = r * r;
+    let n = 0, sum = 0, sumSq = 0, min = Infinity, max = -Infinity;
+    for (let y = y0; y <= y1; y++) {
+        const dy = y - roi.cy;
+        const rowOff = y * w;
+        for (let x = x0; x <= x1; x++) {
+            const dx = x - roi.cx;
+            if (dx * dx + dy * dy > r2) continue;
+            const hu = src[rowOff + x];
+            if (!Number.isFinite(hu)) continue;
+            n++; sum += hu; sumSq += hu * hu;
+            if (hu < min) min = hu;
+            if (hu > max) max = hu;
+        }
+    }
+    if (!n) return null;
+    const mean = sum / n;
+    const variance = Math.max(0, sumSq / n - mean * mean);
+    return { n, mean, min, max, sd: Math.sqrt(variance) };
 }
 
 export { CLAMP };
