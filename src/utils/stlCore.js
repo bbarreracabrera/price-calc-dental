@@ -212,3 +212,155 @@ export function dist3(ax, ay, az, bx, by, bz) {
     const dx = ax - bx, dy = ay - by, dz = az - bz;
     return Math.sqrt(dx * dx + dy * dy + dz * dz);
 }
+
+// ============================================================================
+// V3 — CUT VIEW: intersección malla-plano
+// ============================================================================
+
+/**
+ * sliceMesh(triangles, count, point, normal) -> Float32Array de segmentos
+ * (6 floats por segmento: x1,y1,z1, x2,y2,z2, en coords del modelo, mm).
+ *
+ * Intersección de la malla con el plano (point, normal): para cada triángulo
+ * clasifica los vértices por signo de la distancia firmada al plano y cruza las
+ * aristas que cambian de signo. Degenerados (vértice sobre el plano) se resuelven
+ * deduplicando puntos con tolerancia 1e-6 mm; un triángulo aporta 0 o 1 segmento.
+ * Puro y sin DOM: la UI lo llama desde el Web Worker (stlCutWorker) para no
+ * bloquear el hilo principal, y los tests de humo lo ejercitan en node.
+ */
+export function sliceMesh(triangles, count, point, normal) {
+    const px = point[0], py = point[1], pz = point[2];
+    const nx = normal[0], ny = normal[1], nz = normal[2];
+    const EPS = 1e-9;
+    const segs = [];
+    for (let t = 0; t < count; t++) {
+        const o = t * 9;
+        const d = [
+            (triangles[o] - px) * nx + (triangles[o + 1] - py) * ny + (triangles[o + 2] - pz) * nz,
+            (triangles[o + 3] - px) * nx + (triangles[o + 4] - py) * ny + (triangles[o + 5] - pz) * nz,
+            (triangles[o + 6] - px) * nx + (triangles[o + 7] - py) * ny + (triangles[o + 8] - pz) * nz,
+        ];
+        const s0 = d[0] > EPS ? 1 : d[0] < -EPS ? -1 : 0;
+        const s1 = d[1] > EPS ? 1 : d[1] < -EPS ? -1 : 0;
+        const s2 = d[2] > EPS ? 1 : d[2] < -EPS ? -1 : 0;
+        if (s0 === 0 && s1 === 0 && s2 === 0) continue;
+        const pts = [];
+        for (let e = 0; e < 3; e++) {
+            const a = e, b = (e + 1) % 3;
+            const sa = e === 0 ? s0 : e === 1 ? s1 : s2;
+            const sb = b === 1 ? s1 : b === 2 ? s2 : s0;
+            const da = d[a], db = d[b];
+            const oa = a * 3, ob = b * 3;
+            if (sa === 0 && sb === 0) continue;
+            if (sa === 0) {
+                pts.push(triangles[o + oa], triangles[o + oa + 1], triangles[o + oa + 2]);
+            } else if (sb === 0) {
+                pts.push(triangles[o + ob], triangles[o + ob + 1], triangles[o + ob + 2]);
+            } else if (sa !== sb) {
+                const f = da / (da - db);
+                pts.push(
+                    triangles[o + oa] + (triangles[o + ob] - triangles[o + oa]) * f,
+                    triangles[o + oa + 1] + (triangles[o + ob + 1] - triangles[o + oa + 1]) * f,
+                    triangles[o + oa + 2] + (triangles[o + ob + 2] - triangles[o + oa + 2]) * f,
+                );
+            }
+        }
+        // deduplicar y emitir 1 segmento por los 2 puntos distintos
+        const uniq = [];
+        for (let i = 0; i + 2 < pts.length + 1 && uniq.length < 2; i += 3) {
+            const qx = pts[i], qy = pts[i + 1], qz = pts[i + 2];
+            const dup = uniq.some((p) => Math.abs(p[0] - qx) < 1e-6 && Math.abs(p[1] - qy) < 1e-6 && Math.abs(p[2] - qz) < 1e-6);
+            if (!dup) uniq.push([qx, qy, qz]);
+        }
+        if (uniq.length === 2) segs.push(uniq[0][0], uniq[0][1], uniq[0][2], uniq[1][0], uniq[1][1], uniq[1][2]);
+    }
+    return Float32Array.from(segs);
+}
+
+/**
+ * stitchSegments(segs2D) -> array de polilíneas 2D (cada una: Float32Array plana
+ * [u0,v0, u1,v1, ...]). Encadena los segmentos de un corte por sus extremos
+ * (cuantizados a 0.01 mm) para obtener contornos cerrados/abiertos dibujables.
+ */
+export function stitchSegments(segs) {
+    const n = Math.floor(segs.length / 4);
+    if (!n) return [];
+    const key = (x, y) => `${Math.round(x * 100)},${Math.round(y * 100)}`;
+    const adj = new Map(); // key de extremo -> [{ seg, end }]
+    const add = (k, seg, end) => {
+        if (!adj.has(k)) adj.set(k, []);
+        adj.get(k).push({ seg, end });
+    };
+    for (let i = 0; i < n; i++) {
+        add(key(segs[i * 4], segs[i * 4 + 1]), i, 0);
+        add(key(segs[i * 4 + 2], segs[i * 4 + 3]), i, 1);
+    }
+    const used = new Uint8Array(n);
+    const lines = [];
+    for (let i = 0; i < n; i++) {
+        if (used[i]) continue;
+        used[i] = 1;
+        const pts = [[segs[i * 4], segs[i * 4 + 1]], [segs[i * 4 + 2], segs[i * 4 + 3]]];
+        const walk = (forward) => {
+            for (let guard = 0; guard < n; guard++) {
+                const [cx, cy] = forward ? pts[pts.length - 1] : pts[0];
+                const cands = (adj.get(key(cx, cy)) || []).filter((c) => !used[c.seg]);
+                if (!cands.length) break;
+                const c = cands[0];
+                used[c.seg] = 1;
+                const other = 1 - c.end;
+                const ox = segs[c.seg * 4 + other * 2], oy = segs[c.seg * 4 + other * 2 + 1];
+                if (forward) pts.push([ox, oy]);
+                else pts.unshift([ox, oy]);
+            }
+        };
+        walk(true);
+        walk(false);
+        const flat = new Float32Array(pts.length * 2);
+        for (let j = 0; j < pts.length; j++) { flat[j * 2] = pts[j][0]; flat[j * 2 + 1] = pts[j][1]; }
+        lines.push(flat);
+    }
+    return lines;
+}
+
+/**
+ * planeFrame(normal) -> base ortonormal { u, v } del plano (u arbitrario estable).
+ * u/v: Float32Array(3), unitarios y ortogonales entre sí y a la normal.
+ */
+export function planeFrame(normal) {
+    let n = Math.hypot(normal[0], normal[1], normal[2]) || 1;
+    const nx = normal[0] / n, ny = normal[1] / n, nz = normal[2] / n;
+    // u = eje menos alineado con n (evita degenerar cuando n ~ eje)
+    let ux, uy, uz;
+    if (Math.abs(nx) <= Math.abs(ny) && Math.abs(nx) <= Math.abs(nz)) { ux = 1; uy = 0; uz = 0; }
+    else if (Math.abs(ny) <= Math.abs(nz)) { ux = 0; uy = 1; uz = 0; }
+    else { ux = 0; uy = 0; uz = 1; }
+    const d = ux * nx + uy * ny + uz * nz;
+    ux -= d * nx; uy -= d * ny; uz -= d * nz;
+    n = Math.hypot(ux, uy, uz) || 1;
+    ux /= n; uy /= n; uz /= n;
+    // v = n × u
+    const vx = ny * uz - nz * uy, vy = nz * ux - nx * uz, vz = nx * uy - ny * ux;
+    return { u: Float32Array.from([ux, uy, uz]), v: Float32Array.from([vx, vy, vz]) };
+}
+
+/**
+ * projectSegments(segs, origin, u, v) -> Float32Array (4 floats por segmento:
+ * u1,v1,u2,v2) en mm, coordenadas 2D del plano con origen en `origin`.
+ * u,v ortonormales => las distancias 2D reproducen las 3D del corte.
+ */
+export function projectSegments(segs, origin, u, v) {
+    const n = segs.length / 6;
+    const out = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) {
+        const o = i * 6;
+        for (let k = 0; k < 2; k++) {
+            const dx = segs[o + k * 3] - origin[0];
+            const dy = segs[o + k * 3 + 1] - origin[1];
+            const dz = segs[o + k * 3 + 2] - origin[2];
+            out[i * 4 + k * 2] = dx * u[0] + dy * u[1] + dz * u[2];
+            out[i * 4 + k * 2 + 1] = dx * v[0] + dy * v[1] + dz * v[2];
+        }
+    }
+    return out;
+}

@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2, AlertCircle, RotateCcw, Box, Grid3x3, Ruler, Camera, Scissors, Info } from 'lucide-react';
+import { X, Loader2, AlertCircle, RotateCcw, Box, Grid3x3, Ruler, Camera, Scissors, Info, Slice } from 'lucide-react';
 import { parseStl, splitJaws, dist3, boundsOf } from '../utils/stlCore';
+import { createStlCutController } from '../utils/stlCutController';
+import StlCutPanel from './StlCutPanel';
 
 /**
  * StlViewerModal (rediseño exocad)
@@ -79,6 +81,9 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
     const [capturing, setCapturing] = useState(false);
     const [toast, setToast] = useState('');
     const [busy, setBusy] = useState(false);
+    const [cutMode, setCutMode] = useState(false);       // V3: cut view 2D por plano libre
+    const [cutThickness, setCutThickness] = useState(0); // mm hacia el plano paralelo
+    const [cutResult, setCutResult] = useState(null);
 
     const containerRef = useRef(null);
     const stageRef = useRef(null);
@@ -87,6 +92,12 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
     const measureModeRef = useRef(measureMode);
     const showGridRef = useRef(showGrid);
     const pendingPointRef = useRef(null);
+    const parsedRef = useRef(null);   // STL parseado (triángulos para el worker de corte)
+    const cutCtlRef = useRef(null);
+    const cutThicknessRef = useRef(0);
+    const cutModeRef = useRef(false);
+    cutThicknessRef.current = cutThickness;
+    cutModeRef.current = cutMode;
 
     const showToast = useCallback((msg) => {
         setToast(msg);
@@ -124,6 +135,7 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 if (cancelled) return;
                 const parsed = parseStl(buffer);
                 if (!parsed.count) throw new Error('El STL no contiene geometría (0 triángulos).');
+                parsedRef.current = parsed;
                 if (cancelled) return;
 
                 // Clustering de arcadas (chunked con yield para no congelar la UI)
@@ -453,6 +465,48 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
     }, [measurements, pendingPoint]);
 
     // =====================================================================
+    // V3 CUT VIEW: gizmo del plano + worker de intersección
+    // =====================================================================
+    useEffect(() => {
+        if (!cutMode || status !== 'ready') return;
+        const s = threeRef.current;
+        const parsed = parsedRef.current;
+        if (!s || !parsed) return;
+        let ctl = null;
+        try {
+            ctl = createStlCutController({
+                THREE: s.THREE,
+                renderer: s.renderer,
+                scene: s.scene,
+                camera: s.camera,
+                controls: s.controls,
+                triangles: parsed.triangles,
+                count: parsed.count,
+                initialPoint: s.center.clone(),
+                initialNormal: new s.THREE.Vector3(0, 1, 0),
+                planeSize: s.maxDim * 1.25,
+                onResult: (res) => setCutResult(res),
+            });
+            ctl.setThickness(cutThicknessRef.current);
+        } catch (err) {
+            console.error('[StlViewerModal cut]', err);
+            showToast('No se pudo iniciar el corte 2D');
+            setCutMode(false);
+            return;
+        }
+        cutCtlRef.current = ctl;
+        return () => {
+            ctl?.dispose();
+            cutCtlRef.current = null;
+            setCutResult(null);
+        };
+    }, [cutMode, status, showToast]);
+
+    useEffect(() => {
+        cutCtlRef.current?.setThickness(cutThickness);
+    }, [cutThickness]);
+
+    // =====================================================================
     // VISTAS PRESET CON LERP
     // =====================================================================
     const flyTo = useCallback((viewId) => {
@@ -593,6 +647,7 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
     useEffect(() => {
         const onKey = (e) => {
             if (e.key === 'Escape') {
+                if (cutModeRef.current) { setCutMode(false); return; }
                 if (measureModeRef.current) { setMeasureMode(false); measureModeRef.current = false; }
                 else onClose?.();
                 return;
@@ -657,6 +712,14 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                             className={`px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 ${showGrid ? 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10' : 'text-white/25 hover:text-white'}`}
                         >
                             Grid
+                        </button>
+                        <button
+                            onClick={() => setCutMode((v) => !v)}
+                            disabled={!isReady}
+                            title="Cut view: sección 2D por plano libre con espesor y medición"
+                            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 disabled:opacity-40 ${cutMode ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
+                        >
+                            <Slice size={13} /> <span className="hidden lg:inline">Corte</span>
                         </button>
                         {measurements.length > 0 && (
                             <button onClick={() => { setMeasurements([]); pendingPointRef.current = null; setPendingPoint(null); }} className="px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#7FC8A9]/80 hover:text-[#7FC8A9] hover:bg-white/10 shrink-0">
@@ -760,6 +823,16 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                         </div>
                     </div>
 
+                    {/* V3: panel de cut view 2D */}
+                    {cutMode && isReady && (
+                        <StlCutPanel
+                            result={cutResult}
+                            thickness={cutThickness}
+                            onThickness={setCutThickness}
+                            onClose={() => setCutMode(false)}
+                        />
+                    )}
+
                     {/* Sidebar HUD */}
                     <div className="w-52 shrink-0 border-l border-[#3a332e] bg-[#1B1714] p-3 overflow-y-auto hidden md:block">
                         <div className="flex items-center gap-2 mb-3">
@@ -785,8 +858,8 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                         <div className="space-y-1 text-[9px] font-bold text-[#D9D2C7]/40 uppercase tracking-wider leading-relaxed">
                             <p>Arrastre izq: rotar</p>
                             <p>Clic der: pan · Rueda: zoom</p>
-                            <p>M: medir · R: reset</p>
-                            <p>Esc: salir de medir / cerrar</p>
+                            <p>M: medir · R: reset · Esc: cerrar</p>
+                            {cutMode && <p>Corte: manija central mueve el plano, bordes giran</p>}
                         </div>
                     </div>
                 </div>
