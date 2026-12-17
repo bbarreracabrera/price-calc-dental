@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2, AlertCircle, RotateCcw, Box, Grid3x3, Ruler, Camera, Scissors, Info, Slice } from 'lucide-react';
+import { X, Loader2, AlertCircle, RotateCcw, Box, Grid3x3, Ruler, Camera, Scissors, Info, Slice, Spline, Tag } from 'lucide-react';
 import { parseStl, splitJaws, dist3, boundsOf } from '../utils/stlCore';
 import { createStlCutController } from '../utils/stlCutController';
 import StlCutPanel from './StlCutPanel';
@@ -84,6 +84,10 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
     const [cutMode, setCutMode] = useState(false);       // V3: cut view 2D por plano libre
     const [cutThickness, setCutThickness] = useState(0); // mm hacia el plano paralelo
     const [cutResult, setCutResult] = useState(null);
+    const [polyTool, setPolyTool] = useState('off');     // V5: 'off' | 'poly' | 'note'
+    const [polylines, setPolylines] = useState([]);      // { pts, mm }
+    const [pendingPoly, setPendingPoly] = useState([]);  // puntos en curso
+    const [notes, setNotes] = useState([]);              // { p, text }
 
     const containerRef = useRef(null);
     const stageRef = useRef(null);
@@ -96,8 +100,15 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
     const cutCtlRef = useRef(null);
     const cutThicknessRef = useRef(0);
     const cutModeRef = useRef(false);
+    const polyToolRef = useRef('off');
+    const pendingPolyRef = useRef([]);
+    const noteElsRef = useRef(new Map()); // idx -> { el, p }
+    const notesSyncRef = useRef(null);
+    const notesOverlayRef = useRef(null);
     cutThicknessRef.current = cutThickness;
     cutModeRef.current = cutMode;
+    polyToolRef.current = polyTool;
+    pendingPolyRef.current = pendingPoly;
 
     const showToast = useCallback((msg) => {
         setToast(msg);
@@ -332,6 +343,8 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                     animationId = requestAnimationFrame(animate);
                     controls.update();
                     renderer.render(scene, camera);
+                    // V5: etiquetas de anotaciones ancladas al modelo (proyección por frame)
+                    if (notesSyncRef.current) notesSyncRef.current();
                 };
                 animate();
 
@@ -344,10 +357,11 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 });
                 ro.observe(container);
 
-                // Medición por raycasting (click en modo medir)
+                // Medición / polilínea / anotaciones por raycasting (click)
                 const raycaster = new THREE.Raycaster();
                 const onClick = (e) => {
-                    if (!measureModeRef.current) return;
+                    const mode = polyToolRef.current;
+                    if (!measureModeRef.current && mode === 'off') return;
                     const rect = renderer.domElement.getBoundingClientRect();
                     const ndc = new THREE.Vector2(
                         ((e.clientX - rect.left) / rect.width) * 2 - 1,
@@ -357,15 +371,26 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                     const hits = raycaster.intersectObjects(meshes, false);
                     if (!hits.length) return;
                     const p = [hits[0].point.x, hits[0].point.y, hits[0].point.z];
-                    const pend = pendingPointRef.current;
-                    if (pend) {
-                        const mm = dist3(pend.p[0], pend.p[1], pend.p[2], p[0], p[1], p[2]);
-                        setMeasurements((ms) => [...ms, { a: pend.p, b: p, mm }]);
-                        pendingPointRef.current = null;
-                        setPendingPoint(null);
-                    } else {
-                        pendingPointRef.current = { p };
-                        setPendingPoint({ p });
+                    if (measureModeRef.current) {
+                        const pend = pendingPointRef.current;
+                        if (pend) {
+                            const mm = dist3(pend.p[0], pend.p[1], pend.p[2], p[0], p[1], p[2]);
+                            setMeasurements((ms) => [...ms, { a: pend.p, b: p, mm }]);
+                            pendingPointRef.current = null;
+                            setPendingPoint(null);
+                        } else {
+                            pendingPointRef.current = { p };
+                            setPendingPoint({ p });
+                        }
+                    } else if (mode === 'poly') {
+                        // V5: polilínea multi-punto (raycasting por segmento)
+                        const cur = pendingPolyRef.current;
+                        // evitar puntos duplicados por doble evento
+                        const last = cur[cur.length - 1];
+                        if (last && dist3(last[0], last[1], last[2], p[0], p[1], p[2]) < 1e-4) return;
+                        setPendingPoly([...cur, p]);
+                    } else if (mode === 'note') {
+                        setNotes((ns) => [...ns, { p, text: `Nota ${ns.length + 1}` }]);
                     }
                 };
                 renderer.domElement.addEventListener('click', onClick);
@@ -384,7 +409,6 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                     material, matcapMaterial,
                     clipPlanes, syncClips, bounds: b, center, maxDim,
                     animationId: 0, resizeObserver: ro,
-                    measureGroup, markerGeo, markerMat, lineMat,
                     homePosition: camera.position.clone(),
                     homeTarget: center.clone(),
                 };
@@ -438,18 +462,25 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
         return () => { cancelled = true; cleanup?.(); };
     }, [file, signedUrl, storagePath]);
 
-    // Marcadores de medición: sincronizar el grupo 3D con el estado React
+    // Marcadores de medición + polilíneas + anotaciones (sincronizados con el estado React)
     useEffect(() => {
         const s = threeRef.current;
         const THREE = s?.THREE;
         if (!s || !THREE) return;
-        // limpiar geometrías de líneas anteriores
+        // limpiar geometrías anteriores
         for (const child of [...s.measureGroup.children]) {
             if (child.isLine) child.geometry.dispose();
             s.measureGroup.remove(child);
         }
         const pts = measurements.flatMap((m) => [m.a, m.b]);
         if (pendingPointRef.current) pts.push(pendingPointRef.current.p);
+        // V5: vértices y tramos de polilíneas (comprometidas + en curso)
+        const polyPaths = [
+            ...polylines.map((pl) => pl.pts),
+            ...(pendingPoly.length >= 1 ? [pendingPoly] : []),
+        ];
+        for (const path of polyPaths) for (const p of path) pts.push(p);
+        for (const n of notes) pts.push(n.p);
         for (const p of pts) {
             const sph = new THREE.Mesh(s.markerGeo, s.markerMat);
             sph.position.set(p[0], p[1], p[2]);
@@ -462,7 +493,41 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
             ]);
             s.measureGroup.add(new THREE.Line(g, s.lineMat));
         }
-    }, [measurements, pendingPoint]);
+        for (const path of polyPaths) {
+            for (let i = 1; i < path.length; i++) {
+                const g = new THREE.BufferGeometry().setFromPoints([
+                    new THREE.Vector3(path[i - 1][0], path[i - 1][1], path[i - 1][2]),
+                    new THREE.Vector3(path[i][0], path[i][1], path[i][2]),
+                ]);
+                s.measureGroup.add(new THREE.Line(g, s.lineMat));
+            }
+        }
+        // V5: etiquetas HTML de anotaciones, proyectadas cada frame
+        for (const { el } of noteElsRef.current.values()) el.remove();
+        noteElsRef.current.clear();
+        const overlay = notesOverlayRef.current;
+        if (overlay) {
+            notes.forEach((n, i) => {
+                const el = document.createElement('div');
+                el.textContent = n.text;
+                el.style.cssText = 'position:absolute;transform:translate(-50%,-130%);padding:1px 6px;border-radius:3px;background:rgba(11,10,9,0.85);border:1px solid #D3A9A0;color:#D3A9A0;font:700 9px/1.6 ui-sans-serif,system-ui,sans-serif;letter-spacing:0.08em;text-transform:uppercase;white-space:nowrap;pointer-events:none;';
+                overlay.appendChild(el);
+                noteElsRef.current.set(i, { el, p: n.p });
+            });
+            notesSyncRef.current = () => {
+                const rect = s.renderer.domElement.getBoundingClientRect();
+                const v = new THREE.Vector3();
+                for (const { el, p } of noteElsRef.current.values()) {
+                    v.set(p[0], p[1], p[2]).project(s.camera);
+                    const behind = v.z > 1;
+                    el.style.display = behind ? 'none' : 'block';
+                    el.style.left = `${((v.x + 1) / 2) * rect.width}px`;
+                    el.style.top = `${((1 - v.y) / 2) * rect.height}px`;
+                }
+            };
+            notesSyncRef.current();
+        }
+    }, [measurements, pendingPoint, polylines, pendingPoly, notes]);
 
     // =====================================================================
     // V3 CUT VIEW: gizmo del plano + worker de intersección
@@ -613,6 +678,16 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
         });
     }, []);
 
+    const commitPoly = useCallback(() => {
+        const pts = pendingPolyRef.current;
+        if (pts.length < 2) { setPendingPoly([]); return; }
+        let mm = 0;
+        for (let i = 1; i < pts.length; i++) mm += dist3(pts[i - 1][0], pts[i - 1][1], pts[i - 1][2], pts[i][0], pts[i][1], pts[i][2]);
+        setPolylines((ps) => [...ps, { pts, mm }]);
+        setPendingPoly([]);
+        showToast(`Polilínea: ${mm.toFixed(1)} mm en ${pts.length} puntos`);
+    }, [showToast]);
+
     const handleReset = useCallback(() => {
         const s = threeRef.current;
         if (!s) return;
@@ -648,16 +723,18 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
         const onKey = (e) => {
             if (e.key === 'Escape') {
                 if (cutModeRef.current) { setCutMode(false); return; }
+                if (polyToolRef.current !== 'off') { setPolyTool('off'); setPendingPoly([]); return; }
                 if (measureModeRef.current) { setMeasureMode(false); measureModeRef.current = false; }
                 else onClose?.();
                 return;
             }
+            if (e.key === 'Enter') { commitPoly(); return; }
             if (e.key === 'm' || e.key === 'M') { setMeasureMode((v) => { measureModeRef.current = !v; return !v; }); return; }
             if (e.key === 'r' || e.key === 'R') { handleReset(); return; }
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onClose, handleReset]);
+    }, [onClose, handleReset, commitPoly]);
 
     // =====================================================================
     // RENDER
@@ -721,6 +798,32 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                         >
                             <Slice size={13} /> <span className="hidden lg:inline">Corte</span>
                         </button>
+                        <button
+                            onClick={() => { setPolyTool((t) => (t === 'poly' ? 'off' : 'poly')); setMeasureMode(false); measureModeRef.current = false; }}
+                            disabled={!isReady}
+                            title="Polilínea multi-punto sobre la superficie; Enter termina el tramo"
+                            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 disabled:opacity-40 ${polyTool === 'poly' ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
+                        >
+                            <Spline size={13} /> <span className="hidden lg:inline">Polilínea</span>
+                        </button>
+                        <button
+                            onClick={() => { setPolyTool((t) => (t === 'note' ? 'off' : 'note')); setMeasureMode(false); measureModeRef.current = false; }}
+                            disabled={!isReady}
+                            title="Anotación 3D: pin con texto anclado al modelo"
+                            className={`flex items-center gap-1.5 px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 disabled:opacity-40 ${polyTool === 'note' ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
+                        >
+                            <Tag size={13} /> <span className="hidden lg:inline">Nota</span>
+                        </button>
+                        {polyTool === 'poly' && pendingPoly.length >= 2 && (
+                            <button onClick={commitPoly} className="px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#7FC8A9] hover:bg-white/10 shrink-0">
+                                Terminar ⏎
+                            </button>
+                        )}
+                        {(polylines.length > 0 || notes.length > 0) && (
+                            <button onClick={() => { setPolylines([]); setPendingPoly([]); setNotes([]); }} className="px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#7FC8A9]/80 hover:text-[#7FC8A9] hover:bg-white/10 shrink-0">
+                                Borrar anot.
+                            </button>
+                        )}
                         {measurements.length > 0 && (
                             <button onClick={() => { setMeasurements([]); pendingPointRef.current = null; setPendingPoint(null); }} className="px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#7FC8A9]/80 hover:text-[#7FC8A9] hover:bg-white/10 shrink-0">
                                 Borrar med.
@@ -745,6 +848,7 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                     <div className="flex-1 min-w-0 flex flex-col">
                         <div ref={stageRef} className="flex-1 min-h-0 relative">
                             <div ref={containerRef} className="absolute inset-0" style={{ touchAction: 'none' }} />
+                            <div ref={notesOverlayRef} className="absolute inset-0 pointer-events-none overflow-hidden" />
 
                             {status === 'loading' && (
                                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[#D9D2C7]">
@@ -766,10 +870,20 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                                     {pendingPoint ? 'Click en el segundo punto' : 'Click en el primer punto de la superficie'}
                                 </div>
                             )}
+                            {isReady && polyTool !== 'off' && (
+                                <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-full bg-black/70 border border-[#3a332e] text-[10px] font-black uppercase tracking-widest text-[#D3A9A0] pointer-events-none">
+                                    {polyTool === 'poly'
+                                        ? (pendingPoly.length >= 2 ? 'Click agrega puntos · Enter termina el tramo' : 'Click sobre la superficie: primer punto')
+                                        : 'Click sobre la superficie para anclar la nota'}
+                                </div>
+                            )}
                             {isReady && (
                                 <div className="absolute bottom-2 left-3 pointer-events-none select-none flex flex-col gap-0.5">
                                     {measurements.slice(-4).map((m, i) => (
                                         <span key={i} className="text-[10px] font-black text-[#7FC8A9] uppercase tracking-widest">{m.mm.toFixed(1)} mm</span>
+                                    ))}
+                                    {polylines.map((pl, i) => (
+                                        <span key={`p${i}`} className="text-[10px] font-black text-[#D3A9A0] uppercase tracking-widest">Polilínea {pl.mm.toFixed(1)} mm</span>
                                     ))}
                                 </div>
                             )}
