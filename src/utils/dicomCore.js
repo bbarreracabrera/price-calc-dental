@@ -392,9 +392,9 @@ export function densityStats(src, w, h, roi) {
 
 /**
  * quantizeVolume(volume, huMin, huMax) -> Uint8Array 0..255
- * Cuantiza el volumen HU a 8 bits para la textura 3D del DVR/MIP (V2).
- * Los valores fuera del rango se clampean; la medición HU sigue leyendo el
- * Float32Array original, no esta copia.
+ * Cuantiza el volumen HU a 8 bits para la textura 3D del DVR/MIP (V2) y para la
+ * copia liviana que viaja al worker de la panorámica (V4). Los valores fuera del
+ * rango se clampean; la medición HU del MPR sigue leyendo el Float32Array original.
  */
 export function quantizeVolume(volume, huMin = -1000, huMax = 3095) {
     const n = volume.length;
@@ -405,6 +405,222 @@ export function quantizeVolume(volume, huMin = -1000, huMax = 3095) {
         out[i] = t < 0 ? 0 : t > 255 ? 255 : t | 0;
     }
     return out;
+}
+
+// ============================================================================
+// V4 — CURVA PANORÁMICA + CROSS-SECTIONS
+// ============================================================================
+
+/**
+ * sampleTrilinear(volume, dims, x, y, z, outside) -> HU interpolado.
+ * (x,y,z) en coords voxel fraccionales; convención (z*rows + y)*cols + x.
+ * Fuera del volumen (con margen de medio voxel) devuelve `outside` (aire).
+ * Array-agnóstico: sirve para el Float32Array HU y para la copia Uint8
+ * cuantizada del worker (que luego de-quantiza a HU).
+ */
+export function sampleTrilinear(volume, dims, x, y, z, outside = -1000) {
+    if (x < -0.5 || y < -0.5 || z < -0.5 || x > dims.x - 0.5 || y > dims.y - 0.5 || z > dims.z - 0.5) return outside;
+    const x0 = CLAMP(Math.floor(x), 0, dims.x - 1), xf = CLAMP(x0 + 1, 0, dims.x - 1), tx = x - x0;
+    const y0 = CLAMP(Math.floor(y), 0, dims.y - 1), yf = CLAMP(y0 + 1, 0, dims.y - 1), ty = y - y0;
+    const z0 = CLAMP(Math.floor(z), 0, dims.z - 1), zf = CLAMP(z0 + 1, 0, dims.z - 1), tz = z - z0;
+    const nx = dims.x, ny = dims.y;
+    const c000 = volume[(z0 * ny + y0) * nx + x0], c100 = volume[(z0 * ny + y0) * nx + xf];
+    const c010 = volume[(z0 * ny + yf) * nx + x0], c110 = volume[(z0 * ny + yf) * nx + xf];
+    const c001 = volume[(zf * ny + y0) * nx + x0], c101 = volume[(zf * ny + y0) * nx + xf];
+    const c011 = volume[(zf * ny + yf) * nx + x0], c111 = volume[(zf * ny + yf) * nx + xf];
+    const c00 = c000 + (c100 - c000) * tx, c10 = c010 + (c110 - c010) * tx;
+    const c01 = c001 + (c101 - c001) * tx, c11 = c011 + (c111 - c011) * tx;
+    const c0 = c00 + (c10 - c00) * ty, c1 = c01 + (c11 - c01) * ty;
+    return c0 + (c1 - c0) * tz;
+}
+
+/**
+ * suggestCurveColumns(volume, dims, opts) -> Float32Array [x, y, peso] por columna.
+ * Sugerencia automática de la curva panorámica (V4): umbral de hueso (HU >
+ * `threshold`, ~350 con ventana hueso) acumulado sobre las axiales superpuestas
+ * (rango z0..z1 con paso zStep); para cada columna x devuelve el centroide en y
+ * de los voxels hueso ponderado por HU, junto a su peso total. Las columnas sin
+ * hueso no se emiten. Corre en el worker (dicomPanoWorker) para no bloquear la UI.
+ */
+export function suggestCurveColumns(volume, dims, opts = {}) {
+    const threshold = opts.threshold ?? 350;
+    const z0 = Math.max(0, Math.floor(opts.z0 ?? 0));
+    const z1 = Math.min(dims.z - 1, Math.ceil(opts.z1 ?? dims.z - 1));
+    const zStep = Math.max(1, opts.zStep ?? 1);
+    const sumY = new Float64Array(dims.x);
+    const sumW = new Float64Array(dims.x);
+    for (let z = z0; z <= z1; z += zStep) {
+        const base = z * dims.y * dims.x;
+        for (let y = 0; y < dims.y; y++) {
+            const row = base + y * dims.x;
+            for (let x = 0; x < dims.x; x++) {
+                const hu = volume[row + x];
+                if (hu > threshold) { sumY[x] += y * hu; sumW[x] += hu; }
+            }
+        }
+    }
+    const out = [];
+    for (let x = 0; x < dims.x; x++) {
+        if (sumW[x] > (opts.minWeight ?? 0)) out.push(x, sumY[x] / sumW[x], sumW[x]);
+    }
+    return Float32Array.from(out);
+}
+
+/**
+ * curveFromCandidates(cands, maxPoints, minWeightFrac) -> Float32Array [x,y,...]
+ * (coords voxel del plano axial) o null si no hay arco detectable.
+ * Filtra columnas débiles (peso < mediana*minWeightFrac), toma hasta maxPoints
+ * puntos equiespaciados en x dentro del rango válido e interpola y en los huecos.
+ */
+export function curveFromCandidates(cands, maxPoints = 14, minWeightFrac = 0.3) {
+    const n = Math.floor(cands.length / 3);
+    if (n < 2) return null;
+    const rows = [];
+    for (let i = 0; i < n; i++) rows.push([cands[i * 3], cands[i * 3 + 1], cands[i * 3 + 2]]);
+    rows.sort((a, b) => a[0] - b[0]);
+    const weights = rows.map((r) => r[2]).sort((a, b) => a - b);
+    const medianW = weights[n >> 1];
+    const strong = rows.filter((r) => r[2] >= medianW * minWeightFrac);
+    if (strong.length < 2) return null;
+    const x0 = strong[0][0], x1 = strong[strong.length - 1][0];
+    if (x1 - x0 < 2) return null;
+    const K = Math.max(3, Math.min(maxPoints, strong.length));
+    const out = [];
+    let j = 0;
+    for (let k = 0; k < K; k++) {
+        const xt = x0 + ((x1 - x0) * k) / (K - 1);
+        while (j < strong.length - 1 && strong[j + 1][0] < xt) j++;
+        const a = strong[j], b = strong[Math.min(strong.length - 1, j + 1)];
+        const f = b[0] > a[0] ? CLAMP((xt - a[0]) / (b[0] - a[0]), 0, 1) : 0;
+        out.push(Math.round(xt), a[1] + (b[1] - a[1]) * f);
+    }
+    return Float32Array.from(out);
+}
+
+/**
+ * catmullRomSpline(ctrl, samplesPerSeg) -> Float32Array [x,y,...] muestreada.
+ * Catmull-Rom estándar (tangentes por diferencias finitas de vecinos); pasa
+ * exactamente por los puntos de control. ctrl: flat [x0,y0,x1,y1,...], n>=2.
+ */
+export function catmullRomSpline(ctrl, samplesPerSeg = 16) {
+    const n = Math.floor(ctrl.length / 2);
+    if (n < 2) return Float32Array.from(ctrl);
+    const cr = (p0, p1, p2, p3, t) => {
+        const t2 = t * t, t3 = t2 * t;
+        return 0.5 * ((2 * p1) + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t2 + (-p0 + 3 * p1 - 3 * p2 + p3) * t3);
+    };
+    const out = [];
+    for (let i = 0; i < n - 1; i++) {
+        const i0 = 2 * Math.max(0, i - 1), i1 = 2 * i, i2 = 2 * (i + 1), i3 = 2 * Math.min(n - 1, i + 2);
+        const p0x = ctrl[i0], p0y = ctrl[i0 + 1], p1x = ctrl[i1], p1y = ctrl[i1 + 1];
+        const p2x = ctrl[i2], p2y = ctrl[i2 + 1], p3x = ctrl[i3], p3y = ctrl[i3 + 1];
+        for (let k = 0; k < samplesPerSeg; k++) {
+            const t = k / samplesPerSeg;
+            out.push(cr(p0x, p1x, p2x, p3x, t), cr(p0y, p1y, p2y, p3y, t));
+        }
+    }
+    out.push(ctrl[2 * (n - 1)], ctrl[2 * (n - 1) + 1]);
+    return Float32Array.from(out);
+}
+
+/**
+ * resampleByStep(points, stepMm, spacing) -> { pts, cum, totalMm }
+ * Re-muestrea la polilínea (flat voxel [x,y] del plano axial) a paso fijo en mm
+ * de arco (usa spacing.x/y para pasar a mm). Devuelve pts en voxel y cum (mm
+ * acumulado por punto); el último punto siempre se incluye.
+ */
+export function resampleByStep(points, stepMm, spacing) {
+    const n = Math.floor(points.length / 2);
+    const mm = new Float64Array(n * 2);
+    for (let i = 0; i < n; i++) { mm[2 * i] = points[2 * i] * spacing.x; mm[2 * i + 1] = points[2 * i + 1] * spacing.y; }
+    // longitud total
+    let total = 0;
+    for (let i = 1; i < n; i++) total += Math.hypot(mm[2 * i] - mm[2 * i - 2], mm[2 * i + 1] - mm[2 * i - 1]);
+    const count = Math.max(2, Math.floor(total / Math.max(1e-6, stepMm)) + 1);
+    const pts = new Float32Array(count * 2);
+    const cum = new Float32Array(count);
+    let seg = 1, segLen = 0, acc = 0;
+    pts[0] = points[0]; pts[1] = points[1];
+    for (let k = 1; k < count; k++) {
+        const target = Math.min(total, k * stepMm);
+        while (seg < n) {
+            const segStart = acc;
+            const a = [mm[2 * (seg - 1)], mm[2 * (seg - 1) + 1]], b = [mm[2 * seg], mm[2 * seg + 1]];
+            segLen = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            if (segStart + segLen >= target - 1e-9 || seg === n - 1) {
+                const f = segLen > 1e-12 ? CLAMP((target - segStart) / segLen, 0, 1) : 0;
+                pts[2 * k] = (a[0] + (b[0] - a[0]) * f) / spacing.x;
+                pts[2 * k + 1] = (a[1] + (b[1] - a[1]) * f) / spacing.y;
+                cum[k] = target;
+                break;
+            }
+            acc = segStart + segLen;
+            seg++;
+        }
+    }
+    cum[0] = 0;
+    return { pts, cum, totalMm: total, count };
+}
+
+/**
+ * sampleOblique(volume, dims, spacing, o) -> { w, h, stepMm, data: Float32Array HU }
+ * Cross-section perpendicular a la curva panorámica (V4): grilla regular en mm
+ * centrada en (px,py,pz) voxel; eje horizontal = normal in-plane unitaria en mm
+ * (nX,nY); eje vertical = eje z del volumen. Muestreo trilineal; fuera del
+ * volumen devuelve `outside` (aire). data[j*w + i], origen arriba-izquierda.
+ */
+export function sampleOblique(volume, dims, spacing, o) {
+    const step = o.stepMm ?? Math.min(spacing.x, spacing.z);
+    const w = Math.max(2, Math.round(o.wMm / step) + 1);
+    const h = Math.max(2, Math.round(o.hMm / step) + 1);
+    const data = new Float32Array(w * h);
+    const nxV = o.nX / spacing.x, nyV = o.nY / spacing.y;
+    const zStepVox = step / spacing.z;
+    for (let j = 0; j < h; j++) {
+        const z = o.pz + (j - (h - 1) / 2) * zStepVox;
+        const base = j * w;
+        for (let i = 0; i < w; i++) {
+            const a = (i - (w - 1) / 2) * step;
+            data[base + i] = sampleTrilinear(volume, dims, o.px + nxV * a, o.py + nyV * a, z, o.outside ?? -1000);
+        }
+    }
+    return { w, h, stepMm: step, data };
+}
+
+/**
+ * sampleStrip(volume, dims, spacing, o) -> { w, h, stepMm, data }
+ * Panorámica compuesta (bonus V4): para cada punto de la curva re-muestreada
+ * (flat voxel [x,y]) genera una columna cuyo valor es el MÁXIMO HU a lo largo
+ * de la normal in-plane dentro de la semiventana ±wMm/2 (re-proyección tipo MIP
+ * perpendicular al arco). data[j*w + i], fila j = altura (z), columna i = punto i.
+ */
+export function sampleStrip(volume, dims, spacing, o) {
+    const step = o.stepMm ?? Math.min(spacing.x, spacing.z);
+    const nPts = Math.floor(o.pts.length / 2);
+    const h = Math.max(2, Math.round(o.hMm / step) + 1);
+    const data = new Float32Array(nPts * h);
+    const half = o.wMm / 2;
+    const zStepVox = step / spacing.z;
+    for (let i = 0; i < nPts; i++) {
+        // tangente en mm por vecinos -> normal in-plane unitaria
+        const ia = Math.max(0, i - 1), ib = Math.min(nPts - 1, i + 1);
+        const tx = (o.pts[2 * ib] - o.pts[2 * ia]) * spacing.x;
+        const ty = (o.pts[2 * ib + 1] - o.pts[2 * ia + 1]) * spacing.y;
+        const tl = Math.hypot(tx, ty) || 1;
+        const nxV = (-ty / tl) / spacing.x, nyV = (tx / tl) / spacing.y;
+        for (let j = 0; j < h; j++) {
+            const z = (o.pz ?? dims.z / 2) + (j - (h - 1) / 2) * zStepVox;
+            let best = -Infinity;
+            const nA = Math.max(1, Math.round(half / step));
+            for (let a = -nA; a <= nA; a++) {
+                const d = a * step;
+                const v = sampleTrilinear(volume, dims, o.pts[2 * i] + nxV * d, o.pts[2 * i + 1] + nyV * d, z, o.outside ?? -1000);
+                if (v > best) best = v;
+            }
+            data[j * nPts + i] = best;
+        }
+    }
+    return { w: nPts, h, stepMm: step, data };
 }
 
 export { CLAMP };

@@ -1,10 +1,12 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2, AlertCircle, RotateCcw, Contrast, Move, Ruler, Camera, Layers, Info, Circle, Triangle, Box } from 'lucide-react';
+import { X, Loader2, AlertCircle, RotateCcw, Contrast, Move, Ruler, Camera, Layers, Info, Circle, Triangle, Box, Spline } from 'lucide-react';
 import {
     buildDicomVolume, extractAxial, extractCoronal, extractSagittal,
     applyWindowLUT, distanceMm, vectorMm, angleDeg, densityStats, PRESETS, CLAMP,
+    quantizeVolume, catmullRomSpline, resampleByStep, curveFromCandidates,
 } from '../utils/dicomCore';
+import PanoCrossPanel from './PanoCrossPanel';
 
 // V2: render 3D (DVR/MIP) con three.js — lazy para no meter three en el chunk del MPR
 const DicomVolumeRender = React.lazy(() => import('./DicomVolumeRender'));
@@ -90,6 +92,10 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
     const [toast, setToast] = useState('');
     const [view3d, setView3d] = useState(false);   // V2: tab 3D exclusivo (DVR/MIP)
     const [built3d, setBuilt3d] = useState(null);  // snapshot del volumen para el render 3D
+    const [panoCtrl, setPanoCtrl] = useState(null);     // V4: puntos de control (voxel axial)
+    const [panoInfo, setPanoInfo] = useState(null);     // { pts, cum, totalMm, count }
+    const [panoIndex, setPanoIndex] = useState(0);
+    const [panoSection, setPanoSection] = useState(null);
 
     const volumeRef = useRef(null);      // resultado de buildDicomVolume
     const panelsRef = useRef(null);      // estado de render por panel (canvas, buffers, zoom/pan)
@@ -100,6 +106,11 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
     const pendingMeasureRef = useRef(null); // { panel, mode:'dist'|'angle', a/pts } medición en curso
     const roiPreviewRef = useRef(null); // { panel, cx, cy, r } ROI en curso
     const liveRafRef = useRef(0);
+    const panoWorkerRef = useRef(null);
+    const panoDragRef = useRef(-1);
+    const panoSamplesRef = useRef(null);
+    const panoReqId = useRef(0);
+    const panoSuggestedRef = useRef(false);
 
     const showToast = useCallback((msg) => {
         setToast(msg);
@@ -157,6 +168,8 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                     volumeRef.current = built;
                     setBuilt3d(built);
                     setView3d(false);
+                    setPanoCtrl(null); setPanoInfo(null); setPanoSection(null);
+                    panoSuggestedRef.current = false;
                     setMeta({
                         dims: built.dims,
                         spacing: built.spacing,
@@ -307,6 +320,94 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
         mount();
         return () => { cancelled = true; cleanup?.(); };
     }, [status]);
+
+    // =====================================================================
+    // V4: WORKER DE PANORÁMICA (sugerencia + cross-sections oblicuas)
+    // =====================================================================
+    useEffect(() => {
+        if (tool !== 'pano' || status !== 'ready') return;
+        const built = volumeRef.current;
+        if (!built || panoWorkerRef.current) return;
+        let w;
+        try {
+            w = new Worker(new URL('../workers/dicomPanoWorker.js', import.meta.url), { type: 'module' });
+        } catch (err) {
+            console.error('[pano worker]', err);
+            showToast('Muestreo en segundo plano no disponible');
+            return;
+        }
+        w.onmessage = (e) => {
+            const m = e.data;
+            if (m.type === 'result' && m.kind === 'suggest') {
+                const curve = curveFromCandidates(m.cands, 14);
+                if (curve) {
+                    setPanoCtrl(curve);
+                    showToast('Curva sugerida: arrastra los puntos en el axial');
+                } else {
+                    showToast('No se detectó arco con el umbral de hueso');
+                }
+            } else if (m.type === 'result' && m.kind === 'section') {
+                setPanoSection({ w: m.w, h: m.h, stepMm: m.stepMm, data: m.data });
+            } else if (m.type === 'error') {
+                console.error('[pano worker]', m.message);
+            }
+        };
+        const q = quantizeVolume(built.volume, built.huMin ?? -1000, built.huMax ?? 3095);
+        w.postMessage({ type: 'init', grid: q, dims: built.dims, spacing: built.spacing, huMin: built.huMin ?? -1000, huMax: built.huMax ?? 3095 }, [q.buffer]);
+        if (!panoSuggestedRef.current) {
+            panoSuggestedRef.current = true;
+            w.postMessage({ type: 'suggest', id: ++panoReqId.current, threshold: 350 });
+        }
+        panoWorkerRef.current = w;
+        return () => {
+            w.terminate();
+            panoWorkerRef.current = null;
+        };
+    }, [tool, status, showToast]);
+
+    const resuggestPano = useCallback(() => {
+        panoSuggestedRef.current = false;
+        panoWorkerRef.current?.postMessage({ type: 'suggest', id: ++panoReqId.current, threshold: 350 });
+    }, []);
+
+    // spline para dibujar + re-muestreo a paso fijo 5 mm
+    useEffect(() => {
+        const built = volumeRef.current;
+        if (!panoCtrl || panoCtrl.length < 4 || !built) {
+            panoSamplesRef.current = null;
+            setPanoInfo(null);
+            return;
+        }
+        panoSamplesRef.current = catmullRomSpline(panoCtrl, 16);
+        const r = resampleByStep(panoSamplesRef.current, 5, built.spacing);
+        setPanoInfo({ pts: r.pts, cum: r.cum, totalMm: r.totalMm, count: r.count });
+        setPanoIndex((i) => Math.min(i, Math.max(0, r.count - 1)));
+    }, [panoCtrl]);
+
+    // pedir la cross-section del índice actual
+    useEffect(() => {
+        const w = panoWorkerRef.current;
+        if (!w || !panoInfo || !panoInfo.pts?.length) return;
+        const built = volumeRef.current;
+        const i = Math.min(panoIndex, panoInfo.count - 1);
+        const pts = panoInfo.pts;
+        const ia = Math.max(0, i - 1), ib = Math.min(panoInfo.count - 1, i + 1);
+        const tx = (pts[2 * ib] - pts[2 * ia]) * built.spacing.x;
+        const ty = (pts[2 * ib + 1] - pts[2 * ia]) * built.spacing.y;
+        const tl = Math.hypot(tx, ty) || 1;
+        setPanoSection(null);
+        w.postMessage({
+            type: 'section',
+            id: ++panoReqId.current,
+            o: {
+                px: pts[2 * i], py: pts[2 * i + 1], pz: built.dims.z / 2,
+                nX: -ty / tl, nY: tx / tl,
+                wMm: Math.min(80, Math.hypot(built.dims.x * built.spacing.x, built.dims.y * built.spacing.y) * 0.5),
+                hMm: built.dims.z * built.spacing.z,
+                stepMm: Math.min(built.spacing.x, built.spacing.z),
+            },
+        });
+    }, [panoIndex, panoInfo, tool, status]);
 
     // =====================================================================
     // ESTADO DE RENDER POR PANEL (MPR CPU)
@@ -465,6 +566,25 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                 drawSeg(m.a, m.b, `${m.mm.toFixed(1)} mm`);
             }
         }
+        // V4: curva panorámica + handles sobre el axial
+        if (tool === 'pano' && key === 'ax' && panoSamplesRef.current && panoSamplesRef.current.length >= 4) {
+            const s = panoSamplesRef.current;
+            ctx.strokeStyle = '#D3A9A0';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(dx + (s[0] + 0.5) * scale, dy + (s[1] + 0.5) * scale);
+            for (let i = 2; i < s.length; i += 2) ctx.lineTo(dx + (s[i] + 0.5) * scale, dy + (s[i + 1] + 0.5) * scale);
+            ctx.stroke();
+            for (let i = 0; i < (panoCtrl?.length ?? 0) / 2; i++) {
+                const hx = dx + (panoCtrl[2 * i] + 0.5) * scale, hy = dy + (panoCtrl[2 * i + 1] + 0.5) * scale;
+                ctx.beginPath(); ctx.arc(hx, hy, 4.5, 0, Math.PI * 2);
+                ctx.fillStyle = panoDragRef.current === i ? '#E8C468' : '#D3A9A0';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(11,10,9,0.8)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+            }
+        }
         // ROI en curso (preview del arrastre)
         const rp = roiPreviewRef.current;
         if (rp && rp.panel === key && rp.r > 0) {
@@ -485,7 +605,7 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                 ctx.beginPath(); ctx.arc(px, py, 3.5, 0, Math.PI * 2); ctx.fill();
             }
         }
-    }, [slices, window_, invert, measurements]);
+    }, [slices, window_, invert, measurements, tool, panoCtrl]);
 
     useEffect(() => {
         if (status !== 'ready') return;
@@ -536,6 +656,23 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
         if (status !== 'ready') return;
         const p = panelsRef.current?.[key];
         if (!p) return;
+        // V4: arrastrar handles de la curva panorámica (solo axial)
+        if (tool === 'pano') {
+            if (key !== 'ax' || !panoCtrl) return;
+            const pt = voxelFromEvent(key, e);
+            if (!pt) return;
+            let best = -1, bestD = 14 / Math.max(1e-6, p.transform?.scale || 1);
+            for (let i = 0; i < panoCtrl.length / 2; i++) {
+                const d = Math.hypot(panoCtrl[2 * i] - pt.u, panoCtrl[2 * i + 1] - pt.v);
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            if (best >= 0) {
+                panoDragRef.current = best;
+                e.currentTarget.setPointerCapture?.(e.pointerId);
+                requestAnimationFrame(() => drawPanel(key));
+            }
+            return;
+        }
         e.currentTarget.setPointerCapture?.(e.pointerId);
         if (tool === 'roi') {
             const pt = voxelFromEvent(key, e);
@@ -549,10 +686,25 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
             p.drag.startW = window_.ww;
             p.drag.startC = window_.wc;
         }
-    }, [status, tool, window_]);
+    }, [status, tool, window_, panoCtrl, voxelFromEvent, drawPanel]);
 
     const onPanelPointerMove = useCallback((key, e) => {
         const p = panelsRef.current?.[key];
+        // V4: arrastre activo de un handle
+        if (tool === 'pano' && panoDragRef.current >= 0 && panoCtrl) {
+            const pt = voxelFromEvent(key, e);
+            if (pt) {
+                const built = volumeRef.current;
+                const i = panoDragRef.current;
+                setPanoCtrl((c) => {
+                    const n = Float32Array.from(c);
+                    n[2 * i] = CLAMP(Math.round(pt.u), 0, built.dims.x - 1);
+                    n[2 * i + 1] = CLAMP(Math.round(pt.v), 0, built.dims.y - 1);
+                    return n;
+                });
+            }
+            return;
+        }
         const d = p?.drag;
         if (!p || !d) return;
         const dx = e.clientX - d.x;
@@ -582,9 +734,15 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                 drawPanel(key);
             }
         }
-    }, [drawPanel, voxelFromEvent]);
+    }, [drawPanel, voxelFromEvent, tool, panoCtrl]);
 
     const onPanelPointerUp = useCallback((key, e) => {
+        // V4: fin del arrastre del handle
+        if (tool === 'pano' && panoDragRef.current >= 0) {
+            panoDragRef.current = -1;
+            requestAnimationFrame(() => drawPanel(key));
+            return;
+        }
         const p = panelsRef.current?.[key];
         const d = p?.drag;
         if (!p || !d) return;
@@ -649,7 +807,6 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
             requestAnimationFrame(() => drawPanel(key));
         }
     }, [tool, voxelFromEvent, drawPanel]);
-
     // =====================================================================
     // ACCIONES
     // =====================================================================
@@ -783,6 +940,12 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                         {toolBtn('measure', <Ruler size={13} />, 'Medir', 'Click en 2 puntos para medir en mm')}
                         {toolBtn('roi', <Circle size={13} />, 'HU', 'Arrastra un círculo: densidad HU promedio, σ, mín/máx')}
                         {toolBtn('angle', <Triangle size={13} />, 'Ángulo', 'Click en 3 puntos: ángulo en el segundo punto')}
+                        {toolBtn('pano', <Spline size={13} />, 'Pano', 'Curva panorámica editable + cross-sections perpendiculares (paso 5 mm)')}
+                        {tool === 'pano' && status === 'ready' && (
+                            <button onClick={resuggestPano} title="Volver a sugerir la curva desde el umbral de hueso" className="px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/70 hover:text-white hover:bg-white/10 shrink-0">
+                                Re-sugerir
+                            </button>
+                        )}
                         <div className="w-px h-5 bg-[#3a332e] mx-0.5 shrink-0" />
                         <button
                             onClick={() => setView3d((v) => !v)}
@@ -911,6 +1074,20 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                                 </div>
                             )}
                         </div>
+
+                        {/* V4: cross-sections perpendiculares a la curva */}
+                        {tool === 'pano' && status === 'ready' && panoInfo && (
+                            <PanoCrossPanel
+                                section={panoSection}
+                                index={Math.min(panoIndex, Math.max(0, panoInfo.count - 1))}
+                                maxIndex={Math.max(0, panoInfo.count - 1)}
+                                posMm={panoInfo.cum?.[Math.min(panoIndex, Math.max(0, panoInfo.count - 1))] ?? 0}
+                                wc={window_.wc}
+                                ww={window_.ww}
+                                invert={invert}
+                                onIndex={setPanoIndex}
+                            />
+                        )}
 
                         {/* Slider de corte del panel enfocado (oculto en vista 3D) */}
                         {(status === 'ready' || status === 'fallback-ready') && !(view3d && built3d?.ok) && (
