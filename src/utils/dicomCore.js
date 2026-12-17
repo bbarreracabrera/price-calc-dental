@@ -390,4 +390,21 @@ export function densityStats(src, w, h, roi) {
     return { n, mean, min, max, sd: Math.sqrt(variance) };
 }
 
+/**
+ * quantizeVolume(volume, huMin, huMax) -> Uint8Array 0..255
+ * Cuantiza el volumen HU a 8 bits para la textura 3D del DVR/MIP (V2).
+ * Los valores fuera del rango se clampean; la medición HU sigue leyendo el
+ * Float32Array original, no esta copia.
+ */
+export function quantizeVolume(volume, huMin = -1000, huMax = 3095) {
+    const n = volume.length;
+    const out = new Uint8Array(n);
+    const scale = 255 / Math.max(1e-6, huMax - huMin);
+    for (let i = 0; i < n; i++) {
+        const t = (volume[i] - huMin) * scale;
+        out[i] = t < 0 ? 0 : t > 255 ? 255 : t | 0;
+    }
+    return out;
+}
+
 export { CLAMP };

@@ -1,10 +1,13 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2, AlertCircle, RotateCcw, Contrast, Move, Ruler, Camera, Layers, Info, Circle, Triangle } from 'lucide-react';
+import { X, Loader2, AlertCircle, RotateCcw, Contrast, Move, Ruler, Camera, Layers, Info, Circle, Triangle, Box } from 'lucide-react';
 import {
     buildDicomVolume, extractAxial, extractCoronal, extractSagittal,
     applyWindowLUT, distanceMm, vectorMm, angleDeg, densityStats, PRESETS, CLAMP,
 } from '../utils/dicomCore';
+
+// V2: render 3D (DVR/MIP) con three.js — lazy para no meter three en el chunk del MPR
+const DicomVolumeRender = React.lazy(() => import('./DicomVolumeRender'));
 
 /**
  * DicomViewerModal (rediseño CBCTHub/OHIF)
@@ -85,6 +88,8 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
     const [measurements, setMeasurements] = useState({ ax: [], co: [], sa: [] });
     const [capturing, setCapturing] = useState(false);
     const [toast, setToast] = useState('');
+    const [view3d, setView3d] = useState(false);   // V2: tab 3D exclusivo (DVR/MIP)
+    const [built3d, setBuilt3d] = useState(null);  // snapshot del volumen para el render 3D
 
     const volumeRef = useRef(null);      // resultado de buildDicomVolume
     const panelsRef = useRef(null);      // estado de render por panel (canvas, buffers, zoom/pan)
@@ -150,6 +155,8 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
 
                 if (built.ok) {
                     volumeRef.current = built;
+                    setBuilt3d(built);
+                    setView3d(false);
                     setMeta({
                         dims: built.dims,
                         spacing: built.spacing,
@@ -776,6 +783,15 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                         {toolBtn('measure', <Ruler size={13} />, 'Medir', 'Click en 2 puntos para medir en mm')}
                         {toolBtn('roi', <Circle size={13} />, 'HU', 'Arrastra un círculo: densidad HU promedio, σ, mín/máx')}
                         {toolBtn('angle', <Triangle size={13} />, 'Ángulo', 'Click en 3 puntos: ángulo en el segundo punto')}
+                        <div className="w-px h-5 bg-[#3a332e] mx-0.5 shrink-0" />
+                        <button
+                            onClick={() => setView3d((v) => !v)}
+                            disabled={status !== 'ready' || !built3d?.ok}
+                            title="Render 3D volumétrico (DVR/MIP). Requiere WebGL2."
+                            className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 disabled:opacity-40 ${view3d ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
+                        >
+                            <Box size={13} /> <span className="hidden lg:inline">3D</span>
+                        </button>
                         {tool === 'roi' && status === 'ready' && (
                             <span className="text-[9px] font-bold uppercase tracking-widest text-[#E8C468]/90 shrink-0" title="Los HU de CBCT no son densidad absoluta (difieren de MDCT entre equipos)">HU orientativo, no diagnóstico</span>
                         )}
@@ -840,7 +856,18 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                                     style={{ touchAction: 'none' }}
                                 />
                             )}
-                            {status === 'ready' && (
+                            {status === 'ready' && view3d && built3d?.ok && (
+                                <React.Suspense
+                                    fallback={(
+                                        <div className="absolute inset-0 flex items-center justify-center">
+                                            <Loader2 size={28} className="animate-spin text-[#D3A9A0]" />
+                                        </div>
+                                    )}
+                                >
+                                    <DicomVolumeRender built={built3d} onClose3d={() => setView3d(false)} />
+                                </React.Suspense>
+                            )}
+                            {status === 'ready' && !(view3d && built3d?.ok) && (
                                 <div className="absolute inset-0 grid grid-rows-1 md:grid-cols-3 gap-1.5">
                                     {PLANES.map(({ key, label }) => {
                                         const d = meta?.dims;
@@ -885,8 +912,8 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                             )}
                         </div>
 
-                        {/* Slider de corte del panel enfocado */}
-                        {(status === 'ready' || status === 'fallback-ready') && (
+                        {/* Slider de corte del panel enfocado (oculto en vista 3D) */}
+                        {(status === 'ready' || status === 'fallback-ready') && !(view3d && built3d?.ok) && (
                             <div className="flex items-center gap-2 px-1 shrink-0">
                                 <span className="text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/60 shrink-0 w-16">
                                     {focused === 'ax' ? 'Axial' : focused === 'co' ? 'Coronal' : 'Sagital'}
