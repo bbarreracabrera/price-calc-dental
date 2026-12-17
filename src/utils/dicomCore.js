@@ -3,6 +3,7 @@
  * Núcleo puro (sin DOM) para el visor DICOM/CBCT:
  *  - parseo con dicom-parser de archivos DICOM sin comprimir (implícito/explícito VR little endian)
  *  - construcción de volumen HU (slope/intercept) desde frames multi-frame o single-frame
+ *  - inferencia de spacing.z real desde la serie de IPP entre frames consecutivos (multi-frame)
  *  - extracción de planos MPR (axial/sagital/coronal)
  *  - LUT de ventana (WC/WW + invertir) y presets de ventana
  *  - detección del primer frame con contenido (CBCT reales suelen traer frames vacíos al inicio)
@@ -47,11 +48,84 @@ function firstNum(dataSet, tag) {
     return arr ? arr[0] : null;
 }
 
+/**
+ * inferSpacingZ({ perFrameIpp, nFrames, sliceThickness, sliceGap, iop })
+ * Inferencia del espaciado entre cortes (eje Z del volumen):
+ *  1. Fuente primaria: la serie de IPP (Image Position Patient) de frames CONSECUTIVOS.
+ *     El paso entre cortes es la proyección del delta IPP sobre la normal del plano
+ *     (producto cruz de la IOP, Image Orientation Patient); sin IOP válida, distancia
+ *     euclídea. Se usa la MEDIANA de los pasos: es robusta a IPP no uniforme
+ *     (jitter del equipo, cortes duplicados) y a un frame desalineado aislado.
+ *  2. Fallback: SliceThickness (o SliceGap si existe).
+ * Devuelve { z: número mm, source: 'ipp' | 'thickness' | 'default' }.
+ */
+export function inferSpacingZ({ perFrameIpp, nFrames, sliceThickness, sliceGap, iop }) {
+    const fallback = sliceGap || sliceThickness || 1;
+    const fallbackSource = (sliceGap || sliceThickness) ? 'thickness' : 'default';
+    if (!nFrames || nFrames < 2) return { z: fallback, source: fallbackSource };
+    const pts = (Array.isArray(perFrameIpp) ? perFrameIpp : []).filter((p) => Array.isArray(p) && p.length >= 3 && p.every((n) => Number.isFinite(n)));
+    if (pts.length < 2) return { z: fallback, source: fallbackSource };
+
+    // Normal del plano de corte desde IOP (row x column), normalizada
+    let normal = null;
+    if (Array.isArray(iop) && iop.length >= 6 && iop.every((n) => Number.isFinite(n))) {
+        const nx = iop[1] * iop[5] - iop[2] * iop[4];
+        const ny = iop[2] * iop[3] - iop[0] * iop[5];
+        const nz = iop[0] * iop[4] - iop[1] * iop[3];
+        const len = Math.hypot(nx, ny, nz);
+        if (len > 1e-8) normal = [nx / len, ny / len, nz / len];
+    }
+
+    const steps = [];
+    for (let k = 1; k < pts.length; k++) {
+        const dx = pts[k][0] - pts[k - 1][0];
+        const dy = pts[k][1] - pts[k - 1][1];
+        const dz = pts[k][2] - pts[k - 1][2];
+        const d = normal
+            ? Math.abs(dx * normal[0] + dy * normal[1] + dz * normal[2])
+            : Math.hypot(dx, dy, dz);
+        if (d > 1e-6 && Number.isFinite(d)) steps.push(d);
+    }
+    if (!steps.length) return { z: fallback, source: fallbackSource };
+
+    steps.sort((a, b) => a - b);
+    const mid = (steps.length - 1) >> 1;
+    const median = steps.length % 2 === 1
+        ? steps[mid]
+        : (steps[mid] + steps[mid + 1]) / 2;
+    if (!Number.isFinite(median) || median <= 1e-4) return { z: fallback, source: fallbackSource };
+    return { z: median, source: 'ipp' };
+}
+
 // media de voxels > 0 tras aplicar slope/intercept (criterio del diseño validado)
 export function frameHasContent(hu, threshold = 0) {
     let sum = 0;
     for (let i = 0; i < hu.length; i++) sum += hu[i];
     return (sum / hu.length) > threshold;
+}
+
+/**
+ * extractPerFrameIpp(ds, nFrames) -> array de [x,y,z] por frame (o null)
+ * Lee la secuencia Per-frame Functional Groups (5200,9230): cada item trae
+ * Plane Position Sequence (0020,9113) con Image Position Patient (0020,0032).
+ * Si la secuencia no existe o está incompleta, devuelve null (fallback thickness).
+ */
+function extractPerFrameIpp(ds, nFrames) {
+    const seq = ds.elements['x52009230'];
+    if (!seq || !Array.isArray(seq.items) || seq.items.length < 2) return null;
+    const out = [];
+    for (let i = 0; i < Math.min(seq.items.length, nFrames); i++) {
+        const item = seq.items[i];
+        const planePos = item?.dataSet?.elements?.['x00209113'];
+        // dicom-parser expone los items de una SQ como planePos.items[].dataSet
+        // (no como .dataSet directo sobre el elemento)
+        const pds = planePos?.items?.[0]?.dataSet;
+        const v = pds ? multiDS(pds, 'x00200032') : null;
+        out.push(v && v.length >= 3 ? [v[0], v[1], v[2]] : null);
+    }
+    // exigir al menos 2 posiciones legibles para considerar la serie utilizable
+    const usable = out.filter(Boolean).length;
+    return usable >= 2 ? out : null;
 }
 
 /**
@@ -90,6 +164,7 @@ export function buildDicomVolume(bytes) {
     const sliceThickness = firstNum(ds, 'x00180050');
     const sliceGap = firstNum(ds, 'x00180088');
     const ipp = multiDS(ds, 'x00200032');
+    const iop = multiDS(ds, 'x00200037');
     const modality = (ds.string('x00080060') || '').trim();
     const patientName = (ds.string('x00100010') || '').replace(/\^/g, ' ').trim();
     const studyDate = (ds.string('x00080020') || '').trim();
@@ -166,18 +241,21 @@ export function buildDicomVolume(bytes) {
     // Espaciado físico en mm
     const sx = spacingTag ? spacingTag[1] : 1; // PixelSpacing[1] = espaciado entre columnas (x)
     const sy = spacingTag ? spacingTag[0] : sx; // PixelSpacing[0] = espaciado entre filas (y)
-    let sz = sliceGap || sliceThickness || 1;
-    if ((!sliceGap || !sliceThickness) && ipp && ipp.length >= 6 && nFramesReal > 1) {
-        // inferir separación entre cortes con la posición del primer y último frame (proyección en la normal)
-        // aproximación robusta: usar SliceThickness si existe, si no distancia/frames
-        sz = sliceThickness || sz;
-    }
+    // FIX visores-2 (V0): la inferencia previa de spacing.z era un no-op (asignaba
+    // sliceThickness || sz sin usar el IPP). Ahora se infiere el espaciado REAL
+    // entre cortes desde la serie de IPP de la secuencia Per-frame Functional
+    // Groups (0020,9113 -> 0020,0032), con mediana de pasos consecutivos y
+    // fallback a SliceThickness. Medir en mm sobre los planos con Z depende de esto.
+    const perFrameIpp = extractPerFrameIpp(ds, nFramesReal);
+    const spacingZ = inferSpacingZ({ perFrameIpp, nFrames: nFramesReal, sliceThickness, sliceGap, iop });
+    const sz = spacingZ.z;
 
     return {
         ok: true,
         compressed: false,
         dims: { x: cols, y: rows, z: nFramesReal },
         spacing: { x: sx, y: sy, z: sz },
+        spacingZSource: spacingZ.source,
         slope, intercept,
         voi: {
             wc: wc ?? Math.round((huMin + huMax) / 2),
