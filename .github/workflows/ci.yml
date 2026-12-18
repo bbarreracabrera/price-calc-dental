@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # Hoy hay errores de lint heredados (ver docs/PENDIENTES.md).
+      # Cuando lleguen a 0, quitar continue-on-error para que bloquee el merge.
+      - name: Lint
+        run: npm run lint
+        continue-on-error: true
+
+      - name: Tests (visores DICOM/STL)
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Auditoría de dependencias (solo producción)
+        run: npm audit --omit=dev --audit-level=high
+        continue-on-error: true
