@@ -94,3 +94,30 @@ test('el webhook de pagos usa transición condicional y claim atómico de notifi
     assert.match(src, /failed_retryable/);
     assert.match(src, /failed_permanent/);
 });
+
+test('las subidas son fail-closed para imágenes/PDF y el logo del lab valida firma real', () => {
+    const upload = read('../src/utils/uploadHandlers.js');
+    assert.doesNotMatch(upload, /procediendo con precauci/);
+    assert.match(upload, /MAGIC_CHECK_MIME_TYPES\.includes\(file\.type\)/);
+    assert.match(upload, /Fallo validando magic bytes; se rechaza el archivo/);
+    assert.match(upload, /export async function validateMagicBytes/);
+
+    const lab = read('../src/components/lab/LabShell.jsx');
+    assert.match(lab, /validateMagicBytes\(file\)/);
+});
+
+test('la migración de Storage limita los buckets usados por la app', () => {
+    const migration = read('../supabase/migrations/20261219130000_storage_bucket_limits.sql');
+    for (const bucket of ['clinic-logos', 'lab-work-files', 'lab_works', 'patient-images']) {
+        assert.match(migration, new RegExp(`WHERE id = '${bucket}'`), `falta el bucket ${bucket}`);
+    }
+    assert.match(migration, /allowed_mime_types = ARRAY\['image\/jpeg', 'image\/png', 'image\/webp', 'image\/gif'\]/);
+    assert.match(migration, /file_size_limit = LEAST\(COALESCE\(NULLIF\(file_size_limit, 0\), 209715200\), 209715200\)/);
+});
+
+test('la policy de lectura de lab_reviews oculta las reseñas soft-deleted', () => {
+    const migration = read('../supabase/migrations/20261219130001_lab_reviews_hide_soft_deleted.sql');
+    assert.match(migration, /DROP POLICY IF EXISTS "Resenas legibles por autenticados" ON public\.lab_reviews/);
+    assert.match(migration, /CREATE POLICY "Resenas legibles por autenticados" ON public\.lab_reviews/);
+    assert.match(migration, /USING \(deleted_at IS NULL\)/);
+});

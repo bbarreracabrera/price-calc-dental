@@ -9,6 +9,7 @@ import { useLabLinkNotifications } from '../../hooks/useRealtimeNotifications';
 import LoadingScreen from '../LoadingScreen';
 import { isVencida } from '../../utils/subscriptionGuard';
 import { setEstadoEnlace } from '../../utils/clinicLabs';
+import { validateMagicBytes } from '../../utils/uploadHandlers';
 
 /**
  * Shining Cloud Labs — Shell del laboratorio (modelo enlazado, Tanda 1)
@@ -413,6 +414,16 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
         if (file.size > 5 * 1024 * 1024) { notify('El logo es demasiado grande (máximo 5MB)', 'error'); return; }
         if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)) {
             notify('Solo se permiten imágenes JPG, PNG, WEBP o GIF', 'error');
+            return;
+        }
+        try {
+            if (!(await validateMagicBytes(file))) {
+                notify('El archivo no es una imagen válida', 'error');
+                return;
+            }
+        } catch (err) {
+            console.error('[LabShell] error validando magic bytes del logo:', err);
+            notify('No se pudo validar el logo', 'error');
             return;
         }
         setUploadingLogo(true);

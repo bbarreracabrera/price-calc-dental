@@ -70,16 +70,16 @@ Este documento resume la primera tanda de correcciones derivadas de la auditorí
 
 ## 5. Pruebas y CI
 
-- `npm test` ahora ejecuta: `tests/smoke.mjs` (29 casos DICOM/STL) + `tests/mp-signature.test.mjs` (11 casos) + `tests/security-static.test.mjs` (6 guardas estáticas) + `tests/appointment-payment-state.test.mjs` (9) + `tests/notify-policy.test.mjs` (6).
+- `npm test` ahora ejecuta: `tests/smoke.mjs` (29 casos DICOM/STL) + `tests/mp-signature.test.mjs` (11) + `tests/security-static.test.mjs` (9 guardas estáticas) + `tests/appointment-payment-state.test.mjs` (9) + `tests/notify-policy.test.mjs` (6) + `tests/file-validation.test.mjs` (6).
 - CI pasa de Node 22 a **Node 24** (para importar el helper `.ts` con el type stripping nativo de Node en las pruebas), y `package.json` declara `engines.node >=24` para que local y CI coincidan.
 - El step de auditoría de dependencias de producción dejó de tener `continue-on-error`: `npm audit --omit=dev --audit-level=high` devuelve **exit 0** ahora (7 moderadas, 0 altas/críticas) y bloqueará la introducción de nuevas altas/críticas de producción.
-- **Lint:** el job completo conserva 151 errores / 31 avisos heredados y sigue informativo (`continue-on-error: true`), pero se añadió un **gate incremental bloqueante**: todo `.js/.jsx/.mjs` modificado en el PR/push debe pasar ESLint con `--max-warnings=0`. Las tres pestañas clínicas tocadas quedaron en 0E/0W (se quitaron props sin uso y se corrigió su efecto con `useCallback` + `setTimeout` cancelable). El resto de la deuda de lint sigue pendiente.
+- **Lint:** el job completo conserva 150 errores / 31 avisos heredados y sigue informativo (`continue-on-error: true`), pero hay un **gate incremental bloqueante**: todo `.js/.jsx/.mjs` modificado en el PR/push debe pasar ESLint con `--max-warnings=0`. Las tres pestañas clínicas, `uploadHandlers.js` y `LabShell.jsx` tocados quedaron en 0E/0W. El resto de la deuda de lint sigue pendiente.
 
 ### Verificación ejecutada en local (Windows, Node 24.12.0, npm 11.6.2)
 
-- `npm test` (segunda tanda): **29 + 11 + 6 + 9 + 6 = 61 pruebas OK**; 0 fallos.
+- `npm test` (cierre de la tercera tanda): **29 + 11 + 9 + 9 + 6 + 6 = 70 pruebas OK**; 0 fallos.
 - `npm run build` (corrida final tras `npm ci` limpio): **exit 0**, `✓ built in 48.51s`; PWA 121 entries / 7862.99 KiB. Aviso de chunks >500 kB (incluye `Settings` 2,747.31 kB y `xlsx` 491.83 kB); no rompe el build.
-- `npm run build` (cierre de la segunda tanda): **exit 0**, `✓ built in 39.53s`; PWA 121 entries / 7863.32 KiB; mismos warnings no bloqueantes.
+- `npm run build` (cierre de la tercera tanda): **exit 0**, `✓ built in 52.56s`; PWA 121 entries / 7864.28 KiB; mismos warnings no bloqueantes.
 - `npm audit`: 10 moderadas / 0 altas / 0 críticas (total); 7 moderadas / 0 altas / 0 críticas (producción).
 - `npm audit --omit=dev --audit-level=high`: **exit 0**.
 - `npm ci --ignore-scripts`: **exit 0** con el lock actualizado (652 paquetes, ~2 min); `npm ci --dry-run` también había dado exit 0. El primer `npm ci` real en el runner de GitHub queda por verse cuando se haga push.
@@ -88,8 +88,8 @@ Este documento resume la primera tanda de correcciones derivadas de la auditorí
 
 ## 6. Acciones manuales antes de llevar esto a producción
 
-1. **Aplicar la migración** `20261219120000_reminder_log_service_only.sql` con `supabase db push` o en SQL Editor.
-2. **Verificar en Supabase** que `reminder_log` ya no es accesible con el rol `authenticated` y que `send-reminders` sigue insertando con `service_role`.
+1. **Aplicar las migraciones** `20261219120000_reminder_log_service_only.sql`, `20261219130000_storage_bucket_limits.sql` y `20261219130001_lab_reviews_hide_soft_deleted.sql` con `supabase db push` o en SQL Editor.
+2. **Verificar en Supabase** que `reminder_log` ya no es accesible con el rol `authenticated` y que `send-reminders` sigue insertando con `service_role`. Ejecutar `supabase/audits/storage_security_audit.sql` y revisar `storage.buckets`/`pg_policies` de `storage.objects`: el repo **no versiona las policies de Storage**; hay que confirmarlas en el proyecto real.
 3. **Desplegar los tres webhooks** (y cualquier función tocada) con `--no-verify-jwt`:
    ```bash
    supabase functions deploy mercadopago-webhook --no-verify-jwt
@@ -108,7 +108,7 @@ Este documento resume la primera tanda de correcciones derivadas de la auditorí
 1. **Probar en vivo** firma, migración y pestañas clínicas; no se pudo acceder a Supabase/MercadoPago desde la sesión.
 2. **Idempotencia/reintentos (implementado en §8):** quedan como riesgos residuales la ventana de crash entre claim y envío (notificación at-most-once si el proceso muere), un posible email duplicado si Resend confirma pero la respuesta se pierde, y filas legadas con `notified` ausente (no se reintentan). No requiere migración SQL.
 3. **Lint y CI:** bajar los 151 errores / 31 avisos restantes y quitar `continue-on-error` del lint completo; el nuevo gate incremental ya bloquea los archivos tocados. Activar protección de `main` (sigue `protected:false`); no hay run de CI de esta rama hasta el push.
-4. **RLS y Storage:** revisar `reminder_log` en vivo; policies «God Mode» con email hardcodeado; policies de Storage no versionadas; validación de magic bytes solo cliente y con `catch` fail-open.
+4. **RLS y Storage:** revisar en vivo las policies de Storage (el repo no las versiona; usar el script de auditoría); las policies «God Mode» siguen usando un email personal hardcodeado (decisión de producto: migrar a un rol explícito); el enforcement de MIME/tamaño de Storage se endureció en migración, pero la validación de firmas de archivo sigue siendo de cliente (un atacante con JWT puede llamar directo a Storage si las policies lo permiten).
 5. **Cifrado/retención:** AES-GCM actual solo cubre la cola offline con clave derivada de `userId`; definir cifrado de campos clínicos y política de retención/borrado de 15 años (hoy no hay job que la garantice; hay hard-deletes).
 6. **Dependencias:** evaluar actualización de `@kitware/vtk.js`/cornerstone (10 moderadas); retirar `html2canvas` directo si no se usa; valorar fijar mínimos de `vite`/`postcss` en `package.json`.
 7. **Documentación:** actualizar `README.md` raíz (sigue siendo plantilla de Vite), `PENDIENTES.md` (septiembre) y el README de migraciones (solo documenta 4 de 17); corregir la referencia a la migración inexistente `20260917_patients_rut_unico.sql`.
@@ -138,3 +138,34 @@ Archivo nuevo `supabase/functions/_shared/appointment-payment-state.ts` (reglas 
 - `npm run lint` completo baja de 163/34 a **151 errores / 31 avisos** (la deuda heredada sigue en el job informativo).
 - `.github/workflows/ci.yml` incorpora `fetch-depth: 0` y un step bash bloqueante que ejecuta ESLint con `--max-warnings=0` solo sobre los `.js/.jsx/.mjs` modificados respecto de la base del PR/push (`pull_request.base.sha` o `event.before`).
 - `main` sigue sin branch protection: el gate solo será realmente obligatorio cuando se active en GitHub.
+
+---
+
+## 9. Tercera tanda: validaciones de archivos, Storage y revisión de RLS
+
+### 9.1 Magic bytes fail-closed y cobertura
+
+- Nuevo módulo puro `src/utils/fileSignatures.js` con `hasSafeFileSignature(bytes, mimeType)` y `MAGIC_CHECK_MIME_TYPES`; sirve para imágenes JPEG/PNG/WebP/GIF y PDF, y rechaza SVG/XML/`<script>` sin importar el MIME declarado.
+- `uploadHandlers.js` usa ese módulo; se exportó `validateMagicBytes` y se eliminó el `catch` que **dejaba pasar** el archivo ante error de lectura. Ahora un fallo de FileReader rechaza la subida.
+- `uploadPatientImage` valida también PDF (antes solo `ALLOWED_IMAGE_TYPES`) y rechaza si la firma no coincide con el MIME. Los tipos no soportados por la comprobación (p. ej. DICOM/STL/ZIP) siguen dependiendo de otras validaciones; no se bloquean para no romper los flujos existentes.
+- `LabShell.jsx` ahora valida magic bytes del logo de laboratorio (antes solo MIME/extensión), con rechazo si falla la lectura.
+- Se bloquean además tipos activos/peligrosos (HTML, XHTML, SVG, JavaScript) por MIME o extensión antes de subir, incluso si el MIME es genérico. La firma PNG ahora se compara completa (8 bytes).
+- Pruebas: `tests/file-validation.test.mjs` (6) + guarda estática en `security-static`.
+
+**Límite importante:** esto es validación de **cliente**; no reemplaza policies de Storage ni validación server-side. Un usuario autenticado puede llamar directo a la API de Storage. La migración de límites de bucket reduce tamaño/MIME declarado, pero el servidor no inspecciona magic bytes. Endurecerlo del todo requiere proxy/Edge Function o policies/bucket restrictions verificadas en el proyecto.
+
+### 9.2 Límites de Storage y auditoría de policies
+
+- Migración `20261219130000_storage_bucket_limits.sql`:
+  - `clinic-logos`: máximo 5 MB y `allowed_mime_types` solo JPEG/PNG/WebP/GIF.
+  - `lab-work-files` y `lab_works` legacy: máximo 50 MB.
+  - `patient-images`: máximo 200 MB (DICOM/CBCT).
+  - Usa `LEAST(COALESCE(NULLIF(file_size_limit, 0), tope), tope)`; si un bucket no existe, no falla (0 filas); un límite 0 se trata como ausente. No cambia la visibilidad `public` ni crea policies.
+- Script de solo lectura `supabase/audits/storage_security_audit.sql` para ejecutar en SQL Editor: lista configuración de los cuatro buckets, policies actuales de `storage.objects`, volumen de objetos, policies/grants/RLS de `reminder_log` y RLS de `storage.objects`/`buckets`.
+
+**Revisión de RLS hecha en el repo:** 35/35 tablas versionadas tienen RLS y al menos una policy; `reminder_log` queda restringido a `service_role`. `lab_reviews` tenía `USING (true)` para `authenticated` y exponía también reseñas retiradas; la migración `20261219130001_lab_reviews_hide_soft_deleted.sql` la reemplaza por `USING (deleted_at IS NULL)`, alineada con el filtro de la app. Siguen como decisión/deuda: policies «God Mode» con un email personal hardcodeado (`b.barreracabrera.dent@gmail.com`), `service_role` que bypasea RLS, y las policies de Storage que **no están versionadas**. No se cambiaron las God Mode sin definir antes un rol explícito; se dejó documentado.
+
+### 9.3 Estado de pruebas y lint al cierre de esta tanda
+
+- `npm test`: **70 pruebas OK** (29 smoke + 11 firma + 9 estáticas + 9 payment state + 6 notify + 6 file validation).
+- `npm run lint`: **150 E / 31 W** heredados (bajó 1 error más al limpiar `uploadHandlers.js`); archivos JS/JSX/MJS tocados en `--max-warnings=0`: **exit 0** (11 archivos).
