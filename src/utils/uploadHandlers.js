@@ -1,5 +1,6 @@
 import { supabase } from '../supabase';
 import { hasSafeFileSignature, isBlockedUpload, MAGIC_CHECK_MIME_TYPES } from './fileSignatures';
+import { canStoreFile, DEFAULT_PATIENT_STORAGE_MB } from './storageQuota';
 
 const MAX_LOGO_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_PATIENT_SIZE = 25 * 1024 * 1024; // 25MB (imágenes y PDF clínicos)
@@ -105,6 +106,14 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
         notify(`Tipo de archivo no permitido para ${fileType === 'lab' ? 'Laboratorio' : 'Ficha Clínica'}`);
         return;
     }
+
+    // Cupo de almacenamiento por paciente (1 GB por defecto). Es una cuota de
+    // producto en cliente; el límite de bucket sigue siendo el tope de archivo.
+    const p = getPatient(selectedPatientId);
+    if (!canStoreFile(p, Number(file.size) || 0)) {
+        notify(`La ficha alcanzó el cupo de almacenamiento (${DEFAULT_PATIENT_STORAGE_MB / 1024} GB). Elimina archivos o solicita ampliación de espacio.`);
+        return;
+    }
     
     // Validar imágenes y PDF por firma real. Ante error de lectura se rechaza
     // (fail-closed); antes se continuaba y el archivo llegaba a Storage.
@@ -133,7 +142,6 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
             .upload(fileName, file);
         if (uploadError) throw uploadError;
 
-        const p = getPatient(selectedPatientId);
         let fileUrl = fileName;
         if (fileType === 'lab') {
             // Para archivos de laboratorio, no guardamos la URL pública directamente, sino la ruta
@@ -168,6 +176,8 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
             folder: activeFolder,
             category: inferCategory(),
             type: fileType,
+            size: Number(file.size) || 0,
+            mimeType: file.type || '',
         };
 
         const updatedFiles = [...(p.files || []), newFileEntry];

@@ -353,6 +353,40 @@ Tras las respuestas del usuario, se priorizó la brecha de cobros. Esta tanda im
 
 ---
 
+## 18. Respuestas de producto (segunda ronda) y cupo de almacenamiento
+
+### 18.1 Decisiones confirmadas
+
+- **Cobro:** hoy usan MercadoPago para reservas/lab, pero **no hay cobro real al paciente** desde la app. Cada admin/dentista debe conectar **su propia cuenta MP** en Ajustes para recibir el pago. Quieren link/QR MP **+ registro manual**; las cuotas son **financiamiento propio de la clínica**, sin institución financiera.
+- **SII/e-receta:** no hay proveedor/API ni claridad de costo. Se lanza con **comprobante interno + exportación**; SII y e-receta quedan para después.
+- **Confirmaciones:** dominio recién en **enero**; están evaluando cambiar el nombre a **Chronoa Dental / Chronoa Solutions**. Quieren un **bot** alimentado con datos de Ajustes (horarios, profesionales, costos), que converse de forma humanizada, ayude a vender y agende horas con pago. Presupuesto inicial **$5.000 CLP/mes**, escalando con el número de clínicas; DeepSeek Flash les parece bien. Debe restringirse a consultas de atención odontológica para evitar inyección de datos.
+- **Onboarding:** Dentalink y otras agendas dentales; creen que ya está integrado en cierta medida.
+- **DSD:** **2D guiado es suficiente por ahora**; 3D/CAD/CAM es un proyecto aparte, muy asociado a laboratorios.
+- **Archivos:** CBCT de ~200 MB, varios por día; consideran razonable un **cupo de 1 GB por paciente** y cobrar extra por más espacio.
+- **Validación:** el usuario valida los cambios, pero pide que además se prueben en sandbox. **Publicar y empezar a vender planes en enero**, aunque no esté todo lo “premium”.
+
+### 18.2 Cupo de almacenamiento por paciente (implementado)
+
+- Nueva utilidad `src/utils/storageQuota.js`: cupo por defecto **1 GB por paciente**, cálculo sin doble conteo (`images`/`files` comparten archivo), porcentaje de uso, validación de subida y formato MB/GB.
+- `uploadPatientImage` guarda `size` y `mimeType` en cada archivo nuevo y **rechaza** una subida que exceda el cupo con aviso; los archivos antiguos sin `size` no se contabilizan hasta tener metadata.
+- `PatientImagesTab` muestra una **barra de “Almacenamiento de la ficha”** (usado / 1 GB), cambia a ámbar al 80% y rojo al 100%, con mensaje de cupo completo.
+- **Límite actual:** es una cuota de cliente; no reemplaza una política de Storage/plan de capacidad. El bucket `patient-images` sigue en 200 MB por archivo y el cliente en 200 MB por DICOM: un CBCT de ~200 MB puede quedar justo en el límite; si se necesita más, hay que subir el tope de archivo/bucket y el plan de capacidad. Los archivos antiguos sin `size` no se pueden cobrar/medir retroactivamente sin un backfill.
+- `tests/storage-quota.test.mjs` (3 pruebas) → `npm test` = **80 pruebas**.
+- Verificación: ESLint de archivos tocados con `--max-warnings=0` → exit 0; `npm test` → 80/80; `npm run build` → exit 0 (`✓ built in 29.05s`; PWA 122 entries / 7871.43 KiB); `git diff --check` limpio. Sin prueba E2E de la UI de la barra/cupo.
+
+### 18.3 Propuesta de planes para lanzamiento (a validar)
+
+Sin precios definitivos del usuario; propuesta base con los antecedentes de `PENDIENTES.md` (objetivos $9.990 dental / $12.990 lab):
+
+- **Dental Solo (dentista sin asistente):** agenda, ficha clínica, presupuestos, CxC/cobros manuales, 1 GB por paciente, importación; sin bot/DSD avanzado.
+- **Dental Pro:** + confirmaciones automáticas/bot IA, DSD 2D guiado, reportes del dueño, más almacenamiento; precio superior (p. ej. $19.990–$29.990 CLP/mes).
+- **Laboratorio:** portal del lab, trabajos, archivos y reputación; mantener referencia $12.990 CLP/mes.
+- **Add-on de almacenamiento:** GB extra por paciente o paquete mensual.
+
+**No prometer para enero:** SII, receta electrónica MINSAL, CAD/CAM 3D, bot WhatsApp de producción sin proveedor/API. El bot con DeepSeek Flash requiere backend/API key y una decisión de canal (web vs WhatsApp); el presupuesto de $5.000 CLP/mes debe traducirse a límite de mensajes/tokens y a un tope de costo por clínica.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

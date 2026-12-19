@@ -9,6 +9,12 @@ import { PrivateImage } from './SystemModals';
 import { useDialog } from './DialogProvider';
 import { DENTAL_SENSORS, calculateSensorRatio } from '../utils/sensorData';
 import DSDStudio from './DSDStudio';
+import {
+    patientStorageBytes,
+    storagePercentUsed,
+    formatStorage,
+    DEFAULT_PATIENT_STORAGE_MB,
+} from '../utils/storageQuota';
 
 export default function PatientImagesTab({
     getPatient, selectedPatientId, savePatientData,
@@ -17,6 +23,10 @@ export default function PatientImagesTab({
 }) {
     const { confirm, prompt } = useDialog();
     const patient = getPatient(selectedPatientId);
+    const storageUsed = patientStorageBytes(patient);
+    const storagePct = storagePercentUsed(patient);
+    const storageNearLimit = storagePct >= 80;
+    const storageFull = storagePct >= 100;
     
     // --- ESTADOS DEL VISOR RADIOLÓGICO ---
     const [viewerImg, setViewerImg] = useState(null);
@@ -552,6 +562,32 @@ export default function PatientImagesTab({
                     </button>
                 </div>
             )}
+
+            {/* Cupo de almacenamiento de la ficha */}
+            <div className="rounded-[3px] border border-[#D9D2C7]/50 bg-[#FBFAF8] px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2">
+                        <HardDrive size={15} className="text-[#5E554E]"/>
+                        <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Almacenamiento de la ficha</p>
+                    </div>
+                    <p className={`text-[11px] font-black tabular ${storageFull ? 'text-red-600' : storageNearLimit ? 'text-amber-700' : 'text-[#46523C]'}`}>
+                        {formatStorage(storageUsed)} / {DEFAULT_PATIENT_STORAGE_MB / 1024} GB
+                    </p>
+                </div>
+                <div className="h-2 w-full rounded-full bg-[#D9D2C7]/50 overflow-hidden">
+                    <div
+                        className={`h-full rounded-full transition-all ${storageFull ? 'bg-red-500' : storageNearLimit ? 'bg-amber-500' : 'bg-[#5F7A61]'}`}
+                        style={{ width: `${Math.max(storagePct, storageUsed > 0 ? 2 : 0)}%` }}
+                    />
+                </div>
+                <p className={`mt-2 text-[11px] font-bold ${storageFull ? 'text-red-600' : 'text-[#8A7F74]'}`}>
+                    {storageFull
+                        ? 'Cupo completo: no se pueden subir archivos nuevos hasta liberar espacio o ampliar el plan.'
+                        : storageNearLimit
+                            ? `Queda poco espacio (${formatStorage(Math.max(0, DEFAULT_PATIENT_STORAGE_MB * 1024 * 1024 - storageUsed))}).`
+                            : 'Cada ficha incluye 1 GB para radiografías, fotos y documentos. Los archivos nuevos registran su tamaño; los antiguos sin tamaño registrado no se contabilizan.'}
+                </p>
+            </div>
 
             {/* --- BÚSQUEDA Y CHIPS DE CATEGORÍA (estilo InventoryView) --- */}
             <div className="relative shrink-0 group">
