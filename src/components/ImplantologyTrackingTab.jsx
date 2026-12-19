@@ -19,7 +19,7 @@ export default function ImplantologyTrackingTab({
     const fetchImplantRecords = async () => {
         setLoading(true);
         const { data, error } = await supabase
-            .from('implantology_records')
+            .from('implantology_tracking')
             .select('*')
             .eq('patient_id', selectedPatientId)
             .order('created_at', { ascending: false });
@@ -54,16 +54,18 @@ export default function ImplantologyTrackingTab({
     const handleSaveRecord = async (record) => {
         setLoading(true);
         let error = null;
-        if (record.id) {
+        // Postgres DATE no acepta cadena vacía; el input date usa '' cuando está vacío.
+        const payload = { ...record, placement_date: record.placement_date || null };
+        if (payload.id) {
             const { error: updateError } = await supabase
-                .from('implantology_records')
-                .update(record)
-                .eq('id', record.id);
+                .from('implantology_tracking')
+                .update(payload)
+                .eq('id', payload.id);
             error = updateError;
         } else {
             const { error: insertError } = await supabase
-                .from('implantology_records')
-                .insert([record]);
+                .from('implantology_tracking')
+                .insert([payload]);
             error = insertError;
         }
 
@@ -83,7 +85,7 @@ export default function ImplantologyTrackingTab({
         if (!window.confirm('¿Estás seguro de que quieres eliminar este registro?')) return;
         setLoading(true);
         const { error } = await supabase
-            .from('implantology_records')
+            .from('implantology_tracking')
             .delete()
             .eq('id', id);
 
@@ -262,7 +264,7 @@ export default function ImplantologyTrackingTab({
                                     <div className="flex-1">
                                         <p className="font-bold text-[#241F1B]">{record.implant_brand} {record.implant_model}</p>
                                         <p className="text-sm text-[#5E554E]">Ø{record.diameter}mm x L{record.length}mm | Torque: {record.insertion_torque} Ncm</p>
-                                        <p className="text-xs text-[#5E554E]">Colocación: {new Date(record.placement_date).toLocaleDateString()} | Etapa: {record.stage}</p>
+                                        <p className="text-xs text-[#5E554E]">Colocación: {record.placement_date ? new Date(record.placement_date).toLocaleDateString() : 'Sin fecha'} | Etapa: {record.stage}</p>
                                         {record.abutment_type && <p className="text-xs text-[#5E554E] mt-1">Abutment: {record.abutment_type} | Corona: {record.crown_type}</p>}
                                         {record.bone_graft && <p className="text-xs text-[#5E554E] mt-1">Injerto Óseo: Sí ({record.bone_graft_notes})</p>}
                                         <p className="text-xs text-[#5E554E] mt-1">Registrado por: {record.created_by} el {new Date(record.created_at).toLocaleDateString()}</p>

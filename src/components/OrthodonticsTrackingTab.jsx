@@ -19,7 +19,7 @@ export default function OrthodonticsTrackingTab({
     const fetchOrthoRecords = async () => {
         setLoading(true);
         const { data, error } = await supabase
-            .from('orthodontics_records')
+            .from('orthodontics_tracking')
             .select('*')
             .eq('patient_id', selectedPatientId)
             .order('created_at', { ascending: false });
@@ -49,16 +49,18 @@ export default function OrthodonticsTrackingTab({
     const handleSaveRecord = async (record) => {
         setLoading(true);
         let error = null;
-        if (record.id) {
+        // Postgres DATE no acepta cadena vacía; el input date usa '' cuando está vacío.
+        const payload = { ...record, archwire_change_date: record.archwire_change_date || null };
+        if (payload.id) {
             const { error: updateError } = await supabase
-                .from('orthodontics_records')
-                .update(record)
-                .eq('id', record.id);
+                .from('orthodontics_tracking')
+                .update(payload)
+                .eq('id', payload.id);
             error = updateError;
         } else {
             const { error: insertError } = await supabase
-                .from('orthodontics_records')
-                .insert([record]);
+                .from('orthodontics_tracking')
+                .insert([payload]);
             error = insertError;
         }
 
@@ -78,7 +80,7 @@ export default function OrthodonticsTrackingTab({
         if (!window.confirm('¿Estás seguro de que quieres eliminar este registro?')) return;
         setLoading(true);
         const { error } = await supabase
-            .from('orthodontics_records')
+            .from('orthodontics_tracking')
             .delete()
             .eq('id', id);
 

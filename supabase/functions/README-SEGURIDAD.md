@@ -11,7 +11,7 @@ repo (sin commit) y también en esta carpeta para revisión.
 | `supabase/functions/create-payment/index.ts` | modificado | Exige JWT (`auth.getUser` con el header `Authorization`), valida que `appointment_id` exista y pertenezca a `admin_email` del JWT (consulta a `appointments`), y toma el monto desde `settings` (id `general`, `data.appointment_price`) del lado servidor. El body ya no puede enviar `amount` ni `clinic_email`. 401 sin JWT, 404 si la cita no es de la clínica, 400 si no hay precio configurado. |
 | `supabase/functions/invite-lab/index.ts` | modificado | Exige JWT y verifica que el llamador sea admin de la clínica (existe fila en `settings` con `admin_email` = email del JWT) antes de enviar cualquier correo. 401 sin JWT, 403 si no es admin. Escapa entidades HTML de `clinic_name`, `lab_name` y `magic_link` (`escapeHTML`) antes de interpolarlos en la plantilla y en el asunto/remite. |
 | `supabase/functions/send-email/index.ts` | **nuevo** | Edge Function que envía vía Resend leyendo `RESEND_API_KEY` desde `Deno.env` (secrets del servidor). Requiere JWT y aplica un rate limit básico en memoria de 10 correos/hora por usuario (429 al superar). Responde `{ success: false, error: "Missing API Key" }` con 200 cuando Resend no está configurado, igual que hacía el cliente. |
-| `supabase/functions/_shared/mp-signature.ts` | **nuevo** | Helper compartido que implementa el algoritmo oficial de verificación de firma de webhooks de MercadoPago (HMAC SHA256). Usado por ambos webhooks. |
+| `supabase/functions/_shared/mp-signature.ts` | **nuevo** | Helper compartido que implementa el algoritmo oficial de verificación de firma de webhooks de MercadoPago: HMAC-SHA256 sobre el manifest oficial (sin el body), normaliza `data.id`, omite campos ausentes y compara en tiempo constante. Usado por los tres webhooks. |
 | `supabase/functions/mercadopago-webhook/index.ts` | modificado | Verifica el header `x-signature` con `MP_WEBHOOK_SECRET` antes de procesar el evento; 401 si falta o no coincide. Los errores de negocio responden genérico. |
 | `supabase/functions/mp-lab-webhook/index.ts` | modificado | Igual que el anterior: firma obligatoria con `MP_WEBHOOK_SECRET`, 401 si falta o no coincide. |
 | `supabase/functions/send-reminders/index.ts` | modificado | Rechaza con 401 si el header `Authorization` no es exactamente `Bearer $SUPABASE_SERVICE_ROLE_KEY` (patrón de invocación server-side de pg_cron). La respuesta ya no incluye `errors` con correos de pacientes: solo conteos `{ sent, skipped, failed }`; el detalle de cada fallo queda solo en los logs del servidor. |
@@ -44,6 +44,11 @@ Dónde obtener el valor de `MP_WEBHOOK_SECRET`: en tu cuenta de MercadoPago,
 Tus integraciones → tu app → Webhooks → "Secret de firma" (o "Clave secreta"
 de las notificaciones webhook). Es la misma clave con la que MP calcula la
 firma HMAC que ahora validamos.
+
+Opcional: `MP_WEBHOOK_TOLERANCE_SECONDS` activa una ventana anti-replay
+(p. ej. `300`). Por defecto está desactivada para no rechazar reintentos
+legítimos de MercadoPago; actívala solo después de comprobar en producción
+que los reintentos no reutilizan un `ts` antiguo.
 
 `RESEND_API_KEY` debe dejar de usarse como `VITE_RESEND_API_KEY`: puedes
 eliminarla de tu `.env` y de Vercel (VITE_ la exponía al navegador). Revoca

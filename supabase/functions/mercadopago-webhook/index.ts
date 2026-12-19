@@ -28,7 +28,7 @@ serve(async (req) => {
         // Las URLs de webhook deben estar registradas en el dashboard de MercadoPago
         // tras configurar MP_WEBHOOK_SECRET; sin el header firmado la petición se rechaza.
         const rawBody = await req.text();
-        const signature = await verifyMercadoPagoSignature(req, rawBody);
+        const signature = await verifyMercadoPagoSignature(req);
         if (!signature.ok) {
             return new Response(
                 JSON.stringify({ error: "Firma inválida" }),
@@ -36,13 +36,31 @@ serve(async (req) => {
             );
         }
         const body = JSON.parse(rawBody);
-        const { type, data } = body;
+        const { type } = body;
+
+        // El manifest firmado incluye data.id, pero no el body ni ?clinic=.
+        // Usamos el id firmado para consultar a MercadoPago y rechazamos un
+        // body que intente apuntar a otro recurso.
+        const signedDataId = String(signature.dataId || "").trim();
+        const bodyDataId = body?.data?.id != null ? String(body.data.id).trim() : "";
+        if (!signedDataId) {
+            return new Response(JSON.stringify({ error: "Notificación sin data.id firmado" }), {
+                status: 400,
+                headers: { ...corsHeaders, "Content-Type": "application/json" }
+            });
+        }
+        if (bodyDataId && bodyDataId.toLowerCase() !== signedDataId.toLowerCase()) {
+            return new Response(JSON.stringify({ error: "data.id no coincide con la firma" }), {
+                status: 400,
+                headers: { ...corsHeaders, "Content-Type": "application/json" }
+            });
+        }
 
         // --- Suscripciones SaaS de clínicas (preapproval) ---
         // MP permite una sola URL de webhook por app: este dispatcher
         // procesa pagos Y suscripciones en el mismo endpoint.
         if (type === "preapproval") {
-            const preapprovalId = data?.id;
+            const preapprovalId = signedDataId;
             const MP_PLATFORM_ACCESS_TOKEN = Deno.env.get("MP_PLATFORM_ACCESS_TOKEN");
             if (!preapprovalId || !MP_PLATFORM_ACCESS_TOKEN) {
                 return new Response(JSON.stringify({ error: "Missing preapproval_id or platform token" }), {
@@ -178,7 +196,7 @@ serve(async (req) => {
             });
         }
 
-        const paymentId = data?.id;
+        const paymentId = signedDataId;
 
         // Resolver el token de la clínica dueña del pago:
         // 1) Preferencias nuevas: create-payment / mp-proxy generan la
