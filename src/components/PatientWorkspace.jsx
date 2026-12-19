@@ -313,6 +313,7 @@ export default function PatientWorkspace({
         p={p}
         irA={irA}
         citas={citasPaciente}
+        financialRecords={financialRecords}
         onNuevaEvolucion={abrirEvolucion}
         onAgendar={() => setModal?.('appt')}
       />

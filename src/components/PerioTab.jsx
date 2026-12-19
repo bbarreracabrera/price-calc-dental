@@ -81,7 +81,7 @@ export default function PerioTab({
             const capturas = await capturarArcadas();
             await generatePerioPDF({
                 patient: p,
-                stats: getPerioStats(),
+                stats: getPerioStats(perioDentition),
                 perioDentition,
                 capturas,
                 config, session, logAction, notify,
@@ -143,7 +143,7 @@ export default function PerioTab({
                             <button key={type} onClick={() => setPerioDentition(type)} className={`flex-1 px-5 py-2.5 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${perioDentition === type ? 'bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>{type}</button>
                         ))}
                     </div>
-                    <button onClick={savePerioSnapshot} className="px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-md  shadow-sm flex items-center gap-2 transition-all">
+                <button onClick={() => savePerioSnapshot(perioDentition)} className="px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-md  shadow-sm flex items-center gap-2 transition-all">
                         <Save size={16} /> Guardar Ficha
                     </button>
                     <button
@@ -159,7 +159,7 @@ export default function PerioTab({
 
             {/* --- TARJETAS DE ESTADÍSTICAS --- */}
             {(() => {
-                const stats = getPerioStats();
+            const stats = getPerioStats(perioDentition);
                 const bop = stats.bop;
                 const bopColor = bop < 10
                     ? { card: 'bg-[#5F7A61]/10 border-[#5F7A61]/30', title: 'text-[#5F7A61]', value: 'text-[#5F7A61]', sub: 'text-[#5F7A61]', label: 'Riesgo Bajo' }
@@ -292,7 +292,10 @@ export default function PerioTab({
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {p.clinical.perioHistory.map((snap, idx) => (
-                            <Card key={idx} className="p-5 hover:border-[#46523C] transition-all cursor-pointer group" onClick={() => restoreSnapshot(snap)}>
+                            <Card key={idx} className="p-5 hover:border-[#46523C] transition-all cursor-pointer group" onClick={async () => {
+                                const restaurado = await restoreSnapshot(snap);
+                                if (restaurado) setPerioDentition(snap.perioDentition || perioDentition);
+                            }}>
                                 <div className="flex justify-between items-start mb-3">
                                     <div className="flex items-center gap-2">
                                         <div className="w-8 h-8 bg-[#FBFAF8] rounded-md flex items-center justify-center border border-[#D9D2C7]/50 text-[#46523C]">

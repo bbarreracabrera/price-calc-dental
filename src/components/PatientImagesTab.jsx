@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
     Upload, Trash2, Loader, Image as ImageIcon, FileText, Camera, 
     FolderOpen, Sun, Contrast, RotateCw, ZoomIn, ZoomOut, Ruler, X, Settings2, RefreshCcw,
-    Zap, HardDrive, Share2, Clock, ChevronLeft, ChevronRight, GitBranch, CalendarDays,
+    HardDrive, Share2, Clock, ChevronLeft, ChevronRight, GitBranch, CalendarDays,
     ArrowLeftRight, CheckCircle2, AlertCircle, CheckCircle, Palette, Tag, Search
 } from 'lucide-react';
 import { PrivateImage } from './SystemModals';
@@ -30,7 +30,6 @@ export default function PatientImagesTab({
     const [isMeasuring, setIsMeasuring] = useState(false);
     const [measurePoints, setMeasurePoints] = useState([]);
     const [calibrationRatio, setCalibrationRatio] = useState(null); 
-    const [isSyncing, setIsSyncing] = useState(false);
     const [autoCalibrationStatus, setAutoCalibrationStatus] = useState('pending'); // 'pending' | 'active' | 'manual'
     const imageContainerRef = useRef(null);
 
@@ -151,31 +150,6 @@ export default function PatientImagesTab({
         setCompareMode(false);
         setCompareImages([null, null]);
         setCompareStep(0);
-    };
-
-    // --- SIMULACIÓN DE SINCRONIZACIÓN RADIOGRÁFICA ---
-    const handleSyncRadiology = async () => {
-        setIsSyncing(true);
-        notify("Buscando nuevas capturas en el software radiográfico...", "info");
-        
-        await new Promise(resolve => setTimeout(resolve, 2500));
-        
-        const mockNewImage = {
-            id: `rad_sync_${Date.now()}`,
-            url: 'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&q=80&w=800',
-            name: `RX_SINC_${new Date().toLocaleDateString().replace(/\//g, '')}.jpg`,
-            date: new Date().toISOString(),
-            folder: 'Radiografías',
-            tooth: null,
-            is_sync: true
-        };
-
-        const updatedImages = [mockNewImage, ...(patient.images || [])];
-        await savePatientData(selectedPatientId, { ...patient, images: updatedImages });
-        
-        setIsSyncing(false);
-        setActiveFolder('Radiografías');
-        notify("¡Nueva radiografía detectada y vinculada automáticamente! 🦷✨", "success");
     };
 
     // --- REASIGNACIÓN DE CATEGORÍA (menú contextual + botón en pie de tarjeta) ---
@@ -304,13 +278,6 @@ export default function PatientImagesTab({
                             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
                         />
                     
-                    {/* Badge de sincronización */}
-                    {img.is_sync && (
-                        <div className="absolute top-2 left-2 bg-[#5F7A61] text-white px-2 py-1 rounded-md text-[11px] font-black uppercase tracking-widest flex items-center gap-1  shadow-sm">
-                            <RefreshCcw size={10}/> Sincronizado
-                        </div>
-                    )}
-
                     {/* Overlay de comparación */}
                     {compareMode && isSelected && compareLabel && (
                         <div className={`absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[1px]`}>
@@ -567,14 +534,6 @@ export default function PatientImagesTab({
                         ) : 'Comparar'}
                     </button>
 
-                    <button 
-                        onClick={handleSyncRadiology}
-                        disabled={isSyncing}
-                        className={`flex items-center gap-2 px-5 py-3 rounded-md text-[11px] font-black uppercase tracking-widest transition-all  shadow-sm ${isSyncing ? 'bg-[#D9D2C7] text-[#5E554E]' : 'bg-[#5F7A61] text-white hover:bg-[#46523C] shadow-[#5F7A61]/20'}`}
-                    >
-                        {isSyncing ? <Loader size={16} className="animate-spin"/> : <RefreshCcw size={16}/>}
-                        {isSyncing ? 'Sincronizando...' : 'Sincronizar RX'}
-                    </button>
                 </div>
             </div>
 
@@ -675,14 +634,14 @@ export default function PatientImagesTab({
                             )}
                         </div>
                         
-                        {/* Atajo de Sincronización Automática (Tip) */}
+                        {/* Nota honesta: la carga es manual, no hay integración automática con software externo */}
                         <div className="mt-4 p-4 bg-[#5F7A61]/10 border border-[#5F7A61]/20 rounded-md">
                             <div className="flex items-center gap-2 mb-2">
-                                <Zap size={14} className="text-[#5F7A61]"/>
-                                <p className="text-[11px] font-black uppercase tracking-widest text-[#5F7A61]">Tip de Flujo</p>
+                                <HardDrive size={14} className="text-[#5F7A61]"/>
+                                <p className="text-[11px] font-black uppercase tracking-widest text-[#5F7A61]">Carga de radiografías</p>
                             </div>
                             <p className="text-[11px] font-medium text-[#5F7A61] leading-relaxed">
-                                Puedes configurar una <b>Carpeta Compartida</b> para que las radiografías de tu software externo aparezcan aquí automáticamente.
+                                Exporta las radiografías desde tu software radiográfico y súbelas aquí manualmente. La app no sincroniza archivos automáticamente desde equipos externos.
                             </p>
                         </div>
                     </div>

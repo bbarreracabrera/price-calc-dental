@@ -240,6 +240,52 @@ Las tres existen deliberadamente para exponer **solo columnas seguras** de tabla
 
 ---
 
+## 13. Séptima tanda: contención P0 de producto (19-12-2026)
+
+### 13.1 Contexto de producto acordado
+
+El usuario confirmó: alcance **clínica propia + SaaS**, datos actuales de **demo/prueba** (49 pacientes, 103 citas, 4 miembros de equipo; `lab_works`/`labs`/`lab_clinic`/reseñas sin registros activos), todos los roles previstos (dueño/admin, dentistas, asistentes, portal de laboratorio, reserva pública) y prioridades de 30 días:
+
+1. Cerrar el circuito **presupuesto → cuenta por cobrar → pago → caja**.
+2. **Agenda, confirmaciones y menos ausencias**.
+3. **Onboarding e importación de pacientes**.
+
+La revisión completa de producto (15 hallazgos, evidencias y preguntas) está en `analysis/product-review-2026-12-19.md`.
+
+### 13.2 Cambios de contención aplicados
+
+1. **Retirado el “Sincronizar RX” falso.** `PatientImagesTab.jsx` creaba una imagen de Unsplash con `is_sync:true` y la insertaba en `patient.images`. Se eliminaron el botón, el estado `isSyncing`, la función `handleSyncRadiology`, el badge “Sincronizado” y el tip de “Carpeta Compartida”; ahora hay una nota clara de que la carga de radiografías es manual. No se borraron datos de demo existentes; si algún paciente de demo tiene una entrada `rad_sync_*`, conviene limpiarla al migrar a datos reales.
+2. **Recetas persistentes y sin herencia entre pacientes.** `PrescriptionView.jsx` ahora:
+   - limpia borrador y `medInput` al cambiar de paciente (no al re-seleccionar el mismo);
+   - guarda un snapshot `{id, date, at, author, meds}` en `patient.clinical.prescriptions` al imprimir o descargar (antes de generar el PDF), con deduplicación si se imprime y descarga el mismo borrador;
+   - muestra “Recetas guardadas en la ficha” y permite cargar una receta histórica al borrador;
+   - si falla el guardado, no genera el PDF y avisa.
+   - `MainViewManager` pasa `session` a `PrescriptionView` para registrar el autor.
+3. **Saldo del Resumen con abonos reales.** Se creó `src/utils/quoteBalances.js` (`abonosDelQuote`, `saldoDePresupuestos`) y `PatientSummaryTab` ahora recibe `financialRecords` desde `PatientWorkspace` y calcula `total - abonos` igual que `ActiveQuotesTab` (pagos en `financials.payments[]` con `quote_id`). Se añadieron 3 pruebas de regresión (`tests/quote-balances.test.mjs`, incluido en `npm test`).
+4. **Dentición coherente en periodontograma.** `getPerioStats(dentition)` y `savePerioSnapshot(dentition)` reciben la dentición visible; `PerioTab` pasa `perioDentition` al resumen, PDF y snapshot; el snapshot guarda `perioDentition`; `restoreSnapshot` devuelve si aplicó el cambio y la tarjeta histórica restaura la dentición. Antes los indicadores podían calcularse con la dentición del odontograma global mientras la tabla mostraba otra.
+
+### 13.3 Verificación
+
+- `npm run lint` sobre los archivos tocados: exit 0 con `--max-warnings=0`.
+- `npm test`: **74 pruebas OK** (29 smoke + 11 firma + 10 estáticas + 9 payment state + 6 notify + 6 file validation + 3 quote balances).
+- Build: **exit 0**, `✓ built in 47.63s`; PWA 121 entries / 7866.14 KiB; solo warning de chunks >500 kB.
+- No hubo prueba E2E de UI de las pantallas modificadas (recetas, imágenes, periodontograma, resumen); conviene un smoke manual antes de fusionar.
+
+### 13.4 P0 que siguen abiertos (siguiente iteración)
+
+- Fichas de especialidades dentro de Anamnesis duplican/desconectan el seguimiento de las pestañas clínicas; definir una única fuente de verdad y ocultar las no conectadas hasta sanearlas.
+- Consentimientos/anamnesis: el badge “Verificado” solo comprueba que exista un hash; falta sello server-side/verificación real del contenido, a validar con criterio legal.
+- CxC: cuenta por cobrar al aceptar presupuesto, pago imputado y libro de caja; es la prioridad #1 del usuario y el siguiente bloque de trabajo.
+
+### 13.5 Plan inicial de 30 días (a refinar con el usuario)
+
+1. **Semana 1:** cerrar contención P0; implementar CxC básica (cuenta al aceptar presupuesto, saldo independiente del rango, pago imputado y registro de ingreso directo en caja); corregir agenda (precargar paciente, solapamientos, horarios fuera de ventana).
+2. **Semana 2:** confirmaciones/recordatorios (email/WhatsApp, según dominio y proveedor), ausencias y waitlist; completar el circuito de cobranza y reportes base del dueño.
+3. **Semana 3:** onboarding/importación de pacientes reales; roles/tenant (`clinicOwner` en esterilización, plantillas, cola offline); permisos de Caja/Honorarios; atribución de honorarios al dentista tratante.
+4. **Semana 4:** portal operativo del lab (o simplificación del flujo si no es prioridad), DSD/IA según prioridad, pruebas E2E de los flujos críticos y preparación SaaS/planes.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

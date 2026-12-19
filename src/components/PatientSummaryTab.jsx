@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { TEETH_UPPER, TEETH_LOWER } from '../constants';
 import { isQuoteActiva } from '../utils/quoteStatus';
+import { saldoDePresupuestos } from '../utils/quoteBalances';
 
 // ============================================================================
 // RESUMEN DEL PACIENTE
@@ -55,7 +56,7 @@ const fechaCorta = (d) => {
 
 const pesos = (n) => `$${Number(n || 0).toLocaleString('es-CL')}`;
 
-export default function PatientSummaryTab({ p, irA, citas = [], onNuevaEvolucion, onAgendar }) {
+export default function PatientSummaryTab({ p, irA, citas = [], onNuevaEvolucion, onAgendar, financialRecords = [] }) {
   const evoluciones = useMemo(() => {
     const lista = p?.clinical?.evolutions || p?.evolutions || [];
     return [...lista].sort((a, b) => String(b.date || '').localeCompare(String(a.date || ''))).slice(0, 3);
@@ -77,9 +78,11 @@ export default function PatientSummaryTab({ p, irA, citas = [], onNuevaEvolucion
     [p],
   );
 
+  // Mismo criterio que la pestaña de presupuestos: el saldo real descuenta los
+  // abonos imputados (financials.payments[].quote_id), no quote.paid.
   const saldo = useMemo(
-    () => presupuestos.reduce((s, q) => s + Math.max(0, Number(q.total || 0) - Number(q.paid || 0)), 0),
-    [presupuestos],
+    () => saldoDePresupuestos(presupuestos, financialRecords),
+    [presupuestos, financialRecords],
   );
 
   const proxima = useMemo(() => {

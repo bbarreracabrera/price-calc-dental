@@ -623,7 +623,7 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
       return parseInt(pd) + parseInt(mg);
   };
 
-  const getPerioStats = () => {
+  const getPerioStats = (dentition = odontogramType) => {
     if (!selectedPatientId) return { bop: 0, plaque: 0, nic: 0, sitesEvaluated: 0 };
     const p = getPatient(selectedPatientId);
     let sites=0, bop=0, faces=0, plaque=0, nicSum=0, nicCount=0;
@@ -632,9 +632,9 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
     // respetando la dentición activa: en pediátrico se cuentan las 20
     // temporales (51-85), en mixto ambas; antes se contaban siempre las 32
     // del adulto, distorsionando BOP/O'Leary/NIC en niños.
-    const piezasPerio = odontogramType === 'pediatrico'
+    const piezasPerio = dentition === 'pediatrico'
         ? [...TEETH_UPPER_PED, ...TEETH_LOWER_PED]
-        : odontogramType === 'mixto'
+        : dentition === 'mixto'
             ? [...TEETH_UPPER, ...TEETH_LOWER, ...TEETH_UPPER_PED, ...TEETH_LOWER_PED]
             : [...TEETH_UPPER, ...TEETH_LOWER];
     piezasPerio.forEach(t => {
@@ -665,10 +665,10 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
     };
   };
 
-  const savePerioSnapshot = () => {
+  const savePerioSnapshot = (dentition = odontogramType) => {
       const p = getPatient(selectedPatientId);
       const dateStr = new Date().toLocaleDateString('es-CL') + ' a las ' + new Date().toLocaleTimeString('es-CL', {hour: '2-digit', minute:'2-digit'});
-      const newSnapshot = { id: Date.now().toString(), date: dateStr, perio: JSON.parse(JSON.stringify(p.clinical.perio || {})), hygiene: JSON.parse(JSON.stringify(p.clinical.hygiene || {})), stats: getPerioStats() };
+      const newSnapshot = { id: Date.now().toString(), date: dateStr, perio: JSON.parse(JSON.stringify(p.clinical.perio || {})), hygiene: JSON.parse(JSON.stringify(p.clinical.hygiene || {})), stats: getPerioStats(dentition), perioDentition: dentition };
       savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, perioHistory: [...(p.clinical.perioHistory || []), newSnapshot] }});
       notify(`Evolución Periodontal guardada con éxito (${dateStr})`);
   };
@@ -679,7 +679,9 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
       if (await confirm(diff, { confirmText: 'Aplicar' })) {
           savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, perio: JSON.parse(JSON.stringify(snap.perio || {})), hygiene: JSON.parse(JSON.stringify(snap.hygiene || {})) }});
           notify(`Cargando evolución del ${snap.date}`);
+          return true;
       }
+      return false;
   };
 
   const sendWhatsApp = (phone, text) => {

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Stethoscope, Plus, X, Printer, AlertTriangle, Pill, CheckCircle2, ExternalLink, Info, Shield, Download, Save, FileDown, Trash2 } from 'lucide-react';
+import { Stethoscope, Plus, X, Printer, AlertTriangle, Pill, CheckCircle2, ExternalLink, Info, Shield, Download, Save, FileDown, Trash2, History } from 'lucide-react';
 import { Card } from './UIComponents';
 import { PatientSelect } from './SystemModals';
 import { getLocalDate } from '../constants';
@@ -8,10 +8,11 @@ import { chequearAlergiaFarmaco } from '../utils/rxAllergies';
 export default function PrescriptionView({
     themeMode, patientRecords, getPatient, savePatientData, setPatientRecords,
     rxPatient, setRxPatient, medInput, setMedInput, prescription, setPrescription,
-    notify, generatePDF, adminEmail, config = {}, setConfigLocal, saveToSupabase
+    notify, generatePDF, adminEmail, config = {}, setConfigLocal, saveToSupabase, session
 }) {
     const [showLegalInfo, setShowLegalInfo] = useState(false);
     const [tplName, setTplName] = useState('');
+    const [savingRx, setSavingRx] = useState(false);
 
     // C4a: cruce fármaco ↔ alergias del paciente (aviso informativo, no bloquea).
     // Se recalcula mientras se escribe el nombre del fármaco.
@@ -50,6 +51,73 @@ export default function PrescriptionView({
         setConfigLocal?.(newConfig);
         await saveToSupabase?.('settings', 'general', newConfig);
         notify?.(`Plantilla "${tpl.name}" eliminada`);
+    };
+
+    // Recetas ya guardadas en la ficha del paciente. El snapshot se crea al
+    // imprimir/descargar el PDF; los borradores no se guardan solos.
+    const savedPrescriptions = Array.isArray(rxPatient?.clinical?.prescriptions)
+        ? rxPatient.clinical.prescriptions
+        : [];
+
+    const resetDraft = () => {
+        setPrescription?.([]);
+        setMedInput?.({ name: '', dosage: '' });
+    };
+
+    const guardarRecetaEnFicha = async () => {
+        if (!rxPatient || !prescription.length) return rxPatient;
+        const meds = prescription
+            .map(m => ({ name: String(m.name || '').trim(), dosage: String(m.dosage || '').trim() }))
+            .filter(m => m.name);
+        if (!meds.length) return rxPatient;
+
+        const hoy = getLocalDate();
+        const autor = session?.user?.email || '';
+        const previas = Array.isArray(rxPatient.clinical?.prescriptions) ? rxPatient.clinical.prescriptions : [];
+        const ultima = previas[0];
+        // Evita duplicar el snapshot cuando se imprime y descarga el mismo borrador.
+        if (ultima && ultima.date === hoy && (ultima.author || '') === autor
+            && JSON.stringify(ultima.meds || []) === JSON.stringify(meds)) {
+            return rxPatient;
+        }
+
+        const snapshot = {
+            id: `rx_${Date.now()}`,
+            date: hoy,
+            at: new Date().toISOString(),
+            author: autor,
+            meds,
+        };
+        const actualizado = {
+            ...rxPatient,
+            clinical: { ...(rxPatient.clinical || {}), prescriptions: [snapshot, ...previas] },
+        };
+        setSavingRx(true);
+        try {
+            await savePatientData?.(rxPatient.id, actualizado);
+            setRxPatient?.(actualizado);
+            setPatientRecords?.(prev => ({ ...prev, [rxPatient.id]: actualizado }));
+            notify?.('Receta guardada en la ficha del paciente');
+            return actualizado;
+        } catch (error) {
+            console.error('[receta] no se pudo guardar en la ficha', error);
+            notify?.('No se pudo guardar la receta en la ficha. No se generó el PDF.', 'error');
+            return null;
+        } finally {
+            setSavingRx(false);
+        }
+    };
+
+    const imprimirReceta = async () => {
+        if (savingRx) return;
+        const actualizado = await guardarRecetaEnFicha();
+        if (actualizado) generatePDF?.('rx', actualizado, { imprimir: true });
+    };
+
+    const descargarReceta = async () => {
+        if (savingRx) return;
+        const actualizado = await guardarRecetaEnFicha();
+        if (actualizado) generatePDF?.('rx', actualizado);
     };
 
     // Radar a prueba de balas para buscar cualquier alerta en la Anamnesis
@@ -194,6 +262,7 @@ export default function PrescriptionView({
                     <div>
                         <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-2 mb-2 block">1. Paciente a recetar</label>
                         <PatientSelect theme={themeMode} patients={patientRecords} placeholder="Buscar o Crear Paciente..." adminEmail={adminEmail} onSelect={(p) => {
+                            if (p.id !== rxPatient?.id) resetDraft();
                             if (p.id === 'new') {
                                 const newId = "pac_" + Date.now().toString();
                                 const nombreReal = p.name;
@@ -356,6 +425,39 @@ export default function PrescriptionView({
                                         </div>
                                     )}
                                 </div>
+
+                                {/* Historial de recetas guardadas en la ficha del paciente */}
+                                <div className="pt-4 border-t border-[#D9D2C7]/50 space-y-3">
+                                    <div className="flex items-center gap-2">
+                                        <History size={14} className="text-[#5E554E]"/>
+                                        <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Recetas guardadas en la ficha</p>
+                                        <span className="text-[10px] font-bold text-[#8A7F74]">({savedPrescriptions.length})</span>
+                                    </div>
+                                    {savedPrescriptions.length === 0 ? (
+                                        <p className="text-[11px] font-bold text-[#8A7F74]">Aún no hay recetas guardadas para este paciente. Al imprimir o descargar, se guardará una copia en su ficha.</p>
+                                    ) : (
+                                        <div className="space-y-2 max-h-48 overflow-y-auto custom-scrollbar pr-1">
+                                            {savedPrescriptions.slice(0, 10).map(r => (
+                                                <div key={r.id || r.at} className="flex items-center justify-between gap-3 bg-white border border-[#D9D2C7]/60 rounded-[3px] px-3 py-2.5">
+                                                    <div className="min-w-0">
+                                                        <p className="text-[11px] font-black text-[#241F1B]">{r.date || 'Sin fecha'} {(r.meds || []).length ? `· ${(r.meds || []).length} fármaco(s)` : ''}</p>
+                                                        <p className="text-[10px] font-bold text-[#8A7F74] truncate">{(r.meds || []).map(m => m.name).join(' · ')}</p>
+                                                    </div>
+                                                    <button
+                                                        onClick={() => {
+                                                            setPrescription((r.meds || []).map(m => ({ name: m.name || '', dosage: m.dosage || '' })));
+                                                            setMedInput({ name: '', dosage: '' });
+                                                            notify?.('Receta cargada al borrador');
+                                                        }}
+                                                        className="px-3 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest bg-[#46523C]/10 text-[#46523C] border border-[#46523C]/20 hover:bg-[#46523C]/20 transition-all shrink-0"
+                                                    >
+                                                        Cargar
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         </div>
                     )}
@@ -402,10 +504,10 @@ export default function PrescriptionView({
                                 botón principal abre el diálogo de impresión del navegador
                                 (PDF en pestaña nueva) y se agrega un botón de descarga. */}
                             <button 
-                                disabled={prescription.length===0 || !rxPatient}
-                                onClick={()=>generatePDF('rx', rxPatient, { imprimir: true })}
+                                disabled={prescription.length===0 || !rxPatient || savingRx}
+                                onClick={imprimirReceta}
                                 className={`py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
-                                    prescription.length === 0 || !rxPatient
+                                    prescription.length === 0 || !rxPatient || savingRx
                                     ? 'bg-[#D9D2C7]/30 text-[#5E554E] cursor-not-allowed' 
                                     : 'bg-[#46523C] text-white hover:bg-[#36402F] shadow-lg shadow-[#46523C]/20 hover:-translate-y-0.5'
                                 }`}
@@ -413,10 +515,10 @@ export default function PrescriptionView({
                                 <Printer size={18}/> Imprimir Receta
                             </button>
                             <button
-                                disabled={prescription.length===0 || !rxPatient}
-                                onClick={()=>generatePDF('rx', rxPatient)}
+                                disabled={prescription.length===0 || !rxPatient || savingRx}
+                                onClick={descargarReceta}
                                 className={`py-4 rounded-[3px] font-black text-[11px] uppercase tracking-widest flex items-center justify-center gap-2 transition-all ${
-                                    prescription.length === 0 || !rxPatient
+                                    prescription.length === 0 || !rxPatient || savingRx
                                     ? 'bg-[#D9D2C7]/30 text-[#5E554E] cursor-not-allowed' 
                                     : 'bg-white border border-[#D9D2C7] text-[#241F1B] hover:bg-[#FBFAF8] shadow-sm'
                                 }`}
