@@ -11,7 +11,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node tests/smoke.mjs && node tests/mp-signature.test.mjs && node tests/security-static.test.mjs && node tests/appointment-payment-state.test.mjs && node tests/notify-policy.test.mjs && node tests/file-validation.test.mjs && node tests/quote-balances.test.mjs"
+    "test": "node tests/smoke.mjs && node tests/mp-signature.test.mjs && node tests/security-static.test.mjs && node tests/appointment-payment-state.test.mjs && node tests/notify-policy.test.mjs && node tests/file-validation.test.mjs && node tests/quote-balances.test.mjs && node tests/cxc.test.mjs"
   },
   "dependencies": {
     "@cornerstonejs/core": "^5.19.4",

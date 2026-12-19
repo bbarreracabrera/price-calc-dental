@@ -843,12 +843,22 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
   // 5. DATOS DERIVADOS (UseMemo)
   // ==========================================
   const incomeRecords = useMemo(
-      () => financialRecords.filter(f => !f.type || f.type === 'income'),
-      [financialRecords]
+      () => financialRecords.filter(f => {
+          if (f.type && f.type !== 'income') return false;
+          // financialRecords puede incluir un registro antiguo agregado para
+          // registrarle un abono desde Deudores; los totales del rango no deben
+          // incluir ese registro completo por su fecha antigua.
+          if (!f.date || !dateRange?.start || !dateRange?.end) return true;
+          return f.date >= dateRange.start && f.date <= dateRange.end;
+      }),
+      [financialRecords, dateRange]
   );
   const expenseRecords = useMemo(
-      () => financialRecords.filter(f => f.type === 'expense'),
-      [financialRecords]
+      () => financialRecords.filter(f => f.type === 'expense' && (
+          !f.date || !dateRange?.start || !dateRange?.end
+          || (f.date >= dateRange.start && f.date <= dateRange.end)
+      )),
+      [financialRecords, dateRange]
   );
   const totalCollected = useMemo(
       () => incomeRecords.reduce((acc, rec) => {

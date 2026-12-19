@@ -340,6 +340,19 @@ Detalle completo en `analysis/product-decisions-2026-12-19.md`.
 
 ---
 
+## 17. Décima tanda: primera versión del circuito presupuesto → CxC → pago (19-12-2026)
+
+Tras las respuestas del usuario, se priorizó la brecha de cobros. Esta tanda implementa la **base interna** del circuito, sin pasarela de pago ni integración SII/e-receta (esas siguen dependiendo de decisiones/proveedores):
+
+- **Presupuesto aceptado → cuenta por cobrar.** Al cambiar un presupuesto a `aceptado` o `en_curso`, `ActiveQuotesTab` crea un registro `income` en `financials` con `total`, `quote_id`, paciente, fecha y `payments: []`, y guarda `financial_id` en el presupuesto. No crea duplicados si ya hay `financial_id` o un `income` con el mismo `quote_id`; ignora presupuestos con total ≤ 0. Si falla el guardado, no se cambia el estado y se avisa. Se probó con utilidad pura `src/utils/cxc.js` y 2 pruebas nuevas.
+- **Registrar pago desde Deudores.** Cada cuenta por cobrar del listado tiene ahora botón “Registrar pago” que abre el `AbonoModal` existente; el pago se imputa al registro (con `quote_id`). `FinanceCenter` combina el histórico completo con los registros actualizados para que la planilla refleje el pago al instante; `AbonoModal` agrega el registro si no estaba en el rango visible y suma importes como números (no concatenación). Los totales del dashboard siguen filtrando por el rango de fechas para que un registro antiguo agregado no infle el rango actual.
+- **Pruebas:** `tests/cxc.test.mjs` (2) → `npm test` = **77 pruebas**. Lint de archivos tocados 0E/0W.
+- **Límites/decisiones aún abiertas:** no hay pasarela de cobro (MercadoPago link/QR) ni comprobante tributario/SII/e-receta; no hay alta directa de ingreso sin presupuesto; los presupuestos aceptados antes de esta tanda no se backfillean; si un presupuesto se revierte a propuesto/anulado, su CxC no se elimina automáticamente; no se probó E2E de UI. La creación automática al aceptar es una **suposición de producto** a confirmar por el usuario (alternativa: botón explícito).
+
+**Verificación:** ESLint de archivos tocados con `--max-warnings=0` → exit 0; `npm test` → 77/77; `npm run build` → exit 0 (`✓ built in 28.90s`; PWA 122 entries / 7869.19 KiB); `git diff --check` limpio. Log en `analysis/turn18-build.txt`.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

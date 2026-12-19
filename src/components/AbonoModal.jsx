@@ -16,7 +16,7 @@ export default function AbonoModal({
 
     if (!selectedFinancialRecord) return null;
 
-    const totalPaid = (selectedFinancialRecord.payments || []).reduce((s, p) => s + p.amount, 0)
+    const totalPaid = (selectedFinancialRecord.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0)
         + (selectedFinancialRecord.paid && !selectedFinancialRecord.payments ? selectedFinancialRecord.paid : 0);
     const debt = (selectedFinancialRecord.total || 0) - totalPaid;
 
@@ -187,13 +187,13 @@ export default function AbonoModal({
                             // guardamos quote_id dentro del pago (data JSONB).
                             if (paymentInput.quoteId) newPayment.quote_id = String(paymentInput.quoteId);
 
-                            const currentPayments = selectedFinancialRecord.payments || [];
+                            const currentPayments = [...(selectedFinancialRecord.payments || [])];
                             if (!selectedFinancialRecord.payments && selectedFinancialRecord.paid > 0) {
                                 currentPayments.push({ amount: selectedFinancialRecord.paid, method: 'Histórico', date: selectedFinancialRecord.date });
                             }
 
                             const updatedPayments = [...currentPayments, newPayment];
-                            const newTotalPaid = updatedPayments.reduce((s, p) => s + p.amount, 0);
+                            const newTotalPaid = updatedPayments.reduce((s, p) => s + (Number(p.amount) || 0), 0);
                             const nr = { ...selectedFinancialRecord, paid: newTotalPaid, payments: updatedPayments };
 
                             // F10 (A6): el resultado del save se chequea. Antes se
@@ -201,7 +201,15 @@ export default function AbonoModal({
                             // mirar si el upsert falló: el abono se perdía al
                             // recargar. Si falla: revertir el estado optimista,
                             // notify de error real y NO cerrar el modal.
-                            setFinancialRecords(financialRecords.map(h => h.id === nr.id ? nr : h));
+                            // El registro puede venir del histórico completo de Deudores y
+                            // no estar en financialRecords (rango de 90 días): si falta, se
+                            // agrega para que el pago quede visible y cuente en la deuda.
+                            setFinancialRecords(prev => {
+                                const base = Array.isArray(prev) ? prev : financialRecords;
+                                return base.some(h => h.id === nr.id)
+                                    ? base.map(h => h.id === nr.id ? nr : h)
+                                    : [nr, ...base];
+                            });
                             const guardadoOk = await saveToSupabase('financials', nr.id, nr);
                             if (!guardadoOk) {
                                 setFinancialRecords(financialRecords);

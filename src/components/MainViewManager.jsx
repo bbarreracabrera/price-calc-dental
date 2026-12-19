@@ -188,6 +188,7 @@ export default function MainViewManager(props) {
                         notify={notify} sendWhatsApp={sendWhatsApp} setSelectedImg={setSelectedImg}
                         config={config}
                         financialRecords={financialRecords}
+                        setFinancialRecords={setFinancialRecords}
                         supabase={supabase}
                         // C3: la conversión presupuesto → agenda usa el flujo de citas existente
                         team={team} saveToSupabase={saveToSupabase} setAppointments={setAppointments}

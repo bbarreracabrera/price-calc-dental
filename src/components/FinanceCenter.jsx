@@ -111,7 +111,12 @@ export default function FinanceCenter({
     // rango de fechas del dashboard). Antes una deuda de más de 90 días dejaba
     // de aparecer en la planilla y el total por recuperar quedaba subestimado.
     // Mientras no termina la carga se usa el rango actual como hasta ahora.
-    const deudores = (historicoFinanciero || incomeRecords).filter(h => saldoPendienteRegistro(h) > 0);
+    // Si se registra un pago desde Deudores sobre una cuenta antigua, el
+    // registro actualizado entra por financialRecords; este mapa lo prioriza
+    // sobre la copia del histórico para que la planilla se actualice al instante.
+    const mapaDeuda = new Map((historicoFinanciero || []).map(r => [r.id, r]));
+    (financialRecords || []).forEach(r => mapaDeuda.set(r.id, r));
+    const deudores = [...mapaDeuda.values()].filter(h => saldoPendienteRegistro(h) > 0);
     const deudaTotal = historicoFinanciero
         ? deudores.reduce((acc, h) => acc + saldoPendienteRegistro(h), 0)
         : totalDebt;
@@ -625,6 +630,12 @@ export default function FinanceCenter({
                                                 <span className="text-[11px] font-black text-red-400 uppercase tracking-widest block">Saldo</span>
                                                 <p className="font-black text-red-500 text-2xl tracking-tighter">${pending.toLocaleString()}</p>
                                             </div>
+                                            <button
+                                                onClick={() => onOpenAbonoModal?.(h, pending)}
+                                                className="flex items-center gap-2 px-5 py-3 bg-white border border-[#D9D2C7] hover:border-[#46523C] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-[3px] transition-all"
+                                            >
+                                                <CreditCard size={16}/> Registrar pago
+                                            </button>
                                             <button 
                                                 onClick={()=>{
                                                     const patientId = h.patientId || Object.keys(patientRecords).find(k => patientRecords[k]?.personal?.legalName === h.patientName);
