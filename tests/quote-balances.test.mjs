@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { abonosDelQuote, saldoDePresupuestos } from '../src/utils/quoteBalances.js';
+import { abonosDelQuote, saldoDePresupuestos, saldoPendienteRegistro } from '../src/utils/quoteBalances.js';
 
 const quotes = [
     { id: 'q1', total: 100000 },
@@ -34,4 +34,12 @@ test('saldoDePresupuestos descuenta abonos reales y no deja saldo negativo', () 
 test('un abono sin quote_id no se imputa a ningún presupuesto', () => {
     const records = [{ type: 'income', payments: [{ amount: 30000 }, { quote_id: null, amount: 10000 }] }];
     assert.equal(saldoDePresupuestos([{ id: 'q1', total: 80000 }], records), 80000);
+});
+
+test('saldoPendienteRegistro usa pagos o el campo legacy paid y nunca queda negativo', () => {
+    assert.equal(saldoPendienteRegistro({ total: 100000, payments: [{ amount: 30000 }, { amount: '20000' }] }), 50000);
+    assert.equal(saldoPendienteRegistro({ total: 100000, paid: 40000 }), 60000);
+    assert.equal(saldoPendienteRegistro({ total: 100000, paid: 150000 }), 0);
+    assert.equal(saldoPendienteRegistro({ total: 100000, paid: 40000, payments: [] }), 60000);
+    assert.equal(saldoPendienteRegistro(null), 0);
 });

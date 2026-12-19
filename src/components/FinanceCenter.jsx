@@ -8,6 +8,7 @@ import { supabase } from '../supabase';
 import { useDialog } from './DialogProvider';
 import { PAYMENT_METHODS as METODOS_PAGO } from '../utils/paymentMethods';
 import BoletaAssistantModal from './BoletaAssistantModal';
+import { saldoPendienteRegistro } from '../utils/quoteBalances';
 
 const FINANCE_PRESETS = [
     { key: 'week',    label: 'Última semana',  days: 7 },
@@ -47,7 +48,7 @@ export default function FinanceCenter({
     const [historicoIntento, setHistoricoIntento] = useState(0);
 
     useEffect(() => {
-        if (financeTab !== 'honorarios' || historicoFinanciero || cargandoHistorico || errorHistorico || !adminEmail) return;
+        if (!['honorarios', 'deudores'].includes(financeTab) || historicoFinanciero || cargandoHistorico || errorHistorico || !adminEmail) return;
         let cancelado = false;
         setCargandoHistorico(true);
         (async () => {
@@ -105,6 +106,15 @@ export default function FinanceCenter({
     const filteredExpenses = totalExpenses;
     const filteredProfit = netProfit;
     const filteredPayments = incomeRecords.flatMap(r => r.payments || []);
+
+    // CxC: al abrir Deudores se carga el histórico financiero completo (sin el
+    // rango de fechas del dashboard). Antes una deuda de más de 90 días dejaba
+    // de aparecer en la planilla y el total por recuperar quedaba subestimado.
+    // Mientras no termina la carga se usa el rango actual como hasta ahora.
+    const deudores = (historicoFinanciero || incomeRecords).filter(h => saldoPendienteRegistro(h) > 0);
+    const deudaTotal = historicoFinanciero
+        ? deudores.reduce((acc, h) => acc + saldoPendienteRegistro(h), 0)
+        : totalDebt;
 
     const handlePresetChange = (e) => {
         const preset = FINANCE_PRESETS.find(p => p.key === e.target.value);
@@ -584,17 +594,23 @@ export default function FinanceCenter({
                             </div>
                             <div className="text-right">
                                 <span className="text-[11px] font-black text-red-400 uppercase tracking-[0.2em] block mb-1">Total por Recuperar</span>
-                                <h2 className="text-4xl font-black text-red-600 tracking-tighter">${totalDebt.toLocaleString()}</h2>
+                                <h2 className="text-4xl font-black text-red-600 tracking-tighter">${deudaTotal.toLocaleString()}</h2>
                             </div>
                         </div>
 
+                        {cargandoHistorico && (
+                            <p className="text-[11px] font-bold text-[#8A7F74]">Cargando el historial completo de deuda…</p>
+                        )}
+                        {errorHistorico && (
+                            <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-red-700 bg-red-50 border border-red-100 rounded-[3px] px-4 py-3">
+                                <span>No se pudo cargar el historial completo; se muestra solo el rango de fechas seleccionado.</span>
+                                <button onClick={reintentarHistorico} className="px-3 py-1.5 rounded-[3px] border border-red-200 bg-white hover:bg-red-50 font-black uppercase tracking-widest">Reintentar</button>
+                            </div>
+                        )}
+
                         <div className="grid gap-4">
-                            {incomeRecords.filter(h => {
-                                const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
-                                return (h.total || 0) - paid > 0;
-                            }).map(h => {
-                                const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
-                                const pending = (h.total || 0) - paid; 
+                            {deudores.map(h => {
+                                const pending = saldoPendienteRegistro(h);
                                 return (
                                     <div key={h.id} className="p-6 bg-white rounded-[3px] border border-red-100 hover:shadow-md transition-all flex flex-col md:flex-row justify-between items-center gap-6">
                                         <div className="flex items-center gap-4 w-full md:w-auto">

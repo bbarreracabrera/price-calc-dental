@@ -300,6 +300,22 @@ Segundo bloque de la prioridad #2 del usuario (agenda/ausencias), sin cambiar re
 
 ---
 
+## 15. Novena tanda: CxC independiente del rango de fechas (19-12-2026)
+
+Primer avance de la prioridad #1 (cerrar presupuesto → cuenta por cobrar → pago → caja), acotado a la lectura correcta de la deuda existente:
+
+- **Deudores ya no depende de los 90 días del dashboard.** `FinanceCenter` ya tenía un fetch dedicado sin filtro de fecha para Honorarios; ahora también se dispara al abrir la pestaña Deudores. La planilla y el “Total por Recuperar” usan el histórico completo de `financials` del tenant; mientras carga se mantiene el rango actual como respaldo, y si el fetch falla se muestra un aviso con **Reintentar** (no un vacío silencioso).
+- Se extrajo `saldoPendienteRegistro()` a `src/utils/quoteBalances.js`, reutilizada por FinanceCenter y cubierta con 4 pruebas (pagos, legacy `paid`, abono mayor al total y entradas inválidas). `npm test` queda en **75 pruebas**.
+- **No se creó todavía la cuenta por cobrar automática al aceptar un presupuesto ni el alta directa de ingresos en Caja.** Eso requiere definir reglas de negocio (momento de reconocimiento, permisos, pagos parciales/directos y boletas) que están en las preguntas abiertas al usuario; este bloque solo corrige la visibilidad de deuda ya registrada.
+
+**Verificación:** ESLint de los archivos tocados → exit 0; `npm test` → 75/75; build al cierre en §15.1.
+
+### 15.1 Verificación de build
+
+- `npm run build` → **exit 0**, `✓ built in 39.32s`; PWA 122 entries / 7867.47 KiB; solo warning de chunks >500 kB. Log en `analysis/turn16-build.txt`.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
