@@ -316,6 +316,30 @@ Primer avance de la prioridad #1 (cerrar presupuesto → cuenta por cobrar → p
 
 ---
 
+## 16. Dirección de producto y alcance enero 2027 (respuestas del usuario)
+
+El usuario aclaró el rumbo:
+
+- La atención clínica funciona bien; **el mayor punto débil es transaccional**: no hay un sistema legítimo de cobro en la app, ni integración SII para boletas/facturas, ni receta electrónica MINSAL.
+- Confirmaciones: hoy WhatsApp/correo manual y textos preestablecidos poco atractivos; quieren **confirmaciones repetidas cada ciertos días** y explorar **IA para un bot barato**; falta dominio propio.
+- Público objetivo: **dentistas solos, sin asistente ni secretaria**. Roles actuales suficientes; una sola clínica por seguridad.
+- Ambición: clínica “todo en uno” multidispositivo y, a futuro, **CAD/CAM comparable a BlueSkyPlan/exocad/CEREC**. DSD: diseño y planificación 2D/3D personalizable, guiado, con simulaciones fidedignas; la IA acelera, no diseña.
+- 200 MB DICOM / 50 MB lab probablemente no alcanzan; falta definir estrategia de almacenamiento.
+- **Lanzamiento ideal: enero 2027.**
+
+**Lectura:** en ~6 semanas no es realista tener CAD/CAM nivel exocad/CEREC + SII + receta electrónica + bot WhatsApp de producción. Se propone un **MVP de enero**:
+
+1. Cobros internos/CxC: presupuesto aceptado → cuenta por cobrar, registro de pagos/abonos (efectivo/tarjeta/transferencia/MercadoPago), caja, saldo del paciente y comprobante interno PDF + exportación; SII después con proveedor certificado.
+2. Confirmaciones repetidas (p. ej. 5/2/1 días antes) con plantillas; click-to-chat WhatsApp en el primer tramo y email cuando exista dominio; bot/API solo si hay presupuesto.
+3. Onboarding con datos reales.
+4. DSD 2D guiado y persistente para enero; 3D/CAD/CAM y receta electrónica como fases posteriores.
+
+**Decisiones pendientes para congelar el alcance:** (1) ¿MercadoPago como pasarela de cobro o solo registro manual?; (2) ¿SII bloqueante para enero o comprobante interno + exportación primero?; (3) ¿WhatsApp Business API o click-to-chat + IA barata? ¿cuándo se compra dominio?; (4) ¿presupuesto/cuenta para IA?; (5) origen/volumen de importación; (6) si enero exige DSD 2D o 3D; (7) tamaños reales de DICOM/STL y presupuesto de almacenamiento; (8) quién valida y qué no se puede romper.
+
+Detalle completo en `analysis/product-decisions-2026-12-19.md`.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
