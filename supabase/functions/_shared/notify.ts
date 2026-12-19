@@ -97,17 +97,34 @@ function escapeHtml(s: string): string {
  * Envía la notificación al admin de la cita. Nunca lanza: devuelve el
  * resultado para que el caller decida (la cita ya quedó confirmada; un fallo
  * de email no debe romper el webhook).
+ *
+ * `retryable` distingue fallos transitorios (red, 408/425/429/5xx) de
+ * configuración/errores permanentes (p. ej. RESEND_API_KEY ausente o 4xx).
+ * El webhook solo debe devolver 500 a MercadoPago en los primeros.
  */
+export function isRetryableResendStatus(status: number): boolean {
+    return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
 export async function sendBookingNotificationToAdmin(
     d: BookingNotificationData,
-): Promise<{ sent: boolean; error?: string }> {
+): Promise<{ sent: boolean; error?: string; retryable?: boolean }> {
     const RESEND_API_KEY = Deno.env.get("RESEND_API_KEY");
     if (!RESEND_API_KEY) {
         console.warn("[notify] RESEND_API_KEY no configurada: no se envía notificación de reserva");
-        return { sent: false, error: "RESEND_API_KEY no configurada" };
+        return { sent: false, error: "RESEND_API_KEY no configurada", retryable: false };
     }
     const FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL") || "hola@shiningclouddental.cl";
-    const { subject, html } = buildBookingEmail(d);
+    let subject: string;
+    let html: string;
+    try {
+        ({ subject, html } = buildBookingEmail(d));
+    } catch (e) {
+        // Un dato malformado (p. ej. clinicEmail ausente en una fila legada) es
+        // permanente: reintentar no lo arregla y no debe crear un bucle 500.
+        console.error("[notify] payload inválido para construir el email:", e);
+        return { sent: false, error: "invalid_notification_payload", retryable: false };
+    }
     try {
         const res = await fetch("https://api.resend.com/emails", {
             method: "POST",
@@ -125,11 +142,15 @@ export async function sendBookingNotificationToAdmin(
         if (!res.ok) {
             const errText = await res.text();
             console.error("[notify] Resend error:", errText);
-            return { sent: false, error: `Resend ${res.status}` };
+            return {
+                sent: false,
+                error: `Resend ${res.status}`,
+                retryable: isRetryableResendStatus(res.status),
+            };
         }
         return { sent: true };
     } catch (e) {
         console.error("[notify] error enviando email:", e);
-        return { sent: false, error: "network_error" };
+        return { sent: false, error: "network_error", retryable: true };
     }
 }

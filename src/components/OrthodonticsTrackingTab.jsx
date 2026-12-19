@@ -1,22 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Edit3, Trash2, Save, X, Calendar, Tag, GitBranch, Ruler, Type, Droplets, ListTodo } from 'lucide-react';
 import { supabase } from '../supabase';
 
 export default function OrthodonticsTrackingTab({
-    p, getPatient, selectedPatientId, savePatientData, notify, session
+    selectedPatientId, notify, session
 }) {
     const [orthoRecords, setOrthoRecords] = useState([]);
     const [newRecord, setNewRecord] = useState(null);
     const [editingRecordId, setEditingRecordId] = useState(null);
     const [loading, setLoading] = useState(true);
+    // notify se recrea en App en cada render; el ref evita re-fetches por cambio de identidad.
+    const notifyRef = useRef(notify);
+    useEffect(() => { notifyRef.current = notify; }, [notify]);
 
-    useEffect(() => {
-        if (selectedPatientId) {
-            fetchOrthoRecords();
-        }
-    }, [selectedPatientId]);
-
-    const fetchOrthoRecords = async () => {
+    const fetchOrthoRecords = useCallback(async () => {
         setLoading(true);
         const { data, error } = await supabase
             .from('orthodontics_tracking')
@@ -26,12 +23,18 @@ export default function OrthodonticsTrackingTab({
 
         if (error) {
             console.error('Error fetching orthodontics records:', error);
-            notify('Error al cargar registros de ortodoncia.', 'error');
+            notifyRef.current?.('Error al cargar registros de ortodoncia.', 'error');
         } else {
             setOrthoRecords(data);
         }
         setLoading(false);
-    };
+    }, [selectedPatientId]);
+
+    useEffect(() => {
+        if (!selectedPatientId) return;
+        const timer = setTimeout(() => fetchOrthoRecords(), 0);
+        return () => clearTimeout(timer);
+    }, [selectedPatientId, fetchOrthoRecords]);
 
     const handleAddRecord = () => {
         setNewRecord({

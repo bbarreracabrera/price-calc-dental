@@ -82,3 +82,15 @@ test('los tres webhooks usan el data.id firmado y no confían solo en el body', 
         assert.match(src, /bodyDataId\.toLowerCase\(\) !== signedDataId\.toLowerCase\(\)/, `${handler} debe rechazar un body con otro id`);
     }
 });
+
+test('el webhook de pagos usa transición condicional y claim atómico de notificación', () => {
+    const src = read('../supabase/functions/mercadopago-webhook/index.ts');
+    assert.match(src, /\.eq\("data->>status", "pending_payment"\)/);
+    assert.match(src, /\.eq\("data->>status", "agendado"\)/);
+    assert.match(src, /\.eq\("data->>notified", "false"\)/);
+    assert.match(src, /\.eq\("data->>mp_payment_id", paymentId\)/);
+    assert.match(src, /retry_notification/);
+    assert.match(src, /notifyApprovedAppointment/);
+    assert.match(src, /failed_retryable/);
+    assert.match(src, /failed_permanent/);
+});

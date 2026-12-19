@@ -1,22 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Edit3, Trash2, Save, X, Calendar, Tag, Crosshair, Ruler, FlaskConical, Droplets, Microscope } from 'lucide-react';
 import { supabase } from '../supabase';
 
 export default function EndodonticsTrackingTab({
-    p, getPatient, selectedPatientId, savePatientData, notify, session
+    selectedPatientId, notify, session
 }) {
     const [endoRecords, setEndoRecords] = useState([]);
     const [newRecord, setNewRecord] = useState(null);
     const [editingRecordId, setEditingRecordId] = useState(null);
     const [loading, setLoading] = useState(true);
+    // notify se recrea en App en cada render; el ref evita re-fetches por cambio de identidad.
+    const notifyRef = useRef(notify);
+    useEffect(() => { notifyRef.current = notify; }, [notify]);
 
-    useEffect(() => {
-        if (selectedPatientId) {
-            fetchEndoRecords();
-        }
-    }, [selectedPatientId]);
-
-    const fetchEndoRecords = async () => {
+    const fetchEndoRecords = useCallback(async () => {
         setLoading(true);
         const { data, error } = await supabase
             .from('endodontics_tracking')
@@ -26,12 +23,18 @@ export default function EndodonticsTrackingTab({
 
         if (error) {
             console.error('Error fetching endodontics records:', error);
-            notify('Error al cargar registros de endodoncia.', 'error');
+            notifyRef.current?.('Error al cargar registros de endodoncia.', 'error');
         } else {
             setEndoRecords(data);
         }
         setLoading(false);
-    };
+    }, [selectedPatientId]);
+
+    useEffect(() => {
+        if (!selectedPatientId) return;
+        const timer = setTimeout(() => fetchEndoRecords(), 0);
+        return () => clearTimeout(timer);
+    }, [selectedPatientId, fetchEndoRecords]);
 
     const handleAddRecord = () => {
         setNewRecord({

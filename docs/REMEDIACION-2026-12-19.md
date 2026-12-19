@@ -70,15 +70,16 @@ Este documento resume la primera tanda de correcciones derivadas de la auditorí
 
 ## 5. Pruebas y CI
 
-- `npm test` ahora ejecuta: `tests/smoke.mjs` (29 casos DICOM/STL) + `tests/mp-signature.test.mjs` (11 casos) + `tests/security-static.test.mjs` (5 guardas estáticas).
+- `npm test` ahora ejecuta: `tests/smoke.mjs` (29 casos DICOM/STL) + `tests/mp-signature.test.mjs` (11 casos) + `tests/security-static.test.mjs` (6 guardas estáticas) + `tests/appointment-payment-state.test.mjs` (9) + `tests/notify-policy.test.mjs` (6).
 - CI pasa de Node 22 a **Node 24** (para importar el helper `.ts` con el type stripping nativo de Node en las pruebas), y `package.json` declara `engines.node >=24` para que local y CI coincidan.
 - El step de auditoría de dependencias de producción dejó de tener `continue-on-error`: `npm audit --omit=dev --audit-level=high` devuelve **exit 0** ahora (7 moderadas, 0 altas/críticas) y bloqueará la introducción de nuevas altas/críticas de producción.
-- **Lint sigue sin bloquear:** se mantienen 163 errores / 34 avisos heredados (`npm run lint` exit 1) y el step conserva `continue-on-error: true`. La rama no introduce errores nuevos de lint (mismo conteo que `main`; los dos tests nuevos pasan ESLint sin mensajes).
+- **Lint:** el job completo conserva 151 errores / 31 avisos heredados y sigue informativo (`continue-on-error: true`), pero se añadió un **gate incremental bloqueante**: todo `.js/.jsx/.mjs` modificado en el PR/push debe pasar ESLint con `--max-warnings=0`. Las tres pestañas clínicas tocadas quedaron en 0E/0W (se quitaron props sin uso y se corrigió su efecto con `useCallback` + `setTimeout` cancelable). El resto de la deuda de lint sigue pendiente.
 
 ### Verificación ejecutada en local (Windows, Node 24.12.0, npm 11.6.2)
 
-- `npm test`: **29 + 11 + 5 = 45 pruebas OK**; 0 fallos.
+- `npm test` (segunda tanda): **29 + 11 + 6 + 9 + 6 = 61 pruebas OK**; 0 fallos.
 - `npm run build` (corrida final tras `npm ci` limpio): **exit 0**, `✓ built in 48.51s`; PWA 121 entries / 7862.99 KiB. Aviso de chunks >500 kB (incluye `Settings` 2,747.31 kB y `xlsx` 491.83 kB); no rompe el build.
+- `npm run build` (cierre de la segunda tanda): **exit 0**, `✓ built in 39.53s`; PWA 121 entries / 7863.32 KiB; mismos warnings no bloqueantes.
 - `npm audit`: 10 moderadas / 0 altas / 0 críticas (total); 7 moderadas / 0 altas / 0 críticas (producción).
 - `npm audit --omit=dev --audit-level=high`: **exit 0**.
 - `npm ci --ignore-scripts`: **exit 0** con el lock actualizado (652 paquetes, ~2 min); `npm ci --dry-run` también había dado exit 0. El primer `npm ci` real en el runner de GitHub queda por verse cuando se haga push.
@@ -96,19 +97,44 @@ Este documento resume la primera tanda de correcciones derivadas de la auditorí
    supabase functions deploy saas-webhook --no-verify-jwt
    ```
 4. **Revisar secretos de MP:** `MP_WEBHOOK_SECRET` debe coincidir con el secret de firma del dashboard de MercadoPago. Opcionalmente definir `MP_WEBHOOK_TOLERANCE_SECONDS` (p. ej. `300`) solo después de confirmar que los reintentos de MP no reutilizan un `ts` viejo.
-5. **Hacer una prueba end-to-end** con un pago y una suscripción de prueba: confirmar que el webhook responde 200, que la cita pasa a `agendado` y que una suscripción se activa. Revisar los logs de Supabase.
-6. **Push y PR:** `git push -u origin fix/seguridad-critica` y abrir PR contra `main`. Activar branch protection con required checks; no fusionar sin revisar el diff.
+5. **Configurar `RESEND_API_KEY`** si se quiere notificación por email del pago aprobado. Si falta, la cita igual queda `agendado` y el webhook responde 200 (fallo permanente, sin bucle 500), pero el dentista no recibe el correo hasta configurarla o hasta un nuevo evento.
+6. **Hacer una prueba end-to-end** con un pago y una suscripción de prueba: confirmar que el webhook responde 200, que la cita pasa a `agendado` y que una suscripción se activa. Revisar los logs de Supabase.
+7. **Push y PR:** subir el nuevo commit de `fix/seguridad-critica` y abrir/actualizar el PR contra `main`. Activar branch protection con required checks; no fusionar sin revisar el diff.
 
 ---
 
 ## 7. Pendientes inmediatos (siguiente tanda)
 
 1. **Probar en vivo** firma, migración y pestañas clínicas; no se pudo acceder a Supabase/MercadoPago desde la sesión.
-2. **Idempotencia/concurrencia de `mercadopago-webhook`:** rama de idempotencia inalcanzable (`:305-310`), ausencia de lock/dedupe por event id y notificación no reintentada si falla tras marcar `agendado`.
-3. **Lint y CI:** bajar los 163 errores / 34 avisos, quitar `continue-on-error` del lint y activar protección de `main`; el comentario de `ci.yml` apunta a `docs/PENDIENTES.md`, que no documenta lint/CI.
+2. **Idempotencia/reintentos (implementado en §8):** quedan como riesgos residuales la ventana de crash entre claim y envío (notificación at-most-once si el proceso muere), un posible email duplicado si Resend confirma pero la respuesta se pierde, y filas legadas con `notified` ausente (no se reintentan). No requiere migración SQL.
+3. **Lint y CI:** bajar los 151 errores / 31 avisos restantes y quitar `continue-on-error` del lint completo; el nuevo gate incremental ya bloquea los archivos tocados. Activar protección de `main` (sigue `protected:false`); no hay run de CI de esta rama hasta el push.
 4. **RLS y Storage:** revisar `reminder_log` en vivo; policies «God Mode» con email hardcodeado; policies de Storage no versionadas; validación de magic bytes solo cliente y con `catch` fail-open.
 5. **Cifrado/retención:** AES-GCM actual solo cubre la cola offline con clave derivada de `userId`; definir cifrado de campos clínicos y política de retención/borrado de 15 años (hoy no hay job que la garantice; hay hard-deletes).
 6. **Dependencias:** evaluar actualización de `@kitware/vtk.js`/cornerstone (10 moderadas); retirar `html2canvas` directo si no se usa; valorar fijar mínimos de `vite`/`postcss` en `package.json`.
 7. **Documentación:** actualizar `README.md` raíz (sigue siendo plantilla de Vite), `PENDIENTES.md` (septiembre) y el README de migraciones (solo documenta 4 de 17); corregir la referencia a la migración inexistente `20260917_patients_rut_unico.sql`.
 
 Las fases 2–4 del plan (errores funcionales/eficiencia, mejoras de producto, planes y voz/Diseño de Sonrisa) quedan fuera de esta tanda y deben priorizarse después de cerrar la verificación en vivo de estos cambios.
+
+---
+
+## 8. Segunda tanda: idempotencia de pagos y lint incremental
+
+### 8.1 Webhook de pagos: máquina de estados atómica
+
+Archivo nuevo `supabase/functions/_shared/appointment-payment-state.ts` (reglas puras) y cambios en `mercadopago-webhook/index.ts`:
+
+- **Transición atómica:** el paso `pending_payment → agendado/rechazado` ahora es un `UPDATE` condicionado por `data->>status = 'pending_payment'` y `SELECT id`. Si dos entregas concurrentes leyeron `pending_payment`, solo una actualiza; la perdedora responde `200 { skipped: "concurrent_transition" }` y no notifica. Se eliminó la rama de idempotencia inalcanzable anterior.
+- **Claim de notificación:** tras confirmar el pago, el envío se reclama con un `UPDATE` condicionado por `status = agendado`, `mp_payment_id` y `notified = false`; solo una entrega envía el correo. El merge inicial sella `notified: false`.
+- **Reintento real:** si el envío falla de forma transitoria, se libera el claim (`notified: false`) y el webhook responde **500** para que MercadoPago reintente; el siguiente intento entra por `retry_notification` y reenvía solo la notificación, sin tocar la cita.
+- **Sin bucle por configuración:** `notify.ts` ahora informa `retryable`. Sin `RESEND_API_KEY` o con 4xx de Resend el fallo es permanente: la cita queda `agendado` (el dinero sí se confirmó), se responde **200** y se registra el error; solo 408/425/429/5xx/red devuelven 500.
+- **Rollback seguro:** antes de liberar el claim se relee la cita y se exige `agendado` + mismo `mp_payment_id` + `notified=true`, para no revivir estados ni pisar ediciones hechas durante el envío.
+- **Riesgos residuales conocidos:** si el proceso muere justo después del claim, `notified=true` puede quedar sin email (at-most-once; mitigable con lease/outbox/alerta); si Resend confirma pero la respuesta se pierde, el reintento puede duplicar el correo; las filas legadas con `notified` ausente no se reenvían. No se añadió dedupe por `event_id` porque el estado + payment id ya hacen idempotentes los reintentos; si se quiere trazabilidad por evento, una tabla `webhook_events` sería el siguiente paso.
+
+**Pruebas:** `tests/appointment-payment-state.test.mjs` (9) cubre decisiones y merges; `tests/notify-policy.test.mjs` (6) cubre clasificación de errores, ausencia de API key y payload inválido; `tests/security-static.test.mjs` añade guardas de las condiciones atómicas. No hay test de integración contra Postgres: la atomicidad real se apoya en la semántica de `UPDATE` con filtros JSONB y debe validarse con un pago de prueba real.
+
+### 8.2 Lint incremental bloqueante
+
+- Las tres pestañas clínicas quedaron limpias: se eliminaron 3 props sin uso por archivo y el efecto de carga se corrigió con `useCallback` + `setTimeout(..., 0)` cancelable (sin setState síncrono en effect). La notificación de error usa un `notifyRef` para no depender de la identidad no memoizada de `notify` en `App.jsx` y evitar re-fetches en cada render.
+- `npm run lint` completo baja de 163/34 a **151 errores / 31 avisos** (la deuda heredada sigue en el job informativo).
+- `.github/workflows/ci.yml` incorpora `fetch-depth: 0` y un step bash bloqueante que ejecuta ESLint con `--max-warnings=0` solo sobre los `.js/.jsx/.mjs` modificados respecto de la base del PR/push (`pull_request.base.sha` o `event.before`).
+- `main` sigue sin branch protection: el gate solo será realmente obligatorio cuando se active en GitHub.

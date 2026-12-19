@@ -1,22 +1,19 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Edit3, Trash2, Save, X, Calendar, Tag, HardDrive, Ruler, Shield, Layers, Bone } from 'lucide-react';
 import { supabase } from '../supabase';
 
 export default function ImplantologyTrackingTab({
-    p, getPatient, selectedPatientId, savePatientData, notify, session
+    selectedPatientId, notify, session
 }) {
     const [implantRecords, setImplantRecords] = useState([]);
     const [newRecord, setNewRecord] = useState(null);
     const [editingRecordId, setEditingRecordId] = useState(null);
     const [loading, setLoading] = useState(true);
+    // notify se recrea en App en cada render; el ref evita re-fetches por cambio de identidad.
+    const notifyRef = useRef(notify);
+    useEffect(() => { notifyRef.current = notify; }, [notify]);
 
-    useEffect(() => {
-        if (selectedPatientId) {
-            fetchImplantRecords();
-        }
-    }, [selectedPatientId]);
-
-    const fetchImplantRecords = async () => {
+    const fetchImplantRecords = useCallback(async () => {
         setLoading(true);
         const { data, error } = await supabase
             .from('implantology_tracking')
@@ -26,12 +23,18 @@ export default function ImplantologyTrackingTab({
 
         if (error) {
             console.error('Error fetching implantology records:', error);
-            notify('Error al cargar registros de implantología.', 'error');
+            notifyRef.current?.('Error al cargar registros de implantología.', 'error');
         } else {
             setImplantRecords(data);
         }
         setLoading(false);
-    };
+    }, [selectedPatientId]);
+
+    useEffect(() => {
+        if (!selectedPatientId) return;
+        const timer = setTimeout(() => fetchImplantRecords(), 0);
+        return () => clearTimeout(timer);
+    }, [selectedPatientId, fetchImplantRecords]);
 
     const handleAddRecord = () => {
         setNewRecord({
