@@ -1,10 +1,22 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ShieldCheck, Wind, Sparkles, Plus, ArrowRight, Trash2, AlertTriangle, CheckCircle2, List, ClipboardList, Save, X, Edit3, Link2, PackageX, Search } from 'lucide-react';
 import { useDialog } from './DialogProvider';
 import { supabase } from '../supabase';
 
+// Genera el id local de un item nuevo de inventario. Vive fuera del componente
+// para que la generación (Date.now) ocurra solo al guardar, no durante el render.
+const createInventoryId = () => `inv_${Date.now()}`;
+
+// Consulta única del inventario de esterilización; la comparten la carga
+// inicial (efecto) y las recargas posteriores a guardar/eliminar.
+const fetchSterilizationInventory = (clinicEmail) => supabase
+    .from('sterilization_inventory')
+    .select('*')
+    .eq('clinic_email', clinicEmail)
+    .order('item_name', { ascending: true });
+
 export default function SterilizationView({ 
-    themeMode, t, sterilizationItems, setSterilizationItems, saveToSupabase, notify, session, config
+    sterilizationItems, setSterilizationItems, saveToSupabase, notify, session, config
 }) {
     const { confirm } = useDialog();
     const [newKitName, setNewKitName] = useState('');
@@ -12,25 +24,22 @@ export default function SterilizationView({
     const [newKitQty, setNewKitQty] = useState(1);
     const [activeTab, setActiveTab] = useState('kanban'); // 'kanban' o 'inventory'
     const [inventory, setInventory] = useState([]);
-    const [loadingInventory, setLoadingInventory] = useState(false);
+    // Arranca cargando: la carga inicial la dispara el efecto de montaje.
+    const [loadingInventory, setLoadingInventory] = useState(true);
     const [showNewItemModal, setShowNewItemModal] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
     const [sterilSearch, setSterilSearch] = useState('');
 
-    // El inventario se necesita en AMBAS pestañas: en "Inventario" para listarlo,
-    // y en "Ciclos" para poder vincular un kit nuevo a un item real. Por eso se
-    // carga al montar el componente, no solo al entrar a la pestaña de inventario.
+    // Referencia siempre actualizada a notify para que el efecto de montaje no
+    // dependa de una función que puede cambiar de identidad en cada render.
+    const notifyRef = useRef(notify);
     useEffect(() => {
-        fetchInventory();
-    }, []);
+        notifyRef.current = notify;
+    }, [notify]);
 
     const fetchInventory = async () => {
         setLoadingInventory(true);
-        const { data, error } = await supabase
-            .from('sterilization_inventory')
-            .select('*')
-            .eq('clinic_email', session?.user?.email)
-            .order('item_name', { ascending: true });
+        const { data, error } = await fetchSterilizationInventory(session?.user?.email);
 
         if (error) {
             console.error('Error fetching sterilization inventory:', error);
@@ -41,11 +50,32 @@ export default function SterilizationView({
         setLoadingInventory(false);
     };
 
+    // El inventario se necesita en AMBAS pestañas: en "Inventario" para listarlo,
+    // y en "Ciclos" para poder vincular un kit nuevo a un item real. Por eso se
+    // carga al montar el componente, no solo al entrar a la pestaña de inventario.
+    useEffect(() => {
+        let cancelled = false;
+        const loadInventory = async () => {
+            const { data, error } = await fetchSterilizationInventory(session?.user?.email);
+            if (cancelled) return;
+
+            if (error) {
+                console.error('Error fetching sterilization inventory:', error);
+                notifyRef.current('Error al cargar inventario de esterilización.', 'error');
+            } else {
+                setInventory(data);
+            }
+            setLoadingInventory(false);
+        };
+        loadInventory();
+        return () => { cancelled = true; };
+    }, [session?.user?.email]);
+
     const handleSaveInventoryItem = async (item) => {
         const isNew = !item.id;
         const itemData = {
             ...item,
-            id: item.id || `inv_${Date.now()}`,
+            id: item.id || createInventoryId(),
             clinic_email: session?.user?.email
         };
 
@@ -328,7 +358,7 @@ export default function SterilizationView({
     const availableForKit = inventory.filter(i => (i.available_quantity || 0) > 0);
 
     // --- COMPONENTE DE TARJETA ---
-    const KitCard = ({ kit, icon: Icon, colorClass, nextStatus, nextLabel, nextColor }) => {
+    const KitCard = ({ kit, icon, colorClass, nextStatus, nextLabel, nextColor }) => {
         const dateObj = new Date(kit.last_updated);
         const timeStr = `${dateObj.toLocaleDateString('es-CL')} ${dateObj.toLocaleTimeString('es-CL', {hour: '2-digit', minute:'2-digit'})}`;
         
@@ -344,7 +374,7 @@ export default function SterilizationView({
             <div className={`p-4 rounded-[3px] bg-white border shadow-sm transition-all hover:shadow-md ${isExpired ? 'border-red-300 bg-red-50' : 'border-[#D9D2C7]/60'}`}>
                 <div className="flex justify-between items-start mb-3">
                     <div className="flex items-center gap-3">
-                        <div className={`p-2 rounded-[3px] ${colorClass}`}><Icon size={18}/></div>
+                        <div className={`p-2 rounded-[3px] ${colorClass}`}>{React.createElement(icon, { size: 18 })}</div>
                         <div>
                             <h4 className={`font-black text-sm ${isExpired ? 'text-red-700' : 'text-[#241F1B]'}`}>{kit.name}</h4>
                             <p className="text-[11px] font-bold text-[#5E554E] mt-0.5">{timeStr}</p>

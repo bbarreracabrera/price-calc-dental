@@ -18,7 +18,7 @@ const FINANCE_PRESETS = [
 ];
 
 export default function FinanceCenter({
-    themeMode, t, financialRecords, setFinancialRecords,
+    themeMode, financialRecords, setFinancialRecords,
     incomeRecords, expenseRecords, totalCollected, totalExpenses, totalDebt, netProfit,
     patientRecords, saveToSupabase, notify, onOpenAbonoModal, sendWhatsApp, getPatientPhone, financeTab, setFinanceTab,
     session, team = [], userRole, adminEmail,
@@ -81,7 +81,7 @@ export default function FinanceCenter({
             }
         })();
         return () => { cancelado = true; };
-    }, [financeTab, adminEmail, historicoFinanciero, cargandoHistorico, errorHistorico, historicoIntento]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [financeTab, adminEmail, historicoFinanciero, cargandoHistorico, errorHistorico, historicoIntento]);
 
     // F8 (A4): reintento manual del fetch del histórico.
     const reintentarHistorico = () => {
@@ -427,21 +427,24 @@ export default function FinanceCenter({
                         <div>
                             <h3 className="font-black text-[#241F1B] text-lg tracking-tight mb-4">Ingresos por método de pago</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                                {methodBreakdown.map(({ key, Icon, total, count, pct }) => (
-                                    <Card key={key} className={`rounded-[3px] border p-5 flex flex-col gap-3 bg-white transition-all ${count === 0 ? 'border-[#D9D2C7]/30 opacity-40' : 'border-[#D9D2C7]/60'}`}>
-                                        <div className="p-3 bg-[#FBFAF8] rounded-[3px] w-fit">
-                                            <Icon size={20} className="text-[#8A7F74]"/>
-                                        </div>
-                                        <div>
-                                            <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-1">{key}</p>
-                                            <p className="text-2xl font-black text-[#241F1B] tracking-tighter">${total.toLocaleString()}</p>
-                                        </div>
-                                        <div className="space-y-0.5">
-                                            <p className="text-[11px] font-bold text-[#46523C]">{pct}% del total</p>
-                                            <p className="text-[11px] font-bold text-[#5E554E]">{count} {count === 1 ? 'pago' : 'pagos'}</p>
-                                        </div>
-                                    </Card>
-                                ))}
+                                {methodBreakdown.map((entry) => {
+                                    const { key, Icon, total, count, pct } = entry;
+                                    return (
+                                        <Card key={key} className={`rounded-[3px] border p-5 flex flex-col gap-3 bg-white transition-all ${count === 0 ? 'border-[#D9D2C7]/30 opacity-40' : 'border-[#D9D2C7]/60'}`}>
+                                            <div className="p-3 bg-[#FBFAF8] rounded-[3px] w-fit">
+                                                <Icon size={20} className="text-[#8A7F74]"/>
+                                            </div>
+                                            <div>
+                                                <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-1">{key}</p>
+                                                <p className="text-2xl font-black text-[#241F1B] tracking-tighter">${total.toLocaleString()}</p>
+                                            </div>
+                                            <div className="space-y-0.5">
+                                                <p className="text-[11px] font-bold text-[#46523C]">{pct}% del total</p>
+                                                <p className="text-[11px] font-bold text-[#5E554E]">{count} {count === 1 ? 'pago' : 'pagos'}</p>
+                                            </div>
+                                        </Card>
+                                    );
+                                })}
                             </div>
                         </div>
                     </div>

@@ -6,7 +6,7 @@ import { getLocalDate } from '../constants';
 import { chequearAlergiaFarmaco } from '../utils/rxAllergies';
 
 export default function PrescriptionView({
-    themeMode, t, patientRecords, getPatient, savePatientData, setPatientRecords,
+    themeMode, patientRecords, getPatient, savePatientData, setPatientRecords,
     rxPatient, setRxPatient, medInput, setMedInput, prescription, setPrescription,
     notify, generatePDF, adminEmail, config = {}, setConfigLocal, saveToSupabase
 }) {
@@ -58,7 +58,7 @@ export default function PrescriptionView({
         const alerts = [];
         if (rxPatient.anamnesis.conditions) {
             const activas = Object.entries(rxPatient.anamnesis.conditions)
-                .filter(([_, value]) => value === true)
+                .filter(([, value]) => value === true)
                 .map(([key]) => key.toUpperCase());
             if (activas.length > 0) alerts.push(`Condiciones: ${activas.join(', ')}`);
         }

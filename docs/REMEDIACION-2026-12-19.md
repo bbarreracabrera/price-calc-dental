@@ -73,7 +73,7 @@ Este documento resume la primera tanda de correcciones derivadas de la auditorí
 - `npm test` ahora ejecuta: `tests/smoke.mjs` (29 casos DICOM/STL) + `tests/mp-signature.test.mjs` (11) + `tests/security-static.test.mjs` (9 guardas estáticas) + `tests/appointment-payment-state.test.mjs` (9) + `tests/notify-policy.test.mjs` (6) + `tests/file-validation.test.mjs` (6).
 - CI pasa de Node 22 a **Node 24** (para importar el helper `.ts` con el type stripping nativo de Node en las pruebas), y `package.json` declara `engines.node >=24` para que local y CI coincidan.
 - El step de auditoría de dependencias de producción dejó de tener `continue-on-error`: `npm audit --omit=dev --audit-level=high` devuelve **exit 0** ahora (7 moderadas, 0 altas/críticas) y bloqueará la introducción de nuevas altas/críticas de producción.
-- **Lint:** el job completo conserva 150 errores / 31 avisos heredados y sigue informativo (`continue-on-error: true`), pero hay un **gate incremental bloqueante**: todo `.js/.jsx/.mjs` modificado en el PR/push debe pasar ESLint con `--max-warnings=0`. Las tres pestañas clínicas, `uploadHandlers.js` y `LabShell.jsx` tocados quedaron en 0E/0W. El resto de la deuda de lint sigue pendiente.
+- **Lint:** al cierre de la cuarta tanda queda en **0 errores / 16 avisos** (eran 150/31); el step `Lint (bloqueante)` ya no tiene `continue-on-error`. Se retiró el gate incremental (redundante una vez que el lint completo pasa). Los 16 avisos restantes son informativos, principalmente `react-hooks/exhaustive-deps`; no bloquean `npm run lint`.
 
 ### Verificación ejecutada en local (Windows, Node 24.12.0, npm 11.6.2)
 
@@ -107,13 +107,38 @@ Este documento resume la primera tanda de correcciones derivadas de la auditorí
 
 1. **Probar en vivo** firma, migración y pestañas clínicas; no se pudo acceder a Supabase/MercadoPago desde la sesión.
 2. **Idempotencia/reintentos (implementado en §8):** quedan como riesgos residuales la ventana de crash entre claim y envío (notificación at-most-once si el proceso muere), un posible email duplicado si Resend confirma pero la respuesta se pierde, y filas legadas con `notified` ausente (no se reintentan). No requiere migración SQL.
-3. **Lint y CI:** bajar los 151 errores / 31 avisos restantes y quitar `continue-on-error` del lint completo; el nuevo gate incremental ya bloquea los archivos tocados. Activar protección de `main` (sigue `protected:false`); no hay run de CI de esta rama hasta el push.
+3. **Lint y CI:** **resuelto en §10** (0 errores, lint completo bloqueante). Queda activar protección de `main` (sigue `protected:false`) y ver el primer run de CI de esta rama.
 4. **RLS y Storage:** revisar en vivo las policies de Storage (el repo no las versiona; usar el script de auditoría); las policies «God Mode» siguen usando un email personal hardcodeado (decisión de producto: migrar a un rol explícito); el enforcement de MIME/tamaño de Storage se endureció en migración, pero la validación de firmas de archivo sigue siendo de cliente (un atacante con JWT puede llamar directo a Storage si las policies lo permiten).
 5. **Cifrado/retención:** AES-GCM actual solo cubre la cola offline con clave derivada de `userId`; definir cifrado de campos clínicos y política de retención/borrado de 15 años (hoy no hay job que la garantice; hay hard-deletes).
 6. **Dependencias:** evaluar actualización de `@kitware/vtk.js`/cornerstone (10 moderadas); retirar `html2canvas` directo si no se usa; valorar fijar mínimos de `vite`/`postcss` en `package.json`.
 7. **Documentación:** actualizar `README.md` raíz (sigue siendo plantilla de Vite), `PENDIENTES.md` (septiembre) y el README de migraciones (solo documenta 4 de 17); corregir la referencia a la migración inexistente `20260917_patients_rut_unico.sql`.
 
 Las fases 2–4 del plan (errores funcionales/eficiencia, mejoras de producto, planes y voz/Diseño de Sonrisa) quedan fuera de esta tanda y deben priorizarse después de cerrar la verificación en vivo de estos cambios.
+
+---
+
+## 10. Cuarta tanda: lint a cero errores y gate bloqueante
+
+**Resultado:** `npm run lint` pasa con **0 errores y 16 avisos** en 164 archivos (antes 150 errores y 31 avisos). El CI ya ejecuta `npm run lint` como paso **bloqueante**; se eliminaron `continue-on-error` y el gate incremental/fetch-depth que ya no aportaban.
+
+- Se limpiaron **61 archivos de código/configuración** (60 en `src/` + `vite.config.js`): imports/props/estados/funciones muertas, handlers sin parámetros usados, reglas de hooks (`purity`, `immutability`, `static-components`, `set-state-in-effect`, `react-refresh`) y dependencias.
+- **Bugs reales corregidos por el lint:**
+  - `src/components/lab/MyPricingTab.jsx`: `notify` no estaba definido en `PricingModal`; ahora se pasa desde `MyPricingTab`. Evitaba un `ReferenceError` al intentar guardar con datos inválidos.
+  - `src/pdf/documents/record.js`: se usaba `detalle` (inexistente) en vez de `c.detalle`, por lo que el detalle de antecedentes médicos no salía en la ficha PDF.
+  - `vite.config.js`: `process` no estaba definido; se importa de `node:process`.
+- **Seguridad preservada:** en `NetworkMonitor.jsx` y `useClinicData.js` los secretos `mp_*` se siguen excluyendo del payload, ahora con alias `_mp_*` (los alias son necesarios: renombrar sin alias habría dejado de filtrar las claves reales). En `App.jsx` el mismo filtro se aplicó a `saveToSupabase`.
+- **Cambios de hooks/efectos revisados:** `notify` y `saveToSupabase` de `App.jsx` pasaron a `useCallback`; el tour usa refs para no reiniciar su temporizador; `LegalText` saca su subcomponente a nivel de módulo; `SterilizationView`, `PatientEvolutionTab`, `PatientWorkspace`, `LandingPage`, `PatientPersonalTab`, etc. evitan setState síncrono en effects; `DSDPresentationMode` deriva el índice seleccionado en render.
+- **Supresiones locales:** solo se añadieron 2 `eslint-disable` nuevos y justificados (`DialogProvider` y `ToothSystem` exportan un helper junto al componente). Se eliminaron 2 directivas obsoletas (`App.jsx` y `FinanceCenter.jsx:84`) y se conservaron las preexistentes de `FinanceCenter`, `JobDetailModal` y `LabShell`. No se añadieron supresiones generales.
+
+**Verificación:**
+
+- `npm run lint` → **exit 0**, 0 errores, 16 avisos.
+- `npm test` → **70 pruebas OK**, 0 fallos.
+- `npm run build` → **exit 0**, `✓ built in 49.63s`; PWA 121 entries / 7864.28 KiB; solo warning de chunks >500 kB.
+- `git diff --check` → limpio.
+- No hubo prueba E2E de UI: conviene un smoke manual de las pantallas con hooks tocados (DSD, esterilización, agenda/paciente, landing, tour y notificaciones) antes de fusionar.
+
+**Avisos restantes (16):** `AddItemModal` 1, `DSDAssistant` 2, `DSDStudio` 3, `MasterPanel` 2, `NetworkMonitor` 1, `QuoteView` 1, `SettingsView` 1, `StlViewerModal` 1, `SystemModals` 1, `useClinicData` 2 y `scripts/migrar-tokens.mjs` 1. Son casi todos `react-hooks/exhaustive-deps`; resolverlos exige memoizar/estabilizar callbacks o revisar cuándo se disparan los efectos, por lo que se dejaron documentados en vez de forzar dependencias que pudieran provocar bucles.
 
 ---
 

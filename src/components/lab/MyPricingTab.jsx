@@ -179,6 +179,7 @@ export default function MyPricingTab({ pricing, refreshPricing, notify, session 
                 <PricingModal
                     item={editingItem}
                     onSave={handleSave}
+                    notify={notify}
                     onClose={() => { setShowModal(false); setEditingItem(null); }}
                 />
             )}
@@ -227,7 +228,7 @@ function ServiceCard({ item, onEdit, onDelete }) {
     );
 }
 
-function PricingModal({ item, onSave, onClose }) {
+function PricingModal({ item, onSave, onClose, notify }) {
     const [form, setForm] = useState({
         name:           item?.data?.name           || '',
         category:       item?.data?.category       || 'coronas',

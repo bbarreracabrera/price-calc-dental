@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, X, Mic, MicOff, Droplets, Image as ImageIcon, ZoomIn, Calendar, Ruler, AlertCircle, Circle, Wrench, Scissors, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, Mic, MicOff, Droplets, Image as ImageIcon, ZoomIn, Ruler, AlertCircle, Circle, Wrench, Scissors, Check } from 'lucide-react';
 import { Card } from './UIComponents';
 import { ToothSVG } from './ToothSystem';
 import { PrivateImage } from './SystemModals'; 
 
 export default function ToothModal({
-    themeMode, toothModalData, setToothModalData, setModal, activeTab,
-    perioData, setPerioData, handlePerioChange, calcNIC, isPerioVoiceActive,
-    startPerioDictation, voiceFeedback, isListening, toggleVoice, catalog,
+    toothModalData, setToothModalData, setModal,
+    handlePerioChange, calcNIC,
+    isListening, toggleVoice, catalog,
     getPatient, selectedPatientId, savePatientData, notify, goToAdjacentTooth
 }) {
     const patient = getPatient(selectedPatientId);

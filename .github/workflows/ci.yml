@@ -15,33 +15,15 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-        with:
-          # El lint incremental compara contra la base del PR/push.
-          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
       - run: npm ci
 
-      # Deuda heredada: el informe de auditoría y docs/REMEDIACION-2026-12-19.md
-      # detallan los errores; cuando lleguen a 0, quitar continue-on-error.
-      - name: Lint completo (heredado, informativo)
+      # 0 errores de ESLint (quedan avisos de hooks informativos, no bloquean).
+      - name: Lint (bloqueante)
         run: npm run lint
-        continue-on-error: true
-
-      # Ratchet: todo archivo JS/JSX/MJS tocado en el PR/push debe quedar sin
-      # errores ni avisos de ESLint, sin esperar a limpiar los 162 heredados.
-      - name: Lint de archivos modificados (bloqueante)
-        shell: bash
-        run: |
-          BASE="${{ github.event.pull_request.base.sha || github.event.before }}"
-          if [ -z "$BASE" ] || [ "$BASE" = "0000000000000000000000000000000000000000" ]; then
-            BASE="$(git rev-parse HEAD~1)"
-          fi
-          echo "Lint incremental contra $BASE"
-          git diff --name-only --diff-filter=ACMR -z "$BASE"...HEAD -- '*.js' '*.jsx' '*.mjs' \
-            | xargs -0 -r ./node_modules/.bin/eslint --max-warnings=0
 
       - name: Tests (visores DICOM/STL + firma webhooks)
         run: npm test

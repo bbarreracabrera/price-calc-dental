@@ -4,12 +4,18 @@ import { Card } from '../UIComponents';
 import { labelClass } from './ui';
 import { FindLabsSection } from './FindLabsSection';
 
+// Hora actual encapsulada en helper de módulo para el cálculo del cooldown de
+// reenvío de invitaciones (se evalúa en cada render, como antes).
+const ahoraMs = () => Date.now();
+
 // --- DIRECTORIO DE LABORATORIOS ---
 export function LabsSection({
     laboratories, newLab, setNewLab,
     handleAddLab, handleResendInvite, handleDeleteLab,
     clinicEmail, notify, setModal, setNewLabWork
 }) {
+    const ahora = ahoraMs();
+
     return (
         <Card className="rounded-[2.5rem] border border-[#D9D2C7]/60 bg-white p-8 shadow-sm">
             <h3 className="font-black text-xl text-[#241F1B] mb-6 flex items-center gap-2 border-b border-[#D9D2C7]/50 pb-4">
@@ -54,7 +60,7 @@ export function LabsSection({
                         const isPending = !lab.accepted_at;
                         const lastSent = lab.last_invite_sent_at ? new Date(lab.last_invite_sent_at) : null;
                         const minutesSinceLastSent = lastSent
-                            ? Math.floor((Date.now() - lastSent.getTime()) / 60000)
+                            ? Math.floor((ahora - lastSent.getTime()) / 60000)
                             : null;
                         const canResend = minutesSinceLastSent === null || minutesSinceLastSent >= 2;
 

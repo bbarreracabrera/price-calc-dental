@@ -23,7 +23,7 @@ const readHashCategory = () => {
 };
 
 export default function SettingsView({
-    themeMode, t, config, setConfigLocal, logoInputRef, handleLogoUpload,
+    themeMode, config, setConfigLocal, logoInputRef, handleLogoUpload,
     userRole, saveToSupabase, notify, team, setTeam, newMember, setNewMember, session,
     setModal, setNewLabWork
 }) {
@@ -377,7 +377,7 @@ export default function SettingsView({
                     <div className="flex items-center gap-3">
                         <button
                             onClick={async () => {
-                                const { tour_completed, ...rest } = config || {};
+                                const { tour_completed: _tourCompleted, ...rest } = config || {};
                                 const updatedConfig = rest;
                                 setConfigLocal(updatedConfig);
                                 await saveToSupabase('settings', 'general', updatedConfig);

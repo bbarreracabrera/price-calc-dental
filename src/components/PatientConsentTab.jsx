@@ -37,7 +37,7 @@ export default function PatientConsentTab({
                 clearTimeout(timeoutId);
                 const ipData = await res.json();
                 clientIP = ipData.ip;
-            } catch (e) { /* falla silenciosa */ }
+            } catch { /* falla silenciosa */ }
 
             const newConsent = {
                 id: `consent_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,

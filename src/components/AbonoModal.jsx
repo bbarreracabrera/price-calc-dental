@@ -6,7 +6,7 @@ import { isQuoteActiva } from '../utils/quoteStatus';
 import { PAYMENT_METHODS, DEFAULT_PAYMENT_METHOD } from '../utils/paymentMethods';
 
 export default function AbonoModal({
-    themeMode, selectedFinancialRecord, setModal, paymentInput, setPaymentInput,
+    selectedFinancialRecord, setModal, paymentInput, setPaymentInput,
     financialRecords, setFinancialRecords, saveToSupabase, notify,
     session, team = [], patientRecords = {}, handleGeneratePDF,
 }) {

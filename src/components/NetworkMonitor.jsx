@@ -65,7 +65,19 @@ export default function NetworkMonitor() {
                 let payload = { id: item.id };
 
                 if (item.table === 'clinic_config') {
-                    const { mp_access_token, mp_refresh_token, mp_user_id, mp_public_key, mp_connected_at, appointment_price, require_payment_at_booking, ...safeData } = item.data || {};
+                    // Se descartan credenciales de MP y flags de cobro antes de
+                    // sincronizar; el prefijo _ marca las variables no usadas a
+                    // propósito (el alias conserva el nombre real de la clave).
+                    const {
+                        mp_access_token: _mp_access_token,
+                        mp_refresh_token: _mp_refresh_token,
+                        mp_user_id: _mp_user_id,
+                        mp_public_key: _mp_public_key,
+                        mp_connected_at: _mp_connected_at,
+                        appointment_price: _appointment_price,
+                        require_payment_at_booking: _require_payment_at_booking,
+                        ...safeData
+                    } = item.data || {};
                     payload = { id: item.id, ...safeData };
                 } else if (REAL_SCHEMA_TABLES.has(item.table)) {
                     payload = { id: item.id, ...item.data };

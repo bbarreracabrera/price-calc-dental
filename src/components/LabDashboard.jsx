@@ -7,7 +7,7 @@ import MyClinicsTab from './lab/MyClinicsTab';
 import JobDetailModal from './lab/JobDetailModal';
 import LabSubscriptionBanner from './lab/LabSubscriptionBanner';
 
-export default function LabDashboard({ config, supabase, notify, session, clinicOwner }) {
+export default function LabDashboard({ supabase, notify, session }) {
     const [activeTab, setActiveTab] = useState('kanban');
     // C6 FIX REALTIME: guardar solo el id, NO el snapshot del job. detailJob se deriva
     // de jobs por id para que el modal (y el thread de chat) vivan con realtime.

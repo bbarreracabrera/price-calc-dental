@@ -3,11 +3,10 @@ import { FlaskConical, Trash2, Plus, AlertCircle, CheckCircle2, Clock, User, Sen
 import { Card, SecureFileLink } from './UIComponents';
 import { supabase } from '../supabase';
 import { getLocalDate } from '../constants';
-import { getSecureUrl } from '../utils/securityFixes';
 import { useDialog } from './DialogProvider';
 
 export default function LabView({ 
-    themeMode, t, labWorks, setLabWorks, setNewLabWork, setModal, notify, team,
+    labWorks, setLabWorks, setNewLabWork, setModal, notify, team,
     sendWhatsApp, config
 }) {
     const { confirm, prompt } = useDialog();

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, ChevronLeft, ChevronRight, Download, Share2 } from 'lucide-react';
 import { getAllSmileStyles, generateStylePresentation } from '../utils/smileStyles';
 
@@ -14,18 +14,21 @@ export default function DSDPresentationMode({
     onClose, 
     onDownload 
 }) {
-    const [currentStyleIndex, setCurrentStyleIndex] = useState(0);
     const styles = getAllSmileStyles();
+    // Si hay un estilo seleccionado, mostrar ese primero. Se deriva en el
+    // render (inicialización + ajuste cuando cambia la prop) en lugar de
+    // sincronizarlo con setState dentro de un useEffect.
+    const selectedIndex = selectedStyle ? styles.findIndex(s => s.id === selectedStyle) : -1;
+    const [currentStyleIndex, setCurrentStyleIndex] = useState(selectedIndex >= 0 ? selectedIndex : 0);
+    const [prevSelectedStyle, setPrevSelectedStyle] = useState(selectedStyle);
+
+    if (selectedStyle !== prevSelectedStyle) {
+        setPrevSelectedStyle(selectedStyle);
+        if (selectedIndex >= 0) setCurrentStyleIndex(selectedIndex);
+    }
+
     const currentStyle = styles[currentStyleIndex];
     const presentation = generateStylePresentation(currentStyle.id);
-    
-    useEffect(() => {
-        // Si hay un estilo seleccionado, mostrar ese primero
-        if (selectedStyle) {
-            const index = styles.findIndex(s => s.id === selectedStyle);
-            if (index >= 0) setCurrentStyleIndex(index);
-        }
-    }, [selectedStyle]);
     
     const handlePrevStyle = () => {
         setCurrentStyleIndex((prev) => (prev - 1 + styles.length) % styles.length);

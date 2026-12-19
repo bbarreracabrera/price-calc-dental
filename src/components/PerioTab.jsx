@@ -21,7 +21,7 @@ const INFERIOR_BOTTOM = ['pd', 'mg', 'sangrado', 'supuracion', 'furca', 'movilid
 
 export default function PerioTab({
     config, logAction, session, notify,
-    themeMode, getPatient, selectedPatientId, savePatientData,
+    getPatient, selectedPatientId, savePatientData,
     savePerioSnapshot, getPerioStats, setToothModalData, setPerioData, setModal, restoreSnapshot
 }) {
     const [perioDentition, setPerioDentition] = useState('adulto');

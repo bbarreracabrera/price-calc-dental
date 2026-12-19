@@ -200,8 +200,6 @@ export const calculateSmileCurve = (imageWidth, imageHeight, smileCurveIntensity
  */
 export const calculateToothBoxes = (params) => {
     const {
-        imageWidth,
-        imageHeight,
         midlineX,
         toothStartY,
         toothHeight,
@@ -330,7 +328,7 @@ export const calculateToothBoxes = (params) => {
  * Exporta un resumen de proporciones para mostrar al usuario
  */
 export const generateProportionReport = (params) => {
-    const { proportionTheory, referenceWidth } = params;
+    const { proportionTheory } = params;
 
     let report = {
         theory: proportionTheory,

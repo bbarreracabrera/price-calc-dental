@@ -30,7 +30,7 @@ const SUBSCRIPTION_PLANS = [
 ];
 
 export default function SubscriptionManagementView({ subscriptions = [], clinics = [] }) {
-  const [selectedPlan, setSelectedPlan] = useState(null);
+  const [selectedPlan] = useState(null);
 
   // Estadísticas de suscripciones
   const stats = {

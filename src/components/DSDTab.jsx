@@ -21,12 +21,10 @@ const DEFAULT_LABELS = [
 
 export default function DSDTab({
     p,
-    getPatient,
     selectedPatientId,
     savePatientData,
     notify,
     supabase,
-    config,
     handleImageUpload,
     activeFolder,
     setActiveFolder
@@ -35,7 +33,7 @@ export default function DSDTab({
     const [projectImages, setProjectImages] = useState([]);
     const [currentImageId, setCurrentImageId] = useState(null);
     const [dsdModalOpen, setDsdModalOpen] = useState(false);
-    const [uploading, setUploading] = useState(false);
+    const [, setUploading] = useState(false);
     const [labels, setLabels] = useState(DEFAULT_LABELS);
     const [newLabel, setNewLabel] = useState('');
     const [showLabelEditor, setShowLabelEditor] = useState(false);
@@ -196,7 +194,7 @@ export default function DSDTab({
     };
 
     // --- Estado para la imagen seleccionada en el modal ---
-    const [selectedImage, setSelectedImage] = useState(null);
+    const [, setSelectedImage] = useState(null);
 
     // --- RENDER ---
     return (

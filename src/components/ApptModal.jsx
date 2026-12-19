@@ -8,7 +8,7 @@ import { friendlyError } from '../utils/errorMessages';
 export default function ApptModal({
     themeMode, newAppt, setNewAppt, setModal, patientRecords, setPatientRecords,
     getPatient, savePatientData, notify, appointments, setAppointments,
-    saveToSupabase, sendWhatsApp, getPatientPhone, team, session, adminEmail
+    saveToSupabase, sendWhatsApp, getPatientPhone, team, adminEmail
 }) {
     const [newPatId, setNewPatId] = useState(null);
     const [newPatPhone, setNewPatPhone] = useState('');

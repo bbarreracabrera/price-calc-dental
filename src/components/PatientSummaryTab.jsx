@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { createElement, useMemo } from 'react';
 import {
   Activity, FileText, Calculator, Calendar, FileSignature, ImageIcon,
   ArrowRight, Wallet, ClipboardList, Stethoscope,
@@ -31,7 +31,7 @@ function Tarjeta({ titulo, icono: Icono, accion, onAccion, children, tono = 'neu
   return (
     <section className={`rounded-[3px] border ${fondo} p-4`}>
       <header className="mb-3 flex items-center gap-2">
-        <Icono size={14} className="shrink-0 text-muted" />
+        {createElement(Icono, { size: 14, className: 'shrink-0 text-muted' })}
         <h3 className="text-2xs font-extrabold uppercase tracking-wider text-muted">{titulo}</h3>
         {accion && (
           <button

@@ -109,7 +109,7 @@ export const PrivateImage = ({ img, onClick, className }) => {
 };
 
 // --- PESTAÑA DE TÉRMINOS Y CONDICIONES ---
-export const TermsScreen = ({ theme }) => {
+export const TermsScreen = () => {
     return (
         <div className="p-4 md:p-8 max-w-4xl mx-auto w-full animate-fade-in">
             <Card className="p-6 md:p-10 shadow-xl border border-[#D9D2C7]/40">
@@ -134,9 +134,9 @@ export const TermsScreen = ({ theme }) => {
 const normalize = (str) =>
     (str || '').toString().toLowerCase()
         .normalize('NFD').replace(/[̀-ͯ]/g, '')
-        .replace(/[\.\-\s]/g, '');
+        .replace(/[.\-\s]/g, '');
 
-export const PatientSelect = ({ theme, patients, onSelect, placeholder = "Buscar por nombre, RUT, teléfono o email...", adminEmail, onQueryChange, initialValue = '', selectedId }) => {
+export const PatientSelect = ({ patients, onSelect, placeholder = "Buscar por nombre, RUT, teléfono o email...", adminEmail, onQueryChange, initialValue = '', selectedId }) => {
     const [query, setQuery] = useState(initialValue);
 
     useEffect(() => {

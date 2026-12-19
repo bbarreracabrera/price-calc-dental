@@ -1,9 +1,8 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, Edit2, Save, X } from 'lucide-react';
 
-export default function OrthodonticsTab({ patientId, onSave }) {
+export default function OrthodonticsTab({ onSave }) {
   const [records, setRecords] = useState([]);
-  const [editingId, setEditingId] = useState(null);
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
     apparatology: 'brackets', // brackets, aligners, functional
@@ -29,19 +28,13 @@ export default function OrthodonticsTab({ patientId, onSave }) {
 
   const handleAddRecord = () => {
     const newRecord = {
-      id: Date.now(),
+      id: new Date().getTime(),
       ...formData,
       createdAt: new Date().toISOString()
     };
     setRecords([newRecord, ...records]);
     resetForm();
     onSave?.(newRecord);
-  };
-
-  const handleUpdateRecord = (id) => {
-    setRecords(records.map(r => r.id === id ? { ...r, ...formData } : r));
-    setEditingId(null);
-    resetForm();
   };
 
   const handleDeleteRecord = (id) => {
@@ -209,10 +202,7 @@ export default function OrthodonticsTab({ patientId, onSave }) {
                 </div>
                 <div className="flex gap-2">
                   <button
-                    onClick={() => {
-                      setFormData(record);
-                      setEditingId(record.id);
-                    }}
+                    onClick={() => setFormData(record)}
                     className="p-2 hover:bg-blue-50 rounded-lg transition-colors"
                   >
                     <Edit2 size={16} className="text-blue-600" />

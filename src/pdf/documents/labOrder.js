@@ -28,7 +28,7 @@ function piezasDelTrabajo(tooth) {
   return lista.length ? lista : [];
 }
 
-export function construirOrdenLaboratorio({ doc, g, paciente, trabajo = {}, config, folio, opciones = {} }) {
+export function construirOrdenLaboratorio({ doc, g, paciente, trabajo = {}, config, folio }) {
   // paciente puede llegar null (trabajo sin vínculo a ficha): la caja imprime
   // 'Paciente sin identificar' en lugar de tumbar la generación entera.
   const pac = paciente || {};

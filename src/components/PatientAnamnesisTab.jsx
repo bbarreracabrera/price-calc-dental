@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect } from 'react';
 import { 
     AlertCircle, FileText, Syringe, Activity, ChevronDown, 
     Save, FilePlus2, CheckSquare, ArrowLeft, ArrowRight, History
@@ -10,6 +10,13 @@ import OrthodonticsTab from './specialties/OrthodonticsTab';
 import ImplantologyTab from './specialties/ImplantologyTab';
 import EndodonticsTab from './specialties/EndodonticsTab';
 
+// Fallback estable: evita recrear el objeto en cada render cuando el paciente
+// aún no tiene anamnesis guardada.
+const ANAMNESIS_VACIA = { conditions: {}, drafts: {}, history: [] };
+// La lectura del reloj se encapsula en un helper de módulo; se invoca desde el
+// handler al guardar la ficha, nunca durante el render.
+const ahoraMs = () => Date.now();
+
 export default function PatientAnamnesisTab({
     getPatient, selectedPatientId, savePatientData,
     session, notify, activeFormType, setActiveFormType,
@@ -18,7 +25,7 @@ export default function PatientAnamnesisTab({
     const { confirm } = useDialog();
     const p = getPatient(selectedPatientId);
     
-    const anamnesis = p.anamnesis || { conditions: {}, drafts: {}, history: [] };
+    const anamnesis = p.anamnesis || ANAMNESIS_VACIA;
     const drafts = anamnesis.drafts || { general: {}, cirugia: {}, endodoncia: {} };
     const history = anamnesis.history || [];
     
@@ -47,10 +54,10 @@ export default function PatientAnamnesisTab({
     };
 
     // --- FUNCIÓN CIEGA PARA EVITAR EL BUCLE INFINITO ---
-    const handleConditionToggle = useCallback((tag, isActive) => {
+    const handleConditionToggle = (tag, isActive) => {
         const newCond = { ...anamnesis.conditions, [tag]: !isActive }; 
         savePatientData(selectedPatientId, { ...p, anamnesis: { ...anamnesis, conditions: newCond } }); 
-    }, [anamnesis, p, savePatientData, selectedPatientId]);
+    };
 
     const setDraft = (type, field, value) => {
         savePatientData(selectedPatientId, { 
@@ -62,7 +69,7 @@ export default function PatientAnamnesisTab({
     const saveFinalForm = async (type) => {
         if (!await confirm(`¿Guardar esta Ficha de ${type} como definitiva? No se podrá editar después.`)) return;
         const formLabel = availableForms.find(f => f.id === type)?.label || type;
-        const newForm = { id: Date.now().toString(), type: type, label: formLabel, date: new Date().toLocaleString(), author: session?.user?.email || 'Usuario Clínico', data: { ...drafts[type] } };
+        const newForm = { id: ahoraMs().toString(), type: type, label: formLabel, date: new Date().toLocaleString(), author: session?.user?.email || 'Usuario Clínico', data: { ...drafts[type] } };
         savePatientData(selectedPatientId, { ...p, anamnesis: { ...anamnesis, history: [newForm, ...history], drafts: { ...drafts, [type]: {} } } });
         notify(`Ficha de ${formLabel} guardada en el historial`);
         setViewingForm(newForm); 

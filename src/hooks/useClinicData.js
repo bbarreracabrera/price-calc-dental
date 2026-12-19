@@ -125,7 +125,9 @@ export function useClinicData({
             // MP se consulta solo desde SettingsView/secure_settings y
             // la conexión se representa con un boolean local.
             const {
-                mp_access_token, mp_refresh_token, mp_user_id,
+                mp_access_token: _mp_access_token,
+                mp_refresh_token: _mp_refresh_token,
+                mp_user_id: _mp_user_id,
                 ...publicConfig
             } = s?.data || {};
             setConfigLocal({

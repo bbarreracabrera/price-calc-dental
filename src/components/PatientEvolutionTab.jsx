@@ -79,6 +79,15 @@ const TEMPLATE_CATEGORIES = [
     { id: 'estetica', label: 'Estética' },
 ];
 
+// Consulta única de plantillas; la usan la carga inicial (efecto) y la
+// recarga posterior a guardar una plantilla nueva.
+async function queryEvolutionTemplates(clinicEmail) {
+    return supabase
+        .from("evolution_templates")
+        .select("*")
+        .eq("clinic_email", clinicEmail);
+}
+
 // ─── Sub-componente: Modal para crear nueva plantilla ─────────────────────
 function NewTemplateModal({ onClose, onSave, clinicEmail }) {
     const [title, setTitle] = useState('');
@@ -168,8 +177,8 @@ function NewTemplateModal({ onClose, onSave, clinicEmail }) {
 }
 
 export default function PatientEvolutionTab({
-    p, getPatient, selectedPatientId, savePatientData,
-    newEvolution, setNewEvolution, notify, session, patientTab
+    p, selectedPatientId, savePatientData,
+    newEvolution, setNewEvolution, notify, session
 }) {
     const [templates, setTemplates] = useState([]);
     const [showNewTemplateModal, setShowNewTemplateModal] = useState(false);
@@ -177,10 +186,21 @@ export default function PatientEvolutionTab({
     const [activeTemplateCategory, setActiveTemplateCategory] = useState('all');
     const evolutionInputRef = useRef(null);
 
+    const fetchTemplates = async () => {
+        if (!session?.user?.email) return;
+        const { data, error } = await queryEvolutionTemplates(session.user.email);
+        if (error) console.error("Error fetching templates:", error);
+        else setTemplates(data);
+    };
+
     useEffect(() => {
-        if (session?.user?.email) {
-            fetchTemplates();
-        }
+        const loadTemplates = async () => {
+            if (!session?.user?.email) return;
+            const { data, error } = await queryEvolutionTemplates(session.user.email);
+            if (error) console.error("Error fetching templates:", error);
+            else setTemplates(data);
+        };
+        loadTemplates();
     }, [session]);
 
     useEffect(() => {
@@ -188,16 +208,6 @@ export default function PatientEvolutionTab({
             evolutionInputRef.current.focus();
         }
     }, [newEvolution]);
-
-    const fetchTemplates = async () => {
-        if (!session?.user?.email) return;
-        const { data, error } = await supabase
-            .from("evolution_templates")
-            .select("*")
-            .eq("clinic_email", session.user.email);
-        if (error) console.error("Error fetching templates:", error);
-        else setTemplates(data);
-    };
 
     const handleSaveEvolution = async () => {
         if (!newEvolution.trim()) {

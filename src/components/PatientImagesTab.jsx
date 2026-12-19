@@ -6,7 +6,6 @@ import {
     ArrowLeftRight, CheckCircle2, AlertCircle, CheckCircle, Palette, Tag, Search
 } from 'lucide-react';
 import { PrivateImage } from './SystemModals';
-import { supabase } from '../supabase';
 import { useDialog } from './DialogProvider';
 import { DENTAL_SENSORS, calculateSensorRatio } from '../utils/sensorData';
 import DSDStudio from './DSDStudio';
@@ -40,7 +39,6 @@ export default function PatientImagesTab({
     const [compareMode, setCompareMode] = useState(false);
     const [compareImages, setCompareImages] = useState([null, null]); // [before, after]
     const [compareStep, setCompareStep] = useState(0); // 0=seleccionar antes, 1=seleccionar después
-    const [selectedTimelineMonth, setSelectedTimelineMonth] = useState(null);
     const timelineRef = useRef(null);
 
     // --- ESTADO DE DSD STUDIO ---
@@ -287,7 +285,7 @@ export default function PatientImagesTab({
     };
 
     // --- COMPONENTE TARJETA DE IMAGEN (reutilizable) ---
-    const ImageCard = ({ img, showCompareOverlay = false }) => {
+    const ImageCard = ({ img }) => {
         const compareLabel = getCompareLabel(img);
         const isSelected = isSelectedForCompare(img);
         return (

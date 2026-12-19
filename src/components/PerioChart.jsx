@@ -7,7 +7,7 @@ import { fdiLabel } from '../constants';
 // Mapeo idéntico al de los marcadores de severidad ya existentes
 // (severityMarkerColor / severityClass): verde <4mm, ámbar ≥4mm, rojo ≥6mm.
 // ============================================================================
-export const PD_LEGEND = [
+const PD_LEGEND = [
     { label: 'Sano', hint: '< 4 mm', color: '#059669' },
     { label: 'Leve / Moderado', hint: '4–5 mm', color: '#f59e0b' },
     { label: 'Severo', hint: '≥ 6 mm', color: '#dc2626' },

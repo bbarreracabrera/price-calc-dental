@@ -15,9 +15,9 @@ const CLINICAL_PHASES = [
 ];
 
 export default function QuoteView({
-    themeMode, t, quoteItems, setQuoteItems, newQuoteItem, setNewQuoteItem,
+    themeMode, quoteItems, setQuoteItems, newQuoteItem, setNewQuoteItem,
     catalog, patientRecords, sessionData, setSessionData, getPatient, savePatientData,
-    saveToSupabase, notify, generatePDF, setActiveTab, adminEmail
+    notify, generatePDF, setActiveTab, adminEmail
 }) {
     // Sincronizar el buscador con sessionData al montar o cambiar
     const [patientSearch, setPatientSearch] = useState(sessionData.patientName || '');

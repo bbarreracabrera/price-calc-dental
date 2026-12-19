@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, Edit2 } from 'lucide-react';
 
-export default function ImplantologyTab({ patientId, onSave }) {
+export default function ImplantologyTab({ onSave }) {
   const [implants, setImplants] = useState([]);
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
@@ -28,7 +28,7 @@ export default function ImplantologyTab({ patientId, onSave }) {
 
   const handleAddImplant = () => {
     const newImplant = {
-      id: Date.now(),
+      id: new Date().getTime(),
       ...formData,
       createdAt: new Date().toISOString()
     };

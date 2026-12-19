@@ -2,7 +2,7 @@ import React from 'react';
 import { X, Save } from 'lucide-react';
 
 export default function CatalogModal({ 
-    themeMode, newCatalogItem, setNewCatalogItem, 
+    newCatalogItem, setNewCatalogItem,
     catalog, setCatalog, setModal, clinicOwner, notify, saveToSupabase 
 }) {
     return (

@@ -3,6 +3,10 @@ import { Package, TrendingUp, ShoppingCart, AlertTriangle, Plus, Filter, Downloa
 import { Card } from './UIComponents';
 import { SUPPLY_CATEGORIES, DEFAULT_SUPPLY_CATALOG, getSupplyStats } from '../utils/supplyManager';
 
+// Marca de tiempo para el id de la orden; se invoca desde el handler de
+// confirmación (evento), no durante el render.
+const ahoraMs = () => Date.now();
+
 export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATALOG, onOrderCreate, notify }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -50,7 +54,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
     if (cart.length === 0) return;
     
     const newOrder = {
-      id: Date.now().toString(),
+      id: ahoraMs().toString(),
       items: cart.map(item => ({
         id: item.id,
         name: item.name,

@@ -1,11 +1,10 @@
 // src/components/DSDStudio.jsx
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
-    X, RotateCw, Sun, Contrast, Download, Save,
-    Grid3x3, Minus, Plus, Move, Zap, Palette, Settings, Presentation,
+    X, Download, Save,
+    Minus, Move, Palette, Presentation,
     PenTool, Square, Type, Eraser, Ruler, Check,
-    AlertCircle, RefreshCw, Upload, Loader, Target, HelpCircle,
-    ChevronRight, ChevronLeft, CheckCircle, Circle
+    AlertCircle, RefreshCw, Loader, Target, Circle
 } from 'lucide-react';
 import {
     calculateToothBoxes, calculateSmileCurve, generateProportionReport
@@ -36,9 +35,6 @@ export default function DSDStudio({
     onSave,
     onDownload,
     patientName,
-    projectImages = [],
-    onSwitchImage,
-    currentImageId,
     supabase
 }) {
     // --- REFERENCIAS ---
@@ -75,7 +71,7 @@ export default function DSDStudio({
         proportionGrid: false,
         toothShapes: false,
     });
-    const [overlayOpacity, setOverlayOpacity] = useState(0.5);
+    const [overlayOpacity] = useState(0.5);
     const [overlayPositions, setOverlayPositions] = useState({
         midline: 0.5,
         interpupillary: 0.25,
@@ -108,8 +104,7 @@ export default function DSDStudio({
 
     // --- UI ---
     const [showAssistant, setShowAssistant] = useState(false);
-    const [showHelper, setShowHelper] = useState(false);
-    const [autoDesignGenerated, setAutoDesignGenerated] = useState(false);
+    const [, setAutoDesignGenerated] = useState(false);
 
     // --- NOTIFICACIÓN ---
     const notify = (msg, type = 'info') => {
@@ -248,7 +243,7 @@ export default function DSDStudio({
         // Siluetas dentales
         if (overlays.toothShapes && teethBoxes.length > 0) {
             ctx.save();
-            drawToothShapes(ctx, canvas);
+            drawToothShapes(ctx);
             ctx.restore();
         }
 
@@ -368,7 +363,7 @@ export default function DSDStudio({
         }
     };
 
-    const drawToothShapes = (ctx, canvas) => {
+    const drawToothShapes = (ctx) => {
         const style = getSmileStyle(selectedStyleId);
         if (!style || !style.toothShapes) return;
 
@@ -580,7 +575,6 @@ export default function DSDStudio({
         // Extraer puntos del asistente
         const midline = referencePoints.midline || [{ x: w * 0.5, y: 0 }, { x: w * 0.5, y: h }];
         const commissure = referencePoints.commissure || [{ x: w * 0.2, y: h * 0.65 }, { x: w * 0.8, y: h * 0.65 }];
-        const toothBounds = referencePoints.tooth_bounds || [{ x: w * 0.25, y: h * 0.55 }, { x: w * 0.75, y: h * 0.55 }];
         const toothHeight = referencePoints.tooth_height || [{ x: w * 0.5, y: h * 0.55 }, { x: w * 0.5, y: h * 0.45 }];
 
         // Calcular posiciones
@@ -682,18 +676,6 @@ export default function DSDStudio({
         }
     };
 
-    const handleNextStep = () => {
-        if (currentStep < STEPS.length - 1) {
-            setCurrentStep(currentStep + 1);
-        }
-    };
-
-    const handlePrevStep = () => {
-        if (currentStep > 0) {
-            setCurrentStep(currentStep - 1);
-        }
-    };
-
     // --- OTRAS ACCIONES ---
     const resetView = () => {
         setBrightness(100);
@@ -784,12 +766,6 @@ export default function DSDStudio({
             setPresentationMode(true);
         } else {
             notify('No hay imagen para presentar', 'error');
-        }
-    };
-
-    const handleSwitchImage = (imgId) => {
-        if (onSwitchImage) {
-            onSwitchImage(imgId);
         }
     };
 

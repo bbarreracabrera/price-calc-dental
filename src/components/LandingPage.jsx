@@ -67,7 +67,7 @@ const FAQS = [
 function useCountUp(target, { prefix = '', suffix = '', duration = 1400, reduceMotion }) {
   const [value, setValue] = useState(reduceMotion ? target : 0);
   useEffect(() => {
-    if (reduceMotion) { setValue(target); return undefined; }
+    if (reduceMotion) return undefined;
     let raf; let start = null;
     const step = (ts) => {
       if (start === null) start = ts;
@@ -79,7 +79,10 @@ function useCountUp(target, { prefix = '', suffix = '', duration = 1400, reduceM
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [target, duration, reduceMotion]);
-  return `${prefix}${value.toLocaleString('es-CL')}${suffix}`;
+  // Con reduce-motion se muestra el valor final sin necesidad de sincronizar
+  // estado dentro del efecto (evita un render en cascada).
+  const displayValue = reduceMotion ? target : value;
+  return `${prefix}${displayValue.toLocaleString('es-CL')}${suffix}`;
 }
 
 /* --- Visuales de las filas de funciones (mock estáticos, no imágenes) --- */
@@ -274,15 +277,13 @@ export default function LandingPage({ onLoginClick }) {
   const [progress, setProgress] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState(null);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const [reduceMotion] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 
   const heroRef = useRef(null);
   const tiltRef = useRef(null);
   const magneticRef = useRef(null);
-
-  useEffect(() => {
-    setReduceMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -728,7 +729,7 @@ export default function LandingPage({ onLoginClick }) {
                   ['Importación desde Dentalink y Clinic Cloud', 'no', 'a veces', 'si'],
                   ['Laboratorios conectados con chat por trabajo', 'no', 'no', 'si'],
                   ['Soporte en español, por WhatsApp', 'no', 'no', 'si'],
-                ].map(([label, a, b, c], i, arr) => (
+                ].map(([label, a, b], i, arr) => (
                   <tr key={label}>
                     <td className="border-t border-line px-4 py-4 text-[14.5px] font-semibold">{label}</td>
                     {[a, b].map((v, j) => (

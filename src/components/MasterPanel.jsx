@@ -52,7 +52,6 @@ export default function MasterPanel({ supabase, notify, session }) {
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [showOrderDetails, setShowOrderDetails] = useState(false);
     const [showProviderModal, setShowProviderModal] = useState(false);
-    const [selectedProvider, setSelectedProvider] = useState('');
     const [providerList, setProviderList] = useState([]);
     const [showProviderFormModal, setShowProviderFormModal] = useState(false);
     const [editingProvider, setEditingProvider] = useState(null);
@@ -180,10 +179,6 @@ export default function MasterPanel({ supabase, notify, session }) {
         const whatsappUrl = `https://wa.me/${provider.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(message)}`;
         window.open(whatsappUrl, '_blank');
         notify('Abriendo WhatsApp con el proveedor...');
-    };
-
-    const getClinicInfo = (adminEmail) => {
-        return saasSubscriptions.find(s => s.clinic_email === adminEmail);
     };
 
     // ─── CRUD DE PROVEEDORES (guardado permanente en Supabase) ──────────────

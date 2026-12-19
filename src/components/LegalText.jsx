@@ -1,8 +1,9 @@
 import React from 'react';
 
-export default function LegalText() {
-    // Creamos un sub-componente interno para mantener el diseño consistente en cada bloque
-    const LegalSection = ({ num, title, children }) => (
+// Sub-componente a nivel de módulo para mantener el diseño consistente en cada
+// bloque sin recrear el componente en cada render (identidad estable).
+function LegalSection({ num, title, children }) {
+    return (
         <section className="relative pl-6 md:pl-8 border-l border-[#D9D2C7]/60 hover:border-[#8A7F74] transition-colors group">
             {/* Punto decorativo en la línea */}
             <div className="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full bg-[#D9D2C7] group-hover:bg-[#D3A9A0] transition-colors"></div>
@@ -18,7 +19,9 @@ export default function LegalText() {
             </div>
         </section>
     );
+}
 
+export default function LegalText() {
     return (
         <div className="space-y-10 max-w-4xl mx-auto py-4">
             <LegalSection num="01" title="Aceptación de los Términos">

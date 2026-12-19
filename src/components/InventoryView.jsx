@@ -4,9 +4,9 @@ import { supabase } from '../supabase';
 import { useDialog } from './DialogProvider';
 
 export default function InventoryView({
-    themeMode, t, inventory, setInventory, 
+    inventory, setInventory,
     inventorySearch, setInventorySearch, setNewItem, setModal, saveToSupabase,
-    session, team, notify, config
+    session, notify, config
 }) {
     const { prompt } = useDialog();
     const [activeFilter, setActiveFilter] = useState('all'); // 'all', 'lowStock', 'nearExpiry'

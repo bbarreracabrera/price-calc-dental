@@ -4,7 +4,7 @@ import { Card, Button, SimpleLineChart } from './UIComponents';
 import { DashboardSkeleton } from './SkeletonLoaders';
 
 export default function DashboardView({
-    config, userRole, themeMode, t,
+    config, userRole,
     totalCollected, totalExpenses, netProfit, chartData, todaysAppointments,
     setActiveTab, setFinanceTab, setModal, openApptModal, setSelectedPatientId, setQuoteMode,
     lowStockItems = [],

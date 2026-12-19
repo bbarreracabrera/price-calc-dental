@@ -23,7 +23,7 @@ const BRUSH_FINDINGS = [
 ];
 
 export default function OdontogramTab({
-    themeMode, odontogramMode, setOdontogramMode, odontogramType, setOdontogramType,
+    odontogramMode, setOdontogramMode, odontogramType, setOdontogramType,
     getPatient, selectedPatientId, setToothModalData, setModal, userRole, catalog,
     setQuoteItems, notify, setActiveTab, sessionData, setSessionData,
     savePatientData
@@ -509,7 +509,7 @@ export default function OdontogramTab({
                                             {renderStatuses()}
                                             {toothData.faces && Object.values(toothData.faces).some(v=>v) && (
                                                <span className="text-[#D3A9A0] ml-2 text-xs">
-                                                  (Caras: {Object.entries(toothData.faces).filter(([k,v]) => v).map(([k]) => k.toUpperCase()).join(', ')})
+                                                  (Caras: {Object.entries(toothData.faces).filter(([,v]) => v).map(([k]) => k.toUpperCase()).join(', ')})
                                                </span>
                                             )}
                                         </p>

@@ -28,7 +28,7 @@ const nuevoRegistroContacto = (resultado) => ({
 });
 
 export default function CRMView({
-    themeMode, t, getRecalls, patientRecords,
+    getRecalls, patientRecords,
     setActiveTab, setSelectedPatientId, sendWhatsApp, getPatientPhone,
     savePatientData, config = {}
 }) {
