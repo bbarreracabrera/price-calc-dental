@@ -197,6 +197,49 @@ La sesión de Supabase CLI ya estaba autenticada y se usó para las consultas/re
 
 ---
 
+## 12. Sexta tanda: revisión del Advisor Center de Supabase (19-12-2026)
+
+Se consultaron los endpoints de advisors de seguridad y performance del proyecto. Resultado antes del endurecimiento:
+
+- **Seguridad: 16 hallazgos** — 3 `ERROR`, 12 `WARN`, 1 `INFO`.
+- **Performance: 140 hallazgos** — 118 `WARN`, 22 `INFO`, **sin `ERROR`**.
+
+### 12.1 Los 3 `ERROR`: vistas `SECURITY DEFINER` (intencionales, riesgo acotado)
+
+| Vista | Qué expone | Quién puede leer |
+|---|---|---|
+| `lab_directory` | id, email del lab, nombre, logo, dirección, horario, especialidades y catálogo | solo `authenticated` |
+| `public_clinic_info` | nombre, teléfono, dirección, horario y flags de reserva de la clínica con `publicSlug` | `anon` y `authenticated` |
+| `public_appointments_availability` | `admin_email`, fecha, hora y duración de citas activas de clínicas públicas | `anon` y `authenticated` |
+
+Las tres existen deliberadamente para exponer **solo columnas seguras** de tablas que tienen RLS restrictiva (`labs`, `settings`, `appointments`); cambiar a `security_invoker` obligaría a abrir policies sobre las tablas base y expondría más datos (p. ej. todo `settings.data`). No hay datos de pacientes en las proyecciones. El riesgo residual es que una modificación futura de la vista o de sus grants amplíe la exposición; por eso se limitaron sus privilegios a **SELECT** (antes tenían INSERT/UPDATE/DELETE/TRUNCATE/REFERENCES/TRIGGER para anon/authenticated) y se añadió guarda estática en tests.
+
+### 12.2 Correcciones aplicadas (migración `20261219223000_advisor_hardening.sql`)
+
+- Vistas: `REVOKE ALL ... FROM PUBLIC, anon, authenticated` + `GRANT SELECT` solo a los roles que las consumen (ver tabla).
+- `set_updated_at()` y `settings_strip_mp_tokens_fn()`: se revocó EXECUTE de PUBLIC/anon/authenticated (son trigger functions; los triggers siguen funcionando) y se fijó `search_path` en `set_updated_at`.
+- `get_my_clinic_admin()`: sin uso actual; EXECUTE revocado a PUBLIC/anon/authenticated.
+- `get_my_role()` y `my_clinic_admin()`: EXECUTE revocado a PUBLIC/anon; se mantiene para `authenticated` porque `get_my_role` se llama por RPC desde `useClinicData` y `my_clinic_admin` se usa en 5 policies RLS de tablas clínicas.
+- `get_lab_work_file_signed_url(text, integer)`: se revocó EXECUTE a PUBLIC/anon y se fijó `search_path = public, pg_temp`.
+- Se eliminó el índice duplicado `idx_lab_works_admin_email`; queda `idx_lab_works_admin_active`.
+- Se añadió el test estático correspondiente en `tests/security-static.test.mjs`.
+
+**Después:** seguridad **8 hallazgos** (3 `ERROR` de vistas definer + 4 `WARN` + 1 `INFO`), performance **139** (`WARN` 117 + `INFO` 22). `supabase db push --remote --dry-run` quedó al día y la migración se aplicó correctamente. Verificación anon tras el cambio: `public_clinic_info` y `public_appointments_availability` siguen respondiendo 200; `lab_directory` y `reminder_log` siguen dando 42501 (esperado).
+
+### 12.3 Hallazgos restantes: evaluación
+
+- **`auth_rls_initplan` (56):** las policies llaman `auth.<función>()` por fila en vez de `(select auth.<función>())`. Es rendimiento, no seguridad; con el volumen actual (50 pacientes, 103 citas) el impacto es bajo. Optimizarlo implica reescribir decenas de policies; se deja como deuda de rendimiento priorizada para cuando la clínica crezca.
+- **`multiple_permissive_policies` (61):** existen policies permisivas solapadas (p. ej. “Aislamiento total de Agenda” + `master_appointments_auth`). No filtra datos; afecta planificación. Requiere consolidar policies (p. ej. combinar master dentro de las de clínica o usar RESTRICTIVE); no se tocó para no alterar la seguridad.
+- **`unused_index` (22):** informativo; la base es pequeña y los índices pueden ser útiles al crecer. No se eliminan sin medir uso real.
+- **`extension_in_public` (`pg_net`):** extensión gestionada por Supabase en `public`; moverla puede romper `pg_net`/webhooks. Se deja documentado.
+- **`auth_leaked_password_protection`:** intenté activarla vía Management API y Supabase respondió `402 entitlement_required` (“available on Pro Plans and up”). No es configurable en el plan actual. Al pasar a Pro, activar “Prevent use of leaked passwords”. Además, la configuración actual observada tiene `password_min_length=6` y `mailer_autoconfirm=true`; conviene revisar si se quiere endurecer la contraseña/confirmación de email (decisión de producto, no aplicada).
+- **`rls_enabled_no_policy` en `reminder_log`:** intencional; el acceso es solo `service_role` y no hay policies para usuarios.
+- **`authenticated_security_definer_function_executable` (2 restantes: `get_my_role`, `my_clinic_admin`):** necesarios para la app/RLS; se mantienen y se justifica.
+
+**Conclusión del Advisor:** no hay una fuga crítica evidente de datos clínicos. Los 3 `ERROR` son vistas definer deliberadas con proyección segura y privilegios ya reducidos a SELECT; los avisos de performance no son bloqueantes al volumen actual. Evidencia cruda posterior al cambio: `analysis/supabase-advisors-security.json` y `analysis/supabase-advisors-performance.json`; los conteos previos (16 y 140) quedaron registrados en esta sección.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

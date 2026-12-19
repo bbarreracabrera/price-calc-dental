@@ -121,3 +121,18 @@ test('la policy de lectura de lab_reviews oculta las reseñas soft-deleted', () 
     assert.match(migration, /CREATE POLICY "Resenas legibles por autenticados" ON public\.lab_reviews/);
     assert.match(migration, /USING \(deleted_at IS NULL\)/);
 });
+
+test('advisor hardening: vistas solo con SELECT, helpers no expuestos y search_path fijo', () => {
+    const migration = read('../supabase/migrations/20261219223000_advisor_hardening.sql');
+    for (const view of ['lab_directory', 'public_clinic_info', 'public_appointments_availability']) {
+        assert.match(migration, new RegExp(`REVOKE ALL ON public\\.${view} FROM PUBLIC, anon, authenticated;`));
+    }
+    assert.match(migration, /GRANT SELECT ON public\.lab_directory TO authenticated;/);
+    assert.match(migration, /GRANT SELECT ON public\.public_clinic_info TO anon, authenticated;/);
+    assert.match(migration, /GRANT SELECT ON public\.public_appointments_availability TO anon, authenticated;/);
+    assert.match(migration, /REVOKE ALL ON FUNCTION public\.settings_strip_mp_tokens_fn\(\) FROM PUBLIC, anon, authenticated;/);
+    assert.match(migration, /REVOKE ALL ON FUNCTION public\.get_my_clinic_admin\(\) FROM PUBLIC, anon, authenticated;/);
+    assert.match(migration, /ALTER FUNCTION public\.set_updated_at\(\) SET search_path = public, pg_temp;/);
+    assert.match(migration, /ALTER FUNCTION public\.get_lab_work_file_signed_url\(text, integer\) SET search_path = public, pg_temp;/);
+    assert.match(migration, /DROP INDEX IF EXISTS public\.idx_lab_works_admin_email;/);
+});
