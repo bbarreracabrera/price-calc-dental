@@ -131,15 +131,6 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
     }
     const dayNames = ['LUN', 'MAR', 'MIÉ', 'JUE', 'VIE', 'SÁB', 'DOM'];
     const dentists = (team || []).filter(m => m.role === 'admin' || m.role === 'dentist');
-    const hours = Array.from({ length: 12 }, (_, i) => 8 + i);
-
-    // Filas de horario con altura MÍNIMA de 72px, pero que crecen (1fr) para
-    // repartirse el espacio sobrante del contenedor en vez de dejarlo vacío.
-    // Antes cada fila tenía una altura fija (h-[72px]), así que en pantallas
-    // más "altas" en términos de CSS (como pasa al reducir el zoom) sobraba
-    // un hueco enorme debajo de la última hora, dentro del mismo recuadro.
-    const hourRowsTemplate = 'auto repeat(12, minmax(72px, 1fr))';
-
     const getDentistColor = (dentistEmail) => {
         const member = (team || []).find(m => m.email === dentistEmail);
         return member?.color || '#46523C';
@@ -156,6 +147,21 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
     // Filtro por dentista + buscador, aplicados a AMBAS vistas.
     const matchesDentist = (a) => selectedDentistFilter === 'all' || a.dentist_email === selectedDentistFilter;
     const filteredAppts = withTokens.filter(a => matchesDentist(a) && matchesSearch(a));
+
+    // La grilla muestra 08:00–19:59 por defecto, pero si hay citas fuera de esa
+    // ventana (p. ej. 07:30 o 20:00) amplía el rango para que no queden ocultas.
+    // Filas con altura mínima de 72px que crecen para repartir el espacio.
+    let startHour = 8;
+    let endHour = 19;
+    filteredAppts.forEach(a => {
+        const h = Number.parseInt(String(a.time || '').split(':')[0], 10);
+        if (Number.isFinite(h)) {
+            startHour = Math.min(startHour, Math.max(0, h));
+            endHour = Math.max(endHour, Math.min(23, h));
+        }
+    });
+    const hours = Array.from({ length: endHour - startHour + 1 }, (_, i) => startHour + i);
+    const hourRowsTemplate = `auto repeat(${hours.length}, minmax(72px, 1fr))`;
 
     const selectedDayStr = `${selectedDay.getFullYear()}-${String(selectedDay.getMonth() + 1).padStart(2, '0')}-${String(selectedDay.getDate()).padStart(2, '0')}`;
     const appointmentsForDay = withTokens.filter(a => a.date === selectedDayStr && matchesDentist(a) && matchesSearch(a));
@@ -510,7 +516,7 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                             );
                         })}
 
-                        {Array.from({length: 12}, (_, i) => 8 + i).map(h => (
+                        {hours.map(h => (
                             <React.Fragment key={h}>
                                 <div className="border-r border-b border-[#D9D2C7]/40 text-[11px] font-black text-[#8A7F74] text-center flex items-start justify-center pt-2 bg-[#FBFAF8]">
                                     {h}:00
@@ -521,7 +527,9 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                     d.setDate(d.getDate() - d.getDay() + (d.getDay() === 0 ? -6 : 1) + i);
                                     const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
                                     const isTodayCell = d.toDateString() === new Date().toDateString();
-                                    const hourAppts = filteredAppts.filter(a => a.date === dateStr && parseInt(a.time.split(':')[0]) === h);
+                                    const hourAppts = filteredAppts
+                                        .filter(a => a.date === dateStr && parseInt(a.time.split(':')[0], 10) === h)
+                                        .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
 
                                     return (
                                         <div
@@ -534,6 +542,11 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                                 const topOffset = (minutes / 60) * 100;
                                                 const heightPercent = (appt.duration || 60) / 60 * 100;
                                                 const barOpen = actionBarOpenId === appt.id;
+                                                // Si hay varias citas en la misma hora, repartirlas en columnas
+                                                // en vez de superponerlas unas sobre otras.
+                                                const slotCount = hourAppts.length;
+                                                const slotWidth = slotCount > 1 ? 100 / slotCount : 100;
+                                                const slotLeft = slotCount > 1 ? index * slotWidth : 0;
 
                                                 return (
                                                     <div
@@ -544,7 +557,12 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                                             top: `calc(${topOffset}% + 2px)`,
                                                             height: `calc(${heightPercent}% - 4px)`,
                                                             minHeight: '40px',
-                                                            borderLeftColor: getDentistColor(appt.dentist_email)
+                                                            borderLeftColor: getDentistColor(appt.dentist_email),
+                                                            ...(slotCount > 1 ? {
+                                                                left: `calc(${slotLeft}% + 3px)`,
+                                                                width: `calc(${slotWidth}% - 6px)`,
+                                                                right: 'auto',
+                                                            } : {}),
                                                         }}
                                                     >
                                                         <div>
@@ -661,6 +679,9 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                                     const topOffset = (minutes / 60) * 100;
                                                     const heightPercent = (appt.duration || 60) / 60 * 100;
                                                     const barOpen = actionBarOpenId === appt.id;
+                                                    const slotCount = slotAppts.length;
+                                                    const slotWidth = slotCount > 1 ? 100 / slotCount : 100;
+                                                    const slotLeft = slotCount > 1 ? idx * slotWidth : 0;
                                                     return (
                                                         <div
                                                             key={appt.id || idx}
@@ -672,6 +693,11 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                                                 minHeight: '36px',
                                                                 backgroundColor: `${d.color || '#46523C'}20`,
                                                                 borderLeft: `3px solid ${d.color || '#46523C'}`,
+                                                                ...(slotCount > 1 ? {
+                                                                    left: `calc(${slotLeft}% + 3px)`,
+                                                                    width: `calc(${slotWidth}% - 6px)`,
+                                                                    right: 'auto',
+                                                                } : {}),
                                                             }}
                                                         >
                                                             <p className="text-[11px] font-black text-[#241F1B] truncate leading-none">{appt.name}</p>

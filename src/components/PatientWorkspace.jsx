@@ -103,7 +103,7 @@ export default function PatientWorkspace({
   micState, voiceBuffer, commitVoiceNotes, clearVoiceBuffer, undoLastVoice, strictMode, toggleStrictMode,
   newEvolution, setNewEvolution, activeFolder, setActiveFolder, uploading,
   consentTemplate, setConsentTemplate, consentText, setConsentText, modal,
-  getPatient, savePatientData, setModal, setQuoteItems,
+  getPatient, savePatientData, setModal, openApptModal, setQuoteItems,
   financialRecords = [],
   setPerioData, restoreSnapshot, savePerioSnapshot, getPerioStats, logAction,
   handleGeneratePDF, handleImageUpload, notify, sendWhatsApp, setSelectedImg, config,
@@ -282,7 +282,9 @@ export default function PatientWorkspace({
     {
       id: 'agenda', label: 'Agendar', icono: Calendar,
       clase: 'bg-sky-soft text-sky border border-sky/25',
-      accion: () => setModal?.('appt'),
+      accion: () => (openApptModal
+        ? openApptModal({ patient_id: selectedPatientId, name: nombre })
+        : setModal?.('appt')),
     },
     {
       id: 'whatsapp', label: 'WhatsApp', icono: MessageCircle,
@@ -315,7 +317,9 @@ export default function PatientWorkspace({
         citas={citasPaciente}
         financialRecords={financialRecords}
         onNuevaEvolucion={abrirEvolucion}
-        onAgendar={() => setModal?.('appt')}
+        onAgendar={() => (openApptModal
+          ? openApptModal({ patient_id: selectedPatientId, name: nombre })
+          : setModal?.('appt'))}
       />
     ),
     personal: <PatientPersonalTab {...propsBase} sendWhatsApp={sendWhatsApp} config={config} />,

@@ -880,7 +880,8 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
     const now = new Date();
     const hour = now.getHours();
     const smartHour = (hour >= 8 && hour <= 17) ? `${String(hour + 1).padStart(2, '0')}:00` : '09:00';
-    const patientName = selectedPatientId ? (getPatient(selectedPatientId)?.personal?.legalName || '') : '';
+    const targetPatientId = apptData.patient_id || selectedPatientId || null;
+    const patientName = targetPatientId ? (getPatient(targetPatientId)?.personal?.legalName || '') : '';
     setNewAppt({
         name: patientName,
         treatment: 'Consulta general',
@@ -889,6 +890,7 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
         duration: 30,
         status: 'agendado',
         id: null,
+        patient_id: targetPatientId,
         ...apptData
     });
     setModal('appt');

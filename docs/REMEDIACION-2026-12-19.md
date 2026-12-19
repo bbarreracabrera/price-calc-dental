@@ -286,6 +286,20 @@ La revisión completa de producto (15 hallazgos, evidencias y preguntas) está e
 
 ---
 
+## 14. Octava tanda: agenda sin sorpresas (19-12-2026)
+
+Segundo bloque de la prioridad #2 del usuario (agenda/ausencias), sin cambiar reglas de negocio:
+
+- **“Agendar” desde la ficha o el Resumen ahora precarga al paciente.** `MainViewManager` pasa `openApptModal` a `PatientWorkspace`; tanto la acción “Agendar” como el botón del Resumen llaman a `openApptModal({ patient_id, name })` en vez de abrir el modal con el estado anterior. `openApptModal` (App) ahora guarda `patient_id` además del nombre, por lo que la cita queda vinculada al paciente sin tener que volver a buscarlo.
+- **Citas fuera de 08:00–19:59 visibles.** La grilla semanal y diaria amplía dinámicamente el rango de horas (mínimo 08–19, máximo según las citas filtradas) para no ocultar citas tempranas, nocturnas o de fin de semana. Se eliminó el uso de `useMemo` después de returns condicionales (regla de hooks).
+- **Citas simultáneas en columnas.** En la vista semanal y en la diaria, si varias citas caen en la misma hora, se reparten en columnas proporcionales en vez de superponerse; se ordenan por hora. Esto evita que una cita tape a otra (dos dentistas o dos boxes a la misma hora).
+
+**Límite conocido:** la separación es por hora (no por intervalos exactos de duración); citas solapadas parcialmente en horas distintas seguirán usando su posición vertical habitual. La agenda de un día en particular con varios profesionales está cubierta en la vista diaria por columna de dentista.
+
+**Verificación:** ESLint de los 4 archivos tocados con `--max-warnings=0` → exit 0; `npm test` → 74/74; `npm run build` → exit 0 (`✓ built in 36.67s`; PWA 121 entries / 7866.70 KiB). Sin prueba E2E de UI; conviene smoke manual de abrir “Agendar” desde un paciente y de una semana con dos citas a la misma hora.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

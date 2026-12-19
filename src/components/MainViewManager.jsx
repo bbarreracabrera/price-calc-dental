@@ -180,6 +180,7 @@ export default function MainViewManager(props) {
                         consentText={consentText} setConsentText={setConsentText} modal={props.modal}
                         getPatient={getPatient} savePatientData={savePatientData}
                         setPatientRecords={setPatientRecords} setModal={setModal}
+                        openApptModal={openApptModal}
                         setQuoteItems={setQuoteItems} setPerioData={setPerioData}
                         restoreSnapshot={restoreSnapshot} savePerioSnapshot={savePerioSnapshot}
                         getPerioStats={getPerioStats} logAction={logAction}
