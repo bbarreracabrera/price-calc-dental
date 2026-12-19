@@ -142,6 +142,61 @@ Las fases 2–4 del plan (errores funcionales/eficiencia, mejoras de producto, p
 
 ---
 
+## 11. Quinta tanda: reconciliación de migraciones, Vercel y flags JWT
+
+### 11.1 Las 12 migraciones “pendientes” ya estaban efectivas en producción
+
+El 19-12-2026 `supabase migration list --remote` mostró **12 migraciones locales sin registro remoto**: las 9 del 13-12 (`20261213010000`…`20261213140000`) y las 3 del 19-12 (`20261219120000`, `20261219130000`, `20261219130001`). Antes de aplicar nada se consultó el esquema real por Management API (solo lectura) y se encontró que **todas las piezas ya existían**, aunque el historial del CLI no las tuviera registradas (fueron aplicadas manualmente por SQL Editor o equivalente):
+
+| Migración | Evidencia verificada en remoto |
+|---|---|
+| `20261213010000` | `expire_pending_appointments()` usa `COALESCE(updated_at, created_at)`; job `pg_cron` `expire-pending-bookings` activo cada 15 min. |
+| `20261213020000` | Índice `uq_appointments_slot_activo` presente. |
+| `20261213030000` | Vista `public_appointments_availability` con filtro de status; SELECT anon responde. |
+| `20261213040000` | Policy UPDATE de `lab_works` con `WITH CHECK` sobre `lab_email`. |
+| `20261213100000` | Tablas `labs` y `clinic_labs` con constraints, índices y policies esperadas; policy `Clinica lee su propia suscripcion` en `saas_subscriptions`. |
+| `20261213110000` | Tablas `lab_reviews`, vista `lab_ratings`, índices y trigger `lab_reviews_set_updated_at`; policies de INSERT/UPDATE/DELETE. |
+| `20261213120000` | Trigger `labs_guard_subscription` y función `tg_guard_labs_subscription()`. |
+| `20261213130000` | Vista `lab_directory` existe con grant solo a authenticated (anon recibe 42501); policy antigua “Directorio…” ausente. |
+| `20261213140000` | Trigger `patients_evolution_seal` (UPDATE y DELETE) y función `tg_guard_evolutions_seal()`. |
+| `20261219120000` | `reminder_log`: RLS activa, **0 policies**, solo `postgres`/`service_role` con grants; `authenticated` y `anon` sin SELECT. |
+| `20261219130000` | Buckets ya en: `clinic-logos` 5 MB + MIME JPEG/PNG/WebP/GIF; `lab_works` y `lab-work-files` 50 MB; `patient-images` 200 MB. |
+| `20261219130001` | Policy SELECT de `lab_reviews` ya es `USING (deleted_at IS NULL)`. |
+
+**No se re-ejecutó DDL.** Re-aplicar habría sido redundante y algunas migraciones fallarían (p. ej. `CREATE POLICY` sin `DROP POLICY IF EXISTS` en `20261213100000`). Tampoco se tocaron datos.
+
+**Reconciliación del historial (solo bookkeeping):**
+
+- Se respaldó el historial previo (27 filas: 19 versiones antiguas del 21-06 al 17-09 que no existen en el repo + 9 locales aplicadas; 12 locales pendientes) en `analysis/migration-history-before.json`.
+- `supabase migration repair --status applied` para las 12 migraciones verificadas.
+- `supabase migration repair --status reverted` para las 19 versiones remotas antiguas ausentes del repo; esto solo elimina sus filas del historial, **no elimina objetos ni datos**.
+- Resultado: `migration list --remote` muestra 20 filas locales = 20 remotas; `supabase db push --remote --dry-run` responde **“Remote database is up to date”** (exit 0).
+- Conteos posteriores sin cambios de esquema: 32 tablas, 5 vistas, 89 policies y 11 triggers en `public`; triggers, policies y buckets re-consultados intactos.
+
+**Límite de subida:** la migración de buckets ya está aplicada con 200 MB para `patient-images`, 50 MB para laboratorio y 5 MB para logos. Si se necesita más para DICOM/STL, hay que subir a la vez los topes de `uploadHandlers.js`/`securityFixes.js` y la migración de buckets.
+
+### 11.2 Vercel
+
+- `vercel login` renovado; proyecto `price-calc-dental` vinculado localmente (`vercel link`), con `.vercel` añadido a `.gitignore`.
+- Proyecto: framework Vite, Node **24.x**, root `.`, build `npm run build`.
+- Deployments recientes: todos **Ready**; último Preview hace ~9 h y último Production hace ~1 día. Sin fallos de build recientes.
+- Variables en Vercel: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_MP_CLIENT_ID`, `VITE_MP_REDIRECT_URI`, `SUPABASE_SERVICE_ROLE_KEY`, `MERCADO_PAGO_ACCESS_TOKEN`. Las dos últimas no se usan en `src/` (Vite no expone variables sin `VITE_`), conviene revisar si se pueden retirar de Vercel. Los secretos de Resend y MercadoPago para Edge Functions están en **Supabase secrets**, no en Vercel.
+- No hay dominio propio conectado; el proyecto sigue en `shiningclouddental.vercel.app`.
+
+### 11.3 Hallazgo de seguridad: flags JWT de Edge Functions
+
+La Management API mostró que **7 funciones que la documentación exige con JWT tenían `verify_jwt=false`**: `create-payment`, `payment-status`, `cancel-booking`, `invite-lab`, `mp-oauth-exchange`, `verify-master` y `send-reminders`. Se corrigieron a `verify_jwt=true` vía `PATCH` de la Management API (sin redesplegar código).
+
+- Las únicas funciones que deben quedar con `verify_jwt=false` son las 5 públicas/webhooks: `create-booking`, `saas-subscribe`, `mercadopago-webhook`, `mp-lab-webhook` y `saas-webhook`.
+- Smoke test tras el cambio: `verify-master` con el anon JWT del frontend devuelve HTTP 200 `{is_master:false}`; sin header `Authorization` devuelve **HTTP 401**. Esto confirma que el flujo de `supabase.functions.invoke` sigue funcionando y el gateway ahora exige JWT.
+- Queda una función legacy, `notify-booking` (v14, mayo 2026), desplegada con `verify_jwt=false` y **ausente del repo y del frontend actual**. No se tocó; conviene confirmar que ningún cliente externo la usa y eliminarla.
+
+### 11.4 Nota de manejo de credenciales
+
+La sesión de Supabase CLI ya estaba autenticada y se usó para las consultas/reparaciones; no se guardó ningún token en el repo. Durante la lectura local de la credencial, un mensaje de error mostró el PAT de Supabase en la salida de la sesión: **conviene revocarlo/regenerarlo** (`supabase logout` + `supabase login`, o revocar el token en el dashboard) una vez cerrada esta ronda. El archivo temporal usado para las consultas fue eliminado.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
