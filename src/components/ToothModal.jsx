@@ -207,9 +207,10 @@ export default function ToothModal({
                                             <DraftDictationButton
                                                 notify={notify}
                                                 label="Dictar observaciones"
+                                                field="tooth_note"
                                                 onText={(text) => setToothModalData(prev => ({ ...prev, notes: prev.notes && prev.notes.trim() ? `${prev.notes.trimEnd()} ${text}` : text }))}
                                             />
-                                            <span className="text-[11px] font-bold text-[#8A7F74]">Borrador por voz; revisa antes de Guardar Clínica.</span>
+                                            <span className="text-[11px] font-bold text-[#8A7F74]">Borrador por voz; revisa antes de Guardar Clínica. El audio se procesa para transcribirlo.</span>
                                         </div>
                                     </div>
                                 </div>

@@ -757,6 +757,22 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 39. Transcripción con proveedor: Edge Function `voice-transcribe` + MediaRecorder (20-12-2026)
+
+**Sin API key todavía:** la función desplegada responde `503 {"error":"voice_not_configured"}` (smoke real) y la UI no muestra el grabador hasta configurar `VITE_VOICE_PROVIDER=openai`.
+
+- **Edge Function** `supabase/functions/voice-transcribe/index.ts` (desplegada): exige JWT (`auth.getUser()`), valida `Content-Length`, `audio` ≤ 6 MB, formatos webm/ogg/wav/mp4/mp3 por **firma real** (no solo MIME), `field` en allowlist (`evolution`, `anamnesis`, `tooth_note`, `rx_indications`), `mode=verbatim`, `request_id` UUID, `duration_ms` 0,5–90 s; `VOICE_KILL_SWITCH=1` apaga; sin key devuelve `voice_not_configured`.
+- **OpenAI** `/v1/audio/transcriptions` con `gpt-transcribe` (configurable por `OPENAI_TRANSCRIBE_MODEL`), `language=es`, prompt dental fijo que pide literalidad/negaciones/FDI; timeout 25 s; nunca registra audio, texto, nombre ni RUT. Devuelve `{text, provider, model, usage, warnings}`.
+- **Cuota MVP:** tabla `voice_usage` (migración `20261220130000_voice_usage.sql`, aplicada) solo guarda `user_id`, `request_id`, duración, proveedor/modelo, estado y costo estimado; RLS + `revoke` a anon/auth. Límite móvil de 30 días: **500 min/usuario** (`VOICE_MONTHLY_LIMIT_MIN`), idempotencia por `request_id`; **no** es aún cuota atómica por clínica ni resuelve rol/tenant (se hará con el bot/tenant).
+- **UI:** `DraftDictationButton` con dos caminos: `VITE_VOICE_PROVIDER=openai` → `MediaRecorder` mono + `getUserMedia` + `supabase.functions.invoke('voice-transcribe')`, muestra “Detener grabación”/“Transcribiendo…”, máximo 90 s, agrega el texto al borrador y nunca guarda solo; `VITE_ENABLE_BROWSER_VOICE=true` mantiene Web Speech solo para piloto explícito. Si ninguno está activo, el botón no se muestra (default actual). Evolución y notas de pieza envían `field` correcto (`evolution` / `tooth_note`).
+- **Pruebas:** `tests/voice-provider.test.mjs` (3) + `tests/voice-draft.test.mjs` actualizado; `npm test` = **130 pruebas**.
+
+**Para activarlo:** cargar `OPENAI_API_KEY` como secreto de Supabase (idealmente proyecto con retención/ZDR y DPA revisado), luego definir `VITE_VOICE_PROVIDER=openai` en Vercel y redeploy del frontend. **Falta:** probar transcripción real con audio, consentimiento de voz + aviso, resolver rol/clínica, cuota atómica por clínica, `mode=clean` (limpieza IA), Anamnesis/Recetas y evaluar es-CL con corpus propio. El gate legal de voz sigue pendiente.
+
+**Verificación:** `npm test` → **130/130**; `npm run build` → exit 0 (`✓ built in 39.81s`; PWA 117 entries / 7871.91 KiB); migración `voice_usage` aplicada (`supabase db push`, exit 0); Edge Function `voice-transcribe` desplegada; smoke real sin key → `503 {"error":"voice_not_configured"}`. No se probó transcripción real ni 401 con sesión (falta API key); no se activó `VITE_VOICE_PROVIDER` en Vercel.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

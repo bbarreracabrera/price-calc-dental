@@ -317,10 +317,11 @@ export default function PatientEvolutionTab({
                 <div className="flex flex-wrap items-center gap-3 mt-3">
                     <DraftDictationButton
                         notify={notify}
+                        field="evolution"
                         onText={(text) => setNewEvolution(prev => (prev && prev.trim() ? `${prev.trimEnd()} ${text}` : text))}
                     />
                     <span className="text-[11px] font-bold text-[#8A7F74]">
-                        Borrador por voz (experimental). Revisa y edita antes de guardar; no se guarda solo.
+                        Borrador por voz: revisa y edita antes de guardar; no se guarda solo. El audio del dictado se procesa para transcribirlo.
                     </span>
                 </div>
                 <div className="flex flex-col sm:flex-row justify-between items-center gap-3 mt-4">

@@ -17,19 +17,21 @@ test('dictado de borrador: Web Speech es-CL, sin autoguardado, entrega texto edi
     assert.doesNotMatch(c, /savePatientData|saveToSupabase/);
     assert.match(c, /no se guarda solo/);
     assert.match(c, /VITE_ENABLE_BROWSER_VOICE === 'true'/);
-    assert.match(c, /if \(!enabled\) return null/);
+    assert.match(c, /if \(!mode\) return null/);
 });
 
 test('Evolución y notas de pieza usan dictado de borrador editable', () => {
     const evo = read('src/components/PatientEvolutionTab.jsx');
     assert.match(evo, /import DraftDictationButton/);
-    assert.match(evo, /<DraftDictationButton[\s\S]{0,300}setNewEvolution\(prev/);
-    assert.match(evo, /Borrador por voz \(experimental\)/);
+    assert.match(evo, /<DraftDictationButton[\s\S]{0,400}setNewEvolution\(prev/);
+    assert.match(evo, /Borrador por voz: revisa y edita antes de guardar/);
     const tooth = read('src/components/ToothModal.jsx');
     assert.match(tooth, /import DraftDictationButton/);
     assert.match(tooth, /<DraftDictationButton[\s\S]{0,400}setToothModalData\(prev/);
     assert.match(tooth, /notes: prev\.notes/);
     assert.match(tooth, /revisa antes de Guardar Clínica/);
+    assert.match(evo, /field="evolution"/);
+    assert.match(tooth, /field="tooth_note"/);
 });
 
 test('Web Speech queda apagado por defecto hasta proveedor con DPA (gate legal)', () => {
