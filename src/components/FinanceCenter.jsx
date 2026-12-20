@@ -92,6 +92,14 @@ export default function FinanceCenter({
         setHistoricoIntento(i => i + 1);
     };
 
+    // Refresca Deudores/Honorarios tras un cobro MP acreditado: fuerza una
+    // nueva lectura del histórico completo sin recargar la app.
+    const refrescarHistorico = () => {
+        setErrorHistorico(null);
+        setHistoricoFinanciero(null);
+        setHistoricoIntento(i => i + 1);
+    };
+
     // Egresos filtrados por búsqueda (descripción, categoría o autor).
     const filteredEgressList = useMemo(() => {
         if (!expenseSearch.trim()) return [...expenseRecords].reverse();
@@ -972,6 +980,7 @@ export default function FinanceCenter({
                 sendWhatsApp={sendWhatsApp}
                 getPatientPhone={getPatientPhone}
                 patientRecords={patientRecords}
+                onRefresh={refrescarHistorico}
             />
         </div>
     );

@@ -53,6 +53,9 @@ test('UI: Deudores ofrece Cobrar MP, link/QR y OAuth con state/offline_access', 
     assert.match(modal, /QRCode\.toDataURL/);
     assert.match(modal, /idempotency_key: crypto\.randomUUID\(\)/);
     assert.match(modal, /Enviar por WhatsApp/);
+    assert.match(modal, /Actualizar estado del pago/);
+    assert.match(modal, /supabase\s*\.from\('financials'\)/);
+    assert.match(finance, /onRefresh=\{refrescarHistorico\}/);
     const settings = read('src/components/SettingsView.jsx');
     assert.match(settings, /scope=offline_access/);
     assert.match(settings, /mp_oauth_state/);

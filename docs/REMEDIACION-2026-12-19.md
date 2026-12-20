@@ -540,6 +540,15 @@ Se validó la función desplegada contra el proyecto real usando una sesión tem
 
 ---
 
+## 25. Actualización de estado del pago en Deudores (20-12-2026)
+
+- `CxcPaymentModal` agrega **“Actualizar estado del pago”** cuando ya hay link generado: relee la cuenta en `financials`, recalcula el saldo y, si bajó, muestra “Pago acreditado · saldo $X” y llama a `onRefresh`.
+- `FinanceCenter` expone `refrescarHistorico`: limpia el histórico y fuerza una nueva lectura completa de Deudores/Honorarios sin recargar la app. El botón del modal sirve para comprobar el resultado justo después de que el paciente pague; no es polling automático.
+- Pruebas estáticas ampliadas (`tests/cxc-mp-static.test.mjs`); `npm test` = **91/91**; lint de archivos tocados 0E/0W; build exit 0 (`✓ built in 35.12s`; PWA 122 entries / 7907.21 KiB). Log en `analysis/turn24-build.txt`.
+- Al 23:08 del 20-12-2026 el ledger `cxc_mp_payments` sigue vacío: **no llegó ningún pago aprobado** desde la validación de creación. El botón de actualización aún no pudo comprobar un abono MP real; queda pendiente la prueba de pago aprobado + webhook.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

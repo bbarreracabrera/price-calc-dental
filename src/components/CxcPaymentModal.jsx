@@ -12,13 +12,17 @@ const ERRORES = {
     mp_error: 'MercadoPago no respondió correctamente. Intenta de nuevo en unos minutos.',
 };
 
-export default function CxcPaymentModal({ record, onClose, notify, sendWhatsApp, getPatientPhone, patientRecords = {} }) {
+export default function CxcPaymentModal({ record, onClose, notify, sendWhatsApp, getPatientPhone, patientRecords = {}, onRefresh }) {
     const [amount, setAmount] = useState('');
     const [link, setLink] = useState(null);
     const [qr, setQr] = useState('');
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState('');
     const [copied, setCopied] = useState(false);
+    const [latestRecord, setLatestRecord] = useState(null);
+    const [checking, setChecking] = useState(false);
+    const [refreshMsg, setRefreshMsg] = useState('');
+    const [acreditado, setAcreditado] = useState(false);
 
     useEffect(() => {
         if (!record) return;
@@ -28,6 +32,10 @@ export default function CxcPaymentModal({ record, onClose, notify, sendWhatsApp,
         setError('');
         setCopied(false);
         setLoading(false);
+        setLatestRecord(null);
+        setChecking(false);
+        setRefreshMsg('');
+        setAcreditado(false);
     }, [record]);
 
     useEffect(() => {
@@ -45,6 +53,7 @@ export default function CxcPaymentModal({ record, onClose, notify, sendWhatsApp,
     if (!record) return null;
 
     const pending = Math.max(0, Math.round(saldoPendienteRegistro(record)));
+    const latestPending = Math.max(0, Math.round(saldoPendienteRegistro(latestRecord || record)));
     const patientId = record.patientId || Object.keys(patientRecords).find(k => patientRecords[k]?.personal?.legalName === record.patientName);
 
     const generate = async () => {
@@ -94,6 +103,45 @@ export default function CxcPaymentModal({ record, onClose, notify, sendWhatsApp,
         if (!sendWhatsApp || !link) return;
         const msg = `Hola ${record.patientName || ''}, te compartimos el link para pagar $${Number(link.amount).toLocaleString('es-CL')} con MercadoPago: ${link.init_point}`;
         sendWhatsApp(getPatientPhone?.(patientId, record.patientName), msg);
+    };
+
+    const checkPayment = async () => {
+        if (checking) return;
+        setChecking(true);
+        setRefreshMsg('');
+        try {
+            const { data: row, error: readError } = await supabase
+                .from('financials')
+                .select('id, data, boleta_emitida, boleta_fecha')
+                .eq('id', record.id)
+                .maybeSingle();
+            if (readError || !row) {
+                setRefreshMsg('No se pudo consultar el estado. Intenta nuevamente.');
+                return;
+            }
+            const updated = {
+                ...record,
+                ...(row.data || {}),
+                id: row.id,
+                boleta_emitida: row.boleta_emitida,
+                boleta_fecha: row.boleta_fecha,
+            };
+            setLatestRecord(updated);
+            const nowPending = Math.max(0, Math.round(saldoPendienteRegistro(updated)));
+            if (nowPending < pending) {
+                setAcreditado(true);
+                setRefreshMsg(`Pago acreditado. Saldo actual: $${nowPending.toLocaleString('es-CL')}.`);
+                onRefresh?.();
+                notify?.('Pago acreditado en la cuenta');
+            } else {
+                setRefreshMsg('Aún no aparece el pago. Si el paciente pagó recién, espera unos segundos e intenta otra vez.');
+            }
+        } catch (err) {
+            console.error('Error consultando estado del pago:', err);
+            setRefreshMsg('No se pudo consultar el estado. Intenta nuevamente.');
+        } finally {
+            setChecking(false);
+        }
     };
 
     return (
@@ -166,6 +214,16 @@ export default function CxcPaymentModal({ record, onClose, notify, sendWhatsApp,
                         <button onClick={() => { setLink(null); setQr(''); setError(''); }} className="mt-3 w-full py-2 text-[11px] font-bold text-[#5E554E] underline">
                             Cobrar otro monto
                         </button>
+                        <button
+                            onClick={checkPayment}
+                            disabled={checking}
+                            className={`mt-4 w-full py-3 border text-[11px] font-black uppercase tracking-widest rounded-[3px] flex items-center justify-center gap-2 disabled:opacity-60 ${acreditado ? 'border-[#5F7A61] bg-[#5F7A61]/10 text-[#46523C]' : 'border-[#D9D2C7] hover:border-[#46523C] text-[#241F1B]'}`}
+                        >
+                            {checking ? <><Loader2 size={15} className="animate-spin"/> Consultando…</> : acreditado ? `Pago acreditado · saldo $${latestPending.toLocaleString('es-CL')}` : 'Actualizar estado del pago'}
+                        </button>
+                        {refreshMsg && (
+                            <p className={`mt-2 text-[11px] font-bold text-center ${acreditado ? 'text-[#46523C]' : 'text-[#8A7F74]'}`}>{refreshMsg}</p>
+                        )}
                         <p className="mt-2 text-[11px] font-bold text-[#8A7F74] text-center">
                             ¿Ya pagó y no se refleja? Actualiza Deudores en unos segundos; si persiste, revisa el pago en MercadoPago.
                         </p>
