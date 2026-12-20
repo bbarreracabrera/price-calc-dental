@@ -856,6 +856,15 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 47. RAO: adaptador FDI → plantilla measured (20-12-2026)
+
+- Nuevo `src/features/odontogram/anatomy/rao/mapping.js`: `resolveRaoTemplate(fdi)` traduce piezas FDI adultas/temporales a la plantilla RAO `measured`, indica espejo por cuadrante y plantilla oclusal cuando existe (14-18, 34-38, 54-55, 74-75).
+- Mapeo: 11-18 → 11-18; 21-28 espejan 11-18; 31-38 → 31-38; 41-48 espejan 31-38; 51-55 / 71-75 propias; 61-65/81-85 espejan. Piezas inválidas (19, 20, 29, 39, 40, 56, 86…) devuelven `null`.
+- `tests/rao-adapter.test.mjs` (2 casos con permanentes, temporales, oclusal, espejo y FDI inválidas); `npm test` = **138 pruebas**.
+- Sigue sin usarse en `ToothSVG`/`OdontogramTab`; no cambia el render. Falta el componente `RAOTooth`/`FaceRosette`, el layout con roseta de 5 caras, el recálculo CEJ del perio, flags y QA visual/clínica.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
