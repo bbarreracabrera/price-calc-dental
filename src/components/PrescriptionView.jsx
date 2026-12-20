@@ -4,6 +4,7 @@ import { Card } from './UIComponents';
 import { PatientSelect } from './SystemModals';
 import { getLocalDate } from '../constants';
 import { chequearAlergiaFarmaco } from '../utils/rxAllergies';
+import DraftDictationButton from './DraftDictationButton';
 
 export default function PrescriptionView({
     themeMode, patientRecords, getPatient, savePatientData, setPatientRecords,
@@ -360,6 +361,16 @@ export default function PrescriptionView({
                                             ))}
                                         </div>
                                     )}
+                                </div>
+
+                                <div className="mt-2">
+                                    <DraftDictationButton
+                                        notify={notify}
+                                        field="rx_indications"
+                                        label="Dictar indicaciones"
+                                        onText={(text) => setMedInput(prev => ({ ...prev, dosage: prev.dosage && prev.dosage.trim() ? `${prev.dosage.trimEnd()} ${text}` : text }))}
+                                    />
+                                    <span className="ml-2 text-[11px] font-bold text-[#8A7F74]">Borrador; revisa antes de agregar a la receta.</span>
                                 </div>
 
                                 <button 

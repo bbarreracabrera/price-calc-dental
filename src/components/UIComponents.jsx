@@ -1,5 +1,6 @@
 import React, { lazy, Suspense, useRef, useState, useEffect } from 'react';
 import { BarChart2, Trash2, PenLine } from 'lucide-react';
+import DraftDictationButton from './DraftDictationButton';
 
 // --- TARJETA BASE ---
 export const Card = ({ children, className = "", onClick, ...props }) => {
@@ -43,7 +44,7 @@ export const Button = ({ onClick, children, variant = "primary", className = "",
 };
 
 // --- INPUT DINÁMICO (CORREGIDO PARA SOPORTAR onBlur Y AUTOGUARDADO) ---
-export const InputField = ({ label, icon: Icon, textarea, className="", value, onChange, onBlur, ...props }) => {
+export const InputField = ({ label, icon: Icon, textarea, className="", value, onChange, onBlur, dictation, ...props }) => {
     // `theme` se acepta por compatibilidad, pero no se reenvía al DOM.
     const { theme: _theme, ...domProps } = props;
     return (
@@ -70,6 +71,11 @@ export const InputField = ({ label, icon: Icon, textarea, className="", value, o
                     />
                 }
             </div>
+            {dictation && !domProps.disabled && (
+                <div className="mt-1.5">
+                    <DraftDictationButton {...dictation} />
+                </div>
+            )}
         </div>
     ); 
 };

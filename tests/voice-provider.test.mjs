@@ -65,3 +65,18 @@ test('opt-in de comunicaciones: CRM y recordatorios bloquean sin autorización; 
     assert.match(consent, /emailReminders/);
     assert.match(consent, /No vienen marcadas/);
 });
+
+test('dictado de borrador extendido a Anamnesis (InputField) e indicaciones de receta', () => {
+    const ui = read('src/components/UIComponents.jsx');
+    assert.match(ui, /import DraftDictationButton/);
+    assert.match(ui, /dictation && !domProps\.disabled/);
+    assert.match(ui, /<DraftDictationButton \{\.\.\.dictation\} \/>/);
+    const anam = read('src/components/PatientAnamnesisTab.jsx');
+    assert.match(anam, /const dictationFor = \(field\) => \(\{[\s\S]{0,500}field: 'anamnesis'/);
+    assert.match(anam, /dictationFor\('motivo'\)/);
+    assert.match(anam, /dictationFor\('diagnostico'\)/);
+    assert.match(anam, /setDraft\('general', field/);
+    const rx = read('src/components/PrescriptionView.jsx');
+    assert.match(rx, /field="rx_indications"/);
+    assert.match(rx, /setMedInput\(prev => \(\{ \.\.\.prev, dosage:/);
+});

@@ -787,6 +787,18 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 41. Dictado de borrador extendido a Anamnesis e indicaciones de receta (20-12-2026)
+
+- `UIComponents.InputField` acepta prop opcional `dictation`; renderiza `DraftDictationButton` debajo del campo solo si existe `dictation` y el campo no está `disabled` (modo lectura no muestra dictado). No cambia el guardado ni el `onChange`.
+- **Anamnesis:** `dictationFor(field)` agrega texto al borrador general activo (`setDraft('general', field, ...)`) con `field='anamnesis'`; habilitado en Motivo, Historia, Médicos/Quirúrgicos, Fármacos/Alergias, Hábitos, Antecedentes, Extraoral, Intraoral, Oclusión, Periodonto, Diagnóstico y Plan.
+- **Receta:** botón “Dictar indicaciones” en el campo de indicaciones/posología (`field='rx_indications'`), concatena a `medInput.dosage`; el médico debe revisar y pulsar “Agregar a la Receta”. No dicta nombre de fármaco ni dosis automáticamente.
+- Sigue el mismo gate: sin `VITE_VOICE_PROVIDER=openai` (y sin key) los botones no se muestran; con Web Speech solo si el flag explícito de piloto. No se agregó dictado a campos numéricos, cirugía/endodoncia/ortodoncia/implantología ni a la receta completa.
+- `tests/voice-provider.test.mjs` ampliado (4 casos); `npm test` = **132 pruebas**.
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **132/132**; `npm run build` → exit 0 (`✓ built in 38.30s`; PWA 117 entries / 7875.01 KiB); logs `analysis/test-voice-fields.txt`, `analysis/turn46-build.txt`. Sin prueba con micrófono ni E2E del dictado en Anamnesis/Receta; los botones siguen ocultos sin proveedor configurado.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
