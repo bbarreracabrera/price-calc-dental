@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, X, Mic, MicOff, Droplets, Image as ImageIcon
 import { Card } from './UIComponents';
 import { ToothSVG } from './ToothSystem';
 import { PrivateImage } from './SystemModals'; 
+import DraftDictationButton from './DraftDictationButton';
 
 export default function ToothModal({
     toothModalData, setToothModalData, setModal,
@@ -202,6 +203,14 @@ export default function ToothModal({
                                     <div className="pt-2">
                                         <label className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest mb-2 block border-b border-[#D9D2C7]/50 pb-1">Observaciones</label>
                                         <textarea rows="3" className={`w-full p-5 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 font-medium text-sm resize-none`} value={toothModalData.notes || ''} onChange={e => setToothModalData({...toothModalData, notes: e.target.value})} />
+                                        <div className="flex flex-wrap items-center gap-3 mt-2">
+                                            <DraftDictationButton
+                                                notify={notify}
+                                                label="Dictar observaciones"
+                                                onText={(text) => setToothModalData(prev => ({ ...prev, notes: prev.notes && prev.notes.trim() ? `${prev.notes.trimEnd()} ${text}` : text }))}
+                                            />
+                                            <span className="text-[11px] font-bold text-[#8A7F74]">Borrador por voz; revisa antes de Guardar Clínica.</span>
+                                        </div>
                                     </div>
                                 </div>
                             ) : (

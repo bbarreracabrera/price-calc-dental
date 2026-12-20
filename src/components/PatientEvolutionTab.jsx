@@ -3,6 +3,7 @@ import { Mic, MicOff, FileLock, PenTool, Clock, User, ShieldCheck, ListTodo, Che
 import { Button } from './UIComponents';
 import { supabase } from '../supabase';
 import { useDialog } from './DialogProvider';
+import DraftDictationButton from './DraftDictationButton';
 
 // Importar los nuevos componentes de seguimiento
 import OrthodonticsTrackingTab from './OrthodonticsTrackingTab';
@@ -313,6 +314,15 @@ export default function PatientEvolutionTab({
                     rows={6}
                     className="w-full p-4 border border-[#D9D2C7]/60 rounded-md bg-[#FBFAF8] text-[#241F1B] font-medium outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors resize-none custom-scrollbar"
                 ></textarea>
+                <div className="flex flex-wrap items-center gap-3 mt-3">
+                    <DraftDictationButton
+                        notify={notify}
+                        onText={(text) => setNewEvolution(prev => (prev && prev.trim() ? `${prev.trimEnd()} ${text}` : text))}
+                    />
+                    <span className="text-[11px] font-bold text-[#8A7F74]">
+                        Borrador por voz (experimental). Revisa y edita antes de guardar; no se guarda solo.
+                    </span>
+                </div>
                 <div className="flex flex-col sm:flex-row justify-between items-center gap-3 mt-4">
                     <div className="flex gap-2">
                         <Button onClick={() => setShowTemplates(!showTemplates)} variant="secondary">

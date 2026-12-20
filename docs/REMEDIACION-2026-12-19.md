@@ -692,6 +692,20 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 36. Dictado como borrador editable en Evolución y notas de pieza (20-12-2026)
+
+- Nuevo componente `DraftDictationButton`: usa Web Speech API del navegador (`es-CL`, continuo, solo resultados finales), agrega el texto al campo correspondiente y **nunca guarda solo**. Muestra estado “Detener dictado”, errores de permiso y aviso “no se guarda solo”.
+- **Evolución clínica:** botón “Dictar borrador” debajo del textarea; el texto se concatena a `newEvolution` para revisión/edición y luego se guarda con el botón existente “Guardar Evolución”.
+- **Observaciones de pieza (ToothModal):** botón “Dictar observaciones” que concatena a `toothModalData.notes`; se persiste solo al pulsar “Guardar Clínica”.
+- Aviso visible: “Borrador por voz (experimental). Revisa y edita antes de guardar”. Es el carril de piloto sin backend; **no reemplaza** al proveedor con acuerdo de datos que se recomienda para datos identificables.
+- **Pruebas:** `tests/voice-draft.test.mjs` (2) validan Web Speech es-CL, ausencia de guardado en el componente y wiring en ambas superficies. `npm test` = **124 pruebas**.
+
+**Pendiente:** Anamnesis, Recetas, Agenda/Finanzas y dictado ambiental siguen sin botón; no hay proveedor Edge Function ni limpieza/estructuración IA de notas; Web Speech puede enviar audio a servidores del navegador (revisar privacidad antes de pacientes reales); sin prueba con micrófono real; no se tocó el parser de comandos de odontograma/perio (sigue siendo el flujo aparte).
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **124/124**; `npm run build` → exit 0 (`✓ built in 38.28s`; PWA 117 entries / 7890.06 KiB); `git diff --check` limpio. Logs: `analysis/test-voice-draft.txt`, `analysis/turn39-build.txt`. Sin prueba con micrófono real ni E2E del borrador.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
