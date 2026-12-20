@@ -84,7 +84,23 @@ test('dictado de borrador extendido a Anamnesis (InputField) e indicaciones de r
 test('consentimientos: no se afirma Verificado; se declara registro con hash y sus límites', () => {
     const c = read('src/components/PatientConsentTab.jsx');
     assert.match(c, /Registro con hash \(no verificado\)/);
-    assert.match(c, /No acredita autenticidad ni sustituye una firma electrónica avanzada/);
-    assert.match(c, /no hay sello de servidor ni registro inmutable/);
+    assert.match(c, /No acredita autenticidad por sí mismo ni sustituye una firma electrónica avanzada/);
+    assert.match(c, /registro append-only en el servidor|append-only en el servidor|sello de tiempo/);
     assert.doesNotMatch(c, />\s*Verificado\s*</);
+});
+
+test('consentimiento firmado se registra en servidor vía RPC y falla cerrado si no se puede', () => {
+    const c = read('src/components/PatientConsentTab.jsx');
+    assert.match(c, /supabase\.rpc\('record_patient_consent'/);
+    assert.match(c, /p_full_hash: hashHex/);
+    assert.match(c, /p_signature: signatureData/);
+    assert.match(c, /No se pudo registrar el consentimiento en el servidor\. No se guardó/);
+    assert.match(c, /newConsent\.server_record_id = serverConsentId/);
+    const mig = read('supabase/migrations/20261220150000_patient_consents_registry.sql');
+    assert.match(mig, /create table if not exists public\.patient_consents/);
+    assert.match(mig, /signed_at timestamptz not null default now\(\)/);
+    assert.match(mig, /security definer/);
+    assert.match(mig, /v_email := auth\.jwt\(\) ->> 'email'/);
+    assert.match(mig, /revoke all on table public\.patient_consents from anon, authenticated/);
+    assert.match(mig, /grant execute on function public\.record_patient_consent[\s\S]{0,200}to authenticated/);
 });

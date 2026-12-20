@@ -892,6 +892,36 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 50. Registro append-only de consentimientos con sello de servidor (rama `feat/registro-consentimientos`)
+
+- Migración **aplicada** `20261220150000_patient_consents_registry.sql`: tabla `public.patient_consents` (id uuid, admin_email, patient_id, type, text, signature_data, full_hash, client_signed_at, **signed_at default now()**, professional_email, consent_version, ip, user_agent, created_by). RLS activada; `REVOKE ALL` a anon/authenticated; solo `service_role` lee/escribe; **no hay UPDATE/DELETE** para usuarios → append-only.
+- RPC `public.record_patient_consent(...)` (`SECURITY DEFINER`, solo `authenticated`): toma el email del JWT, exige que el paciente pertenezca a su `admin_email`, valida texto/hash y guarda con sello de servidor; devuelve UUID. No acepta `admin_email` del body.
+- `PatientConsentTab.handleSignConsent`: tras calcular hash/firma llama la RPC; guarda `server_record_id` dentro del consentimiento JSON de la ficha. **Falla cerrado**: si la RPC falla, no guarda el consentimiento y avisa “No se pudo registrar… No se guardó”.
+- Texto actualizado: “Registro con hash (no verificado)” sigue; ahora aclara que existe copia append-only con sello de servidor (`signed_at`), pero el hash se calcula en el navegador y no acredita autenticidad ni sustituye firma avanzada.
+- **Integridad RAO en Windows:** se añadió `.gitattributes` con `src/features/odontogram/anatomy/rao/** -text` y se renormalizaron los archivos a LF; el test de hashes fallaba localmente por CRLF (CI Linux pasaba). Ahora coinciden bytes/hashes en checkout Windows.
+- `tests/voice-provider.test.mjs` ampliado (RPC, falla cerrada, migración) y `tests/anatomy-license.test.mjs` pasa en checkout local. `npm test` = **140 pruebas**.
+
+**Pendiente:** esto no convierte el consentimiento en firma electrónica avanzada ni prueba autenticidad; falta validación del abogado, versión del texto, representante de menores, lectura/exportación del registro por la clínica y prueba E2E real de firma contra Supabase. La rama queda en PR aparte (no fusionada) para revisión.
+
+**Verificación:** ESLint 0E/0W; `npm test` → **140/140**; `npm run build` → exit 0 (`✓ built in 42.58s`; PWA 117 entries / 7879.28 KiB); migración aplicada con `supabase db push` (exit 0); logs `analysis/test-consent-registry.txt`, `analysis/turn52-build.txt`. Sin prueba E2E de la RPC con sesión real ni lectura del registro desde la UI.
+
+**Prueba real en Supabase (transacción con rollback, `analysis/test-consent-rpc.sql`):** con un paciente de prueba y JWT simulado de su clínica, `record_patient_consent` insertó 1 fila con `signed_at` no nulo y `admin_email` correcto; una **segunda clínica fue rechazada**; con rol `authenticated` el **UPDATE y DELETE fueron bloqueados**. Resultado: `ok: RPC registra consentimiento con sello y bloquea otra clínica`. No se probó aún desde la UI/consola del navegador ni lectura del registro por la clínica.
+
+**Verificación de producción (20-12-2026, `chronoasolutions.cl`):** `/`, `/laboratorios` y `/mp-oauth-callback` → 200, HTML de la SPA con título “Chronoa Solutions | Software Dental”. Se inspeccionaron 73 bundles referenciados: `SettingsView-Di408u5C.js` contiene `chronoasolutions.cl/mp-oauth-callback` (la URL nueva de OAuth está en el build de producción). No se probó el inicio de sesión ni el OAuth real con una cuenta de MercadoPago. `analysis/verify-production.mjs`.
+
+---
+
+## 51. Link de baja firmado en recordatorios por email (20-12-2026)
+
+- Nuevo `_shared/unsubscribe.ts`: token HMAC-SHA256 con payload `{p: patient_id, a: admin_email, e: exp}` y **TTL 90 días**, secreto `UNSUBSCRIBE_SECRET` (generado aleatorio y cargado en Supabase; no se imprime).
+- Nueva Edge Function pública `communication-unsubscribe` (`--no-verify-jwt`): valida firma/expiración, busca al paciente por id + admin_email, actualiza `communicationPrefs` → `emailReminders=false`, `marketingEmail=false` (WhatsApp no se toca), `source='email_unsubscribe_link'`, y responde una página HTML genérica. No revela datos ni permite enumerar.
+- `send-reminders` (redesplegada): si hay secreto, agrega al footer “Darse de baja de estos recordatorios” con URL a la función y token firmado; si no hay secreto, no inventa link y deja error en logs. Sigue exigiendo JWT de service role y opt-in `emailReminders=true`.
+- Pruebas: `tests/unsubscribe.test.mjs`; `npm test` = **141 pruebas**. Smoke real: `communication-unsubscribe?token=invalido` → **400** con página “Enlace no válido” (no se imprimen datos).
+
+**Pendiente:** no se probó una baja real desde un correo (requiere envío Resend + token válido); no hay página de preferencias para marketing WhatsApp; el link solo da de baja email. La baja queda registrada en el JSON del paciente (no en tabla append-only). Revisar con abogado el texto y la retención de evidencia.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

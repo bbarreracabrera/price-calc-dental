@@ -3,6 +3,7 @@ import { FileSignature, Printer, FileText, CheckCircle2, FileX, PenTool, ShieldC
 import { SignaturePad } from './UIComponents';
 import { CONSENT_TEMPLATES } from '../constants';
 import { getCommunicationPrefs, DEFAULT_COMMUNICATION_PREFS } from '../utils/communicationPrefs';
+import { supabase } from '../supabase';
 
 export default function PatientConsentTab({
     getPatient, selectedPatientId, savePatientData,
@@ -57,13 +58,33 @@ export default function PatientConsentTab({
                 clinic_email: session?.user?.email || '',
             };
 
+            let serverConsentId = null;
+            try {
+                const { data: consentId, error: consentError } = await supabase.rpc('record_patient_consent', {
+                    p_patient_id: selectedPatientId,
+                    p_type: newConsent.type,
+                    p_text: consentText,
+                    p_full_hash: hashHex,
+                    p_signature: signatureData,
+                    p_client_signed_at: newConsent.signed_at,
+                    p_ip: clientIP,
+                    p_user_agent: newConsent.user_agent,
+                });
+                if (consentError || !consentId) throw consentError || new Error('sin id de registro');
+                serverConsentId = consentId;
+            } catch {
+                if (notify) notify('No se pudo registrar el consentimiento en el servidor. No se guardó; reintenta.', 'error');
+                return;
+            }
+
+            newConsent.server_record_id = serverConsentId;
             savePatientData(selectedPatientId, {
                 ...patient,
                 consents: [newConsent, ...signedConsents],
             });
 
             setHasSignature(false);
-            if (notify) notify('Consentimiento firmado y guardado');
+            if (notify) notify('Consentimiento firmado y guardado con registro en servidor');
             setModal(null);
         } finally {
             setIsSigning(false);
@@ -209,7 +230,7 @@ export default function PatientConsentTab({
                     </h3>
                     <p className="mb-5 -mt-2 text-[11px] font-bold leading-relaxed text-[#8A7F74]">
                         “Registro con hash” significa que el navegador calculó un SHA-256 del texto y la firma en el momento de firmar.
-                        No acredita autenticidad ni sustituye una firma electrónica avanzada: el texto y el hash viven en la ficha editable y no hay sello de servidor ni registro inmutable.
+                        No acredita autenticidad por sí mismo ni sustituye una firma electrónica avanzada: el hash se calcula en el navegador y, al firmar, se guarda además una copia append-only en el servidor con sello de tiempo (signed_at).
                         Antes de usar estos consentimientos como prueba legal se requiere revisión del abogado y endurecer el registro.
                     </p>
 

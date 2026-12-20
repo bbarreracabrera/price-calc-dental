@@ -1,0 +1,3 @@
+# Arte RAO vendorizado: conservar bytes exactos (el manifiesto SHA-256 se
+# verificó sobre LF). No convertir finales de línea en checkouts Windows.
+src/features/odontogram/anatomy/rao/** -text
