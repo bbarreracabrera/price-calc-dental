@@ -839,7 +839,7 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                                 <div className="space-y-2">
                                     <p className="text-2xl font-black tracking-tight text-[#241F1B]">
                                         Lab Pro
-                                        <span className="ml-2 text-sm font-bold text-[#8A7F74]">$12.990 CLP / mes</span>
+                                        <span className="ml-2 text-sm font-bold text-[#8A7F74]">$14.990 CLP / mes</span>
                                     </p>
                                     <p className="text-sm font-bold text-[#5E554E] max-w-md">
                                         Directorio de labs para clínicas, enlaces bidireccionales y obras de laboratorio integradas con tu clínica.

@@ -922,6 +922,20 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 52. Consistencia de precios y afirmaciones Lab/legal (rama `fix/claims-precios-consistencia`)
+
+- **Lab Pro $14.990** en `LandingLaboratorios`, `LabShell` y `LabSubscriptionBanner` (antes $12.990).
+- Retiradas de la landing/banner las features no implementadas (trabajos externos, multi-técnico, materiales/stock, análisis de ingresos, facturación SII); ahora se indican como **“en preparación”** y se listan onboarding/soporte/acceso anticipado. FAQ y texto de “plan básico gratuito” actualizados; filtros avanzados/estado en línea marcados como en preparación.
+- Retirado “Cumplimiento Ley 19.628”/“cumpliendo la Ley 19.628” de Lab; se describe bucket privado + URLs firmadas y validación legal pendiente.
+- `LegalText`: “Propiedad Absoluta” → “Titularidad de la ficha”; “encriptación de grado bancario” → cifrado TLS y controles de rol, sin certificaciones especiales.
+- `SystemModals` login: retirada “encriptación de grado bancario y trazabilidad absoluta”; texto ahora acota alcance.
+- `PrivacyPolicy`: “borrador de trabajo” → “versión de trabajo pendiente de validación”.
+- `tests/claims-pricing.test.mjs` y `privacy-images.test.mjs` actualizado; dependencia `adminEmail` añadida al efecto de búsqueda de pacientes (warning de hooks). `npm test` = **142 pruebas**.
+
+**Pendiente:** revisar si Lab Pro se sigue vendiendo pese a funciones “en preparación” (decisión del dueño; no se desactivó el link de pago); alinear el plan Lab de la landing principal con el plan gratuito/Pro de la landing de labs; revisión legal definitiva de textos. Rama queda en PR aparte para autorización.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

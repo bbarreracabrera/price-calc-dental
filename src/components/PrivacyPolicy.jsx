@@ -111,7 +111,7 @@ export default function PrivacyPolicy() {
                             sin consentimiento específico no se consideran autorizadas retroactivamente.
                         </p>
                         <p>
-                            Este texto y el consentimiento de imágenes son un borrador de trabajo y deben ser revisados por
+                            Este texto y el consentimiento de imágenes son una versión de trabajo pendiente de validación y deben ser revisados por
                             un abogado o delegado de protección de datos antes del lanzamiento público. La firma en pantalla
                             es un registro de consentimiento, no una firma electrónica avanzada certificada.
                         </p>

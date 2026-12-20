@@ -201,7 +201,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
 
               <div className="pt-7 border-t border-[#D9D2C7]/60 max-w-xl">
                 <p className="text-sm text-[#5E554E] leading-relaxed">
-                  <b className="text-[#241F1B]">El plan básico es gratis.</b> Tu cuenta de laboratorio se activa cuando una clínica que usa Chronoa te enlaza; el plan Pro agrega trabajos externos y gestión del taller.
+                  <b className="text-[#241F1B]">El plan básico es gratis.</b> Tu cuenta de laboratorio se activa cuando una clínica que usa Chronoa te enlaza; las funciones Pro (trabajos externos, gestión del taller) están en preparación.
                 </p>
               </div>
             </div>
@@ -278,7 +278,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
             {
               icon: <Scan size={26} />,
               title: 'Archivos STL y DICOM',
-              desc: 'Recibes escaneos, CBCT y radiografías directamente en la orden, con acceso mediante URLs firmadas. Cumplimiento Ley 19.628.',
+              desc: 'Recibes escaneos, CBCT y radiografías directamente en la orden, con acceso mediante URLs firmadas.',
             },
             {
               icon: <Users size={26} />,
@@ -341,7 +341,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
       <section id="planes" className="py-28 px-6 bg-white">
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-14 space-y-4">
-            <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold">Precios transparentes</div>
+            <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold">Planes y precios</div>
             <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] text-[#241F1B] sm:text-[40px]">Dos modalidades. <span className="text-[#46523C]">Tú eliges.</span></h2>
           </div>
 
@@ -386,7 +386,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
               <div className="relative z-10">
                 <div className="inline-block px-3 py-1 bg-[#D3A9A0]/20 text-[#D3A9A0] rounded-full text-[11px] font-semibold mb-4">Lab Pro</div>
                 <div className="flex items-end gap-2">
-                  <span className="font-serif text-4xl font-medium">$12.990</span>
+                  <span className="font-serif text-4xl font-medium">$14.990</span>
                   <span className="text-white/60 font-semibold mb-1.5">/mes</span>
                 </div>
                 <p className="text-white/60 text-sm mt-2">Para laboratorios que quieren escalar su negocio.</p>
@@ -394,11 +394,10 @@ export default function LandingLaboratorios({ onLoginClick }) {
               <ul className="space-y-3.5 relative z-10">
                 {[
                   'Todo lo del plan gratis',
-                  'Trabajos externos (sin clínica conectada)',
-                  'Multi-técnico interno',
-                  'Materiales y stock con trazabilidad',
-                  'Análisis de ingresos mensuales',
                   'Onboarding personalizado',
+                  'Soporte prioritario por WhatsApp',
+                  'Acceso anticipado a funciones Pro',
+                  'Trabajos externos, multi-técnico, materiales y análisis: en preparación',
                 ].map((f, i) => (
                   <li key={i} className="flex items-center gap-3 text-sm font-semibold text-white/80">
                     <CheckCircle2 size={16} className="text-[#D3A9A0] shrink-0" /> {f}
@@ -425,7 +424,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
         <div className="space-y-3">
           <FAQItem
             question="¿Necesito que la clínica ya use Chronoa para registrarme?"
-            answer="En el plan gratis, sí: tu cuenta de laboratorio se activa cuando una clínica que usa Chronoa te invita o acepta tu solicitud de enlace. Con el plan Pro puedes además llevar trabajos externos de cualquier clínica."
+            answer="En el plan gratis, sí: tu cuenta de laboratorio se activa cuando una clínica que usa Chronoa te invita o acepta tu solicitud de enlace. Las funciones Pro (trabajos externos, multi-técnico, materiales y análisis) están en preparación; hoy el plan gratuito cubre el trabajo con clínicas Chronoa."
           />
           <FAQItem
             question="¿Cómo recibo las órdenes de trabajo?"
@@ -433,11 +432,11 @@ export default function LandingLaboratorios({ onLoginClick }) {
           />
           <FAQItem
             question="¿Los archivos STL y DICOM son seguros?"
-            answer="Sí. Los archivos se almacenan en un bucket privado con políticas de acceso por fila (RLS). El acceso se entrega mediante URLs firmadas con expiración de 1 hora, cumpliendo la Ley 19.628 de Protección de Datos Personales."
+            answer="Sí. Los archivos se almacenan en un bucket privado con políticas de acceso por fila (RLS). El acceso se entrega mediante URLs firmadas temporales. La validación legal y de cumplimiento está pendiente de revisión del abogado."
           />
           <FAQItem
             question="¿Puedo trabajar con varias clínicas al mismo tiempo?"
-            answer="Sí. Tu panel muestra trabajos de todas las clínicas enlazadas, con filtro por clínica, estado y fecha de entrega. El enlace se solicita y se acepta desde cualquiera de los dos lados."
+            answer="Sí. Tu panel muestra trabajos de las clínicas enlazadas. Filtros avanzados, estado en línea y algunas métricas están en preparación. El enlace se solicita y se acepta desde cualquiera de los dos lados."
           />
           <FAQItem
             question="¿Cómo funciona la reputación pública?"
