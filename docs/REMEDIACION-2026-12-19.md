@@ -437,6 +437,40 @@ La ayuda oficial de Dentalink documenta **Reportes → Reportes Excel** (más de
 
 ---
 
+## 21. Investigación previa obligatoria: DSD y cobro MercadoPago (19-12-2026)
+
+Se creó `docs/RESEARCH-WORKFLOW.md`: antes de implementar funciones que toquen decisiones clínicas, dinero, IA, 3D/CAD, integraciones o datos sensibles se exige brief, investigación con papers/documentación oficial, síntesis de workflow, revisión y recién implementación verificada. No se implementaron features complejas durante esta investigación.
+
+### 21.1 Informe DSD 2D/3D
+
+`analysis/research-dsd-workflow.md` (34 fuentes con URL/fecha). Hallazgos que cambian el plan:
+
+- El módulo actual es un **prototipo visual atractivo, pero no está listo para pacientes reales** ni para presentarse como predicción del resultado. Su alcance honesto es **simulador 2D asistido de comunicación/pre-planificación**.
+- Brechas P0 antes de uso clínico real: consentimiento específico de imágenes faciales; bucket privado/borrado real/EXIF; **calibración real** (hoy usa 10,4 mm fijos y `tooth_bounds` sin usar); matemática de proporciones (RED/PDI con factor 6; Golden no sigue su definición); mapeo FDI de formas; landmarks/transformaciones reales; versionado inmutable y no solo PNG; retirar visagismo/claims; export honesto; tests.
+- Evidencia: la fotografía 2D mostró discrepancias clínicamente relevantes frente a 3D; las proporciones áureas/RED no son universales. Deben ser **guías opcionales y editables**, no verdades automáticas. La persistencia de proyecto que acabamos de agregar es necesaria pero **no cierra los P0**.
+- Recomendación: DSD 2D como comunicación/pre-planificación con consentimiento, privacidad, calibración declarada, versionado y disclaimers; 3D/CAD como integración/backlog posterior; no usar DSD con pacientes reales hasta cerrar P0.
+
+### 21.2 Informe cobro MercadoPago por admin
+
+`analysis/research-mercadopago-cxc.md` (17 fuentes oficiales consultadas el 19-12-2026). Arquitectura recomendada:
+
+- Nueva Edge Function `create-cxc-payment` (Checkout Pro: link `init_point` + QR derivado del link) que crea una preferencia por pago parcial/cuota y usa el **token OAuth de la clínica dueña de la CxC** (`financials.admin_email`), nunca el email del body ni el del miembro del equipo.
+- Extender `mercadopago-webhook` con la rama `external_reference = "cxc:<financial_id>"`, reutilizando la firma HMAC ya corregida. Solo `approved` acredita; monto neto (`transaction_amount − transaction_amount_refunded`); dedupe por `mp_payment_id`; guardar `metadata.cxc_link_id` para link/cuota; no confiar en `payment.preference_id` (no está en la referencia de Obtener pago).
+- **Riesgo crítico detectado:** `AbonoModal` y `BoletaAssistantModal` hacen upsert del JSONB completo y la boleta marca por índice; un webhook que escriba el JSONB completo puede pisar un abono manual y viceversa. Antes del cobro MP hay que migrar a **RPC atómica con lock** y ledger `cxc_mp_payments`/`cxc_payment_links`; idempotencia propia porque Preferences no documenta `X-Idempotency-Key`.
+- OAuth actual no envía `state` ni `scope=offline_access`; access token dura 180 días y el webhook no refresca. Hay que agregar state/PKCE y refresh con rotación segura antes de depender de pagos automáticos.
+- QR: el producto “Código QR” de MercadoPago es presencial (Orders API), no Checkout Pro; para el MVP el QR es la imagen del link `init_point`. Reembolsos/cancelaciones se sincronizan desde el panel MP; SII sigue fuera del MVP.
+- El informe incluye contrato de la función, rama del webhook, DDL propuesto, forma del abono en `financials.payments[]` con `quote_id`, tabla de idempotencia/reintentos y matriz de 19 pruebas sandbox.
+
+### 21.3 Orden recomendado (a validar)
+
+1. **Cobro MP** con la base atómica/ledger y OAuth robusto; es el mayor punto débil y el que habilita venta en enero.
+2. **DSD P0** (consentimiento, privacidad, calibración, matemática, versionado, claims) antes de usar DSD con pacientes reales.
+3. Bot/confirmaciones con presupuesto y tope por clínica; SII/e-receta como fase posterior.
+
+No se implementó ninguna de estas dos features complejas: primero queda la revisión del usuario y el diseño validado.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
