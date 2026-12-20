@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { PrivateImage } from './SystemModals';
 import DSDStudio from './DSDStudio';
-import { normalizeDsdProject, buildDsdProject } from '../utils/dsdProject';
+import { normalizeDsdProject, buildDsdProject, pushProjectVersion } from '../utils/dsdProject';
 import {
     DSD_SLOTS, DSD_UPLOAD_FOLDER, DSD_DESIGN_FOLDER, DSD_CATEGORY, DSD_ACCEPT_ATTR,
     getDsdSlotOrDefault, resolveImageSlot, suggestSlotFromFile,
@@ -154,10 +154,14 @@ export default function DSDTab({
             return { ok: false, error: 'No hay un paciente activo para guardar el proyecto DSD.' };
         }
         const base = pRef.current || p || {};
+        // El proyecto se reconstruye preservando TODAS las claves existentes
+        // (schemaVersion, versions, landmarks, calibrations, claves legadas);
+        // buildDsdProject propaga extras sin pérdida.
         const project = buildDsdProject({
             projectImages: nextImages,
             currentImageId: nextCurrentId,
             labels: nextLabels,
+            ...(base.dsdProject || {}),
         });
         const nextPatient = { ...base, dsdProject: project };
         try {
@@ -420,7 +424,7 @@ export default function DSDTab({
             const nextCurrentId = currentImageId && nextImages.some((i) => sameId(i.id, currentImageId))
                 ? currentImageId
                 : prepared.id;
-            const project = buildDsdProject({ projectImages: nextImages, currentImageId: nextCurrentId, labels });
+            const project = buildDsdProject({ projectImages: nextImages, currentImageId: nextCurrentId, labels, ...(base.dsdProject || {}) });
             const nextPatient = {
                 ...base,
                 images: updatedImages,
@@ -488,6 +492,17 @@ export default function DSDTab({
                 projectImages,
                 currentImageId,
                 labels,
+                // Versionado E4: cada diseño guardado agrega una instantánea
+                // fechada (landmarks/medidas/escala) al dsdProject.
+                dsdProject: pushProjectVersion(
+                    buildDsdProject({
+                        projectImages,
+                        currentImageId,
+                        labels,
+                        ...((pRef.current || p || {}).dsdProject || {}),
+                    }),
+                    { label: 'Diseño guardado' }
+                ),
                 bucket: STORAGE_BUCKET,
                 folder: DSD_DESIGN_FOLDER,
                 category: DSD_CATEGORY,
