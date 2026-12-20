@@ -774,8 +774,15 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
   const { isListening, voiceStatus, isPerioVoiceActive, voiceFeedback, toggleVoice, startPerioDictation, voiceConfirmationEnabled, toggleVoiceConfirmation, micState, voiceBuffer, commitVoiceNotes, clearVoiceBuffer, undoLastVoice, strictMode, toggleStrictMode } = useVoiceAssistant({ notify, setToothModalData, setPerioData, goToAdjacentTooth, setSelectedToothId, odontogramType, getPatient, selectedPatientId, savePatientData, patientTab, activeTab, toothModalData, getToothModalState });
 
   const handleLogoUploadWrapper = useCallback((e) => uploadLogo(e, { setUploading, notify, clinicOwner, session, config, setConfigLocal, saveToSupabase }), [clinicOwner, session, config, saveToSupabase, notify]);
-  const handleImageUploadWrapper = useCallback((file, category) => {
-      uploadPatientImage(file, { selectedPatientId, setUploading, getPatient, activeFolder, category, savePatientData, notify, logAction });
+  const handleImageUploadWrapper = useCallback((file, optionsOrCategory) => {
+    // Devolver la promesa/resultado es necesario para DSD (saber si subió,
+    // en qué carpeta quedó y mostrar el error real). Antes se descartaba.
+    const options = optionsOrCategory && typeof optionsOrCategory === 'object' ? optionsOrCategory : {};
+    const category = typeof optionsOrCategory === 'string' ? optionsOrCategory : options.category;
+    return uploadPatientImage(file, {
+      selectedPatientId, setUploading, getPatient, activeFolder,
+      folder: options.folder, category, savePatientData, notify, logAction,
+    });
   }, [selectedPatientId, getPatient, activeFolder, savePatientData, logAction, notify]);
 
   // Puente visor DICOM/STL -> ficha: los visores (DicomViewerModal/StlViewerModal) llaman

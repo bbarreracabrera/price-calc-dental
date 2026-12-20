@@ -23,7 +23,7 @@ const corsHeaders = {
     "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const LAB_PRO_MONTHLY_FEE = 12990; // CLP
+const LAB_PRO_MONTHLY_FEE = 14990; // CLP (precio público Lab Pro, + IVA)
 
 serve(async (req) => {
     if (req.method === "OPTIONS") {

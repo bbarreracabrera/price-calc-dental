@@ -5,6 +5,7 @@ import {
     RotateCw, HelpCircle, Loader, AlertCircle, Minus,
     RectangleHorizontal, MousePointer
 } from 'lucide-react';
+import { loadDsdImage } from '../utils/dsdImages';
 
 const STEPS = [
     {
@@ -43,6 +44,7 @@ const STEPS = [
 
 export default function DSDAssistant({
     imageUrl,
+    imagePath = null,
     onComplete,
     onClose,
     supabase = null
@@ -53,9 +55,9 @@ export default function DSDAssistant({
     const [zoom, setZoom] = useState(1);
     const [pan] = useState({ x: 0, y: 0 });
     const [imageLoaded, setImageLoaded] = useState(false);
-    const [imageError, setImageError] = useState(false);
-    const [imageLoading, setImageLoading] = useState(true);
-    const [errorMessage, setErrorMessage] = useState('');
+    const [imageError, setImageError] = useState(!imageUrl);
+    const [imageLoading, setImageLoading] = useState(Boolean(imageUrl));
+    const [errorMessage, setErrorMessage] = useState(imageUrl ? '' : 'No se proporcionó URL de imagen');
     const [retryKey, setRetryKey] = useState(0);
 
     const canvasRef = useRef(null);
@@ -66,87 +68,46 @@ export default function DSDAssistant({
 
     // --- Cargar imagen ---
     useEffect(() => {
-        if (!imageUrl) {
-            setImageError(true);
-            setImageLoading(false);
-            setErrorMessage('No se proporcionó URL de imagen');
-            return;
-        }
+        if (!imageUrl) return;
 
-        setImageLoading(true);
-        setImageError(false);
-        setImageLoaded(false);
-        setErrorMessage('');
+        let cancelled = false;
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
 
         const loadImage = async () => {
+            setImageLoading(true);
+            setImageError(false);
+            setImageLoaded(false);
+            setErrorMessage('');
             try {
-                let urlToLoad = imageUrl;
-                console.log('[DSDAssistant] Cargando imagen desde URL:', urlToLoad);
-
-                if (supabase && imageUrl.includes('supabase.co')) {
-                    try {
-                        const pathParts = imageUrl.split('/');
-                        const fileName = pathParts[pathParts.length - 1];
-                        console.log('[DSDAssistant] Intentando descarga con Supabase, archivo:', fileName);
-                        const { data, error } = await supabase.storage
-                            .from('patient-images')
-                            .download(fileName);
-                        if (error) {
-                            console.warn('[DSDAssistant] Error descargando con supabase:', error);
-                            throw error;
-                        }
-                        if (data) {
-                            const objectURL = URL.createObjectURL(data);
-                            urlToLoad = objectURL;
-                            console.log('[DSDAssistant] Descarga exitosa, URL de objeto generada');
-                        }
-                    } catch (e) {
-                        console.warn('[DSDAssistant] Falló descarga con supabase, usando URL directa:', e);
-                    }
-                }
-
-                console.log('[DSDAssistant] Cargando imagen desde:', urlToLoad);
-                const response = await fetch(urlToLoad, {
-                    credentials: 'include'
+                // Firma el path real (patientId/archivo) en el bucket privado.
+                // Antes se descargaba solo el nombre del archivo de la URL,
+                // perdiendo el prefijo patientId/ y fallando en bucket privado.
+                const img = await loadDsdImage({
+                    imageUrl,
+                    imagePath,
+                    supabase,
+                    signal: controller?.signal,
                 });
-                if (!response.ok) {
-                    throw new Error(`HTTP error! status: ${response.status}`);
-                }
-                const blob = await response.blob();
-                const objectURL = URL.createObjectURL(blob);
-
-                const img = new Image();
-                img.onload = () => {
-                    console.log('[DSDAssistant] Imagen cargada correctamente');
-                    setImageLoaded(true);
-                    setImageLoading(false);
-                    imageRef.current = img;
-                    drawCanvas();
-                    if (urlToLoad.startsWith('blob:')) URL.revokeObjectURL(urlToLoad);
-                };
-                img.onerror = (e) => {
-                    console.error('[DSDAssistant] Error al cargar la imagen en el objeto Image:', e);
-                    setImageError(true);
-                    setImageLoading(false);
-                    setErrorMessage('Error al decodificar la imagen');
-                };
-                img.src = objectURL;
+                if (cancelled) return;
+                imageRef.current = img;
+                setImageLoaded(true);
+                setImageLoading(false);
             } catch (error) {
+                if (cancelled || error?.name === 'AbortError') return;
                 console.error('[DSDAssistant] Error en la carga de la imagen:', error);
                 setImageError(true);
                 setImageLoading(false);
-                setErrorMessage(error.message || 'Error desconocido');
+                setErrorMessage(error?.message || 'Error desconocido');
             }
         };
 
         loadImage();
 
         return () => {
-            if (imageRef.current && imageRef.current.src && imageRef.current.src.startsWith('blob:')) {
-                URL.revokeObjectURL(imageRef.current.src);
-            }
+            cancelled = true;
+            controller?.abort();
         };
-    }, [imageUrl, supabase, retryKey]);
+    }, [imageUrl, imagePath, supabase, retryKey]);
 
     // --- Dibujar canvas ---
     const drawCanvas = () => {

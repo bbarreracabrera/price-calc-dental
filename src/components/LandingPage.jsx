@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Menu, X, Check, Plus, Cloud, Layers, Wallet, CalendarDays, Download, MessageSquare, Star, ArrowRight, FlaskConical } from 'lucide-react';
+import { Menu, X, Check, Plus, Layers, Wallet, CalendarDays, Download, MessageSquare, Star, ArrowRight, FlaskConical } from 'lucide-react';
 import ScreenShot, { FichaMock, PerioMock, StlMock } from './ScreenShot';
 
 // ============================================================================
@@ -16,16 +16,20 @@ import ScreenShot, { FichaMock, PerioMock, StlMock } from './ScreenShot';
 //     validación FDI, lexicón dental local, "deshacer", modo estricto).
 //   · Visor DICOM/CBCT con MPR y visor STL con secciones y mediciones,
 //     ambos dentro de la ficha del paciente.
-//   · Importación desde Dentalink y Clinic Cloud con dedupe y reporte.
+//   · Importación desde Excel/CSV con perfiles Dentalink, Clinic Cloud,
+//     Reservo y AgendaPro; dedupe y reporte de errores.
 //   · Agenda pública por clínica (publicSlug) con notificaciones realtime.
 //   · Plan de tratamiento con piezas FDI, estados y abonos con saldo en PDF.
 //   · Caja: honorarios sobre histórico completo, boletas por abono, XLSX.
 //   · Pagos con Mercado Pago (pago previo opcional, reintentos, expiración).
-//   · Chronoa Lab: marketplace de laboratorios (ver /laboratorios).
+//   · Chronoa Lab: plan gratuito para laboratorios enlazados a clínicas
+//     Chronoa (portal de trabajos, catálogo, chat y reputación); Lab Pro
+//     $14.990 + IVA/mes en preparación, no se cobra hasta habilitarlo.
 //
 // Se conserva la estructura y el sistema visual boutique-clínico: Fraunces
 // para titulares, un solo momento de animación en el hero, cero cifras
-// inventadas y copy sobrio en español chileno.
+// presentadas como reales (el panel del hero va rotulado como vista de
+// ejemplo) y copy sobrio en español chileno.
 // ============================================================================
 
 const NAV_LINKS = [
@@ -43,15 +47,15 @@ const WHATSAPP_URL =
 const FAQS = [
   {
     q: '¿Es difícil migrar mis pacientes desde otro sistema?',
-    a: 'Incluye un asistente de importación para planillas Excel y formatos tipo Dentalink / Clinic Cloud, con mapeo de campos y detección de duplicados. El mapeo específico de Dentalink está en validación con exports reales; no prometemos que cualquier archivo funcione sin revisión.',
+    a: 'Incluye un asistente de importación para planillas Excel y CSV, con perfiles de mapeo para Dentalink, Clinic Cloud, Reservo y AgendaPro. Detecta duplicados y entrega un reporte de errores fila por fila. Se importan datos de contacto y antecedentes de la planilla; el historial clínico anterior no se migra. Los perfiles para Dentalink y Clinic Cloud están en validación con exports reales: no prometemos que cualquier archivo funcione sin revisión.',
   },
   {
     q: '¿El dictado por voz funciona de verdad?',
-    a: 'El dictado por voz ya permite registrar hallazgos en odontograma y periodontograma con lexicón dental, validación FDI y confirmación en modo estricto. Estamos ampliando el dictado de notas clínicas con IA para el soft launch; siempre podrás revisar y editar antes de guardar.',
+    a: 'El dictado por voz ya permite registrar hallazgos en odontograma y periodontograma con lexicón dental, validación FDI y confirmación en modo estricto. El dictado de notas clínicas con IA es parte del add-on IA, que está en preparación para el soft launch; siempre podrás revisar y editar antes de guardar. El profesional decide qué queda en la ficha.',
   },
   {
     q: '¿Cumple con la normativa chilena?',
-    a: 'La ficha se apoya en la estructura del Decreto 41 y en consentimientos firmados en pantalla; las imágenes clínicas se guardan en un bucket privado con URL firmadas y consentimiento específico. Es un apoyo de gestión, no asesoría legal: la boleta electrónica SII, la receta electrónica y la validación legal formal están pendientes. No sustituye tu evaluación clínica ni la asesoría de un abogado.',
+    a: 'La ficha se inspira en la estructura del Decreto 41 y registra consentimientos con firma electrónica simple en pantalla (no es firma avanzada ni documento público). Las imágenes clínicas se guardan en un bucket privado con URL firmadas y consentimiento específico. Es un apoyo de gestión, no asesoría legal: la boleta electrónica SII, la receta electrónica oficial (MINSAL) y la validación legal formal están pendientes. La app genera una receta PDF imprimible para uso interno y registro, que no es una receta electrónica oficial. No sustituye tu evaluación clínica ni la asesoría de un abogado.',
   },
   {
     q: '¿Puedo usarlo en varios computadores a la vez?',
@@ -59,7 +63,15 @@ const FAQS = [
   },
   {
     q: '¿Qué pasa si dejo de usarlo?',
-    a: 'Tus datos son tuyos. Puedes exportar toda tu base de pacientes en cualquier momento. No hay cláusula de permanencia.',
+    a: 'No hay cláusula de permanencia. La clínica es responsable de sus registros y puedes descargar la ficha clínica en PDF, los presupuestos y consentimientos, y exportar tus reportes de caja. La exportación completa de la base de pacientes en un archivo está en preparación (hoy no está disponible como autoservicio).',
+  },
+  {
+    q: '¿Los precios incluyen IVA?',
+    a: 'No. Los planes Solo, Pro y Lab se publican netos en CLP y se les suma IVA. El add-on IA ($5.000 + IVA/mes) y Lab Pro ($14.990 + IVA/mes) están en preparación: no se cobran hasta habilitar su cobro. Los cargos de conversación de WhatsApp los paga la clínica directamente a Meta.',
+  },
+  {
+    q: '¿Qué incluye Chronoa Lab y qué pasa con WhatsApp?',
+    a: 'Chronoa Lab tiene hoy un plan gratuito para laboratorios enlazados a clínicas Chronoa: los laboratorios invitados usan el portal de trabajos (órdenes, archivos STL/DICOM, chat y estados); las cuentas propias suman catálogo, enlaces con clínicas, reputación y resumen de trabajos. Lab Pro cuesta $14.990 + IVA/mes y está en preparación: incluirá trabajos externos, multi-técnico, materiales y análisis; no se cobra hasta habilitarlo. El WhatsApp con tu propio número está en habilitación para el soft launch y aún no está disponible; cuando se active, irá incluido en Pro y los cargos de Meta los paga la clínica.',
   },
 ];
 
@@ -69,6 +81,7 @@ const PLANS = [
     name: 'Chronoa Solo',
     audience: 'Para el dentista que atiende solo',
     price: '$11.990',
+    badge: null,
     features: [
       'Agenda, ficha clínica, odontograma y periodontograma',
       'Presupuestos, cuentas por cobrar y registro de abonos',
@@ -76,7 +89,7 @@ const PLANS = [
       '1 GB de documentos por paciente',
       'Conexión MercadoPago de tu clínica',
     ],
-    cta: 'Crear mi cuenta',
+    cta: 'Suscribirme',
     highlight: false,
   },
   {
@@ -84,6 +97,7 @@ const PLANS = [
     name: 'Chronoa Pro',
     audience: 'Para clínicas que quieren automatizar',
     price: '$29.990',
+    badge: 'Recomendado para clínicas',
     features: [
       'Todo lo de Chronoa Solo',
       'DSD 2D: simulación de sonrisa (guía editable, no predicción)',
@@ -91,20 +105,22 @@ const PLANS = [
       'WhatsApp con tu propio número (en habilitación; cargos de Meta aparte)',
       'Soporte prioritario por WhatsApp',
     ],
-    cta: 'Crear mi cuenta',
+    cta: 'Suscribirme',
     highlight: true,
   },
   {
     id: 'lab',
     name: 'Chronoa Lab',
-    audience: 'Para laboratorios dentales',
+    audience: 'Para laboratorios dentales · Lab Pro en preparación',
     price: '$14.990',
+    priceNote: 'Precio de Lab Pro. Hoy puedes usar el plan gratuito si tu laboratorio está enlazado a una clínica Chronoa.',
+    badge: 'Lab Pro · en preparación',
     features: [
-      'Portal de trabajos y estados',
-      'Catálogo con precios y plazos',
-      'Archivos STL/DICOM por trabajo',
-      'Chat y evaluaciones de clínicas',
-      'Enlace con clínicas Chronoa',
+      'Hoy: plan gratuito para laboratorios enlazados a clínicas Chronoa',
+      'Portal de trabajos y estados, catálogo con precios y plazos',
+      'Archivos STL/DICOM por trabajo, chat y evaluaciones de clínicas',
+      'Lab Pro en preparación: trabajos externos, multi-técnico, materiales y análisis',
+      'Lab Pro no se cobra hasta habilitar sus funciones',
     ],
     cta: 'Conocer Chronoa Lab',
     href: '/laboratorios',
@@ -300,8 +316,8 @@ function FeatureRow({ tag, title, text, visual, flip }) {
 const OPERACION_ITEMS = [
   {
     icon: Download,
-    title: 'Importación desde Dentalink y Clinic Cloud',
-    text: 'Mapeo inteligente de campos, deduplicación de pacientes y reporte de errores fila por fila. Dejas el sistema anterior con todo dentro.',
+    title: 'Importación desde Excel con perfiles Dentalink y Clinic Cloud',
+    text: 'Mapeo de campos, detección de duplicados y reporte de errores fila por fila. Traes tu base de pacientes y sus antecedentes; el historial clínico anterior queda en el sistema previo. Los perfiles para Dentalink y Clinic Cloud están en validación con exports reales.',
   },
   {
     icon: CalendarDays,
@@ -317,8 +333,8 @@ const OPERACION_ITEMS = [
 
 const LAB_ITEMS = [
   { icon: Layers, title: 'Catálogo con precios y plazos', text: 'Cada laboratorio publica su catálogo y la clínica lo ve al crear el trabajo, con precio y plazo de entrega.' },
-  { icon: MessageSquare, title: 'Chat por trabajo', text: 'Conversación directa sobre cada orden: instrucciones, ajustes y archivos, sin salir de la ficha del trabajo.' },
-  { icon: Star, title: 'Evaluaciones y reputación pública', text: 'Las clínicas evalúan cada trabajo y la reputación del laboratorio es visible en el directorio.' },
+  { icon: MessageSquare, title: 'Chat por trabajo', text: 'Conversación entre la clínica y el laboratorio sobre cada orden: instrucciones, ajustes y archivos, archivados junto al trabajo.' },
+  { icon: Star, title: 'Evaluaciones y reputación pública', text: 'Las clínicas con enlace activo evalúan al laboratorio y su reputación es visible en el directorio.' },
 ];
 
 export default function LandingPage({ onLoginClick }) {
@@ -350,6 +366,19 @@ export default function LandingPage({ onLoginClick }) {
     document.body.style.overflow = mobileOpen ? 'hidden' : '';
     return () => { document.body.style.overflow = ''; };
   }, [mobileOpen]);
+
+  // Deep links desde las calculadoras públicas (`/#precio`): la landing se
+  // monta después de la navegación, así que el salto nativo no encuentra el
+  // ancla. Lo resolvemos una vez montado el DOM.
+  useEffect(() => {
+    if (!window.location.hash) return undefined;
+    const target = document.getElementById(window.location.hash.slice(1));
+    if (!target) return undefined;
+    const timer = window.setTimeout(() => {
+      target.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+    }, 80);
+    return () => window.clearTimeout(timer);
+  }, [reduceMotion]);
 
   const closeMobile = () => setMobileOpen(false);
 
@@ -399,9 +428,14 @@ export default function LandingPage({ onLoginClick }) {
       }`}>
         <div className="mx-auto flex max-w-[1180px] items-center justify-between px-6">
           <div className="flex items-center gap-2.5 text-[17px] font-bold tracking-tight">
-            <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-[10px] bg-ink">
-              <Cloud size={18} className="text-white" strokeWidth={2.4} />
-            </span>
+            <img
+              src="/chronoa-icon.svg"
+              alt=""
+              aria-hidden="true"
+              width="34"
+              height="34"
+              className="h-8.5 w-8.5 shrink-0 rounded-[10px]"
+            />
             Chronoa <span className="text-accent">Solutions</span>
           </div>
 
@@ -546,7 +580,7 @@ export default function LandingPage({ onLoginClick }) {
                   <span className="relative h-2 w-2 rounded-full bg-rose">
                     <span className="absolute -inset-1.5 animate-ring rounded-full border-[1.5px] border-rose" />
                   </span>
-                  <span className="text-[12.5px] font-bold text-muted">Panel de hoy</span>
+                  <span className="text-[12.5px] font-bold text-muted">Panel de hoy · vista de ejemplo</span>
                 </div>
                 <span className="text-xs font-semibold text-muted">Lunes 30</span>
               </div>
@@ -663,11 +697,11 @@ export default function LandingPage({ onLoginClick }) {
             visual={<ScreenShot slot="dental-caja" fallback={<CajaMock />} />}
           />
 
-          {/* 6 — Capturas reales de la ficha (slots con fallback a mock) */}
+          {/* 6 — Vistas de la ficha (captura real por slot; si no existe, mock ilustrativo) */}
           <div className="mt-4 border-t border-line pt-12">
-            <h3 className="mb-2 font-serif text-[24px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[28px]">La ficha, tal como es</h3>
+            <h3 className="mb-2 font-serif text-[24px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[28px]">La ficha, en pantalla</h3>
             <p className="mb-8 max-w-[62ch] text-[13.5px] leading-relaxed text-muted">
-              Capturas reales de la aplicación corriendo, no maquetas: la ficha completa, el periodontograma y el visor STL tal como los ves al usar el sistema.
+              Una mirada a la ficha completa, el periodontograma y el visor STL. Mientras no haya capturas reales de estos módulos, mostramos vistas ilustrativas; las capturas reales se incorporan a medida que estén disponibles.
             </p>
             <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
               <ScreenShot slot="dental-ficha" caption="Ficha del paciente · resumen y pestañas" fallback={<FichaMock />} />
@@ -705,7 +739,7 @@ export default function LandingPage({ onLoginClick }) {
                   El laboratorio, conectado a la clínica.
                 </h2>
                 <p className="mt-4 max-w-[48ch] text-[15.5px] leading-relaxed text-white/70">
-                  Los laboratorios entran como usuarios propios de la plataforma: reciben las órdenes técnicas, comparten archivos STL y DICOM, y conversan cada trabajo con la clínica. Sin correos ni llamadas para preguntar "¿cómo va la corona?".
+                  Cuando una clínica Chronoa te invita, recibes sus órdenes técnicas con archivos STL y DICOM, estados y chat por trabajo. Con tu cuenta propia de laboratorio publicas tu catálogo, gestionas enlaces con clínicas y construyes tu reputación. Sin correos ni llamadas para preguntar "¿cómo va la corona?".
                 </p>
                 <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {LAB_ITEMS.map(item => (
@@ -755,7 +789,7 @@ export default function LandingPage({ onLoginClick }) {
               Cuaderno, otro software, o esto.
             </h2>
             <p className="mt-4 max-w-[52ch] text-base leading-relaxed text-muted sm:text-[16.5px]">
-              Una comparación sin adornos de lo que de verdad cambia cuando dejas el papel.
+              Una comparación sin adornos de lo que de verdad cambia cuando dejas el papel. Las columnas de otros sistemas son referenciales; la de Chronoa refleja lo que existe hoy.
             </p>
           </div>
 
@@ -775,10 +809,10 @@ export default function LandingPage({ onLoginClick }) {
                   ['Dictado por voz en español', 'no', 'no', 'si'],
                   ['Visor DICOM y STL dentro de la ficha', 'no', 'a veces', 'si'],
                   ['Plan con abonos y saldo en PDF', 'no', 'a veces', 'si'],
-                  ['Importación desde Dentalink y Clinic Cloud', 'no', 'a veces', 'si'],
-                  ['Laboratorios conectados con chat por trabajo', 'no', 'no', 'si'],
+                  ['Importación de pacientes desde Excel/CSV', 'si', 'a veces', 'si'],
+                  ['Chat por trabajo con tu laboratorio dental', 'no', 'no', 'si'],
                   ['Soporte en español, por WhatsApp', 'no', 'no', 'si'],
-                ].map(([label, a, b], i, arr) => (
+                ].map(([label, a, b]) => (
                   <tr key={label}>
                     <td className="border-t border-line px-4 py-4 text-[14.5px] font-semibold">{label}</td>
                     {[a, b].map((v, j) => (
@@ -788,9 +822,7 @@ export default function LandingPage({ onLoginClick }) {
                         {v === 'no' ? 'No' : v === 'si' ? 'Sí' : 'A veces'}
                       </td>
                     ))}
-                    <td className={`border-t border-line bg-accent-soft px-4 py-4 text-center text-[14.5px] font-bold text-accent ${
-                      i === arr.length - 1 ? 'rounded-b-xl' : ''
-                    }`}>
+                    <td className="border-t border-line bg-accent-soft px-4 py-4 text-center text-[14.5px] font-bold text-accent">
                       Sí
                     </td>
                   </tr>
@@ -798,13 +830,15 @@ export default function LandingPage({ onLoginClick }) {
                 <tr>
                   <td className="border-t border-line px-4 py-4 text-[14.5px] font-semibold">Costo mensual</td>
                   <td className="border-t border-line px-4 py-4 text-center text-[14.5px] font-semibold">$0*</td>
-                  <td className="border-t border-line px-4 py-4 text-center text-[14.5px] font-semibold">$35.000+</td>
-                  <td className="rounded-b-xl border-t border-line bg-accent-soft px-4 py-4 text-center text-[14.5px] font-extrabold text-accent">$10.000</td>
+                  <td className="border-t border-line px-4 py-4 text-center text-[14.5px] font-semibold">De pago</td>
+                  <td className="rounded-b-xl border-t border-line bg-accent-soft px-4 py-4 text-center text-[14.5px] font-extrabold text-accent">
+                    Desde $11.990 <span className="text-[11px] font-bold">+ IVA</span>
+                  </td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p className="mt-4 text-[13px] text-muted">*Gratis en dinero, pero cuesta horas administrativas y riesgo de incumplir la Ley 20.584.</p>
+          <p className="mt-4 text-[13px] text-muted">*El cuaderno no tiene costo de licencia, pero consume horas administrativas y puede dificultar el cumplimiento de la Ley 20.584. El costo de otros software varía según plan y cantidad de profesionales.</p>
         </div>
       </section>
 
@@ -813,10 +847,10 @@ export default function LandingPage({ onLoginClick }) {
         <div className="mx-auto max-w-[1180px] px-6">
           <div className="mx-auto mb-14 max-w-[680px] text-center">
             <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[40px]">
-              Tres planes. Sin letra chica.
+              Tres planes. Para cada forma de trabajar.
             </h2>
             <p className="mx-auto mt-4 max-w-[56ch] text-base leading-relaxed text-muted sm:text-[16.5px]">
-              Elige cómo quieres trabajar. Precios netos en CLP + IVA; sin contrato de permanencia.
+              Precios netos en CLP + IVA; sin contrato de permanencia. Lo que está en preparación no se cobra hasta habilitarse.
             </p>
           </div>
 
@@ -826,9 +860,13 @@ export default function LandingPage({ onLoginClick }) {
                 key={plan.id}
                 className={`flex flex-col rounded-3xl border bg-surface p-7 shadow-[0_20px_50px_-30px_rgba(36,31,27,.22)] ${plan.highlight ? 'border-accent ring-1 ring-accent/30' : 'border-line'}`}
               >
-                {plan.highlight && (
-                  <span className="mb-4 inline-flex w-fit rounded-full bg-accent/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-accent">
-                    Recomendado para clínicas
+                {plan.badge && (
+                  <span className={`mb-4 inline-flex w-fit rounded-full px-3 py-1 text-[11px] font-bold uppercase tracking-widest ${
+                    plan.highlight
+                      ? 'bg-accent/10 text-accent'
+                      : 'border border-line-strong bg-canvas text-muted'
+                  }`}>
+                    {plan.badge}
                   </span>
                 )}
                 <h3 className="text-xl font-semibold text-ink">{plan.name}</h3>
@@ -837,6 +875,9 @@ export default function LandingPage({ onLoginClick }) {
                   <span className="font-serif text-4xl font-medium tracking-tight text-ink">{plan.price}</span>
                   <span className="text-sm font-bold text-muted">+ IVA / mes</span>
                 </div>
+                {plan.priceNote && (
+                  <p className="mt-2 text-xs font-semibold leading-relaxed text-muted">{plan.priceNote}</p>
+                )}
                 <div className="mt-6 space-y-2.5 border-t border-dashed border-line-strong pt-5">
                   {plan.features.map(item => (
                     <p key={item} className="flex gap-2 text-[14px] font-semibold leading-snug text-muted">
@@ -868,21 +909,21 @@ export default function LandingPage({ onLoginClick }) {
 
           <div className="mt-8 grid gap-4 rounded-2xl border border-line bg-canvas p-6 md:grid-cols-2">
             <div>
-              <p className="text-[13px] font-bold text-ink">Add-on IA: $5.000 + IVA / mes por clínica</p>
+              <p className="text-[13px] font-bold text-ink">Add-on IA: $5.000 + IVA / mes por clínica (en preparación)</p>
               <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                En piloto con cupos limitados para el soft launch: limpieza de notas y asistencia por voz, con tope de uso por clínica.
+                Pensado para el piloto con cupos limitados del soft launch: limpieza de notas y asistencia por voz, con tope de uso por clínica. Por ahora es lista de espera: no se cobra hasta habilitar el piloto.
               </p>
             </div>
             <div>
               <p className="text-[13px] font-bold text-ink">WhatsApp con tu propio número</p>
               <p className="mt-1 text-[13px] leading-relaxed text-muted">
-                Incluido en Pro cuando conectas tu cuenta de WhatsApp Business; los cargos de conversación de Meta se pagan directamente a Meta. Estamos habilitándolo para el soft launch.
+                En habilitación para el soft launch: aún no está disponible. Cuando se active, irá incluido en Pro al conectar tu cuenta de WhatsApp Business; los cargos de conversación de Meta los paga directamente la clínica a Meta.
               </p>
             </div>
           </div>
 
           <p className="mt-6 text-center text-xs leading-relaxed text-muted">
-            Los precios de lista pueden ajustarse antes del lanzamiento público. Las primeras cuentas fundadoras mantienen el precio congelado por 12 meses. La boleta tributaria SII y la receta electrónica aún no están integradas; se emiten fuera de la app.
+            Los precios de lista pueden ajustarse antes del lanzamiento público. Las primeras cuentas fundadoras mantienen el precio congelado por 12 meses. Lab Pro y el add-on IA están en preparación y no se cobran hasta habilitar su cobro. La boleta tributaria SII y la receta electrónica oficial (MINSAL) aún no están integradas; la app emite una receta PDF imprimible para uso interno que no reemplaza la receta electrónica oficial.
           </p>
         </div>
       </section>
@@ -940,11 +981,22 @@ export default function LandingPage({ onLoginClick }) {
           >
               Quiero mi cuenta <span>→</span>
           </button>
+          <div className="mt-5">
+            <a
+              href="/laboratorios"
+              className="text-sm font-bold text-muted underline decoration-line-strong underline-offset-4 transition-colors hover:text-ink"
+            >
+              ¿Eres laboratorio dental? Conoce Chronoa Lab →
+            </a>
+          </div>
 
-          <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-7 text-[12.5px] font-semibold text-muted">
-            <span>© 2026 Chronoa Solutions</span>
-            <span className="flex items-center gap-4">
+          <div className="mt-14 flex flex-col items-center justify-between gap-5 border-t border-line pt-7 text-[12.5px] font-semibold text-muted sm:flex-row">
+            <span>© 2026 Chronoa Solutions · chronoasolutions.cl</span>
+            <span className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
               <a href="/laboratorios" className="transition-colors hover:text-ink">Chronoa Lab</a>
+              <a href="/calculadora-caries" className="transition-colors hover:text-ink">Calculadora de caries</a>
+              <a href="/calculadora-periodontal" className="transition-colors hover:text-ink">Calculadora periodontal</a>
+              <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-ink">WhatsApp</a>
               <a href="/privacidad" className="transition-colors hover:text-ink">Privacidad</a>
               <span>Hecho en Valdivia, Chile</span>
             </span>

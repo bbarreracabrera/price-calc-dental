@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, ChevronLeft, ChevronRight, Download, Share2 } from 'lucide-react';
 import { getAllSmileStyles, generateStylePresentation } from '../utils/smileStyles';
 
@@ -29,6 +29,15 @@ export default function DSDPresentationMode({
 
     const currentStyle = styles[currentStyleIndex];
     const presentation = generateStylePresentation(currentStyle.id);
+
+    // El pie anuncia "Presiona ESC para salir": hacemos que sea cierto.
+    useEffect(() => {
+        const onKeyDown = (event) => {
+            if (event.key === 'Escape') onClose?.();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [onClose]);
     
     const handlePrevStyle = () => {
         setCurrentStyleIndex((prev) => (prev - 1 + styles.length) % styles.length);

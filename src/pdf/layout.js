@@ -14,6 +14,7 @@
 
 import { jsPDF } from 'jspdf';
 import { C, T, FUENTE, geometria } from './theme.js';
+import { fuenteActiva } from './fonts/labFont.js';
 import { formatRUT } from '../constants.js';
 
 // ---------------------------------------------------------------------------
@@ -26,7 +27,15 @@ import { formatRUT } from '../constants.js';
 // documento. El valor por defecto `new Date()` se mantiene para las llamadas
 // sin argumento (el sello de fecha/hora de emisión del propio documento).
 export const fecha = (d = new Date()) => {
-  const dt = new Date(d);
+  // Las fechas clínicas viajan como 'YYYY-MM-DD' (sin hora). `new Date('2026-12-20')`
+  // las interpreta como medianoche UTC y en Chile (UTC-3) imprime el DÍA ANTERIOR:
+  // la orden de laboratorio mostraba "Fecha de envío 19-12" y "Entrega 26-12" para
+  // el 20 y el 27. Las fechas sin hora se construyen en hora local; el resto
+  // (instantes ISO con hora) se interpreta como instante real.
+  const soloFecha = typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d);
+  const dt = soloFecha
+    ? new Date(Number(d.slice(0, 4)), Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)))
+    : new Date(d);
   return Number.isNaN(dt.getTime()) ? '—' : dt.toLocaleDateString('es-CL');
 };
 export const fechaHora = (d = new Date()) => {
@@ -61,7 +70,9 @@ export function generarFolio(tipo) {
 
 function texto(doc, str, x, y, opts = {}) {
   const { size = T.cuerpo, color = C.ink, estilo = 'normal', align = 'left', maxWidth } = opts;
-  doc.setFont(FUENTE, estilo);
+  // doc: los documentos con fuente embebida (orden de laboratorio) fijan
+  // doc.__fuenteDocumento; el resto sigue con Helvetica/WinAnsi (FUENTE).
+  doc.setFont(fuenteActiva(doc), estilo);
   doc.setFontSize(size);
   doc.setTextColor(...color);
   doc.text(String(str ?? ''), x, y, maxWidth ? { align, maxWidth } : { align });
@@ -118,7 +129,7 @@ export function dibujarMembrete(doc, g, config = {}, { titulo, folio } = {}) {
   // larga no la invadan. Si el texto no cabe en una línea, se recorta: envolver
   // aquí desalinearía las líneas de datos que avanzan a paso fijo.
   const anchoDatos = g.util * 0.6;
-  doc.setFont(FUENTE, 'bold');
+  doc.setFont(fuenteActiva(doc), 'bold');
   doc.setFontSize(T.subtitulo);
   const nombreLinea = doc.splitTextToSize((config.name || 'Clínica Dental').toUpperCase(), anchoDatos)[0];
   texto(doc, nombreLinea, xTexto, y + 3, {
@@ -299,8 +310,9 @@ export function dibujarPie(doc, g, { folio, usuario, config, nota }) {
 // ---------------------------------------------------------------------------
 // Cierre: hash de auditoría y descarga
 // ---------------------------------------------------------------------------
-// Ley 21.719 (vigente desde el 1 de diciembre de 2026) exige poder demostrar
-// con evidencia quién accedió a qué dato y cuándo, no solo tener políticas. El
+// La Ley 21.719 (postergada por la Ley 21.855 al 15-10-2027; hoy rigen la
+// 19.628 y la 20.584) exigirá poder demostrar con evidencia quién accedió a
+// qué dato y cuándo, no solo tener políticas. El
 // hash SHA-256 del archivo permite probar más adelante que un PDF en manos de
 // un tercero es exactamente el que emitió el sistema, sin haber guardado una
 // copia del documento con datos sensibles.

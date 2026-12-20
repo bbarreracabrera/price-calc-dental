@@ -364,3 +364,317 @@ export function projectSegments(segs, origin, u, v) {
     }
     return out;
 }
+
+// ============================================================================
+// V6 — MULTI-STL: agrupación por caso/paciente, arcadas y composición
+// ============================================================================
+// Helpers puros (sin DOM ni three.js) usados por StlViewerModal y por
+// tests/stl-multi.test.mjs. El visor recibe `stlFiles` (metadata de
+// patient.files) + `activeFileId`; aquí se decide qué modelo pertenece al
+// grupo del archivo activo, qué arcada es cada uno y cómo se colocan para
+// comparar superior/inferior sin deformar la geometría original.
+
+export const ARCH_COMPARE_GAP_MM = 1;
+export const ARCH_ROW_GAP_MM = 8;
+
+const STL_HINT_RE = /\.stl(?:$|[?#])/i;
+
+// Tokens (sin acentos, minúsculas) que identifican una arcada por nombre/ruta.
+const UPPER_TOKENS = new Set([
+    'superior', 'superieure', 'superieur', 'sup', 'upper', 'maxilar', 'maxila',
+    'maxillary', 'maxilla', 'maxillaire', 'max', 'maxil',
+]);
+const LOWER_TOKENS = new Set([
+    'inferior', 'inferieure', 'inferieur', 'inf', 'lower', 'mandibular',
+    'mandibula', 'mandibule', 'mandible', 'mand', 'mandib',
+]);
+
+function archFromText(value) {
+    if (value == null) return null;
+    let s = String(value);
+    if (!s.trim()) return null;
+    // camelCase -> palabras (arcadaSuperior, upperJaw, lowerArch)
+    s = s.replace(/([a-z0-9])([A-Z])/g, '$1 $2');
+    s = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+    const phrase = s.replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!phrase) return null;
+    // "maxilar inferior" es la mandíbula; se resuelve antes que el token suelto.
+    if (/\bmaxilar(?:es)? inferior(?:es)?\b/.test(phrase)) return 'lower';
+    if (/\bmandibula superior\b/.test(phrase)) return 'upper';
+    let upper = false;
+    let lower = false;
+    for (const token of phrase.split(' ')) {
+        if (UPPER_TOKENS.has(token)) upper = true;
+        else if (LOWER_TOKENS.has(token)) lower = true;
+    }
+    if (upper && !lower) return 'upper';
+    if (lower && !upper) return 'lower';
+    return null;
+}
+
+/**
+ * normalizeArch(value) -> 'upper' | 'lower' | null
+ * Acepta los valores canónicos y también sinónimos ("superior", "mandibular"...).
+ */
+export function normalizeArch(value) {
+    if (value == null) return null;
+    const raw = String(value).trim();
+    if (!raw) return null;
+    const low = raw.toLowerCase();
+    if (low === 'upper') return 'upper';
+    if (low === 'lower') return 'lower';
+    if (low === 'auto' || low === 'unknown' || low === 'null' || low === 'undefined') return null;
+    return archFromText(raw);
+}
+
+/**
+ * detectArch(source) -> 'upper' | 'lower' | null
+ * Prioridad: metadata explícita (`arch`/`archHint`) > nombre > ruta relativa >
+ * path/url. Si el texto es ambiguo (aparecen ambas arcadas) devuelve null:
+ * el visor deja el modelo "sin clasificar" y el usuario elige manualmente.
+ * No hay heurística geométrica ni por posición.
+ */
+export function detectArch(source) {
+    if (source == null) return null;
+    if (typeof source === 'string') return archFromText(source);
+    const explicit = normalizeArch(source.arch ?? source.archHint ?? source.archada ?? null);
+    if (explicit) return explicit;
+    const probes = [
+        source.name, source.fileName,
+        source.relativePath,
+        source.path, source.storagePath, source.url,
+    ];
+    for (const probe of probes) {
+        const arch = archFromText(probe);
+        if (arch) return arch;
+    }
+    return null;
+}
+
+/** isStlEntry(entry) -> boolean. `kind:'stl'`, MIME STL o extensión .stl. */
+export function isStlEntry(entry) {
+    if (!entry || typeof entry !== 'object') return false;
+    if (entry.kind === 'stl') return true;
+    // Un `kind` explícito distinto de stl manda aunque quede una extensión .stl
+    // residual en algún campo de path (p. ej. metadata mal migrada).
+    if (typeof entry.kind === 'string' && entry.kind && entry.kind !== 'other' && entry.kind !== 'file') return false;
+    const mime = String(entry.mimeType || entry.mime || '').toLowerCase();
+    if (mime === 'model/stl' || mime === 'application/sla') return true;
+    return [entry.name, entry.fileName, entry.path, entry.storagePath, entry.relativePath, entry.url]
+        .some((v) => typeof v === 'string' && STL_HINT_RE.test(v));
+}
+
+/** stlEntryKey(entry) -> string estable para identificar una entrada. */
+export function stlEntryKey(entry) {
+    if (entry == null) return '';
+    if (typeof entry !== 'object') return String(entry);
+    const raw = entry.id ?? entry.fileId ?? entry.path ?? entry.storagePath ?? entry.url ?? entry.name ?? entry.fileName ?? '';
+    return raw == null ? '' : String(raw);
+}
+
+function groupIdOf(entry) {
+    const raw = entry.group ?? entry.groupId ?? entry.caseId ?? entry.case ?? entry.lote ?? entry.batch;
+    return raw != null && String(raw).trim() ? String(raw).trim() : '__paciente__';
+}
+
+const UUID_LIKE_RE = /^[0-9a-f]{8}-[0-9a-f-]{20,}$/i;
+const HEX_LIKE_RE = /^[0-9a-f]{16,}$/i;
+
+/**
+ * groupStlFiles(entries) -> [{ id, label, count, entries }]
+ * Agrupa SOLO entradas STL por `group` (alias aceptados: groupId, caseId,
+ * case, lote, batch). Las entradas legacy sin grupo caen en un grupo
+ * `__paciente__` ("Modelos 3D del paciente") para no perder el multi-STL
+ * anterior a esta metadata. El orden de entrada se preserva.
+ */
+export function groupStlFiles(entries) {
+    const map = new Map();
+    for (const entry of Array.isArray(entries) ? entries : []) {
+        if (!isStlEntry(entry)) continue;
+        const gid = groupIdOf(entry);
+        let group = map.get(gid);
+        if (!group) {
+            group = { id: gid, label: '', count: 0, entries: [] };
+            map.set(gid, group);
+        }
+        group.entries.push(entry);
+    }
+    const groups = [...map.values()];
+    for (const group of groups) {
+        group.count = group.entries.length;
+        const withLabel = group.entries.find((e) => e.caseLabel || e.caseName || e.groupLabel);
+        const explicit = withLabel ? String(withLabel.caseLabel || withLabel.caseName || withLabel.groupLabel || '') : '';
+        if (explicit) group.label = explicit;
+        else if (group.id === '__paciente__') group.label = 'Modelos 3D del paciente';
+        else if (UUID_LIKE_RE.test(group.id) || HEX_LIKE_RE.test(group.id)) group.label = 'Caso STL';
+        else group.label = group.id;
+    }
+    return groups;
+}
+
+const ENTRY_KEY_FIELDS = ['id', 'fileId', 'path', 'storagePath', 'url', 'name', 'fileName'];
+const ACTIVE_KEY_FIELDS = ['id', 'fileId', 'path', 'storagePath', 'url', 'signedUrl', 'name', 'fileName'];
+
+function keyValues(obj, fields) {
+    const values = [];
+    for (const field of fields) {
+        const value = obj[field];
+        if (value != null && String(value).trim()) values.push(String(value).trim());
+    }
+    return values;
+}
+
+function baseNameOf(value) {
+    const clean = String(value ?? '').split('?')[0].split('#')[0];
+    return clean.split(/[\\/]/).pop() || '';
+}
+
+/**
+ * resolveStlGroup(entries, active) -> group | null
+ * Busca el grupo que contiene la entrada activa (`activeFileId` o un objeto
+ * con id/path/name). 1) match exacto id/ruta/url/nombre; 2) match por nombre
+ * base; 3) si solo hay un grupo, ese. Si hay varios y no hay match, null
+ * (el visor cae al modo STL único).
+ */
+export function resolveStlGroup(entries, active) {
+    const groups = groupStlFiles(entries);
+    if (!groups.length) return null;
+    const keys = active == null
+        ? []
+        : (typeof active === 'object' ? keyValues(active, ACTIVE_KEY_FIELDS) : [String(active).trim()].filter(Boolean));
+    if (keys.length) {
+        for (const group of groups) {
+            for (const entry of group.entries) {
+                const values = keyValues(entry, ENTRY_KEY_FIELDS);
+                if (keys.some((key) => values.includes(key))) return group;
+            }
+        }
+        const baseKeys = keys.map(baseNameOf).filter(Boolean);
+        if (baseKeys.length) {
+            for (const group of groups) {
+                for (const entry of group.entries) {
+                    const bases = keyValues(entry, ENTRY_KEY_FIELDS).map(baseNameOf).filter(Boolean);
+                    if (baseKeys.some((key) => bases.includes(key))) return group;
+                }
+            }
+        }
+    }
+    if (groups.length === 1) return groups[0];
+    return null;
+}
+
+/** unionBounds(list) -> { min, max, size } | null */
+export function unionBounds(boundsList) {
+    const list = (Array.isArray(boundsList) ? boundsList : []).filter((b) => b && b.min && b.max);
+    if (!list.length) return null;
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (const b of list) {
+        for (let axis = 0; axis < 3; axis++) {
+            if (b.min[axis] < min[axis]) min[axis] = b.min[axis];
+            if (b.max[axis] > max[axis]) max[axis] = b.max[axis];
+        }
+    }
+    return { min, max, size: [max[0] - min[0], max[1] - min[1], max[2] - min[2]] };
+}
+
+function shiftedBounds(bounds, t) {
+    return {
+        min: [bounds.min[0] + t[0], bounds.min[1] + t[1], bounds.min[2] + t[2]],
+        max: [bounds.max[0] + t[0], bounds.max[1] + t[1], bounds.max[2] + t[2]],
+        size: [bounds.max[0] - bounds.min[0], bounds.max[1] - bounds.min[1], bounds.max[2] - bounds.min[2]],
+    };
+}
+
+/**
+ * buildArchLayout(models, opts) -> {
+ *   mode: 'empty'|'single'|'paired'|'row'|'original',
+ *   transforms: { [id]: [tx,ty,tz] },   // solo traslación (nunca espejo/escala)
+ *   frame: { min, max, size } | null,
+ *   pair: { upperId, lowerId } | null,
+ *   upperIds, lowerIds, unclassifiedIds, fullIds,
+ *   gapMm, compare,
+ * }
+ *
+ * models: [{ id, arch:'upper'|'lower'|null, jawMode:'split'|null, bounds:{min,max} }]
+ * Ya filtrado a los modelos VISIBLES.
+ *  - 'paired': exactamente 1 superior + 1 inferior (sin sin-clasificar). La
+ *    inferior conserva su posición; la superior se traslada en X/Z para
+ *    centrar su arcada sobre la inferior y en Y para que su plano oclusal
+ *    (`minY` de la superior) quede `gapMm` sobre el plano oclusal inferior
+ *    (`maxY` de la inferior). Así la superior siempre queda ARRIBA.
+ *  - 'row': varios modelos sin pareja inequívoca (misma arcada, sin clasificar,
+ *    etc.): fila en X preservando orden, con `rowGapMm`. NO se coloca nada en
+ *    posición oclusal si hay arcadas sin clasificar.
+ *  - 'original': un modelo con 2 arcadas (`splitJaws`) u opción compare=false:
+ *    se respeta la posición original de cada archivo.
+ *  - 'single': un solo modelo visible, sin traslación.
+ */
+export function buildArchLayout(models, opts = {}) {
+    const list = (Array.isArray(models) ? models : [])
+        .filter((m) => m && m.id != null && m.bounds && m.bounds.min && m.bounds.max);
+    const compare = opts.compare !== false;
+    const gapMm = Number.isFinite(opts.gapMm) ? Math.max(0, opts.gapMm) : ARCH_COMPARE_GAP_MM;
+    const rowGapMm = Number.isFinite(opts.rowGapMm) ? Math.max(0, opts.rowGapMm) : ARCH_ROW_GAP_MM;
+    const transforms = {};
+    const upperIds = [];
+    const lowerIds = [];
+    const unclassifiedIds = [];
+    const fullIds = [];
+    for (const m of list) {
+        transforms[m.id] = [0, 0, 0];
+        const arch = m.arch === 'upper' || m.arch === 'lower' ? m.arch : null;
+        if (m.jawMode === 'split') fullIds.push(m.id);
+        else if (arch === 'upper') upperIds.push(m.id);
+        else if (arch === 'lower') lowerIds.push(m.id);
+        else unclassifiedIds.push(m.id);
+    }
+    const base = { transforms, upperIds, lowerIds, unclassifiedIds, fullIds, gapMm, compare };
+    if (!list.length) return { ...base, mode: 'empty', frame: null, pair: null };
+
+    if (!compare || list.length === 1) {
+        return {
+            ...base,
+            mode: list.length === 1 ? 'single' : 'original',
+            frame: unionBounds(list.map((m) => m.bounds)),
+            pair: null,
+        };
+    }
+
+    // Un archivo con dos arcadas ya trae su relación espacial: no se toca.
+    if (fullIds.length > 0) {
+        return { ...base, mode: 'original', frame: unionBounds(list.map((m) => m.bounds)), pair: null };
+    }
+
+    if (upperIds.length === 1 && lowerIds.length === 1 && unclassifiedIds.length === 0) {
+        const upper = list.find((m) => m.id === upperIds[0]);
+        const lower = list.find((m) => m.id === lowerIds[0]);
+        const ucx = (upper.bounds.min[0] + upper.bounds.max[0]) / 2;
+        const ucz = (upper.bounds.min[2] + upper.bounds.max[2]) / 2;
+        const lcx = (lower.bounds.min[0] + lower.bounds.max[0]) / 2;
+        const lcz = (lower.bounds.min[2] + lower.bounds.max[2]) / 2;
+        const t = [
+            lcx - ucx,
+            lower.bounds.max[1] + gapMm - upper.bounds.min[1],
+            lcz - ucz,
+        ];
+        transforms[upper.id] = t;
+        return {
+            ...base,
+            mode: 'paired',
+            frame: unionBounds([shiftedBounds(upper.bounds, t), lower.bounds]),
+            pair: { upperId: upper.id, lowerId: lower.id },
+        };
+    }
+
+    // Fila: sin solape en X, mismo Y/Z originales, preservando el orden recibido.
+    let cursor = 0;
+    const shifted = [];
+    for (const m of list) {
+        const t = [cursor - m.bounds.min[0], 0, 0];
+        transforms[m.id] = t;
+        shifted.push(shiftedBounds(m.bounds, t));
+        cursor += (m.bounds.max[0] - m.bounds.min[0]) + rowGapMm;
+    }
+    return { ...base, mode: 'row', frame: unionBounds(shifted), pair: null };
+}

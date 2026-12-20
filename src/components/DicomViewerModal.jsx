@@ -5,6 +5,8 @@ import {
     buildDicomVolume, extractAxial, extractCoronal, extractSagittal,
     applyWindowLUT, distanceMm, angleDeg, densityStats, PRESETS, CLAMP,
     quantizeVolume, catmullRomSpline, resampleByStep, curveFromCandidates,
+    probeDicom, groupDicomSeries, orderDicomSlices, buildDicomVolumeFromSlices,
+    MAX_MULTISLICE_VOXELS,
 } from '../utils/dicomCore';
 import PanoCrossPanel from './PanoCrossPanel';
 
@@ -76,10 +78,84 @@ function deliverCapture(dataUrl) {
     return false;
 }
 
-export default function DicomViewerModal({ file, signedUrl, storagePath, fileName, onClose }) {
+// --- Multiarchivo (carpeta de cortes DICOM / varias series) ---
+const DICOM_FETCH_CONCURRENCY = 4;
+
+// Limita descargas simultáneas para no saturar red/memoria en carpetas con cientos de cortes.
+async function mapWithConcurrency(list, limit, fn, isCancelled) {
+    let next = 0;
+    const n = Math.max(1, Math.min(limit, list.length));
+    const workers = Array.from({ length: n }, async () => {
+        while (!isCancelled()) {
+            const i = next++;
+            if (i >= list.length) return;
+            await fn(list[i], i);
+        }
+    });
+    await Promise.all(workers);
+}
+
+function isDicomFileEntry(entry) {
+    if (!entry || typeof entry !== 'object') return false;
+    // DICOMDIR es el índice de la carpeta (sin pixel data): no es un corte.
+    const leaf = String(entry.name || entry.path || entry.url || '').split(/[\\/]/).pop().toLowerCase();
+    if (leaf === 'dicomdir') return false;
+    if (entry.kind) return entry.kind === 'dicom';
+    const name = String(entry.name || entry.path || entry.url || '').toLowerCase();
+    if (/\.(dcm|dicom|ima)$/.test(name)) return true;
+    const mime = String(entry.mimeType || entry.type || '').toLowerCase();
+    return mime === 'application/dicom' || mime === 'application/dicom+json';
+}
+
+// Lee los bytes de un corte: File/Blob si ya está en memoria; si no, descarga
+// desde el bucket privado firmando el path con getSecureUrl EN ESTE MOMENTO
+// (las URLs firmadas nunca se persisten en el JSON del paciente ni en storage).
+async function readEntryBytes(entry) {
+    if (entry.file && typeof entry.file.arrayBuffer === 'function') {
+        return new Uint8Array(await entry.file.arrayBuffer());
+    }
+    if (entry.blob && typeof entry.blob.arrayBuffer === 'function') {
+        return new Uint8Array(await entry.blob.arrayBuffer());
+    }
+    let url = entry.signedUrl || '';
+    if (!url) {
+        const ref = entry.path || entry.storagePath || entry.url || '';
+        if (!ref) throw new Error('El corte no tiene ruta ni URL.');
+        if (/^blob:/i.test(ref)) {
+            url = ref;
+        } else {
+            const { getSecureUrl } = await import('../utils/securityFixes');
+            url = await getSecureUrl('patient-images', ref);
+        }
+    }
+    if (!url) throw new Error('No se pudo generar la URL firmada del corte.');
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`No se pudo descargar el corte (HTTP ${res.status}).`);
+    return new Uint8Array(await res.arrayBuffer());
+}
+
+// Etiqueta legible para el selector de serie/archivo.
+function seriesOptionLabel(s) {
+    const base = s.label || (s.seriesNumber != null ? `Serie ${s.seriesNumber}` : 'Serie');
+    const mod = s.modality ? ` · ${s.modality}` : '';
+    const readable = s.readableCount ?? s.validCount;
+    const frames = s.frameCount || readable;
+    const count = readable > 0
+        ? `${frames} ${frames === 1 ? 'corte' : 'cortes'}`
+        : 'sin cortes legibles';
+    const extra = s.invalidCount > 0 && readable > 0 ? ` (+${s.invalidCount} con problemas)` : '';
+    return `${base}${mod} · ${count}${extra}`;
+}
+
+export default function DicomViewerModal({ file, signedUrl, storagePath, fileName, onClose, dicomFiles, activeFileId, caseLabel }) {
     const [status, setStatus] = useState('loading'); // loading | ready | fallback-loading | fallback-ready | error
     const [errorMsg, setErrorMsg] = useState('');
+    const [errorDetails, setErrorDetails] = useState([]); // modo multi: [{ name, message, error }]
     const [notice, setNotice] = useState('');
+    const [warnings, setWarnings] = useState([]); // modo multi: [{ code, message }] de la serie elegida
+    const [progress, setProgress] = useState(null); // modo multi: { phase, done, total, label }
+    const [studyInfo, setStudyInfo] = useState(null); // modo multi: { studies, series, selectedKey }
+    const [fallbackTask, setFallbackTask] = useState(null); // { blobs, label } para el respaldo 2D cornerstone
     const [tool, setTool] = useState('wl'); // wl | pan | measure | roi | angle
     const [presetId, setPresetId] = useState('auto');
     const [window_, setWindow] = useState({ wc: 500, ww: 2500 });
@@ -102,7 +178,6 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
     const stageRef = useRef(null);       // contenedor capturable (MPR o fallback)
     const fallbackElRef = useRef(null);  // div del modo respaldo
     const fallbackVpRef = useRef(null);  // viewport cornerstone del respaldo
-    const pendingFileRef = useRef(null); // File para el modo respaldo
     const pendingMeasureRef = useRef(null); // { panel, mode:'dist'|'angle', a/pts } medición en curso
     const roiPreviewRef = useRef(null); // { panel, cx, cy, r } ROI en curso
     const liveRafRef = useRef(0);
@@ -111,6 +186,21 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
     const panoSamplesRef = useRef(null);
     const panoReqId = useRef(0);
     const panoSuggestedRef = useRef(false);
+    const canvasElsRef = useRef({});     // canvas DOM por panel (sobrevive ready→loading→ready al cambiar de serie)
+    const studyRef = useRef(null);       // modo multi: { filesKey, records, series, studies, selectedKey }
+    const dicomFilesRef = useRef(dicomFiles);
+    dicomFilesRef.current = dicomFiles;
+    const activeFileIdRef = useRef(activeFileId);
+    activeFileIdRef.current = activeFileId;
+
+    // Clave estable del grupo DICOM: si el padre re-crea el array con las mismas
+    // entradas no se vuelve a descargar todo; si cambia un id/path, sí.
+    const dicomFilesKey = useMemo(() => {
+        if (!Array.isArray(dicomFiles) || dicomFiles.length === 0) return '';
+        return dicomFiles
+            .map((f) => `${f?.id ?? ''}:${f?.path || f?.storagePath || f?.url || f?.name || ''}:${f?.relativePath || ''}:${f?.size ?? ''}`)
+            .join('|');
+    }, [dicomFiles]);
 
     const showToast = useCallback((msg) => {
         setToast(msg);
@@ -137,14 +227,20 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
 
     // =====================================================================
     // CARGA: fetch + parse + decisión CPU-MPR vs respaldo cornerstone
+    // (modo archivo único: sin `dicomFiles`; el modo carpeta/series va aparte)
     // =====================================================================
     useEffect(() => {
+        if (dicomFilesKey) return;
         let cancelled = false;
         const run = async () => {
             try {
                 setStatus('loading');
                 setErrorMsg('');
+                setErrorDetails([]);
+                setWarnings([]);
+                setProgress(null);
                 setNotice('');
+                setFallbackTask(null);
 
                 let fileObj = file;
                 let url = signedUrl;
@@ -188,7 +284,7 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
 
                 if (built.compressed) {
                     // Respaldo: cornerstone wadouri (decodifica comprimidos vía codecs)
-                    pendingFileRef.current = fileObj;
+                    setFallbackTask({ blobs: [fileObj], label: '' });
                     setNotice('DICOM comprimido: vista 2D (sin MPR)');
                     setStatus('fallback-loading');
                     return;
@@ -210,36 +306,301 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
         return () => {
             cancelled = true;
             volumeRef.current = null;
-            pendingFileRef.current = null;
             pendingMeasureRef.current = null;
         };
-    }, [file, signedUrl, storagePath, fileName, applyPresetValues]);
+    }, [file, signedUrl, storagePath, fileName, applyPresetValues, dicomFilesKey]);
 
     // =====================================================================
-    // MODO RESPALDO: cornerstone stack 2D (multi-frame con ?frame=N, 1-based)
+    // MODO CARPETA / VARIAS SERIES (prop `dicomFiles`)
+    // 1) descarga con concurrencia limitada + progress
+    // 2) probe de cabeceras DICOM (sin copiar pixel data)
+    // 3) agrupa por estudio/serie y elige la serie del archivo activo
     // =====================================================================
     useEffect(() => {
-        if (status !== 'fallback-loading') return;
+        if (!dicomFilesKey) return;
+        let cancelled = false;
+        const run = async () => {
+            setStatus('loading');
+            setErrorMsg('');
+            setErrorDetails([]);
+            setWarnings([]);
+            setNotice('');
+            setMeta(null);
+            setStudyInfo(null);
+            setProgress({ phase: 'download', done: 0, total: 0, label: 'Preparando cortes' });
+            volumeRef.current = null;
+            setBuilt3d(null);
+            setView3d(false);
+            setPanoCtrl(null); setPanoInfo(null); setPanoSection(null);
+            panoSuggestedRef.current = false;
+            setMeasurements({ ax: [], co: [], sa: [] });
+            pendingMeasureRef.current = null;
+            roiPreviewRef.current = null;
+            setFallbackTask(null);
+            studyRef.current = null;
+
+            const all = Array.isArray(dicomFilesRef.current) ? dicomFilesRef.current : [];
+            const entries = all.filter(isDicomFileEntry);
+            if (!entries.length) throw new Error('El grupo seleccionado no contiene archivos DICOM.');
+
+            const records = entries.map((entry, i) => ({
+                entry,
+                bytes: null,
+                meta: null,
+                fetchError: '',
+                name: entry.name || entry.fileName || String(entry.path || entry.url || '').split('/').pop() || `corte-${i + 1}`,
+            }));
+            const total = records.length;
+            let done = 0;
+            setProgress({ phase: 'download', done: 0, total, label: 'Descargando cortes' });
+            await mapWithConcurrency(records, DICOM_FETCH_CONCURRENCY, async (rec) => {
+                try {
+                    const bytes = await readEntryBytes(rec.entry);
+                    rec.bytes = bytes;
+                    rec.meta = probeDicom(bytes);
+                } catch (err) {
+                    rec.fetchError = err?.message || 'Error de descarga';
+                    rec.meta = { ok: false, reason: 'download', error: rec.fetchError };
+                }
+                done++;
+                if (!cancelled) setProgress({ phase: 'download', done, total, label: 'Descargando cortes' });
+            }, () => cancelled);
+            if (cancelled) return;
+
+            if (records.every((r) => r.meta?.reason === 'download')) {
+                const why = records[0]?.fetchError || 'error de red';
+                throw new Error(`No se pudieron descargar los cortes del estudio (${why}). Revisa la conexión e inténtalo de nuevo.`);
+            }
+            setProgress({ phase: 'probe', done: total, total, label: 'Agrupando series' });
+            const descriptors = records.map((rec, i) => ({
+                id: rec.entry.id ?? `dicom-${i}`,
+                name: rec.name,
+                relativePath: rec.entry.relativePath || rec.entry.path || rec.entry.url || '',
+                group: rec.entry.group || '',
+                study: rec.entry.study || '',
+                studyUid: rec.entry.studyUid || '',
+                series: rec.entry.series || '',
+                seriesUid: rec.entry.seriesUid || '',
+                seriesNumber: rec.entry.seriesNumber ?? null,
+                seriesDescription: rec.entry.seriesDescription || '',
+                modality: rec.entry.modality || '',
+                meta: rec.meta,
+                record: rec,
+            }));
+            const grouped = groupDicomSeries(descriptors);
+            if (!grouped.series.length) throw new Error('No se encontraron series DICOM en el grupo.');
+
+            // Serie inicial: la del archivo activo; si no, la más grande con cortes legibles.
+            let selKey = null;
+            const activeId = activeFileIdRef.current;
+            if (activeId !== undefined && activeId !== null && activeId !== '') {
+                const active = grouped.series.find((s) => s.items.some((it) => String(it.id) === String(activeId)));
+                if (active) selKey = active.key;
+            }
+            if (!selKey) {
+                const withData = grouped.series.filter((s) => (s.readableCount ?? s.validCount) > 0);
+                const pool = withData.length ? withData : grouped.series;
+                selKey = pool.slice().sort((a, b) => (b.frameCount || b.validCount) - (a.frameCount || a.validCount) || a.firstIndex - b.firstIndex)[0]?.key || null;
+            }
+            if (!selKey) throw new Error('No se encontraron series DICOM en el grupo.');
+
+            studyRef.current = { filesKey: dicomFilesKey, records, series: grouped.series, studies: grouped.studies, selectedKey: selKey };
+            setStudyInfo({ studies: grouped.studies, series: grouped.series, selectedKey: selKey });
+            setProgress(null);
+        };
+        run().catch((err) => {
+            if (cancelled) return;
+            console.error('[DicomViewerModal multi]', err);
+            setErrorMsg(err?.message || 'No se pudo leer la carpeta DICOM.');
+            setErrorDetails([]);
+            setProgress(null);
+            setStatus('error');
+        });
+        return () => {
+            cancelled = true;
+            studyRef.current = null;
+            volumeRef.current = null;
+        };
+    }, [dicomFilesKey]);
+
+    // Construye el volumen de la serie elegida. Reutiliza los bytes ya descargados
+    // y los libera al terminar (el volumen HU Float32 queda como única copia
+    // pesada); si se vuelve a una serie ya construida, se re-descarga esa serie.
+    const selectedSeriesKey = studyInfo?.selectedKey || '';
+    useEffect(() => {
+        if (!dicomFilesKey || !selectedSeriesKey) return;
+        let cancelled = false;
+        const run = async () => {
+            const st = studyRef.current;
+            if (!st || st.filesKey !== dicomFilesKey) return;
+            const ser = st.series.find((s) => s.key === selectedSeriesKey);
+            if (!ser) return;
+
+            setStatus('loading');
+            setErrorMsg('');
+            setErrorDetails([]);
+            setWarnings([]);
+            setNotice('');
+            setMeta(null);
+            setProgress({ phase: 'build', done: 0, total: 1, label: 'Reconstruyendo volumen' });
+            volumeRef.current = null;
+            setBuilt3d(null);
+            setView3d(false);
+            setPanoCtrl(null); setPanoInfo(null); setPanoSection(null);
+            panoSuggestedRef.current = false;
+            setMeasurements({ ax: [], co: [], sa: [] });
+            pendingMeasureRef.current = null;
+            roiPreviewRef.current = null;
+            setFallbackTask(null);
+
+            const buildItems = ser.items.map((d) => ({
+                entry: d.record.entry,
+                name: d.name,
+                relativePath: d.relativePath,
+                bytes: d.record.bytes,
+                meta: d.record.meta,
+                record: d.record,
+            }));
+
+            // Re-descargar solo lo que no esté en memoria (p.ej. al volver a una serie ya construida).
+            const missing = buildItems.filter((it) => !it.bytes);
+            if (missing.length) {
+                let done = 0;
+                setProgress({ phase: 'download', done: 0, total: missing.length, label: 'Descargando cortes' });
+                await mapWithConcurrency(missing, DICOM_FETCH_CONCURRENCY, async (it) => {
+                    try {
+                        const bytes = await readEntryBytes(it.entry);
+                        it.record.bytes = bytes;
+                        it.bytes = bytes;
+                        it.record.fetchError = '';
+                        if (!it.meta || it.meta.reason === 'download') {
+                            const m = probeDicom(bytes);
+                            it.meta = m;
+                            it.record.meta = m;
+                        }
+                    } catch (err) {
+                        it.record.fetchError = err?.message || 'Error de descarga';
+                        it.meta = { ok: false, reason: 'download', error: it.record.fetchError };
+                        it.record.meta = it.meta;
+                    }
+                    done++;
+                    if (!cancelled) setProgress({ phase: 'download', done, total: missing.length, label: 'Descargando cortes' });
+                }, () => cancelled);
+                if (cancelled) return;
+            }
+
+            // Serie comprimida (p.ej. JPEG): respaldo 2D con cornerstone, ordenada por geometría.
+            const decodable = buildItems.filter((it) => it.meta?.ok).length;
+            const compressed = buildItems.filter((it) => it.meta?.reason === 'compressed').length;
+            if (decodable === 0 && compressed > 0) {
+                const compressedItems = buildItems.filter((it) => it.meta?.reason === 'compressed');
+                const ordered = orderDicomSlices(compressedItems);
+                const blobs = [];
+                for (const it of ordered) {
+                    if (!it.bytes?.length) continue;
+                    blobs.push(new Blob([it.bytes], { type: 'application/dicom' }));
+                }
+                if (!blobs.length) throw new Error('No se pudieron preparar los cortes para la vista 2D.');
+                for (const d of ser.items) if (d.record) d.record.bytes = null;
+                setFallbackTask({ blobs, label: ser.label || '' });
+                const ignored = buildItems.length - blobs.length;
+                setWarnings(ignored > 0 ? [{
+                    code: 'unusable-files',
+                    message: `${ignored} archivo(s) de la serie no se ${ignored === 1 ? 'pudo' : 'pudieron'} incluir en la vista 2D (corruptos o no soportados).`,
+                }] : []);
+                setNotice(`DICOM comprimido: vista 2D de ${blobs.length} ${blobs.length === 1 ? 'corte' : 'cortes'} (sin MPR)`);
+                setProgress(null);
+                setStatus('fallback-loading');
+                return;
+            }
+
+            setProgress({ phase: 'build', done: 0, total: 1, label: 'Reconstruyendo volumen' });
+            // Cede un frame para que se pinte el progreso antes del trabajo CPU intenso.
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            if (cancelled) return;
+
+            const built = buildDicomVolumeFromSlices(buildItems, { maxVoxels: MAX_MULTISLICE_VOXELS });
+            if (cancelled) return;
+
+            if (!built.ok) {
+                setErrorMsg(built.message || 'No se pudo reconstruir el volumen de la serie.');
+                setErrorDetails(built.errors || []);
+                setProgress(null);
+                setStatus('error');
+                return;
+            }
+
+            // Liberar los bytes crudos de esta serie: el volumen Float32 es la copia pesada.
+            for (const d of ser.items) if (d.record) d.record.bytes = null;
+
+            volumeRef.current = built;
+            setBuilt3d(built);
+            setView3d(false);
+            setMeta({
+                dims: built.dims,
+                spacing: built.spacing,
+                info: built.info,
+                huMin: built.huMin,
+                huMax: built.huMax,
+                seriesLabel: ser.label,
+                studyLabel: ser.studyLabel,
+                seriesKey: ser.key,
+                sliceCount: built.sliceCount,
+                fileCount: built.fileCount,
+                filledSlices: built.filledSlices,
+                incomplete: built.incomplete,
+            });
+            setWarnings(built.warnings || []);
+            applyPresetValues(built, 'auto');
+            const z0 = built.firstContentFrame;
+            setSlices({ ax: z0, co: Math.floor(built.dims.y / 2), sa: Math.floor(built.dims.x / 2) });
+            setProgress(null);
+            setStatus('ready');
+            if (z0 > 0) setNotice(`Salto automático: ${z0} ${z0 === 1 ? 'corte' : 'cortes'} iniciales sin contenido`);
+        };
+        run().catch((err) => {
+            if (cancelled) return;
+            console.error('[DicomViewerModal multi]', err);
+            setErrorMsg(err?.message || 'No se pudo abrir la serie DICOM.');
+            setErrorDetails([]);
+            setProgress(null);
+            setStatus('error');
+        });
+        return () => { cancelled = true; };
+    }, [dicomFilesKey, selectedSeriesKey, applyPresetValues]);
+
+    // =====================================================================
+    // MODO RESPALDO: cornerstone stack 2D (multi-frame con ?frame=N, 1-based;
+    // o varios archivos comprimidos, uno por corte, en el orden de la serie)
+    // OJO: la dependencia es `fallbackTask`, no `status`: al pasar de
+    // fallback-loading a fallback-ready el efecto NO debe desmontar el engine.
+    // =====================================================================
+    useEffect(() => {
+        if (!fallbackTask) return;
         let cancelled = false;
         let cleanup = null;
         const mount = async () => {
             try {
-                const fileObj = pendingFileRef.current;
-                if (!fileObj || !fallbackElRef.current) throw new Error('sin contenedor');
+                setStatus('fallback-loading');
+                const pending = fallbackTask;
+                if (!pending.blobs?.length || !fallbackElRef.current) throw new Error('sin contenedor');
                 const { core, loader } = await getCornerstone();
                 if (cancelled) return;
 
-                const baseId = loader.wadouri.fileManager.add(fileObj);
-                // ¿multi-frame? -> imageIds con ?frame=N (1-based)
-                let nFrames = 1;
-                try {
-                    const md = loader.wadouri.metaData ?? cornerstoneCache?.loader?.wadouri?.metaData;
-                    const mf = md?.get?.('multiFrameModule', baseId);
-                    nFrames = Number(mf?.numberOfFrames) || 1;
-                } catch { nFrames = 1; }
-                const imageIds = nFrames > 1
-                    ? Array.from({ length: nFrames }, (_, f) => `${baseId}?frame=${f + 1}`)
-                    : [baseId];
+                const imageIds = [];
+                for (const blob of pending.blobs) {
+                    const baseId = loader.wadouri.fileManager.add(blob);
+                    // ¿multi-frame? -> imageIds con ?frame=N (1-based)
+                    let nFrames = 1;
+                    try {
+                        const md = loader.wadouri.metaData ?? cornerstoneCache?.loader?.wadouri?.metaData;
+                        const mf = md?.get?.('multiFrameModule', baseId);
+                        nFrames = Math.max(1, Number(mf?.numberOfFrames) || 1);
+                    } catch { nFrames = 1; }
+                    for (let f = 0; f < nFrames; f++) imageIds.push(nFrames > 1 ? `${baseId}?frame=${f + 1}` : baseId);
+                }
+                if (!imageIds.length) throw new Error('sin cortes');
+                const totalFrames = imageIds.length;
 
                 const engine = new core.RenderingEngine('dicomViewerFallbackEngine');
                 engine.enableElement({
@@ -250,7 +611,10 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                 const vp = engine.getViewport('dicomViewerFallbackVP');
                 fallbackVpRef.current = vp;
                 await vp.setStack(imageIds);
-                if (cancelled) return;
+                if (cancelled) {
+                    try { engine.destroy?.(); } catch { /* noop */ }
+                    return;
+                }
 
                 // VOI de respaldo si el archivo no trae ventana válida
                 let voi = vp.getProperties?.()?.voiRange;
@@ -260,10 +624,13 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                 }
                 setWindow({ wc: Math.round((voi.upper + voi.lower) / 2), ww: Math.round(voi.upper - voi.lower) });
                 setMeta({
-                    dims: { x: 0, y: 0, z: nFrames },
+                    dims: { x: 0, y: 0, z: totalFrames },
                     spacing: null,
-                    info: { seriesDescription: 'Vista 2D (archivo comprimido)' },
+                    info: { seriesDescription: pending.label || 'Vista 2D (archivo comprimido)' },
                     huMin: null, huMax: null,
+                    seriesLabel: pending.label || '',
+                    fileCount: pending.blobs.length,
+                    sliceCount: totalFrames,
                 });
                 setSlices({ ax: 0, co: 0, sa: 0 });
                 setStatus('fallback-ready');
@@ -319,7 +686,7 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
         };
         mount();
         return () => { cancelled = true; cleanup?.(); };
-    }, [status]);
+    }, [fallbackTask]);
 
     // =====================================================================
     // V4: WORKER DE PANORÁMICA (sugerencia + cross-sections oblicuas)
@@ -430,10 +797,16 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
             co: mkPanel(dims.x, dims.z),
             sa: mkPanel(dims.y, dims.z),
         };
+        // Al cambiar de serie el estado pasa por loading→ready y los canvas se
+        // remontan: recuperamos las referencias DOM ya montadas en este commit.
+        for (const key of ['ax', 'co', 'sa']) {
+            if (canvasElsRef.current[key]) panelsRef.current[key].canvas = canvasElsRef.current[key];
+        }
         return () => { panelsRef.current = null; };
     }, [status]);
 
     const setPanelCanvas = useCallback((key, el) => {
+        canvasElsRef.current[key] = el;
         if (panelsRef.current?.[key]) panelsRef.current[key].canvas = el;
     }, []);
 
@@ -906,6 +1279,12 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
     }, [focused, sliceMax]);
 
     const isFallback = status === 'fallback-ready' || status === 'fallback-loading';
+    const isMulti = !!dicomFilesKey;
+    const selectedSeriesInfo = studyInfo?.series?.find((s) => s.key === studyInfo.selectedKey) || null;
+    const headerTitle = isMulti ? (caseLabel || fileName || 'Estudio DICOM') : (fileName || caseLabel || 'Estudio DICOM');
+    const selectSeries = useCallback((key) => {
+        setStudyInfo((prev) => (prev && prev.selectedKey !== key ? { ...prev, selectedKey: key } : prev));
+    }, []);
     const hasMeasurements = (measurements.ax.length + measurements.co.length + measurements.sa.length) > 0 || !!pendingMeasureRef.current;
 
     // =====================================================================
@@ -933,7 +1312,7 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                         <div className="w-7 h-7 rounded-[3px] bg-[#D3A9A0] text-[#241F1B] flex items-center justify-center shrink-0">
                             <Layers size={14} />
                         </div>
-                        <span className="text-[11px] font-black uppercase tracking-widest text-white mr-2 hidden xl:inline truncate max-w-[240px]">{fileName || 'Estudio DICOM'}</span>
+                        <span className="text-[11px] font-black uppercase tracking-widest text-white mr-2 hidden xl:inline truncate max-w-[240px]">{headerTitle}</span>
                         <div className="w-px h-5 bg-[#3a332e] mx-0.5 shrink-0" />
                         {toolBtn('wl', <Contrast size={13} />, 'W/L', 'Arrastre horizontal: ancho (W), vertical: centro (L)')}
                         {toolBtn('pan', <Move size={13} />, 'Pan', 'Arrastra para desplazar')}
@@ -995,6 +1374,48 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                     </div>
                 </div>
 
+                {/* Selector de serie/archivo cuando el estudio trae varias series */}
+                {studyInfo?.series?.length > 1 && (
+                    <div className="flex items-center gap-2 px-3 py-1.5 bg-[#1B1714] border-b border-[#3a332e] shrink-0 overflow-x-auto">
+                        <Layers size={12} className="text-[#D3A9A0] shrink-0" />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/70 shrink-0">Serie / archivo</span>
+                        <select
+                            value={studyInfo.selectedKey || ''}
+                            onChange={(e) => selectSeries(e.target.value)}
+                            title="Elegir serie o archivo DICOM del estudio"
+                            aria-label="Elegir serie o archivo DICOM"
+                            className="bg-[#241F1B] border border-[#3a332e] rounded-[3px] text-[11px] font-bold text-white px-2 py-1 focus:outline-none focus:border-[#D3A9A0] max-w-[440px]"
+                        >
+                            {studyInfo.studies.length > 1
+                                ? studyInfo.studies.map((st) => (
+                                    <optgroup key={st.key} label={st.label}>
+                                        {st.series.map((s) => <option key={s.key} value={s.key}>{seriesOptionLabel(s)}</option>)}
+                                    </optgroup>
+                                ))
+                                : studyInfo.series.map((s) => <option key={s.key} value={s.key}>{seriesOptionLabel(s)}</option>)}
+                        </select>
+                        {selectedSeriesInfo && (
+                            <span className="text-[10px] font-bold text-[#D9D2C7]/50 shrink-0">
+                                {selectedSeriesInfo.readableCount ?? selectedSeriesInfo.validCount} {(selectedSeriesInfo.readableCount ?? selectedSeriesInfo.validCount) === 1 ? 'corte' : 'cortes'}
+                                {selectedSeriesInfo.invalidCount > 0 ? ` · ${selectedSeriesInfo.invalidCount} con problemas` : ''}
+                                {selectedSeriesInfo.dims ? ` · ${selectedSeriesInfo.dims.x}×${selectedSeriesInfo.dims.y}` : ''}
+                            </span>
+                        )}
+                    </div>
+                )}
+
+                {/* Avisos de la serie: cortes faltantes, corruptos o duplicados */}
+                {warnings.length > 0 && (status === 'ready' || status === 'fallback-ready') && (
+                    <div className="flex items-start gap-2 px-3 py-2 bg-[#E8C468]/10 border-b border-[#E8C468]/30 text-[#E8C468] shrink-0 max-h-24 overflow-y-auto">
+                        <AlertCircle size={14} className="mt-0.5 shrink-0" />
+                        <div className="space-y-0.5 min-w-0">
+                            {warnings.map((w, i) => (
+                                <p key={`${w.code || 'w'}-${i}`} className="text-[10px] font-bold leading-relaxed">{w.message}</p>
+                            ))}
+                        </div>
+                    </div>
+                )}
+
                 <div className="flex-1 flex min-h-0">
                     {/* Área de paneles */}
                     <div className="flex-1 min-w-0 flex flex-col p-1.5 gap-1.5">
@@ -1002,14 +1423,42 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                             {(status === 'loading' || status === 'fallback-loading') && (
                                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[#D9D2C7]">
                                     <Loader2 size={32} className="animate-spin text-[#D3A9A0]" />
-                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7]/70">Cargando estudio DICOM...</p>
+                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7]/70">
+                                        {progress?.phase === 'build' ? 'Reconstruyendo volumen…' : isMulti ? 'Cargando cortes DICOM…' : 'Cargando estudio DICOM...'}
+                                    </p>
+                                    {progress && progress.total > 0 && status === 'loading' && (
+                                        <p className="text-[10px] font-bold text-[#D9D2C7]/50 tabular-nums">
+                                            {progress.phase === 'build' ? 'Reconstruyendo serie' : (progress.label || 'Cargando')} {progress.done}/{progress.total}
+                                        </p>
+                                    )}
+                                    {isMulti && progress?.phase === 'download' && (
+                                        <div className="w-48 h-1 rounded-full bg-white/10 overflow-hidden">
+                                            <div className="h-full bg-[#D3A9A0] transition-all" style={{ width: `${progress.total ? Math.round((progress.done / progress.total) * 100) : 0}%` }} />
+                                        </div>
+                                    )}
                                 </div>
                             )}
                             {status === 'error' && (
                                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-center p-8">
                                     <AlertCircle size={32} className="text-red-400" />
-                                    <p className="text-sm font-black text-white uppercase tracking-widest">Error al abrir el archivo</p>
+                                    <p className="text-sm font-black text-white uppercase tracking-widest">{isMulti ? 'No se pudo abrir la serie' : 'Error al abrir el archivo'}</p>
                                     <p className="text-[12px] text-white/60 max-w-sm font-medium">{errorMsg}</p>
+                                    {errorDetails.length > 0 && (
+                                        <ul className="text-left text-[11px] font-medium text-white/60 max-w-lg w-full max-h-40 overflow-y-auto space-y-1 border border-white/10 rounded-[3px] p-2 bg-black/30">
+                                            {errorDetails.slice(0, 12).map((e, i) => (
+                                                <li key={`${e.name || 'err'}-${i}`}>
+                                                    <span className="text-white/80 font-bold">{e.name || 'archivo'}:</span>{' '}
+                                                    {e.message || 'no se pudo leer'}{e.error ? ` — ${e.error}` : ''}
+                                                </li>
+                                            ))}
+                                            {errorDetails.length > 12 && <li className="text-white/40">… y {errorDetails.length - 12} archivo(s) más</li>}
+                                        </ul>
+                                    )}
+                                    {isMulti && (
+                                        <p className="text-[10px] text-white/40 max-w-md font-medium leading-relaxed">
+                                            Revisa la carpeta subida: pueden faltar cortes o estar dañados. Vuelve a subir la serie completa para reconstruirla.
+                                        </p>
+                                    )}
                                 </div>
                             )}
                             {isFallback && (
@@ -1128,7 +1577,8 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                                 {meta.info?.patientName && <p><span className="text-white/40">Paciente:</span> {meta.info.patientName}</p>}
                                 {meta.info?.studyDate && <p><span className="text-white/40">Fecha:</span> {meta.info.studyDate}</p>}
                                 {meta.info?.modality && <p><span className="text-white/40">Modalidad:</span> {meta.info.modality}</p>}
-                                {meta.info?.seriesDescription && <p><span className="text-white/40">Serie:</span> {meta.info.seriesDescription}</p>}
+                                {meta.studyLabel && <p><span className="text-white/40">Estudio:</span> {meta.studyLabel}</p>}
+                                {(meta.info?.seriesDescription || meta.seriesLabel) && <p><span className="text-white/40">Serie:</span> {meta.info?.seriesDescription || meta.seriesLabel}</p>}
                                 {meta.info?.manufacturer && <p><span className="text-white/40">Equipo:</span> {meta.info.manufacturer}</p>}
                                 {meta.info?.kvp != null && <p><span className="text-white/40">kVp/mAs:</span> {meta.info.kvp}{meta.info.mas != null ? `/${meta.info.mas}` : ''}</p>}
                                 <div className="h-px bg-[#3a332e] my-2" />
@@ -1139,6 +1589,9 @@ export default function DicomViewerModal({ file, signedUrl, storagePath, fileNam
                                         <p><span className="text-white/40">Rango HU:</span> {Math.round(meta.huMin ?? 0)} … {Math.round(meta.huMax ?? 0)}</p>
                                         <p><span className="text-white/40">FOV mm:</span> {meta.spacing ? `${Math.round(meta.dims.x * meta.spacing.x)}×${Math.round(meta.dims.y * meta.spacing.y)}` : '-'}</p>
                                     </>
+                                )}
+                                {meta.fileCount > 0 && (
+                                    <p><span className="text-white/40">Archivos:</span> {meta.sliceCount} de {meta.fileCount}{meta.filledSlices ? ` · ${meta.filledSlices} relleno(s) con aire` : ''}</p>
                                 )}
                             </div>
                         ) : (

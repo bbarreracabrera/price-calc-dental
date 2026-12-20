@@ -11,7 +11,7 @@ const INK = '#D3A9A0';
 const MEASURE = '#7FC8A9';
 const EMPTY = [];
 
-export default function StlCutPanel({ result, thickness, onThickness, onClose }) {
+export default function StlCutPanel({ result, thickness, onThickness, onClose, scopeNote }) {
     const canvasRef = useRef(null);
     const [measures, setMeasures] = useState([]); // { a:[u,v], b:[u,v], mm, snapped }
     const [pending, setPending] = useState(null); // [u,v]
@@ -178,6 +178,11 @@ export default function StlCutPanel({ result, thickness, onThickness, onClose })
                     Cerrar
                 </button>
             </div>
+            {scopeNote && (
+                <p className="px-3 py-1.5 border-b border-[#3a332e] text-[9px] font-bold leading-relaxed text-[#D9D2C7]/50">
+                    {scopeNote}
+                </p>
+            )}
             <div className="px-3 py-2 border-b border-[#3a332e] flex items-center gap-2 shrink-0">
                 <span className="text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/60 shrink-0">Espesor</span>
                 <input

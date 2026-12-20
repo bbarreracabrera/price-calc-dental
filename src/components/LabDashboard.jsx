@@ -6,14 +6,25 @@ import MyPricingTab from './lab/MyPricingTab';
 import MyClinicsTab from './lab/MyClinicsTab';
 import JobDetailModal from './lab/JobDetailModal';
 import LabSubscriptionBanner from './lab/LabSubscriptionBanner';
+import LabKanbanFilters from './lab/LabKanbanFilters';
+import { DEFAULT_LAB_FILTERS, filterLabJobs } from './lab/labFilters.js';
+import { useLabPresence } from './lab/useLabPresence.js';
 
 export default function LabDashboard({ supabase, notify, session }) {
     const [activeTab, setActiveTab] = useState('kanban');
+    // G4: filtros por fecha/estado/clínica + texto sobre el kanban.
+    const [filters, setFilters] = useState(DEFAULT_LAB_FILTERS);
     // C6 FIX REALTIME: guardar solo el id, NO el snapshot del job. detailJob se deriva
     // de jobs por id para que el modal (y el thread de chat) vivan con realtime.
     const [detailJobId, setDetailJobId] = useState(null);
 
     const { jobs, pricing, isLoading, refreshJobs, refreshPricing, newJobsCount, markNewJobsSeen } = useLabData(session);
+
+    // G4: heartbeat de presencia del lab invitado (team.data.last_seen). La
+    // clínica lo lee desde su team y muestra "En línea / Última conexión".
+    useLabPresence(supabase, session?.user?.email);
+
+    const filteredJobs = useMemo(() => filterLabJobs(jobs, filters), [jobs, filters]);
 
     // C6: job vivo derivado del estado realtime (antes era un snapshot congelado
     // en useState que no se actualizaba con los refresh de la suscripción).
@@ -143,13 +154,22 @@ export default function LabDashboard({ supabase, notify, session }) {
 
             {/* KANBAN */}
             {activeTab === 'kanban' && (
-                <div className="flex-1 flex flex-col md:flex-row gap-6 overflow-x-auto pb-4 custom-scrollbar">
+                <div className="flex-1 flex flex-col gap-4 min-h-0">
+                    <LabKanbanFilters
+                        jobs={jobs}
+                        filters={filters}
+                        onChange={setFilters}
+                        onReset={() => setFilters(DEFAULT_LAB_FILTERS)}
+                        resultCount={filteredJobs.length}
+                        totalCount={jobs.length}
+                    />
+                    <div className="flex-1 flex flex-col md:flex-row gap-6 overflow-x-auto pb-4 custom-scrollbar">
                     {isLoading ? (
                         <div className="w-full flex items-center justify-center p-20 text-[#5E554E] font-bold">
                             <Droplets size={24} className="animate-bounce mr-2 text-[#D3A9A0]"/> Sincronizando órdenes...
                         </div>
                     ) : columns.map(col => {
-                        const columnJobs = jobs.filter(job => normalizeStatus(job.status) === col.id);
+                        const columnJobs = filteredJobs.filter(job => normalizeStatus(job.status) === col.id);
 
                         return (
                             <div key={col.id} className="flex-1 min-w-[320px] bg-[#FBFAF8]/50 border border-[#D9D2C7]/60 rounded-[3px] p-4 flex flex-col max-h-full">
@@ -223,6 +243,7 @@ export default function LabDashboard({ supabase, notify, session }) {
                             </div>
                         );
                     })}
+                    </div>
                 </div>
             )}
 

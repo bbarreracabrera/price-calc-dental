@@ -936,6 +936,46 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 53. Ola 1 del equipo (20-12-2026): DSD, DICOM/CBCT, STL, uploads, landing y Lab
+
+Trabajo coordinado por 10 agentes (arquitecto + 9) sobre `feat/equipo-2026-12-20`, con PR #5 ya en `main` (`27e6158`).
+
+### DSD con imágenes (P1 resuelto)
+- **Causa raíz CORS:** `loadDsdImage` usaba `fetch(url, { credentials:'include' })` contra URL firmada de Storage con `ACAO: *`; Chrome la bloqueaba. Ahora `fetch(url, { signal })`. QA lo revalidó en Chrome headless.
+- Flujo guiado con 12 slots (3 obligatorios: `frontal_sonrisa`, `frontal_reposo`, `closeup_sonrisa`; recomendado `doce_en_punto`; 7 opcionales), guía pose/encuadre/luz, validación de tipo/HEIC/tamaño/magic bytes/resolución/exposición/nitidez/duplicados, staging + confirmación explícita, error real (sin toast optimista), reintento seguro.
+- Fotos fuente → `Fotos Clínicas` + `DSD/Estética`; PNG final → `Diseños Sonrisa`; guardado real desde Galería con `saveDsdDesignToGallery`; borrado limpia `dsdProject`; carga por path firmado completo (sin perder `patientId/`); `storage_error` ya no se confunde con cuota.
+- Evidencia: `tests/dsd-images.test.mjs` 34/34; `privacy-images` 6/6; `dsd-project` 3/3. Informe: `analysis/research-dsd-images-paper.md` (787 líneas, 14 fuentes).
+- Limitación: validación heurística (no detecta caras/dientes); calibración/versionado fino pendiente; sin E2E con sesión/foto real.
+
+### DICOM/CBCT por carpeta y múltiples series
+- Subida de carpeta/múltiples archivos DICOM (`webkitdirectory` + selección múltiple), clasificación por `kind:'dicom'`, parser de cabecera (DICM, Study/Series UID, SeriesNumber, InstanceNumber, modalidad), agrupación por estudio/serie.
+- Visor con selector de serie/archivo, orden por IPP proyectado → InstanceNumber → nombre, huecos rellenados con aire −1000 HU y aviso, corruptos/ilegibles listados, límites de memoria y liberación de buffers; fallback single intacto.
+- Evidencia: `tests/dicom-multifile.test.mjs` 25/25; sin E2E con CBCT real (limitación declarada).
+
+### STL múltiple y relación de arcadas
+- Varios STL por caso con `stlFiles`/`activeFileId`/`caseLabel`, lista mostrar/ocultar, “Solo”, selector de arcada, toggle “Comparar arcadas”; emparejamiento solo con 1 sup + 1 inf identificados, traslación sin espejo/escala (1 mm de separación), sin clasificar no apila; corte 2D sobre unión visible; copy “preparado para CAD/CAM, sin fresado”.
+- Evidencia: `tests/stl-multi.test.mjs` 24/24; sin prueba visual en navegador.
+
+### Uploads y galería
+- `uploadPatientImage` devuelve `{ok, entry, error, code}`; `uploadPatientFiles`/`uploadDicomFolder`/`uploadStlSet`; metadata `kind/group/relativePath/series/arch`; DICOM/STL solo en `files`, fotos/PDF espejo en `images`; lote con un solo `savePatientData`, cuota por suma, rollback de Storage, borrado de grupo con confirmación y limpieza DSD; `PrivateImage` enruta por `kind`/`.ima`/sin extensión.
+- Evidencia: `imaging-upload` 33/33, `file-validation` 9/9; QA sin E2E real de subida.
+
+### Landing y Lab
+- **Landings:** planes Solo/Pro/Lab consistentes; Lab Pro “en preparación” sin cobro; IA y WhatsApp “en preparación/habilitación”; CTAs de labs a “Iniciar sesión” + soporte (alta por invitación); capturas como vistas ilustrativas; corregidos claims PRA/Cariogram y marca; `landing-consistency` 7/7.
+- **Lab:** chat clínica↔lab bidireccional en `lab_works.data.messages` (hilo compartido, badges, marcar leído), estado en línea por heartbeat de `team.data.last_seen`, filtros de kanban por texto/estado/clínica/fecha, PDF de orden con DejaVu Sans embebida (FontFile2+ToUnicode) y corrección de fechas YYYY-MM-DD; Lab Pro sin checkout placeholder/`LAB_PRO_PLAN_ID`, banner $14.990 + IVA “en preparación” y WhatsApp; retirado badge “Ley 19.628”; `lab-functions` 20/20.
+- Limitaciones: chat JSONB read-modify-write (última escritura gana), sin push nuevo, solo admin clínica/lab asignado, realtime clínico no; lab tenant sin kanban/chat; PDF suma ~524 KB; sin E2E real.
+
+### Otros
+- `PublicBooking`: retirado el falso “recibirás un correo”; ahora “la clínica te contactará”.
+- `www.chronoasolutions.cl` agregado a Vercel y certificado OK (HTTPS 200).
+- `mp-lab-webhook` `LAB_PRO_MONTHLY_FEE` actualizado 12990 → 14990; **pendiente** revisar `SAAS_MONTHLY_FEE=12990`/plan MP de clínicas (pre-existente, no tocar sin verificar plan real).
+- Legal: 14 documentos en `docs/legal/` (~199 KB) y `analysis/legal-paquete-2026-12-20.md`, marcados BORRADOR para abogado; sin revisión legal real.
+- QA detectó P2/P3; la mayoría corregidos; queda documentar limitaciones y E2E reales.
+
+**Verificación al congelar (20-12 ~02:31):** `npm test` → exit 0, **33 archivos / 214 casos node:test + 29 smoke + 25 DICOM + 24 STL = 292 casos, 0 fallos**; `npm run lint` → exit 0, 0 errores, 9 warnings preexistentes; `npm run build` → exit 0 (`✓ built in 52.36s`; PWA 120 entries / 8523.10 KiB); `git diff --check` limpio; sin temporales `tmp-*`. No se probó login/OAuth/pago/micrófono ni DSD/DICOM/STL con archivos reales en navegador (QA lo declara); el build cubre compilación, tests y estática.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

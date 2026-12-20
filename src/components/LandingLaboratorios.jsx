@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
-  Cloud, ArrowRight, CheckCircle2, Menu, X, FlaskConical,
+  ArrowRight, CheckCircle2, Menu, X, FlaskConical,
   Shield, ChevronDown, MessageCircle, Mail,
   Package, Star, Users, Lock,
   MessageSquare, Layers, Scan
@@ -58,13 +58,18 @@ function DashboardLabMock() {
 // la página y una franja de avatares ficticios de "laboratorios activos".
 //
 // Contenido: solo features reales del portal de laboratorio —
-//   · Laboratorio como tenant propio (cuenta e ingreso independientes).
+//   · Flujo INVITADO (portal de trabajos): la clínica invita al laboratorio;
+//     recibe órdenes con archivos (STL/DICOM/PDF/imágenes), chat por trabajo
+//     entre clínica y laboratorio, estados, filtros por fecha/estado/clínica,
+//     estado en línea (última conexión). La clínica puede generar la orden de
+//     laboratorio en PDF desde su ficha (no es una descarga del portal del lab).
+//   · Cuenta propia de laboratorio (tenant): perfil, catálogo con precios y
+//     plazos, enlaces con clínicas, reputación y resumen de trabajos.
 //   · Enlace clínica↔lab con solicitud y aceptación desde ambos lados.
-//   · Catálogo con precios y plazos que la clínica ve al crear la orden.
-//   · Órdenes con archivos STL/DICOM, chat por trabajo y estados en realtime.
-//   · Galería de archivos del lab (entregas por trabajo).
-//   · Evaluaciones de clínicas y reputación pública en el directorio.
-//   · Plan Lab Pro para trabajos externos y gestión del taller.
+//   · Evaluaciones de clínicas (con enlace activo) y reputación pública.
+//   · Plan gratuito disponible hoy para laboratorios enlazados a clínicas
+//     Chronoa. Lab Pro ($14.990 + IVA/mes) en preparación: trabajos externos,
+//     multi-técnico, materiales y análisis; no se cobra hasta habilitarlo.
 // ============================================================================
 
 export default function LandingLaboratorios({ onLoginClick }) {
@@ -75,7 +80,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
   const contactEmail = "b.barreracabrera.dent@gmail.com";
 
   const handleWhatsApp = () => {
-    const msg = encodeURIComponent("Hola, soy técnico dental y me interesa unirme a Chronoa como laboratorio asociado. ¿Me podrías dar más información?");
+    const msg = encodeURIComponent("Hola, soy técnico dental y quiero información sobre Chronoa Lab: plan gratuito para laboratorios y lista de espera de Lab Pro. ¿Me podrías orientar?");
     window.open(`https://wa.me/${contactWhatsApp}?text=${msg}`, '_blank');
   };
 
@@ -124,9 +129,14 @@ export default function LandingLaboratorios({ onLoginClick }) {
       <nav className={`fixed top-0 left-0 right-0 z-50 transition-all duration-500 ${scrolled ? 'bg-[#FBFAF8]/95 backdrop-blur-md border-b border-[#D9D2C7]/60 py-4' : 'bg-transparent py-7'}`}>
         <div className="max-w-6xl mx-auto px-6 flex items-center justify-between">
           <div className="flex items-center gap-2.5 group cursor-pointer min-w-0 shrink" onClick={() => window.location.href = '/'}>
-            <div className="w-9 h-9 shrink-0 bg-[#241F1B] rounded-[10px] flex items-center justify-center group-hover:scale-105 transition-transform">
-              <Cloud className="text-white shrink-0" size={20} strokeWidth={2.2} />
-            </div>
+            <img
+              src="/chronoa-icon.svg"
+              alt=""
+              aria-hidden="true"
+              width="36"
+              height="36"
+              className="h-9 w-9 shrink-0 rounded-[10px] transition-transform group-hover:scale-105"
+            />
             <span className="text-[17px] font-bold tracking-tight whitespace-nowrap">Chronoa<span className="text-[#46523C]"> Lab</span></span>
           </div>
 
@@ -140,7 +150,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
               onClick={onLoginClick}
               className="px-5 py-2.5 bg-[#241F1B] text-white rounded-full font-bold text-[13px] hover:bg-black transition-all flex items-center gap-2"
             >
-              Unirse gratis <ArrowRight size={14} />
+              Iniciar sesión <ArrowRight size={14} />
             </button>
           </div>
 
@@ -156,7 +166,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
             <button onClick={() => scrollToSection('planes')} className="w-full text-left text-sm font-semibold text-[#5E554E]">Planes</button>
             <button onClick={() => scrollToSection('faq')} className="w-full text-left text-sm font-semibold text-[#5E554E]">Preguntas</button>
             <a href="/" className="block text-sm font-semibold text-[#5E554E]">Para clínicas</a>
-            <button onClick={onLoginClick} className="w-full py-3.5 bg-[#241F1B] text-white rounded-full font-bold text-sm">Unirse gratis</button>
+            <button onClick={onLoginClick} className="w-full py-3.5 bg-[#241F1B] text-white rounded-full font-bold text-sm">Iniciar sesión</button>
           </div>
         )}
       </nav>
@@ -181,7 +191,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
               </h1>
 
               <p className="text-lg md:text-xl text-[#5E554E] leading-relaxed max-w-xl">
-                Recibe órdenes de las clínicas que usan Chronoa Solutions, con archivos STL y DICOM, chat por trabajo y estados en tiempo real. Tu laboratorio entra como usuario propio de la plataforma, con catálogo, evaluaciones y reputación.
+                Cuando una clínica que usa Chronoa Solutions te invita, recibes sus órdenes con archivos, chat por trabajo, estados y filtros en el portal de trabajos. Y con tu propia cuenta de laboratorio publicas tu catálogo, gestionas enlaces con clínicas y construyes tu reputación.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4">
@@ -189,7 +199,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
                   onClick={onLoginClick}
                   className="px-9 py-4 bg-[#241F1B] text-white rounded-[3px] font-bold text-[14px] hover:bg-black transition-all flex items-center justify-center gap-3 group"
                 >
-                  Empezar gratis <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
+                  Iniciar sesión <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
                 </button>
                 <button
                   onClick={handleWhatsApp}
@@ -201,7 +211,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
 
               <div className="pt-7 border-t border-[#D9D2C7]/60 max-w-xl">
                 <p className="text-sm text-[#5E554E] leading-relaxed">
-                  <b className="text-[#241F1B]">El plan básico es gratis.</b> Tu cuenta de laboratorio se activa cuando una clínica que usa Chronoa te enlaza; las funciones Pro (trabajos externos, gestión del taller) están en preparación.
+                  <b className="text-[#241F1B]">El plan básico es gratis.</b> Tu cuenta de laboratorio se activa cuando una clínica que usa Chronoa te invita o acepta tu solicitud de enlace; las funciones Pro (trabajos externos, gestión del taller) están en preparación. ¿Aún no tienes cuenta? Escríbenos por WhatsApp y te orientamos.
                 </p>
               </div>
             </div>
@@ -224,12 +234,12 @@ export default function LandingLaboratorios({ onLoginClick }) {
           <div className="text-center mb-16 space-y-4">
             <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold">Flujo de trabajo</div>
             <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] text-[#241F1B] sm:text-[40px]">De la orden a la entrega, <span className="text-[#46523C]">en un solo flujo.</span></h2>
-            <p className="text-[#5E554E] text-base md:text-lg max-w-2xl mx-auto">Desde que la clínica crea la orden hasta que el trabajo llega a producción, con trazabilidad completa.</p>
+            <p className="text-[#5E554E] text-base md:text-lg max-w-2xl mx-auto">Así funciona el portal de trabajos para laboratorios invitados por una clínica: desde que se crea la orden hasta que el trabajo se despacha, con el historial de estados y mensajes junto a cada trabajo.</p>
           </div>
 
           <div className="grid md:grid-cols-4 gap-6">
             {[
-              { num: '01', icon: <Mail size={24} />, title: 'Recibes la orden', desc: 'La clínica crea una orden técnica con todos los detalles: tipo de trabajo, pieza FDI, color, plazo y archivos STL/DICOM adjuntos.' },
+              { num: '01', icon: <Mail size={24} />, title: 'Recibes la orden', desc: 'La clínica crea una orden técnica con los detalles: tipo de trabajo, pieza FDI, color, instrucciones, plazo y archivos adjuntos (STL, DICOM, PDF o imágenes).' },
               { num: '02', icon: <Package size={24} />, title: 'Confirmas recepción', desc: 'Marcas la orden como recibida. La clínica ve en tiempo real que ya tienes el trabajo.' },
               { num: '03', icon: <MessageSquare size={24} />, title: 'Produces y conversas', desc: 'Avanzas el estado (CAD/CAM, cerámica, listo) y coordinas ajustes por el chat del propio trabajo.' },
               { num: '04', icon: <CheckCircle2 size={24} />, title: 'Despachas', desc: 'Marcas como despachado, adjuntas lo que corresponda y el historial queda registrado para ambos lados.' },
@@ -273,7 +283,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
             {
               icon: <MessageSquare size={26} />,
               title: 'Chat por trabajo',
-              desc: 'Cada orden tiene su propia conversación con la clínica: instrucciones, ajustes de mordida, tono y respuestas archivadas junto al trabajo.',
+              desc: 'Cada orden tiene su propia conversación entre la clínica y el laboratorio: instrucciones, ajustes de tono y mordida, y respuestas archivadas junto al trabajo. La clínica responde desde su pestaña Laboratorio.',
             },
             {
               icon: <Scan size={26} />,
@@ -283,17 +293,17 @@ export default function LandingLaboratorios({ onLoginClick }) {
             {
               icon: <Users size={26} />,
               title: 'Enlace con múltiples clínicas',
-              desc: 'Conéctate con todas las clínicas que usan Chronoa: solicitudes de enlace con aceptación desde ambos lados y filtro por clínica.',
+              desc: 'Conéctate con clínicas que usan Chronoa: el enlace se solicita y se acepta desde cualquiera de los dos lados. El historial de trabajos queda asociado a cada clínica.',
             },
             {
               icon: <Star size={26} />,
               title: 'Evaluaciones y reputación pública',
-              desc: 'Las clínicas te evalúan al cerrar cada trabajo. Tu promedio y tus reseñas son visibles en el directorio de laboratorios.',
+              desc: 'Las clínicas con enlace activo te evalúan con estrellas y comentario. Tu promedio y tus reseñas son visibles en el directorio de laboratorios.',
             },
             {
               icon: <Lock size={26} />,
-              title: 'Cuenta propia y datos protegidos',
-              desc: 'Tu laboratorio es un tenant independiente: ingreso propio, galería de archivos de entregas y datos cifrados. Nunca compartimos información con terceros.',
+              title: 'Cuenta propia y archivos protegidos',
+              desc: 'Tu laboratorio tiene cuenta e ingreso propios. Los archivos de las órdenes del portal se guardan en un bucket privado y se acceden con URLs firmadas temporales; la validación legal está pendiente de revisión del abogado.',
             },
           ].map((f, i) => (
             <div key={i} className="bg-white border border-[#D9D2C7] rounded-[3px] p-8 space-y-5 hover:shadow-lg hover:border-[#46523C]/40 transition-all">
@@ -308,11 +318,11 @@ export default function LandingLaboratorios({ onLoginClick }) {
           ))}
         </div>
 
-        {/* Capturas reales del portal (slots con fallback a mock) */}
+        {/* Vistas del portal (captura real por slot; si no existe, mock ilustrativo) */}
         <div className="mt-14 border-t border-[#D9D2C7] pt-12">
-          <h3 className="mb-2 text-center font-serif text-[24px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[28px]">El portal, tal como es</h3>
+          <h3 className="mb-2 text-center font-serif text-[24px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[28px]">El portal, en pantalla</h3>
           <p className="mx-auto mb-8 max-w-[62ch] text-center text-[13.5px] leading-relaxed text-[#5E554E]">
-            Capturas reales de la aplicación corriendo, no maquetas: catálogo, chat por trabajo y reputación tal como los ves al usar el portal.
+            Una mirada al catálogo, el chat por trabajo y la reputación del laboratorio. Mientras no haya capturas reales de estos módulos, mostramos vistas ilustrativas; las capturas reales se incorporan a medida que estén disponibles.
           </p>
           <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
             <ScreenShot slot="labs-catalogo" caption="Catálogo con precios y plazos" fallback={<CatalogoMock />} />
@@ -325,14 +335,14 @@ export default function LandingLaboratorios({ onLoginClick }) {
           <div className="flex items-center gap-4 text-center sm:text-left">
             <Shield size={24} className="shrink-0 text-[#D3A9A0]" />
             <p className="text-sm leading-relaxed text-white/80">
-              Notificaciones en tiempo real: nueva orden, cambio de estado, enlace de clínica y evaluación recibida, dentro de la app y como notificación del navegador.
+              Notificaciones en tiempo real: nueva orden, cambio de estado, enlace de clínica y evaluación recibida, dentro de la app y, si diste permiso, como notificación del navegador.
             </p>
           </div>
           <button
             onClick={onLoginClick}
             className="shrink-0 px-6 py-3 bg-white text-[#241F1B] rounded-full font-bold text-[13px] hover:bg-[#FBFAF8] transition-all"
           >
-            Crear cuenta
+            Iniciar sesión
           </button>
         </div>
       </section>
@@ -342,27 +352,28 @@ export default function LandingLaboratorios({ onLoginClick }) {
         <div className="max-w-4xl mx-auto">
           <div className="text-center mb-14 space-y-4">
             <div className="inline-block px-4 py-1.5 bg-[#46523C]/10 text-[#46523C] rounded-full text-[12px] font-semibold">Planes y precios</div>
-            <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] text-[#241F1B] sm:text-[40px]">Dos modalidades. <span className="text-[#46523C]">Tú eliges.</span></h2>
+            <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] text-[#241F1B] sm:text-[40px]">Hoy gratis. <span className="text-[#46523C]">Lab Pro en preparación.</span></h2>
+            <p className="text-[#5E554E] text-base md:text-lg max-w-2xl mx-auto">Precios netos en CLP + IVA, sin contrato de permanencia. El plan gratuito está disponible para laboratorios enlazados a clínicas Chronoa; Lab Pro aún no se cobra.</p>
           </div>
 
           <div className="grid md:grid-cols-2 gap-6">
             {/* Plan Gratis */}
             <div className="bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] p-9 space-y-7">
               <div>
-                <div className="inline-block px-3 py-1 bg-[#46523C]/10 text-[#46523C] rounded-full text-[11px] font-semibold mb-4">Socio gratis</div>
+                <div className="inline-block px-3 py-1 bg-[#46523C]/10 text-[#46523C] rounded-full text-[11px] font-semibold mb-4">Plan gratuito · disponible hoy</div>
                 <div className="flex items-end gap-2">
                   <span className="text-5xl font-semibold text-[#241F1B]">$0</span>
                   <span className="text-[#5E554E] font-semibold mb-1.5">/mes</span>
                 </div>
-                <p className="text-[#5E554E] text-sm mt-2">Para laboratorios que trabajan con clínicas Chronoa.</p>
+                <p className="text-[#5E554E] text-sm mt-2">Para laboratorios que trabajan con clínicas que usan Chronoa. Sin tarjeta de crédito.</p>
               </div>
               <ul className="space-y-3.5">
                 {[
-                  'Recibir órdenes de clínicas conectadas',
+                  'Portal de trabajos para laboratorios invitados: órdenes, archivos y chat',
+                  'Estados y filtros por fecha, estado y clínica en el portal',
                   'Catálogo con precios y plazos',
-                  'Chat por trabajo con la clínica',
-                  'Archivos STL/DICOM con URL firmada',
-                  'Evaluaciones y reputación pública',
+                  'Enlace con clínicas Chronoa y evaluaciones de reputación',
+                  'Cuenta propia con resumen de trabajos por clínica',
                   'Soporte por WhatsApp',
                 ].map((f, i) => (
                   <li key={i} className="flex items-center gap-3 text-sm font-semibold text-[#241F1B]">
@@ -374,7 +385,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
                 onClick={onLoginClick}
                 className="w-full py-4 border-2 border-[#241F1B] text-[#241F1B] rounded-[3px] font-bold text-sm hover:bg-[#241F1B] hover:text-white transition-all"
               >
-                Empezar gratis
+                Iniciar sesión
               </button>
             </div>
 
@@ -384,17 +395,16 @@ export default function LandingLaboratorios({ onLoginClick }) {
                 <Star size={200} />
               </div>
               <div className="relative z-10">
-                <div className="inline-block px-3 py-1 bg-[#D3A9A0]/20 text-[#D3A9A0] rounded-full text-[11px] font-semibold mb-4">Lab Pro</div>
+                <div className="inline-block px-3 py-1 bg-[#D3A9A0]/20 text-[#D3A9A0] rounded-full text-[11px] font-semibold mb-4">Lab Pro · en preparación</div>
                 <div className="flex items-end gap-2">
                   <span className="font-serif text-4xl font-medium">$14.990</span>
-                  <span className="text-white/60 font-semibold mb-1.5">/mes</span>
+                  <span className="text-white/60 font-semibold mb-1.5">+ IVA / mes</span>
                 </div>
-                <p className="text-white/60 text-sm mt-2">Para laboratorios que quieren escalar su negocio.</p>
+                <p className="text-white/60 text-sm mt-2">Para laboratorios que quieren escalar su negocio. No se cobra hasta habilitar sus funciones.</p>
               </div>
               <ul className="space-y-3.5 relative z-10">
                 {[
-                  'Todo lo del plan gratis',
-                  'Onboarding personalizado',
+                  'Todo lo del plan gratuito',
                   'Soporte prioritario por WhatsApp',
                   'Acceso anticipado a funciones Pro',
                   'Trabajos externos, multi-técnico, materiales y análisis: en preparación',
@@ -404,6 +414,9 @@ export default function LandingLaboratorios({ onLoginClick }) {
                   </li>
                 ))}
               </ul>
+              <p className="relative z-10 text-[12px] leading-relaxed text-white/50">
+                Las funciones Pro están en preparación y no se cobran hasta habilitarse. Hoy puedes usar el plan gratuito.
+              </p>
               <button
                 onClick={handleWhatsApp}
                 className="w-full py-4 bg-white text-[#241F1B] rounded-[3px] font-bold text-sm hover:bg-[#FBFAF8] transition-all relative z-10"
@@ -424,11 +437,11 @@ export default function LandingLaboratorios({ onLoginClick }) {
         <div className="space-y-3">
           <FAQItem
             question="¿Necesito que la clínica ya use Chronoa para registrarme?"
-            answer="En el plan gratis, sí: tu cuenta de laboratorio se activa cuando una clínica que usa Chronoa te invita o acepta tu solicitud de enlace. Las funciones Pro (trabajos externos, multi-técnico, materiales y análisis) están en preparación; hoy el plan gratuito cubre el trabajo con clínicas Chronoa."
+            answer="Hoy sí para trabajar con el plan gratuito: tu cuenta de laboratorio se activa cuando una clínica que usa Chronoa te invita o acepta tu solicitud de enlace. Si te invita, trabajas en el portal de trabajos (órdenes, archivos, chat y estados). Si tienes cuenta propia de laboratorio, usas tu perfil, catálogo, enlaces, reputación y resumen de trabajos. Las funciones Pro (trabajos externos, multi-técnico, materiales y análisis) están en preparación; hoy el plan gratuito cubre el trabajo con clínicas Chronoa."
           />
           <FAQItem
             question="¿Cómo recibo las órdenes de trabajo?"
-            answer="Cuando una clínica te asigna un trabajo, recibes una notificación (dentro de la app y, si la pestaña no tiene foco, una notificación del navegador) y la orden aparece en tu panel. Ahí ves tipo de trabajo, pieza, color, instrucciones, plazo y archivos adjuntos."
+            answer="Si una clínica te invita al portal de trabajos, cada orden te llega con una notificación (en la app y, si diste permiso, como notificación del navegador): tipo de trabajo, pieza, color, instrucciones, plazo y archivos (STL, DICOM, PDF o imágenes). En el portal ves el detalle, avanzas el estado y respondes por el chat del trabajo; la clínica puede generar la orden de laboratorio en PDF desde su ficha. La cuenta propia de laboratorio muestra un resumen de sus trabajos por clínica; el portal de órdenes es el flujo de laboratorio invitado."
           />
           <FAQItem
             question="¿Los archivos STL y DICOM son seguros?"
@@ -436,15 +449,23 @@ export default function LandingLaboratorios({ onLoginClick }) {
           />
           <FAQItem
             question="¿Puedo trabajar con varias clínicas al mismo tiempo?"
-            answer="Sí. Tu panel muestra trabajos de las clínicas enlazadas. Filtros avanzados, estado en línea y algunas métricas están en preparación. El enlace se solicita y se acepta desde cualquiera de los dos lados."
+            answer="Sí. El enlace se solicita y se acepta desde cualquiera de los dos lados y puedes mantener varios enlaces activos. En el portal de trabajos (laboratorio invitado) puedes filtrar por fecha, estado y clínica, y la clínica ve el estado en línea del laboratorio (última conexión). La cuenta propia de laboratorio muestra un resumen de trabajos por clínica y tu reputación."
           />
           <FAQItem
             question="¿Cómo funciona la reputación pública?"
-            answer="Al cerrar un trabajo, la clínica puede evaluarte con estrellas y comentario. Tu promedio y tus reseñas aparecen en el directorio de laboratorios que ven las clínicas, así que un buen trabajo se nota."
+            answer="Cuando tienes un enlace activo con una clínica, ella puede evaluarte con estrellas y comentario (y actualizar su evaluación). Tu promedio y tus reseñas aparecen en el directorio de laboratorios que ven las clínicas, así que un buen trabajo se nota."
           />
           <FAQItem
             question="¿Hay app móvil?"
-            answer="La plataforma es responsive y funciona bien desde el navegador del celular, pensada para revisar y actualizar estados desde el taller."
+            answer="No hay app nativa: la plataforma es responsive y funciona desde el navegador del celular, pensada para revisar y actualizar estados desde el taller."
+          />
+          <FAQItem
+            question="¿Cuánto cuesta Lab Pro y cuándo se cobra?"
+            answer="Lab Pro cuesta $14.990 + IVA/mes y está en preparación: incluirá trabajos externos, multi-técnico, materiales y análisis. No se cobra hasta habilitar sus funciones; hoy puedes usar el plan gratuito. Si quieres que te avisemos cuando se abra, escríbenos por WhatsApp."
+          />
+          <FAQItem
+            question="¿Cómo creo mi cuenta de laboratorio?"
+            answer="Si una clínica que usa Chronoa te invita, recibes un enlace de acceso al portal de trabajos. Si ya tienes tu cuenta propia de laboratorio, puedes solicitar el enlace a una clínica y ella lo acepta. Si aún no tienes acceso, escríbenos por WhatsApp y te orientamos para sumar tu laboratorio. El plan gratuito no pide tarjeta de crédito."
           />
         </div>
       </section>
@@ -464,7 +485,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
               onClick={onLoginClick}
               className="px-10 py-4 bg-white text-[#241F1B] rounded-[3px] font-bold text-[14px] hover:bg-[#FBFAF8] transition-all flex items-center justify-center gap-3 group"
             >
-              Empezar gratis <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
+              Iniciar sesión <ArrowRight size={16} className="group-hover:translate-x-1 transition-transform" />
             </button>
             <button
               onClick={handleWhatsApp}
@@ -483,26 +504,34 @@ export default function LandingLaboratorios({ onLoginClick }) {
       <footer className="bg-white border-t border-[#D9D2C7] py-14 px-6">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row justify-between items-center gap-8">
           <div className="flex items-center gap-2">
-            <div className="w-9 h-9 bg-[#241F1B] rounded-[10px] flex items-center justify-center">
-              <Cloud className="text-white" size={20} strokeWidth={2.2} />
-            </div>
+            <img
+              src="/chronoa-icon.svg"
+              alt=""
+              aria-hidden="true"
+              width="36"
+              height="36"
+              className="h-9 w-9 rounded-[10px]"
+            />
             <span className="text-[17px] font-bold tracking-tight">Chronoa<span className="text-[#46523C]"> Lab</span></span>
           </div>
-          <div className="flex gap-6 text-sm font-semibold text-[#5E554E]">
+          <div className="flex flex-wrap justify-center gap-6 text-sm font-semibold text-[#5E554E]">
             <a href="/" className="hover:text-[#241F1B] transition-colors">Para clínicas</a>
+            <a href="/calculadora-caries" className="hover:text-[#241F1B] transition-colors">Calculadora de caries</a>
+            <a href="/calculadora-periodontal" className="hover:text-[#241F1B] transition-colors">Calculadora periodontal</a>
+            <a href="/privacidad" className="hover:text-[#241F1B] transition-colors">Privacidad</a>
             <a href={`mailto:${contactEmail}`} className="hover:text-[#241F1B] transition-colors">Contacto</a>
           </div>
           <div className="flex gap-3">
-            <button onClick={handleWhatsApp} className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-center justify-center hover:bg-[#D9D2C7]/20 transition-colors">
+            <button onClick={handleWhatsApp} aria-label="Hablar por WhatsApp" className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-center justify-center hover:bg-[#D9D2C7]/20 transition-colors">
               <MessageCircle size={18} />
             </button>
-            <a href={`mailto:${contactEmail}`} className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-center justify-center hover:bg-[#D9D2C7]/20 transition-colors">
+            <a href={`mailto:${contactEmail}`} aria-label="Enviar correo a Chronoa Lab" className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] rounded-[3px] flex items-center justify-center hover:bg-[#D9D2C7]/20 transition-colors">
               <Mail size={18} />
             </a>
           </div>
         </div>
         <div className="max-w-6xl mx-auto mt-8 pt-8 border-t border-[#D9D2C7]/50 text-center">
-          <p className="text-[12px] text-[#5E554E]">© 2026 Chronoa Solutions. Todos los derechos reservados.</p>
+          <p className="text-[12px] text-[#5E554E]">© 2026 Chronoa Solutions · chronoasolutions.cl · Todos los derechos reservados.</p>
         </div>
       </footer>
     </div>

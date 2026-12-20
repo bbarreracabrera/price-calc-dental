@@ -36,8 +36,16 @@ test('borrado de imagen elimina el objeto de Storage y la copia en files', () =>
 
 test('DSD usa URL firmada por path en bucket privado (no getPublicUrl)', () => {
     const studio = read('src/components/DSDStudio.jsx');
+    const assistant = read('src/components/DSDAssistant.jsx');
+    const util = read('src/utils/dsdImages.js');
     assert.match(studio, /imagePath,/);
-    assert.match(studio, /createSignedUrl\(storagePath, 300\)/);
+    // La firma vive ahora en el helper compartido que usan editor y asistente.
+    assert.match(util, /createSignedUrl\(storagePath, 300\)/);
+    assert.match(studio, /import \{ loadDsdImage \} from '\.\.\/utils\/dsdImages'/);
+    assert.match(studio, /loadDsdImage\(\{[\s\S]{0,200}imagePath/);
+    assert.match(assistant, /import \{ loadDsdImage \} from '\.\.\/utils\/dsdImages'/);
+    assert.match(assistant, /loadDsdImage\(\{[\s\S]{0,200}imagePath/);
+    assert.doesNotMatch(util, /\.download\(imageUrl\.split\('\/'\)\.pop\(\)\)/);
     assert.doesNotMatch(studio, /\.download\(imageUrl\.split\('\/'\)\.pop\(\)\)/);
     const tab = read('src/components/DSDTab.jsx');
     assert.match(tab, /imagePath=\{currentImage\.path \|\| null\}/);

@@ -525,7 +525,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                     <div className="bg-white rounded-[3px] border border-[#D9D2C7] p-10 w-full max-w-md text-center">
                         <CheckCircle2 size={48} className="text-[#46523C] mx-auto mb-4" />
                         <h2 className="text-2xl font-black text-[#241F1B] mb-2">¡Pago confirmado!</h2>
-                        <p className="text-[#5E554E] text-sm mb-6">Tu cita quedó agendada. Recibirás un correo de confirmación en unos minutos.</p>
+                        <p className="text-[#5E554E] text-sm mb-6">Tu cita quedó agendada. La clínica recibió tu reserva y te contactará si necesita confirmar algún dato.</p>
                         <button
                             onClick={goHome}
                             className="w-full flex items-center justify-center gap-2 px-6 py-3.5 bg-[#241F1B] text-white font-black text-[11px] uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors"
@@ -766,7 +766,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
                         />
                         {(requirePayment || clinicConfig?.require_email_for_booking === true || clinicConfig?.require_email_for_booking === 'true') && (
                             <>
-                                <label className="block text-sm font-bold text-[#5E554E] mb-2">Email (para confirmación)</label>
+                                <label className="block text-sm font-bold text-[#5E554E] mb-2">Email de contacto</label>
                                 <input
                                     type="email"
                                     value={formData.email}

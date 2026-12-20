@@ -4,6 +4,11 @@ import { Card, SecureFileLink } from './UIComponents';
 import { supabase } from '../supabase';
 import { getLocalDate } from '../constants';
 import { useDialog } from './DialogProvider';
+import ClinicLabChatModal from './lab/ClinicLabChatModal';
+import LabPresenceBadge from './lab/LabPresenceBadge';
+import LabChatButton from './lab/LabChatButton';
+import { countUnreadForClinic } from './lab/labChat.js';
+import { markChatRead } from './lab/labChatService.js';
 
 export default function LabView({ 
     labWorks, setLabWorks, setNewLabWork, setModal, notify, team,
@@ -12,6 +17,32 @@ export default function LabView({
     const { confirm, prompt } = useDialog();
     const [labSearch, setLabSearch] = useState('');
     const [statusFilter, setStatusFilter] = useState('all');
+    // G2: chat clínica ↔ lab por trabajo. chatWorkId apunta al trabajo vivo
+    // dentro de labWorks; el modal es controlado (mensajes en work.messages).
+    const [chatWorkId, setChatWorkId] = useState(null);
+    const chatWork = chatWorkId ? labWorks.find(w => w.id === chatWorkId) || null : null;
+
+    const updateWorkMessages = (workId, messages) => {
+        setLabWorks(prev => prev.map(w => (
+            w.id === workId
+                ? { ...w, messages, data: { ...(w.data || {}), messages } }
+                : w
+        )));
+    };
+
+    // Abrir el chat: relee el hilo fresco, marca como leídos los mensajes del
+    // lab (readClinic:true) y recién entonces abre el modal. Si falla la red,
+    // igual abre con lo que ya está en memoria (el chat reintenta al enviar).
+    const openChat = async (work) => {
+        try {
+            const res = await markChatRead(supabase, work.id, 'clinic');
+            if (res.ok) updateWorkMessages(work.id, res.messages);
+            else console.error('[LabView] no se pudo marcar el chat como leído');
+        } catch (e) {
+            console.error('[LabView] error abriendo chat:', e?.message || e);
+        }
+        setChatWorkId(work.id);
+    };
 
     const getStatusText = (status) => {
         const s = status?.toLowerCase() || '';
@@ -132,6 +163,7 @@ export default function LabView({
                         const workStatus = work.data?.status || work.status;
                         const isLate = new Date(work.expectedDate) < new Date() && (workStatus === 'sent' || workStatus === 'enviado');
                         const isReceivedOrProgress = workStatus !== 'sent' && workStatus !== 'enviado';
+                        const unreadChat = countUnreadForClinic(work.messages || work.data?.messages);
 
                         return (
                             <div key={work.id} className={`bg-white border rounded-[3px] p-4 shadow-sm ${isLate ? 'border-red-200 bg-red-50/20' : 'border-[#D9D2C7]/60'}`}>
@@ -157,6 +189,7 @@ export default function LabView({
                                     <div className="bg-[#FBFAF8] rounded-[3px] p-2.5">
                                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-0.5">Laboratorio</p>
                                         <p className="text-xs font-bold text-[#241F1B] truncate">{work.labName || 'No especificado'}</p>
+                                        <LabPresenceBadge team={team} labEmail={work.lab_email} className="mt-1" />
                                     </div>
                                     <div className="bg-[#FBFAF8] rounded-[3px] p-2.5">
                                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-0.5">Entrega</p>
@@ -186,7 +219,8 @@ export default function LabView({
                                 )}
 
                                 {/* Acciones */}
-                                <div className="flex items-center gap-2 pt-3 border-t border-[#D9D2C7]/40">
+                                <div className="flex flex-wrap items-center gap-2 pt-3 border-t border-[#D9D2C7]/40">
+                                    <LabChatButton unread={unreadChat} onClick={() => openChat(work)} />
                                     <button 
                                         onClick={async () => {
                                             const labData = config?.laboratories?.find(l => l.name === work.labName);
@@ -262,6 +296,7 @@ export default function LabView({
                                 const workStatus = work.data?.status || work.status;
                                 const isLate = new Date(work.expectedDate) < new Date() && (workStatus === 'sent' || workStatus === 'enviado');
                                 const isReceivedOrProgress = workStatus !== 'sent' && workStatus !== 'enviado';
+                                const unreadChat = countUnreadForClinic(work.messages || work.data?.messages);
 
                                 return (
                                     <div key={work.id} className={`grid grid-cols-12 gap-4 p-5 items-center border-b border-[#D9D2C7]/30 hover:bg-[#FBFAF8] transition-colors ${isLate ? 'bg-red-50/30' : ''}`}>
@@ -295,6 +330,7 @@ export default function LabView({
                                         </div>
                                         <div className="col-span-2">
                                             <p className="text-sm font-bold text-[#5E554E] truncate">{work.labName || 'No especificado'}</p>
+                                            <LabPresenceBadge team={team} labEmail={work.lab_email} className="mt-1" />
                                         </div>
                                         <div className="col-span-2 text-center">
                                             <div className="flex flex-col items-center justify-center">
@@ -313,6 +349,7 @@ export default function LabView({
                                             </div>
                                         </div>
                                         <div className="col-span-2 pr-2 flex items-center justify-end gap-2">
+                                            <LabChatButton unread={unreadChat} onClick={() => openChat(work)} compact />
                                             <button 
                                                 onClick={async () => {
                                                     const labData = config?.laboratories?.find(l => l.name === work.labName);
@@ -360,6 +397,18 @@ export default function LabView({
                     </div>
                 </div>
             </div>
+
+            {/* G2: chat clínica → laboratorio por trabajo */}
+            {chatWork && (
+                <ClinicLabChatModal
+                    work={chatWork}
+                    team={team}
+                    supabase={supabase}
+                    notify={notify}
+                    onClose={() => setChatWorkId(null)}
+                    onMessagesChange={updateWorkMessages}
+                />
+            )}
         </div>
     );
 }
