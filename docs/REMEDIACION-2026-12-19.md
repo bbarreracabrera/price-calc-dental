@@ -676,6 +676,22 @@ Primera tanda de los P0 del plan de experiencia:
 
 ---
 
+## 35. Voz: correcciones críticas del parser antes de ampliar el dictado (20-12-2026)
+
+Basado en `analysis/research-ai-voice-dictation.md`:
+
+- **Negación en “sano/limpiar”:** “no está sano” ya no borra hallazgos. La rama de saneamiento revisa `negated`; si la frase está negada no aplica nada y pide indicar el hallazgo concreto.
+- **FDI inválida:** cualquier mención explícita “diente N” / “pieza N” se valida contra `isValidFdiTooth`; “diente 19”, “diente 30”, “diente 40”, etc. se rechazan con aviso y **no caen en la pieza activa**. Antes solo se validaba si la regex de dos dígitos 1–8 encontraba match.
+- **Buffer de notas:** antes de agregar una frase al buffer se retiran comandos (`avanza`, `siguiente`, `listo`, `guardar`, `cerrar`, `deshacer`, `insertar/guardar/descartar notas`); si no queda texto útil no se agrega.
+- **Undo acotado:** `pushUndo` guarda solo la pieza afectada (teeth + perio, con indicador de existencia) en vez de la ficha completa; `undoLastVoice` relee la ficha actual y restaura solo esa pieza. Antes “deshacer” podía pisar cambios manuales de otras piezas del paciente.
+- **Pruebas:** se amplió `tests/clinical-data-safety.test.mjs` (6 en total) con negación, FDI inválida, limpieza de buffer y undo parcial. `npm test` = **122 pruebas**.
+
+**Pendiente de voz:** aún no se agregó dictado a Evolución, Anamnesis, Recetas ni notas de pieza como borrador editable (es el siguiente bloque); falta decisión de proveedor/presupuesto y consentimiento; el parser no tiene tests unitarios puros del comportamiento (solo estáticas); sin E2E con micrófono real. El “diente 9” aislado o frases sin “diente/pieza” siguen dependiendo de la pieza activa por diseño.
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **122/122**; `npm run build` → exit 0 (`✓ built in 41.84s`; PWA 117 entries / 7888.03 KiB); `git diff --check` limpio. Logs: `analysis/test-voice-fixes.txt`, `analysis/turn38-build.txt`. Sin prueba con micrófono real; los cambios del parser están cubiertos por aserciones estáticas, no por una suite unitaria de frases.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

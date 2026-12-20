@@ -172,8 +172,25 @@ export function useVoiceAssistant(props) {
     };
 
     // --- UNDO ---
-    const pushUndo = (patientId, data) => {
-        undoStackRef.current.push({ patientId, data: JSON.parse(JSON.stringify(data)) });
+    const pushUndo = (patientId, data, toothId = null) => {
+        // P0: guardar solo la pieza afectada (teeth + perio). Antes se copiaba
+        // la ficha completa y "deshacer" podía pisar ediciones hechas a mano.
+        if (!toothId) {
+            undoStackRef.current.push({ patientId, data: JSON.parse(JSON.stringify(data)) });
+            if (undoStackRef.current.length > 5) undoStackRef.current.shift();
+            return;
+        }
+        const c = data?.clinical || {};
+        const hadTooth = Object.prototype.hasOwnProperty.call(c.teeth || {}, toothId);
+        const hadPerio = Object.prototype.hasOwnProperty.call(c.perio || {}, toothId);
+        undoStackRef.current.push({
+            patientId,
+            toothId,
+            hadTooth,
+            tooth: hadTooth ? JSON.parse(JSON.stringify(c.teeth[toothId])) : null,
+            hadPerio,
+            perio: hadPerio ? JSON.parse(JSON.stringify(c.perio[toothId])) : null,
+        });
         if (undoStackRef.current.length > 5) undoStackRef.current.shift();
     };
 
@@ -181,7 +198,19 @@ export function useVoiceAssistant(props) {
         const last = undoStackRef.current.pop();
         if (!last) { latestProps.current.notify('No hay acciones de voz para deshacer.'); return; }
         try {
-            latestProps.current.savePatientData(last.patientId, last.data);
+            if (last.toothId) {
+                const latest = latestProps.current.getPatient(last.patientId);
+                const teeth = { ...(latest.clinical?.teeth || {}) };
+                const perio = { ...(latest.clinical?.perio || {}) };
+                if (last.hadTooth) teeth[last.toothId] = last.tooth; else delete teeth[last.toothId];
+                if (last.hadPerio) perio[last.toothId] = last.perio; else delete perio[last.toothId];
+                latestProps.current.savePatientData(last.patientId, {
+                    ...latest,
+                    clinical: { ...latest.clinical, teeth, perio },
+                });
+            } else {
+                latestProps.current.savePatientData(last.patientId, last.data);
+            }
             latestProps.current.notify('Deshecha la última acción de voz.');
         } catch {
             latestProps.current.notify('No se pudo deshacer la última acción.');
@@ -208,7 +237,7 @@ export function useVoiceAssistant(props) {
         const modalState = getToothModalState ? getToothModalState() : latestProps.current.toothModalData;
         const toothId = modalState?.id || activeToothRef.current;
         if (!toothId) { notify?.('Selecciona una pieza para insertar las notas de voz.'); return; }
-        pushUndo(selectedPatientId, p);
+        pushUndo(selectedPatientId, p, toothId);
         const texto = frases.map(f => `[voz] ${f.text}`).join('\n');
         const existingTooth = p.clinical.teeth?.[toothId] || {};
         const nuevasNotas = (existingTooth.notes ? existingTooth.notes.trim() + '\n' : '') + texto;
@@ -221,9 +250,9 @@ export function useVoiceAssistant(props) {
     };
 
     // Guardar SOLO si la frase produjo cambio estructural; siempre con undo disponible
-    const guardarConUndo = (patientId, data) => {
+    const guardarConUndo = (patientId, data, toothId) => {
         const p = latestProps.current.getPatient(patientId);
-        pushUndo(patientId, p);
+        pushUndo(patientId, p, toothId);
         latestProps.current.savePatientData(patientId, data);
     };
 
@@ -332,6 +361,20 @@ export function useVoiceAssistant(props) {
                             notify(`⚠️ La pieza ${candidata} no existe en dentición ${odontogramType || 'adulto'} (adulto: 11-48; temporal: 51-85). No se aplicó nada.`);
                             setMicState('escuchando');
                             return;
+                        }
+                    } else {
+                        // P0: "diente 19", "diente 30", "diente 40" no calzan con la
+                        // regex de dos dígitos 1-8; antes caían silenciosamente en la
+                        // pieza activa. Toda mención explícita se valida contra FDI.
+                        const mention = text.match(/\b(?:diente|pieza)\s+(\d{1,3})\b/);
+                        if (mention) {
+                            const candidata = Number(mention[1]);
+                            if (!esPiezaValida(candidata, odontogramType || 'adulto')) {
+                                notify(`⚠️ La pieza ${candidata} no existe en dentición ${odontogramType || 'adulto'} (adulto: piezas FDI válidas; temporal: 51-85). No se aplicó nada.`);
+                                setMicState('escuchando');
+                                return;
+                            }
+                            toothMatchNum = candidata;
                         }
                     }
 
@@ -592,7 +635,7 @@ export function useVoiceAssistant(props) {
                                 setToothModalData({ ...toothModalData, perio: newData });
                             }
                             const updatedPerio = { ...pWithImplant.clinical.perio, [currentToothId]: newData };
-                            guardarConUndo(selectedPatientId, { ...pWithImplant, clinical: { ...pWithImplant.clinical, perio: updatedPerio } });
+                            guardarConUndo(selectedPatientId, { ...pWithImplant, clinical: { ...pWithImplant.clinical, perio: updatedPerio } }, currentToothId);
                         }
 
                         if (voiceConfirmationEnabledRef.current && confirmations.length) {
@@ -736,6 +779,12 @@ export function useVoiceAssistant(props) {
                         }
 
                         if (clause.includes('sano') || clause.includes('limpiar')) {
+                            if (negated) {
+                                // "no está sano" NO debe borrar hallazgos. Sin un
+                                // hallazgo explícito no hay cambio que aplicar.
+                                notify('No se aplicó "sano": la frase está negada. Indica el hallazgo concreto (caries, resina, etc.).');
+                                return;
+                            }
                             if (faceId) { newState.faces[faceId] = null; newState.activeFace = faceId; confirmations.push(`${FACE_LABEL[faceId]} sano`); }
                             else { newState.faces = { v: null, l: null, m: null, d: null, o: null }; statusArr = []; confirmations.push('diente sano'); }
                             huboEstructura = true;
@@ -747,12 +796,16 @@ export function useVoiceAssistant(props) {
 
                     // El transcript crudo va al BUFFER, no a notes. Solo persiste
                     // si hubo cambio estructural; notes se escribe con "insertar notas".
-                    if (transcript && transcript.trim().length > 2) pushBuffer(transcript.trim());
+                    const textoNota = String(transcript || '')
+                        .replace(/\b(avanza|siguiente|listo|guardar|cerrar|deshacer|insertar notas|guardar notas|descartar notas)\b/gi, '')
+                        .replace(/\s+/g, ' ')
+                        .trim();
+                    if (textoNota.length > 2) pushBuffer(textoNota);
 
                     if (huboEstructura) {
                         setToothModalData({ ...toothModalData, ...newState, id: currentToothId });
                         const updatedTeeth = { ...p.clinical.teeth, [currentToothId]: { ...newState, id: currentToothId } };
-                        guardarConUndo(selectedPatientId, { ...p, clinical: { ...p.clinical, teeth: updatedTeeth } });
+                        guardarConUndo(selectedPatientId, { ...p, clinical: { ...p.clinical, teeth: updatedTeeth } }, currentToothId);
                     }
 
                     if (text.includes('avanza') || text.includes('siguiente') || text.includes('listo') || text.includes('guardar')) {

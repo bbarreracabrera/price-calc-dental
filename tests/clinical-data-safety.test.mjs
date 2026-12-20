@@ -51,3 +51,23 @@ test('Voz: reset al cambiar de paciente y validación FDI compartida', () => {
     const app = read('src/App.jsx');
     assert.match(app, /setToothModalData\(prev => \(\{ \.\.\.prev, id: null, perio: undefined, mode: 'hallazgos' \}\)\)/);
 });
+
+test('Voz: negación en sano no borra, FDI inválida no cae en pieza activa y buffer limpia comandos', () => {
+    const voice = read('src/hooks/useVoiceAssistant.js');
+    assert.match(voice, /if \(clause\.includes\('sano'\) \|\| clause\.includes\('limpiar'\)\) \{[\s\S]{0,500}if \(negated\) \{[\s\S]{0,300}No se aplicó "sano"/);
+    assert.match(voice, /const mention = text\.match\(\/\\b\(\?:diente\|pieza\)\\s\+\(\\d\{1,3\}\)\\b\/\)/);
+    assert.match(voice, /if \(mention\) \{[\s\S]{0,600}esPiezaValida\(candidata, odontogramType \|\| 'adulto'\)/);
+    assert.match(voice, /guardarConUndo\(selectedPatientId, \{ \.\.\.pWithImplant/);
+    assert.match(voice, /const textoNota = String\(transcript \|\| ''\)[\s\S]{0,500}replace\([\s\S]{0,300}avanza\|siguiente\|listo\|guardar/);
+    assert.match(voice, /if \(textoNota\.length > 2\) pushBuffer\(textoNota\)/);
+});
+
+test('Voz: undo guarda solo la pieza/perio afectados y no restaura la ficha completa', () => {
+    const voice = read('src/hooks/useVoiceAssistant.js');
+    assert.match(voice, /const pushUndo = \(patientId, data, toothId = null\)/);
+    assert.match(voice, /hadTooth/);
+    assert.match(voice, /hadPerio/);
+    assert.match(voice, /if \(last\.toothId\) \{[\s\S]{0,700}const latest = latestProps\.current\.getPatient\(last\.patientId\)/);
+    assert.match(voice, /clinical: \{ \.\.\.latest\.clinical, teeth, perio \}/);
+    assert.match(voice, /guardarConUndo\(selectedPatientId, \{ \.\.\.p, clinical: \{ \.\.\.p\.clinical, teeth: updatedTeeth \} \}, currentToothId\)/);
+});
