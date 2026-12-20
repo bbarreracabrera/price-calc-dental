@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { FlaskConical, Trash2, Plus, AlertCircle, CheckCircle2, Clock, User, Send, Paperclip, Search, X } from 'lucide-react';
 import { Card, SecureFileLink } from './UIComponents';
 import { supabase } from '../supabase';
@@ -27,6 +27,40 @@ export default function LabView({
     // por trabajo + suscripción postgres_changes filtrada por el admin de la
     // clínica: un mensaje nuevo del lab actualiza el badge sin refrescar.
     const adminEmail = session?.user?.email || null;
+    // COMIT 4 (lectura): presencia del lab TENANT. Si el lab no es miembro del
+    // team (modelo enlazado), la clínica lee labs.data.last_seen (policy
+    // "Directorio de labs") y lo agrega como miembro sintético para que el
+    // badge muestre "En línea / Última conexión" con la misma ventana.
+    const labEmailsKey = useMemo(
+        () => [...new Set(labWorks.map(w => (w.lab_email || '').trim().toLowerCase()).filter(Boolean))].sort().join(','),
+        [labWorks],
+    );
+    const [labsSenal, setLabsSenal] = useState({});
+    useEffect(() => {
+        if (!supabase || !labEmailsKey) return undefined;
+        const faltantes = labEmailsKey.split(',').filter(e => !(team || []).some(m => String(m.email || '').trim().toLowerCase() === e));
+        if (faltantes.length === 0) return undefined;
+        let cancelled = false;
+        supabase
+            .from('labs')
+            .select('admin_email, data')
+            .in('admin_email', faltantes)
+            .is('deleted_at', null)
+            .then(({ data, error }) => {
+                if (cancelled || error) return;
+                const mapa = {};
+                (data || []).forEach(r => { if (r?.data?.last_seen) mapa[String(r.admin_email).trim().toLowerCase()] = r.data.last_seen; });
+                setLabsSenal(mapa);
+            });
+        return () => { cancelled = true; };
+    }, [labEmailsKey, team]);
+    const teamConTenant = useMemo(() => {
+        const extras = Object.entries(labsSenal)
+            .filter(([email]) => !(team || []).some(m => String(m.email || '').trim().toLowerCase() === email))
+            .map(([email, last_seen]) => ({ email, last_seen, role: 'lab' }));
+        return extras.length ? [...(team || []), ...extras] : team;
+    }, [team, labsSenal]);
+
     const [unreadMap, setUnreadMap] = useState({});
     useEffect(() => {
         if (!supabase || !adminEmail) return undefined;
@@ -211,7 +245,7 @@ export default function LabView({
                                     <div className="bg-[#FBFAF8] rounded-[3px] p-2.5">
                                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-0.5">Laboratorio</p>
                                         <p className="text-xs font-bold text-[#241F1B] truncate">{work.labName || 'No especificado'}</p>
-                                        <LabPresenceBadge team={team} labEmail={work.lab_email} className="mt-1" />
+                                        <LabPresenceBadge team={teamConTenant} labEmail={work.lab_email} className="mt-1" />
                                     </div>
                                     <div className="bg-[#FBFAF8] rounded-[3px] p-2.5">
                                         <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-0.5">Entrega</p>
@@ -353,7 +387,7 @@ export default function LabView({
                                         </div>
                                         <div className="col-span-2">
                                             <p className="text-sm font-bold text-[#5E554E] truncate">{work.labName || 'No especificado'}</p>
-                                            <LabPresenceBadge team={team} labEmail={work.lab_email} className="mt-1" />
+                                            <LabPresenceBadge team={teamConTenant} labEmail={work.lab_email} className="mt-1" />
                                         </div>
                                         <div className="col-span-2 text-center">
                                             <div className="flex flex-col items-center justify-center">
@@ -425,7 +459,7 @@ export default function LabView({
             {chatWork && (
                 <ClinicLabChatModal
                     work={chatWork}
-                    team={team}
+                    team={teamConTenant}
                     supabase={supabase}
                     notify={notify}
                     onClose={() => setChatWorkId(null)}

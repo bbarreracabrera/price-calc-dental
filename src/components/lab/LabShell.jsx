@@ -1,9 +1,11 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus, Zap, MessageCircle, Package, Plus, Pencil, Trash2, DollarSign, Clock, LayoutDashboard, Star } from 'lucide-react';
+import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus, Zap, MessageCircle, Package, Plus, Pencil, Trash2, DollarSign, Clock, LayoutDashboard, Star, KanbanSquare } from 'lucide-react';
 import { ConfirmModal } from '../UIComponents';
 import { CATALOGO_CATEGORIAS, normalizeCatalogItem, fmtPrecio } from './catalog';
 import LabResumenTab from './LabResumenTab';
 import LabReputacionTab from './LabReputacionTab';
+import LabTenantKanban from './LabTenantKanban';
+import { useLabPresence } from './useLabPresence.js';
 import NotificationBell from '../NotificationBell';
 import { useLabLinkNotifications } from '../../hooks/useRealtimeNotifications';
 import LoadingScreen from '../LoadingScreen';
@@ -86,6 +88,11 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
     );
 
     const labEmail = session?.user?.email;
+
+    // COMMIT 4: heartbeat de presencia del lab TENANT en labs.data.last_seen
+    // (las clínicas enlazadas lo ven aunque el lab no esté invitado al team).
+    // El mismo latido cubre el modelo invitado (team.data.last_seen).
+    useLabPresence(supabase, labEmail, Boolean(labEmail), { tenant: true });
 
     // Recarga el tenant propio (vuelta desde MP, refresh, edición externa).
     useEffect(() => {
@@ -495,6 +502,7 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                 <div className="flex gap-2 bg-[#FBFAF8] p-1.5 rounded-[3px] border border-[#D9D2C7]/50 w-fit overflow-x-auto">
                     <TabBtn active={activeTab === 'perfil'} onClick={() => setActiveTab('perfil')} icon={<FlaskConical size={14} />} label="Mi Laboratorio" activeColor="text-[#46523C] border-[#46523C]/30" />
                     <TabBtn active={activeTab === 'resumen'} onClick={() => setActiveTab('resumen')} icon={<LayoutDashboard size={14} />} label="Resumen" activeColor="text-[#241F1B] border-[#241F1B]/30" />
+                    <TabBtn active={activeTab === 'trabajos'} onClick={() => setActiveTab('trabajos')} icon={<KanbanSquare size={14} />} label="Trabajos" activeColor="text-[#46523C] border-[#46523C]/30" />
                     <TabBtn active={activeTab === 'clinicas'} onClick={() => setActiveTab('clinicas')} icon={<Building2 size={14} />} label="Clínicas enlazadas" activeColor="text-[#D3A9A0] border-[#D3A9A0]/30" />
                     <TabBtn active={activeTab === 'reputacion'} onClick={() => setActiveTab('reputacion')} icon={<Star size={14} />} label="Reputación" activeColor="text-[#9A6E2C] border-[#9A6E2C]/30" />
                     <TabBtn active={activeTab === 'catalogo'} onClick={() => setActiveTab('catalogo')} icon={<Package size={14} />} label="Catálogo" activeColor="text-[#46523C] border-[#46523C]/30" />
@@ -706,6 +714,11 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                             </div>
                         )}
                     </div>
+                )}
+
+                {/* ===== TRABAJOS (modelo enlazado: kanban del tenant) ===== */}
+                {activeTab === 'trabajos' && (
+                    <LabTenantKanban supabase={supabase} session={session} notify={notify} />
                 )}
 
                 {/* ===== RESUMEN (T2-2: dashboard del lab) ===== */}
