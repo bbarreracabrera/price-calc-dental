@@ -178,7 +178,8 @@ export default function LabWorkModal({
 
                 if (uploadError) throw uploadError;
 
-                // 3. Guardar PATH (nunca URL pública) — Ley 19.628
+                // 3. Guardar PATH (nunca URL pública): el bucket es privado y
+                // se accede con URLs firmadas temporales.
                 setUploadedFiles(prev => [...prev, {
                     path: filePath,
                     name: file.name,

@@ -1,7 +1,8 @@
 // src/pdf/documents/labOrder.js
 import autoTable from 'jspdf-autotable';
-import { C, T, FUENTE } from '../theme.js';
+import { C, T } from '../theme.js';
 import { crearDocumento, dibujarMembrete, dibujarCajaPaciente, dibujarFirmas, texto, fecha } from '../layout.js';
+import { registrarFuenteLab, fuenteActiva } from '../fonts/labFont.js';
 
 /**
  * Orden de laboratorio.
@@ -29,6 +30,11 @@ function piezasDelTrabajo(tooth) {
 }
 
 export function construirOrdenLaboratorio({ doc, g, paciente, trabajo = {}, config, folio }) {
+  // Fuente Unicode embebida (DejaVu Sans subset): latin, signos y símbolos.
+  // Debe registrarse ANTES de membrete/caja/autoTable para que todas las
+  // medidas (splitTextToSize) y los glifos usen la misma fuente. Las fuentes
+  // estándar WinAnsi (Helvetica) no tienen U+2212 ni otros glifos de las notas.
+  registrarFuenteLab(doc);
   // paciente puede llegar null (trabajo sin vínculo a ficha): la caja imprime
   // 'Paciente sin identificar' en lugar de tumbar la generación entera.
   const pac = paciente || {};
@@ -92,7 +98,7 @@ export function construirOrdenLaboratorio({ doc, g, paciente, trabajo = {}, conf
     body: filasPiezas,
     theme: 'grid',
     styles: {
-      font: FUENTE, fontSize: T.dato, cellPadding: 2.8,
+      font: fuenteActiva(doc), fontSize: T.dato, cellPadding: 2.8,
       lineColor: C.line, lineWidth: 0.2, textColor: C.ink, valign: 'middle',
     },
     headStyles: { fillColor: C.accent, textColor: C.white, fontStyle: 'bold', fontSize: T.etiqueta, halign: 'left' },
@@ -114,7 +120,7 @@ export function construirOrdenLaboratorio({ doc, g, paciente, trabajo = {}, conf
   const notas = String(trabajo.notes || '').trim();
   if (notas) {
     const anchoNotas = g.util - 10;
-    doc.setFont(FUENTE, 'normal');
+    doc.setFont(fuenteActiva(doc), 'normal');
     doc.setFontSize(T.etiqueta);
     const lineas = doc.splitTextToSize(notas, anchoNotas);
     const alto = 11 + lineas.length * 3.8;

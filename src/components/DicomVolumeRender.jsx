@@ -5,7 +5,7 @@
  * WebGL2 muestra aviso y no rompe el MPR (el modal solo monta este componente
  * cuando el usuario entra al tab 3D).
  */
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { quantizeVolume } from '../utils/dicomCore';
@@ -109,19 +109,28 @@ export default function DicomVolumeRender({ built, onClose3d }) {
     const [isoHu, setIsoHu] = useState(350);
     const [opacity, setOpacity] = useState(0.35);
     const [glError, setGlError] = useState(false);
-
-    const texData = useMemo(() => {
-        if (!built?.ok) return null;
-        return quantizeVolume(built.volume, built.huMin ?? -1000, built.huMax ?? 3095);
-    }, [built]);
+    const [glReason, setGlReason] = useState(''); // 'no-webgl2' | 'too-large'
 
     useEffect(() => {
-        if (!built?.ok || !texData || !wrapRef.current) return;
+        if (!built?.ok || !wrapRef.current) return;
         let disposed = false;
         const { dims, spacing } = built;
         try {
             const renderer = new THREE.WebGLRenderer({ antialias: true });
-            if (!renderer.capabilities.isWebGL2) throw new Error('no-webgl2');
+            if (!renderer.capabilities.isWebGL2) {
+                try { renderer.dispose(); } catch { /* noop */ }
+                throw new Error('no-webgl2');
+            }
+            // La textura 3D suele limitarse a 2048 por eje: avisar antes de
+            // reservar la copia cuantizada (1 byte/vóxel) si el volumen no cabe.
+            const max3d = Number(renderer.capabilities.max3DTextureSize) || 2048;
+            if (dims.x > max3d || dims.y > max3d || dims.z > max3d) {
+                try { renderer.dispose(); } catch { /* noop */ }
+                throw new Error('too-large-3d');
+            }
+            // Copia cuantizada a 8 bits: se crea solo aquí (tras confirmar WebGL2
+            // y que la textura cabe) y se libera al desmontar el visor 3D.
+            const texData = quantizeVolume(built.volume, built.huMin ?? -1000, built.huMax ?? 3095);
             renderer.setClearColor(0x161311, 1);
             const el = renderer.domElement;
             el.style.width = '100%';
@@ -193,19 +202,24 @@ export default function DicomVolumeRender({ built, onClose3d }) {
                 controls.dispose();
                 geo.dispose(); material.dispose(); tex.dispose();
                 renderer.dispose();
+                try { renderer.forceContextLoss?.(); } catch { /* noop */ }
                 el.remove();
             } };
             setGlError(false);
+            setGlReason('');
         } catch (err) {
             console.error('[DicomVolumeRender]', err);
-            if (!disposed) setGlError(true);
+            if (!disposed) {
+                setGlError(true);
+                setGlReason(err?.message === 'too-large-3d' ? 'too-large' : 'no-webgl2');
+            }
         }
         return () => {
             disposed = true;
             stateRef.current?.cleanup?.();
             stateRef.current = {};
         };
-    }, [built, texData]);
+    }, [built]);
 
     // presets: MIP | DVR hueso | DVR tejido blando | ISO
     useEffect(() => {
@@ -253,8 +267,12 @@ export default function DicomVolumeRender({ built, onClose3d }) {
             {glError ? (
                 <div className="flex-1 flex items-center justify-center p-8 text-center">
                     <div className="max-w-sm space-y-2">
-                        <p className="text-sm font-bold text-[#D9D2C7]">Render 3D no disponible</p>
-                        <p className="text-xs text-[#D9D2C7]/60 leading-relaxed">Este navegador no expone WebGL2, que el render volumétrico necesita. El MPR 2D sigue funcionando igual; prueba en Chrome/Edge actualizados o activa la aceleración de hardware.</p>
+                        <p className="text-sm font-bold text-[#D9D2C7]">{glReason === 'too-large' ? 'Volumen demasiado grande para 3D' : 'Render 3D no disponible'}</p>
+                        <p className="text-xs text-[#D9D2C7]/60 leading-relaxed">
+                            {glReason === 'too-large'
+                                ? `El volumen (${built.dims.x}×${built.dims.y}×${built.dims.z}) supera el tamaño máximo de textura 3D del navegador. El MPR 2D sigue funcionando igual.`
+                                : 'Este navegador no expone WebGL2, que el render volumétrico necesita. El MPR 2D sigue funcionando igual; prueba en Chrome/Edge actualizados o activa la aceleración de hardware.'}
+                        </p>
                     </div>
                 </div>
             ) : (

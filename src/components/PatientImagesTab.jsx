@@ -3,13 +3,23 @@ import {
     Upload, Trash2, Loader, Image as ImageIcon, FileText, Camera, 
     FolderOpen, Sun, Contrast, RotateCw, ZoomIn, ZoomOut, Ruler, X, Settings2, RefreshCcw,
     HardDrive, Share2, Clock, ChevronLeft, ChevronRight, GitBranch, CalendarDays,
-    ArrowLeftRight, CheckCircle2, AlertCircle, CheckCircle, Palette, Tag, Search
+    ArrowLeftRight, CheckCircle2, AlertCircle, CheckCircle, Palette, Tag, Search,
+    Box, Layers, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { PrivateImage } from './SystemModals';
 import { useDialog } from './DialogProvider';
 import { DENTAL_SENSORS, calculateSensorRatio } from '../utils/sensorData';
 import DSDStudio from './DSDStudio';
 import { supabase } from '../supabase';
+import { uploadPatientFiles, uploadDicomFolder } from '../utils/uploadHandlers';
+import {
+    buildDisplayGroups,
+    mergeClinicalEntries,
+    inferEntryKind,
+    removalTargetsFor,
+    pruneDsdProject,
+} from '../utils/imagingFiles';
+import { saveDsdDesignToGallery, DSD_DESIGN_FOLDER } from '../utils/dsdImages';
 import {
     patientStorageBytes,
     storagePercentUsed,
@@ -59,6 +69,11 @@ export default function PatientImagesTab({
     const [imageSearch, setImageSearch] = useState('');
     const [categoryFilter, setCategoryFilter] = useState('all');
     const [catMenu, setCatMenu] = useState(null); // { img, x, y }
+    // --- SUBIDA POR LOTE / CARPETA (DICOM, múltiples STL) ---
+    const [batchUploading, setBatchUploading] = useState(false);
+    const [uploadProgress, setUploadProgress] = useState({ done: 0, total: 0 });
+    const [expandedSets, setExpandedSets] = useState({});
+    const busy = uploading || batchUploading;
 
     // Sincronizar el ratio si cambia la configuración global
     useEffect(() => {
@@ -103,13 +118,31 @@ export default function PatientImagesTab({
         return IMAGE_CATEGORIES.includes(folder) ? folder : 'Otros';
     };
 
-    const folderImages = patient.images?.filter(img => (img.folder || 'Otros') === activeFolder) || [];
+    // Fusiona `images` + `files` dedupeando el espejo histórico: los lotes
+    // DICOM/STL nuevos viven solo en `files`; los archivos legacy sin `kind` se
+    // listan igual (inferido sin modificar el JSON guardado).
+    const allEntries = mergeClinicalEntries(patient);
+    const folderImages = allEntries.filter(img => (img.folder || 'Otros') === activeFolder);
     const qImages = imageSearch.trim().toLowerCase();
     const currentImages = folderImages.filter(img => {
         const matchesCategory = categoryFilter === 'all' || getCategory(img) === categoryFilter;
-        const matchesSearch = !qImages || (img.name || '').toLowerCase().includes(qImages);
+        const matchesSearch = !qImages || [img.name, img.relativePath, img.series, img.seriesDescription, img.modality]
+            .some((value) => String(value || '').toLowerCase().includes(qImages));
         return matchesCategory && matchesSearch;
     });
+    // Unidades de visualización: lotes DICOM/STL agrupados por `group`/`series`;
+    // fotos, PDF y archivos legacy sin `group` siguen como tarjetas individuales.
+    const currentUnits = buildDisplayGroups(currentImages);
+    // Contexto para los visores: SOLO archivos del MISMO `group` (incluida la
+    // entrada activa); sin `group` (legacy) se mantiene el visor de un archivo.
+    const groupContextFor = (entry, entries) => {
+        if (!entry?.group) return { dicomFiles: undefined, stlFiles: undefined, caseLabel: '' };
+        const groupEntries = entries || allEntries.filter(e => e.group === entry.group);
+        const dicomFiles = groupEntries.filter(e => inferEntryKind(e) === 'dicom');
+        const stlFiles = groupEntries.filter(e => inferEntryKind(e) === 'stl');
+        const unit = buildDisplayGroups(groupEntries).find(u => u.type === 'set');
+        return { dicomFiles, stlFiles, caseLabel: unit?.caseLabel || '' };
+    };
     const adultTeeth = [
         18,17,16,15,14,13,12,11, 21,22,23,24,25,26,27,28, 
         48,47,46,45,44,43,42,41, 38,37,36,35,34,33,32,31
@@ -167,22 +200,35 @@ export default function PatientImagesTab({
     };
 
     // --- REASIGNACIÓN DE CATEGORÍA (menú contextual + botón en pie de tarjeta) ---
-    // Escribe img.category sin tocar img.folder: la carpeta se conserva.
-    const handleReassignCategory = async (imgId, newCategory) => {
-        const updatedImages = patient.images.map(img =>
-            img.id === imgId ? { ...img, category: newCategory } : img
+    // Escribe category sin tocar folder: la carpeta se conserva. Acepta un id o
+    // una lista de ids (lote DICOM/STL) y actualiza tanto `images` como `files`
+    // para no perder el cambio en entradas que solo viven en `files`.
+    const handleReassignCategory = async (imgOrIds, newCategory) => {
+        const ids = new Set(
+            (Array.isArray(imgOrIds) ? imgOrIds : [imgOrIds])
+                .filter((value) => value !== undefined && value !== null)
+                .map(String),
         );
-        await savePatientData(selectedPatientId, { ...patient, images: updatedImages });
+        const updatedImages = (patient.images || []).map(img =>
+            ids.has(String(img.id)) ? { ...img, category: newCategory } : img
+        );
+        const updatedFiles = (patient.files || []).map(f =>
+            ids.has(String(f.id)) ? { ...f, category: newCategory } : f
+        );
+        await savePatientData(selectedPatientId, { ...patient, images: updatedImages, files: updatedFiles });
         setCatMenu(null);
         notify(`Categoría actualizada: ${newCategory}`);
     };
 
     // --- LÓGICA DE ETIQUETADO ---
     const handleToothChange = async (imgId, newTooth) => {
-        const updatedImages = patient.images.map(img => 
+        const updatedImages = (patient.images || []).map(img =>
             img.id === imgId ? { ...img, tooth: newTooth } : img
         );
-        await savePatientData(selectedPatientId, { ...patient, images: updatedImages });
+        const updatedFiles = (patient.files || []).map(f =>
+            f.id === imgId ? { ...f, tooth: newTooth } : f
+        );
+        await savePatientData(selectedPatientId, { ...patient, images: updatedImages, files: updatedFiles });
         if (newTooth) notify(`Etiquetada como Pieza ${newTooth} 🦷`);
         else notify('Etiqueta removida 📸');
     };
@@ -266,20 +312,45 @@ export default function PatientImagesTab({
     };
 
     const handleDeleteImage = async (imgId) => {
-        if (!await confirm("¿Seguro que deseas eliminar esta imagen permanentemente?")) return;
-        const target = (patient.images || []).find(img => img.id === imgId);
+        // Buscar en la vista fusionada: las entradas DICOM/STL de lote viven
+        // solo en `files` (no en `images`).
+        const target = allEntries.find(img => img.id === imgId) || null;
+        if (!target) {
+            notify('No se encontró el archivo a eliminar.', 'error');
+            return;
+        }
+        // Lotes DICOM/STL: se elimina el grupo completo (todos los DICOM/STL del
+        // mismo `group`) para no dejar series/casos incompletos ni huérfanos.
+        // Fotos/PDF de una subida mixta y archivos legacy se borran individuales.
+        const targets = removalTargetsFor(allEntries, target);
+        const targetKind = inferEntryKind(target);
+        const isGroupDelete = Boolean(target.group) && (targetKind === 'dicom' || targetKind === 'stl');
+        if (isGroupDelete) {
+            const label = targetKind === 'stl' ? 'caso STL' : targetKind === 'dicom' ? 'estudio DICOM' : 'lote';
+            if (!await confirm(`¿Seguro que deseas eliminar este ${label} completo (${targets.length} archivo(s))? Se borrarán los archivos de Storage y no se puede deshacer.`)) return;
+        } else if (!await confirm("¿Seguro que deseas eliminar esta imagen permanentemente?")) {
+            return;
+        }
         const pathFromUrl = (url) => {
             const m = String(url || '').match(/\/patient-images\/(.+?)(?:\?|$)/);
             return m ? decodeURIComponent(m[1]) : null;
         };
-        const primaryPath = target?.path || pathFromUrl(target?.url);
+        const removedIds = new Set();
+        const removedPaths = new Set();
+        for (const entry of targets) {
+            if (entry.id !== undefined && entry.id !== null) removedIds.add(String(entry.id));
+            if (entry.path) removedPaths.add(entry.path);
+            const fromUrl = pathFromUrl(entry.url);
+            if (fromUrl) removedPaths.add(fromUrl);
+        }
+        // Copias espejo en images/files con el mismo id o path (incluye URLs legacy).
         const copies = [...(patient.images || []), ...(patient.files || [])]
-            .filter(f => f.id === imgId || (primaryPath && f.path === primaryPath));
-        const paths = [...new Set(copies.map(f => f.path).concat(primaryPath ? [primaryPath] : []).filter(Boolean))];
+            .filter(f => removedIds.has(String(f.id)) || removedPaths.has(f.path));
+        const paths = [...new Set([...removedPaths, ...copies.map(f => f.path)].filter(Boolean))];
         if (paths.length > 0) {
             // Borrado real del objeto: antes solo se quitaba del JSON y el
             // archivo quedaba accesible en Storage.
-            const bucket = target?.fileType === 'lab' ? 'lab_works' : 'patient-images';
+            const bucket = targets.some(t => t?.fileType === 'lab' || t?.type === 'lab') ? 'lab_works' : 'patient-images';
             const { error: storageError } = await supabase.storage.from(bucket).remove(paths);
             if (storageError) {
                 console.error('No se pudo borrar el archivo de Storage:', storageError);
@@ -287,17 +358,110 @@ export default function PatientImagesTab({
                 return;
             }
         }
-        const updatedImages = (patient.images || []).filter(img => img.id !== imgId);
-        const updatedFiles = (patient.files || []).filter(f => f.id !== imgId && !(primaryPath && f.path === primaryPath));
-        await savePatientData(selectedPatientId, { ...patient, images: updatedImages, files: updatedFiles });
-        logAction?.('DELETE_PATIENT_IMAGE', { imageId: imgId, imageName: target?.name || null, paths }, selectedPatientId);
-        notify("Imagen eliminada");
+        const updatedImages = (patient.images || []).filter(img => !removedIds.has(String(img.id)) && !removedPaths.has(img.path));
+        const updatedFiles = (patient.files || []).filter(f => !removedIds.has(String(f.id)) && !removedPaths.has(f.path));
+        // Si la imagen/pieza estaba en el proyecto DSD, quitar la referencia y
+        // reparar currentImageId (no dejar el proyecto apuntando a un archivo
+        // inexistente). `labels` y demás campos se conservan.
+        const removedRefs = [
+            ...targets.map(t => ({ id: t.id, path: t.path || null })),
+            ...paths.map(path => ({ path })),
+        ];
+        const nextDsdProject = pruneDsdProject(patient.dsdProject, removedRefs);
+        const nextPatient = { ...patient, images: updatedImages, files: updatedFiles };
+        if (nextDsdProject !== patient.dsdProject) nextPatient.dsdProject = nextDsdProject;
+        await savePatientData(selectedPatientId, nextPatient);
+        logAction?.('DELETE_PATIENT_IMAGE', {
+            imageId: imgId,
+            imageName: target?.name || null,
+            paths,
+            group: target?.group || null,
+            deletedCount: targets.length,
+        }, selectedPatientId);
+        notify(isGroupDelete ? `Lote eliminado (${targets.length} archivo(s))` : "Imagen eliminada");
+    };
+
+    // --- SUBIDA DE ARCHIVOS / CARPETA DICOM / VARIOS STL ---
+    // Un archivo suelto conserva el flujo histórico de App (`handleImageUpload`,
+    // que ya devuelve la promesa de uploadPatientImage). Varios archivos o una
+    // carpeta van por el uploader de lotes: un solo `group`, progreso n/N,
+    // validación de cuota por suma y guardado único.
+    const runBatchUpload = async (fileList, mode = 'files') => {
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+        if (mode === 'files' && files.length === 1 && !files[0].webkitRelativePath && typeof handleImageUpload === 'function') {
+            await handleImageUpload(files[0]);
+            return;
+        }
+        setBatchUploading(true);
+        setUploadProgress({ done: 0, total: files.length });
+        try {
+            const baseContext = {
+                selectedPatientId,
+                getPatient,
+                activeFolder,
+                savePatientData,
+                notify,
+                logAction,
+                setUploading: setBatchUploading,
+                onProgress: (done, total) => setUploadProgress({ done, total }),
+            };
+            if (mode === 'folder') {
+                await uploadDicomFolder(files, baseContext);
+            } else {
+                await uploadPatientFiles(files, baseContext);
+            }
+        } catch (err) {
+            console.error('Error en subida por lote:', err);
+            notify('No se pudo completar la subida. Intenta nuevamente.', 'error');
+        } finally {
+            setBatchUploading(false);
+            setUploadProgress({ done: 0, total: 0 });
+        }
+    };
+
+    // Guardado REAL del diseño DSD desde la galería (mismo helper que DSDTab):
+    // confirma, sube el PNG a `Diseños Sonrisa` con categoría DSD/Estética y
+    // lo persiste en images+files conservando el proyecto. Antes solo mostraba
+    // un aviso de éxito sin subir nada.
+    const handleSaveDsdFromGallery = async (designImage) => {
+        if (!designImage) return;
+        const okToSave = await confirm('¿Guardar este diseño en la galería del paciente (carpeta Diseños Sonrisa)?');
+        if (!okToSave) return;
+        // Releer la ficha fresca: no pisar fotos/proyecto agregados mientras el
+        // editor estaba abierto.
+        const fresh = getPatient(selectedPatientId) || patient || {};
+        const project = fresh.dsdProject || {};
+        const result = await saveDsdDesignToGallery({
+            supabase,
+            selectedPatientId,
+            patient: fresh,
+            savePatientData,
+            dataUrl: designImage,
+            projectImages: Array.isArray(project.projectImages) ? project.projectImages : [],
+            currentImageId: project.currentImageId ?? null,
+            labels: Array.isArray(project.labels) ? project.labels : [],
+            folder: DSD_DESIGN_FOLDER,
+            category: 'DSD/Estética',
+        });
+        if (!result.ok) {
+            console.error('Error al guardar diseño DSD desde la galería:', result.error);
+            notify('Error al guardar el diseño: ' + (result.error || 'error desconocido'), 'error');
+            return;
+        }
+        notify('Diseño guardado en la galería del paciente (carpeta Diseños Sonrisa).');
+        setDsdStudioOpen(false);
+        // Llevar al usuario a la carpeta donde quedó el diseño para verlo.
+        setActiveFolder?.(DSD_DESIGN_FOLDER);
     };
 
     // --- COMPONENTE TARJETA DE IMAGEN (reutilizable) ---
     const ImageCard = ({ img }) => {
         const compareLabel = getCompareLabel(img);
         const isSelected = isSelectedForCompare(img);
+        // Archivos del mismo lote (si `img.group` existe) para que los visores
+        // DICOM/STL abran la serie/caso completo; legacy sin group → undefined.
+        const groupCtx = groupContextFor(img);
         return (
             <div 
                 key={img.id} 
@@ -311,7 +475,10 @@ export default function PatientImagesTab({
                         <PrivateImage 
                             img={img} 
                             onClick={(image) => compareMode ? handleCompareSelect(image) : setViewerImg(image)}
-                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
+                            className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                            dicomFiles={groupCtx.dicomFiles}
+                            stlFiles={groupCtx.stlFiles}
+                            caseLabel={groupCtx.caseLabel}
                         />
                     
                     {/* Overlay de comparación */}
@@ -361,6 +528,11 @@ export default function PatientImagesTab({
                         </div>
                     </div>
                     <p className="text-[11px] font-bold text-[#5E554E] mt-2 truncate px-1">{img.name || 'Sin nombre'}</p>
+                    {(img.series || img.relativePath) && (
+                        <p className="text-[10px] text-[#8A7F74] truncate px-1 mt-0.5" title={img.relativePath || img.series}>
+                            {img.series || img.relativePath}{img.series && img.relativePath ? ` · ${img.relativePath}` : ''}
+                        </p>
+                    )}
                     <div className="flex items-center justify-between gap-2 mt-0.5 px-1">
                         <span className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74] bg-[#FBFAF8] border border-[#D9D2C7]/40 px-1.5 py-0.5 rounded-md truncate">{getCategory(img)}</span>
                         {img.date && (
@@ -370,6 +542,148 @@ export default function PatientImagesTab({
                         )}
                     </div>
                 </div>
+            </div>
+        );
+    };
+
+    // --- TARJETA DE LOTE: varios STL = un caso; carpeta DICOM = series ---
+    // Se muestra en lugar de N tarjetas individuales cuando el lote tiene >1
+    // archivo DICOM/STL. Los DICOM se subagrupan por serie; los STL por caso.
+    // Los visores reciben TODOS los archivos del `group` (no solo los filtrados
+    // por búsqueda/categoría) para poder ordenar la serie o comparar arcadas.
+    const UploadSetCard = ({ unit }) => {
+        const defaultExpanded = unit.files.length <= 6 || unit.dicomFiles.length === 0;
+        const isExpanded = expandedSets[unit.key] ?? defaultExpanded;
+        const toggle = () => setExpandedSets(prev => ({ ...prev, [unit.key]: !isExpanded }));
+        const fullGroup = allEntries.filter(e => e.group === unit.groupId);
+        const fullDicom = fullGroup.filter(e => inferEntryKind(e) === 'dicom');
+        const fullStl = fullGroup.filter(e => inferEntryKind(e) === 'stl');
+
+        const sections = [];
+        if (unit.stlFiles.length > 0) {
+            sections.push({
+                key: `${unit.key}:stl`,
+                label: unit.kind === 'mixed' ? 'Modelos STL' : '',
+                files: unit.stlFiles,
+            });
+        }
+        for (const series of unit.series) {
+            sections.push({
+                key: `${unit.key}:${series.key}`,
+                label: series.displayLabel || series.label,
+                files: series.files,
+            });
+        }
+        if (sections.length === 0) {
+            sections.push({ key: `${unit.key}:all`, label: '', files: unit.files });
+        }
+
+        const first = unit.files[0] || {};
+        const headerLabel = unit.kind === 'stl' ? 'Caso STL' : unit.kind === 'dicom' ? 'Estudio DICOM' : 'Lote de archivos';
+        const openCatMenu = (e) => {
+            e.stopPropagation();
+            const r = e.currentTarget.getBoundingClientRect();
+            setCatMenu({
+                img: first,
+                // Reasignar categoría al lote completo (aunque la búsqueda o el
+                // filtro de categoría estén mostrando solo una parte).
+                imgIds: (fullGroup.length > 0 ? fullGroup : unit.files).map(f => f.id),
+                label: unit.label,
+                x: r.left,
+                y: r.bottom + 4,
+            });
+        };
+        const renderTile = (entry) => {
+            const archLabel = entry.arch === 'upper' ? 'Arcada superior' : entry.arch === 'lower' ? 'Arcada inferior' : '';
+            const subtitle = entry.relativePath || entry.series || archLabel;
+            return (
+                <div key={entry.id ?? entry.path} className="border border-[#D9D2C7]/50 rounded-md overflow-hidden bg-white">
+                    <div className="aspect-square bg-[#0a0a0a] relative overflow-hidden">
+                        <PrivateImage
+                            img={entry}
+                            className="w-full h-full object-cover"
+                            dicomFiles={fullDicom.length > 0 ? fullDicom : undefined}
+                            stlFiles={fullStl.length > 0 ? fullStl : undefined}
+                            caseLabel={unit.caseLabel}
+                        />
+                    </div>
+                    <div className="p-2">
+                        <p className="text-[11px] font-bold text-[#5E554E] truncate" title={entry.relativePath || entry.name}>{entry.name || 'Sin nombre'}</p>
+                        {subtitle && (
+                            <p className="text-[10px] text-[#8A7F74] truncate" title={subtitle}>{subtitle}</p>
+                        )}
+                        <div className="flex items-center justify-between gap-1 mt-1">
+                            <span className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74] truncate">
+                                {entry.arch === 'upper' ? 'Sup' : entry.arch === 'lower' ? 'Inf' : getCategory(entry)}
+                            </span>
+                            {entry.series && (
+                                <span className="text-[10px] text-[#8A7F74] truncate shrink-0">{entry.series}</span>
+                            )}
+                        </div>
+                    </div>
+                </div>
+            );
+        };
+        return (
+            <div className="col-span-full bg-white rounded-md border border-[#D9D2C7]/70 overflow-hidden shadow-sm">
+                <div className="flex items-start justify-between gap-3 p-4 bg-[#FBFAF8] border-b border-[#D9D2C7]/40">
+                    <div className="flex items-start gap-3 min-w-0">
+                        <div className="p-2 rounded-md bg-white border border-[#D9D2C7]/50 text-[#46523C] shrink-0">
+                            {unit.kind === 'stl' ? <Box size={18} /> : <Layers size={18} />}
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-[11px] font-black uppercase tracking-widest text-[#241F1B]">{headerLabel}</p>
+                            <p className="text-[11px] font-bold text-[#5E554E] mt-0.5 break-words">{unit.label}</p>
+                            <p className="text-[10px] text-[#8A7F74] mt-0.5">
+                                {unit.files.length} archivo(s) · {getCategory(first)}
+                                {first.date ? ` · ${new Date(first.date).toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' })}` : ''}
+                            </p>
+                        </div>
+                    </div>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                        <button onClick={openCatMenu} title="Cambiar categoría del lote" className="p-2 text-[#D9D2C7] hover:text-[#46523C] transition-colors">
+                            <Tag size={14} />
+                        </button>
+                        {/* Elimina el lote completo (DICOM/STL del group) con confirmación;
+                            el borrado individual dentro de un set dejaría series/casos incompletos. */}
+                        <button onClick={() => handleDeleteImage(first.id)} title="Eliminar lote completo" className="p-2 text-[#D9D2C7] hover:text-red-500 transition-colors">
+                            <Trash2 size={14} />
+                        </button>
+                        <button onClick={toggle} title={isExpanded ? 'Contraer lote' : 'Expandir lote'} className="p-2 text-[#5E554E] hover:text-[#241F1B] transition-colors">
+                            {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                        </button>
+                    </div>
+                </div>
+                {unit.series.length > 1 && !isExpanded && (
+                    <div className="px-4 pt-3 flex flex-wrap gap-1.5">
+                        {unit.series.map(series => (
+                            <span key={series.key} className="text-[10px] font-black uppercase tracking-widest text-[#46523C] bg-[#5F7A61]/10 border border-[#5F7A61]/20 px-2 py-0.5 rounded-full">
+                                {series.displayLabel || series.label} · {series.files.length}
+                            </span>
+                        ))}
+                    </div>
+                )}
+                {isExpanded ? (
+                    <div className="p-4 space-y-4">
+                        {sections.map(section => (
+                            <div key={section.key}>
+                                {(section.label || unit.series.length > 0) && (
+                                    <div className="flex items-center justify-between gap-2 mb-2">
+                                        <p className="text-[10px] font-black uppercase tracking-widest text-[#5E554E] truncate">{section.label || 'Cortes DICOM'}</p>
+                                        <span className="text-[10px] font-bold text-[#8A7F74] shrink-0">{section.files.length} archivo(s)</span>
+                                    </div>
+                                )}
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                                    {section.files.map(renderTile)}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <button onClick={toggle} className="w-full px-4 py-3 text-[11px] font-black uppercase tracking-widest text-[#46523C] hover:bg-[#FBFAF8] flex items-center justify-center gap-2">
+                        <ChevronDown size={14} /> Ver {unit.files.length} archivo(s) del lote
+                    </button>
+                )}
             </div>
         );
     };
@@ -656,7 +970,7 @@ export default function PatientImagesTab({
             <div className="flex overflow-x-auto gap-3 pb-2 hide-scrollbar">
                 {folderTabs.map(folder => {
                     const isActive = activeFolder === folder.id;
-                    const fileCount = patient.images?.filter(img => (img.folder || 'Otros') === folder.id).length || 0;
+                    const fileCount = allEntries.filter(img => (img.folder || 'Otros') === folder.id).length || 0;
                     return (
                         <button 
                             key={folder.id} onClick={() => setActiveFolder(folder.id)}
@@ -675,26 +989,64 @@ export default function PatientImagesTab({
                 <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 flex-1">
                     {/* --- ÁREA DE CARGA --- */}
                     <div className="lg:col-span-1">
-                        <div className="relative group w-full h-48 lg:h-64 border-2 border-dashed border-[#D9D2C7] hover:border-[#46523C] bg-[#FBFAF8] hover:bg-[#46523C]/5 rounded-[3px] flex flex-col items-center justify-center transition-all cursor-pointer">
+                        <div
+                            className="relative group w-full h-48 lg:h-64 border-2 border-dashed border-[#D9D2C7] hover:border-[#46523C] bg-[#FBFAF8] hover:bg-[#46523C]/5 rounded-[3px] flex flex-col items-center justify-center transition-all cursor-pointer"
+                            onDragOver={(e) => e.preventDefault()}
+                            onDrop={(e) => {
+                                e.preventDefault();
+                                if (e.dataTransfer?.files?.length) runBatchUpload(Array.from(e.dataTransfer.files), 'files');
+                            }}
+                        >
                             <input 
-                                type="file" className="absolute inset-0 opacity-0 cursor-pointer z-10 w-full h-full" 
-                                onChange={(e) => { if (e.target.files[0]) handleImageUpload(e.target.files[0]); e.target.value = ''; }} 
+                                type="file"
+                                multiple
+                                aria-label="Subir archivos clínicos (imágenes, PDF, DICOM o STL)"
+                                className="absolute inset-0 opacity-0 cursor-pointer z-10 w-full h-full"
+                                onChange={(e) => {
+                                    const files = Array.from(e.target.files || []);
+                                    e.target.value = '';
+                                    runBatchUpload(files, 'files');
+                                }}
                             />
-                            {uploading ? (
+                            {busy ? (
                                 <div className="flex flex-col items-center gap-3">
                                     <Loader size={32} className="animate-spin text-[#46523C]" />
-                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#46523C]">Subiendo...</p>
+                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#46523C]">
+                                        {uploadProgress.total > 0 ? `Subiendo ${uploadProgress.done}/${uploadProgress.total}...` : 'Subiendo...'}
+                                    </p>
                                 </div>
                             ) : (
                                 <>
                                     <div className="p-4 bg-white rounded-md shadow-sm border border-[#D9D2C7]/40 group-hover:scale-110 transition-transform">
                                         <Upload size={24} className="text-[#5E554E] group-hover:text-[#46523C]" />
                                     </div>
-                                    <p className="text-[11px] font-black text-[#241F1B] uppercase tracking-widest mt-4">Subir Archivo</p>
-                                    <p className="text-[11px] font-bold text-[#5E554E] mt-1">Arrastra o haz clic</p>
+                                    <p className="text-[11px] font-black text-[#241F1B] uppercase tracking-widest mt-4">Subir Archivos</p>
+                                    <p className="text-[11px] font-bold text-[#5E554E] mt-1 text-center px-3">Arrastra o haz clic · varios a la vez</p>
                                 </>
                             )}
                         </div>
+
+                        {/* Carpeta DICOM: conserva la ruta relativa y detecta series */}
+                        <label className="mt-3 w-full flex items-center justify-center gap-2 px-4 py-3 rounded-md border border-dashed border-[#D9D2C7] bg-white hover:border-[#46523C] hover:bg-[#46523C]/5 cursor-pointer text-[11px] font-black uppercase tracking-widest text-[#5E554E]">
+                            <FolderOpen size={16} />
+                            Subir carpeta DICOM
+                            <input
+                                type="file"
+                                webkitdirectory=""
+                                multiple
+                                aria-label="Subir carpeta DICOM"
+                                className="hidden"
+                                onChange={(e) => {
+                                    const files = Array.from(e.target.files || []);
+                                    e.target.value = '';
+                                    runBatchUpload(files, 'folder');
+                                }}
+                            />
+                        </label>
+                        <p className="mt-2 text-[10px] leading-relaxed text-[#8A7F74]">
+                            Carpeta DICOM: se conservan nombres y ruta relativa, y se detectan las series por cabecera.
+                            Varios STL seleccionados juntos se agrupan como un caso.
+                        </p>
                         
                         {/* Nota honesta: la carga es manual, no hay integración automática con software externo */}
                         <div className="mt-4 p-4 bg-[#5F7A61]/10 border border-[#5F7A61]/20 rounded-md">
@@ -703,7 +1055,7 @@ export default function PatientImagesTab({
                                 <p className="text-[11px] font-black uppercase tracking-widest text-[#5F7A61]">Carga de radiografías</p>
                             </div>
                             <p className="text-[11px] font-medium text-[#5F7A61] leading-relaxed">
-                                Exporta las radiografías desde tu software radiográfico y súbelas aquí manualmente. La app no sincroniza archivos automáticamente desde equipos externos.
+                                Exporta las radiografías desde tu software radiográfico y súbelas aquí manualmente. Puedes subir una carpeta DICOM completa o varios STL a la vez; la app no sincroniza archivos automáticamente desde equipos externos.
                             </p>
                         </div>
                     </div>
@@ -716,7 +1068,11 @@ export default function PatientImagesTab({
                                 <p className="text-xs font-bold uppercase tracking-widest opacity-40">No hay archivos en esta carpeta</p>
                             </div>
                         ) : (
-                            currentImages.map(img => <ImageCard key={img.id} img={img} />)
+                            currentUnits.map(unit => (
+                                unit.type === 'set' && unit.files.length > 1
+                                    ? <UploadSetCard key={unit.key} unit={unit} />
+                                    : <ImageCard key={unit.files[0]?.id ?? unit.key} img={unit.files[0]} />
+                            ))
                         )}
                     </div>
                 </div>
@@ -760,8 +1116,10 @@ export default function PatientImagesTab({
 
                                         {/* Grilla de imágenes del mes */}
                                         <div className="ml-[74px] grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
-                                            {group.images.map(img => (
-                                                <ImageCard key={img.id} img={img} />
+                                            {buildDisplayGroups(group.images).map(unit => (
+                                                unit.type === 'set' && unit.files.length > 1
+                                                    ? <UploadSetCard key={unit.key} unit={unit} />
+                                                    : <ImageCard key={unit.files[0]?.id ?? unit.key} img={unit.files[0]} />
                                             ))}
                                         </div>
 
@@ -808,15 +1166,12 @@ export default function PatientImagesTab({
             {dsdStudioOpen && dsdImage && (
                 <DSDStudio
                     imageUrl={dsdImage.url}
+                    imagePath={dsdImage.path || null}
+                    supabase={supabase}
                     patientName={patient?.name}
+                    notify={notify}
                     onClose={() => setDsdStudioOpen(false)}
-                    onSave={(designImage) => {
-                        // Guardar el diseño como una nueva imagen en la carpeta "Fotos Clínicas"
-                        if (designImage) {
-                            notify('✨ Diseño guardado. Integrando con perfil del paciente...');
-                            setDsdStudioOpen(false);
-                        }
-                    }}
+                    onSave={handleSaveDsdFromGallery}
                 />
             )}
 
@@ -829,11 +1184,11 @@ export default function PatientImagesTab({
                         style={{ left: Math.min(catMenu.x, window.innerWidth - 220), top: Math.min(catMenu.y, window.innerHeight - 240) }}
                         onClick={() => {}}
                     >
-                        <p className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74] px-3 pt-2 pb-1.5 truncate max-w-[200px]">{catMenu.img.name || 'Sin nombre'}</p>
+                        <p className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74] px-3 pt-2 pb-1.5 truncate max-w-[200px]">{catMenu.label || catMenu.img.name || 'Sin nombre'}</p>
                         {IMAGE_CATEGORIES.map(cat => (
                             <button
                                 key={cat}
-                                onClick={(e) => { e.stopPropagation(); handleReassignCategory(catMenu.img.id, cat); }}
+                                onClick={(e) => { e.stopPropagation(); handleReassignCategory(catMenu.imgIds || catMenu.img.id, cat); }}
                                 className={`w-full text-left px-3 py-2 rounded-md text-xs font-black flex items-center justify-between gap-2 transition-colors ${getCategory(catMenu.img) === cat ? 'bg-[#46523C]/10 text-[#46523C]' : 'text-[#5E554E] hover:bg-[#FBFAF8]'}`}
                             >
                                 {cat}

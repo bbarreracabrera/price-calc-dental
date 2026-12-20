@@ -11,6 +11,8 @@ import {
 } from '../utils/dsdProportions';
 import { getToothShapeType } from '../utils/dsdFdi';
 import { getAllSmileStyles, getSmileStyle } from '../utils/smileStyles';
+import { loadDsdImage } from '../utils/dsdImages';
+import { supabase as defaultSupabase } from '../supabase';
 import DSDPresentationMode from './DSDPresentationMode';
 import DSDAssistant from './DSDAssistant';
 
@@ -38,6 +40,7 @@ export default function DSDStudio({
     onDownload,
     patientName,
     supabase,
+    photoSlotLabel,
     notify: notifyProp
 }) {
     // --- REFERENCIAS ---
@@ -53,6 +56,8 @@ export default function DSDStudio({
     const [imageLoaded, setImageLoaded] = useState(false);
     const [imageError, setImageError] = useState(false);
     const [imageLoading, setImageLoading] = useState(true);
+    const [imageErrorDetail, setImageErrorDetail] = useState('');
+    const [imageRetryKey, setImageRetryKey] = useState(0);
     const [brightness, setBrightness] = useState(100);
     const [contrast, setContrast] = useState(100);
     const [saturation, setSaturation] = useState(100);
@@ -117,68 +122,58 @@ export default function DSDStudio({
     };
 
     // --- CARGA DE IMAGEN ---
+    // Cliente de Storage: usa el prop y, si el editor se abrió desde la
+    // galería sin pasarlo, cae al cliente global para poder firmar el path.
+    const storageClient = supabase || defaultSupabase;
+
     useEffect(() => {
         if (!imageUrl) {
             setImageError(true);
+            setImageErrorDetail('No se recibió una imagen para editar.');
             setImageLoading(false);
             return;
         }
 
+        let cancelled = false;
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+
         setImageLoading(true);
         setImageError(false);
+        setImageErrorDetail('');
         setImageLoaded(false);
 
         const loadImage = async () => {
             try {
-                let urlToLoad = imageUrl;
-                if (supabase) {
-                    // Bucket privado: firmar por el path real de la ficha.
-                    // Antes se hacía download(imageUrl.split('/').pop()), que
-                    // perdía el prefijo patientId/ y fallaba en diseños DSD.
-                    let storagePath = imagePath || null;
-                    if (!storagePath && imageUrl?.includes('supabase.co')) {
-                        const m = String(imageUrl).match(/\/patient-images\/(.+?)(?:\?|$)/);
-                        if (m) storagePath = decodeURIComponent(m[1]);
-                    }
-                    if (storagePath) {
-                        const { data, error } = await supabase.storage
-                            .from('patient-images')
-                            .createSignedUrl(storagePath, 300);
-                        if (error || !data?.signedUrl) throw error || new Error('No se pudo firmar la URL de la imagen');
-                        urlToLoad = data.signedUrl;
-                    }
-                }
-
-                const response = await fetch(urlToLoad, { credentials: 'include' });
-                if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-                const blob = await response.blob();
-                const objectURL = URL.createObjectURL(blob);
-
-                const img = new Image();
-                img.onload = () => {
-                    setImageLoaded(true);
-                    setImageLoading(false);
-                    imageRef.current = img;
-                    drawCanvas();
-                    if (urlToLoad.startsWith('blob:')) URL.revokeObjectURL(urlToLoad);
-                };
-                img.onerror = () => {
-                    setImageError(true);
-                    setImageLoading(false);
-                    notify('Error al cargar la imagen', 'error');
-                };
-                img.src = objectURL;
+                // Bucket privado: firma el path REAL de la ficha (patientId/...)
+                // y descarga; loadDsdImage revoca su objectURL temporal (antes
+                // se revocaba `urlToLoad`, que podía ser la URL firmada remota).
+                const img = await loadDsdImage({
+                    imageUrl,
+                    imagePath,
+                    supabase: storageClient,
+                    signal: controller?.signal,
+                });
+                if (cancelled) return;
+                imageRef.current = img;
+                setImageLoaded(true);
+                setImageLoading(false);
             } catch (error) {
+                if (cancelled || error?.name === 'AbortError') return;
                 console.error('Error loading image:', error);
                 setImageError(true);
                 setImageLoading(false);
-                notify('No se pudo cargar la imagen. Verifica la URL.', 'error');
+                setImageErrorDetail(error?.message || 'No se pudo cargar la imagen.');
+                notify('No se pudo cargar la foto: ' + (error?.message || 'verifica la imagen.'), 'error');
             }
         };
 
         loadImage();
+        return () => {
+            cancelled = true;
+            controller?.abort();
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps -- incluir drawCanvas/notify reiniciaría la carga de la imagen en cada render
-    }, [imageUrl, supabase]);
+    }, [imageUrl, imagePath, storageClient, imageRetryKey]);
 
     // --- REDIBUJAR ---
     useEffect(() => {
@@ -1135,14 +1130,9 @@ export default function DSDStudio({
                             </button>
                             <button
                                 onClick={() => {
-                                    if (canvasRef.current) {
-                                        const dataUrl = canvasRef.current.toDataURL('image/png');
-                                        const link = document.createElement('a');
-                                        link.href = dataUrl;
-                                        link.download = `DSD_${patientName || 'paciente'}_${Date.now()}.png`;
-                                        link.click();
-                                        notify('Diseño descargado');
-                                    }
+                                    // Toda descarga debe llevar la banda de simulación
+                                    // (antes este botón exportaba el canvas crudo).
+                                    handleDownload();
                                 }}
                                 className="w-full py-3 bg-blue-600 hover:bg-blue-700 rounded-lg text-white font-bold text-sm flex items-center justify-center gap-2"
                             >
@@ -1177,6 +1167,11 @@ export default function DSDStudio({
                         <Palette size={20} /> DSD Studio
                     </h2>
                     <p className="text-sm text-purple-200">{patientName || 'Nuevo Caso'}</p>
+                    {photoSlotLabel && (
+                        <p className="text-[11px] font-bold uppercase tracking-widest text-purple-200/80 mt-0.5">
+                            Foto base: {photoSlotLabel}
+                        </p>
+                    )}
                 </div>
                 <div className="flex items-center gap-2">
                     <button
@@ -1202,10 +1197,17 @@ export default function DSDStudio({
                             </div>
                         )}
                         {imageError && (
-                            <div className="flex flex-col items-center justify-center text-white">
+                            <div role="alert" className="flex flex-col items-center justify-center text-white px-6 text-center">
                                 <AlertCircle size={40} className="text-red-400 mb-4" />
-                                <p className="text-sm font-bold">No se pudo cargar la imagen</p>
-                                <p className="text-xs text-gray-400 mt-2">Verifica la URL o intenta con otra imagen.</p>
+                                <p className="text-sm font-bold">No se pudo abrir la foto</p>
+                                <p className="text-xs text-gray-400 mt-2 max-w-md">{imageErrorDetail || 'Verifica que la foto siga en la galería del paciente e inténtalo de nuevo.'}</p>
+                                <button
+                                    onClick={() => setImageRetryKey((key) => key + 1)}
+                                    className="mt-4 px-4 py-2 bg-purple-600 hover:bg-purple-700 rounded-md text-white text-xs font-bold flex items-center gap-2"
+                                >
+                                    <RefreshCw size={14} /> Reintentar carga
+                                </button>
+                                <p className="text-[11px] text-gray-500 mt-3">Formatos admitidos: JPG, PNG o WEBP. Si la foto se subió en HEIC, vuelve a subirla como JPG.</p>
                             </div>
                         )}
                         {imageLoaded && (
@@ -1266,6 +1268,7 @@ export default function DSDStudio({
             {showAssistant && imageUrl && (
                 <DSDAssistant
                     imageUrl={imageUrl}
+                    imagePath={imagePath}
                     onComplete={(points) => {
                         setReferencePoints(points);
                         setShowAssistant(false);

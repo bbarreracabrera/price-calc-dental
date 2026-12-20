@@ -622,4 +622,817 @@ export function sampleStrip(volume, dims, spacing, o) {
     return { w: nPts, h, stepMm: step, data };
 }
 
+// ============================================================================
+// CBCT MULTIARCHIVO — carpeta de cortes DICOM individuales y varias series
+// ----------------------------------------------------------------------------
+// Flujo:
+//   1. probeDicom(bytes): lee cabecera + metadatos de un archivo (single o
+//      multi-frame) sin copiar el pixel data. Devuelve StudyInstanceUID,
+//      SeriesInstanceUID, InstanceNumber, IPP/IOP, dimensiones, etc.
+//   2. groupDicomSeries(items): agrupa por estudio/serie usando los UIDs DICOM
+//      (con fallback a la metadata de subida: studyUid/seriesUid/series/carpeta).
+//   3. orderDicomSlices(items): ordena por posición geométrica (IPP proyectado
+//      sobre la normal de IOP) y, si no hay IPP, por InstanceNumber o nombre.
+//   4. buildDicomVolumeFromSlices(items): arma el MISMO volumen HU Float32 que
+//      buildDicomVolume a partir de N cortes single-frame. Detecta huecos de
+//      posición (los rellena con aire -1000 HU para conservar la escala y los
+//      reporta), separa archivos corruptos/inservibles y devuelve `warnings`.
+// El CBCT de archivo único sigue usando buildDicomVolume (sin cambios).
+// ============================================================================
+export const MAX_MULTISLICE_VOXELS = 140_000_000; // ~560 MB en Float32
+export const MAX_MULTISLICE_SLICES = 2000;
+export const MAX_MISSING_FILL = 256;
+
+const DICOM_ISSUE_LABELS = {
+    empty: 'archivo vacío',
+    parse: 'archivo dañado o no es un DICOM válido',
+    compressed: 'transfer syntax comprimida (no permite reconstrucción MPR)',
+    dims: 'faltan dimensiones de imagen (Rows/Columns)',
+    samples: 'formato de píxel no soportado (SamplesPerPixel distinto de 1)',
+    bits: 'profundidad de bits no soportada (solo 8 o 16 bits)',
+    pixeldata: 'sin datos de píxel (PixelData)',
+    encapsulated: 'datos de píxel truncados o encapsulados',
+    'dims-mismatch': 'tamaño de imagen distinto al resto de la serie',
+    multiframe: 'archivo multi-frame combinado con cortes individuales',
+    download: 'no se pudo descargar el archivo',
+    'no-bytes': 'sin contenido para leer',
+};
+
+export function dicomIssueLabel(reason) {
+    return DICOM_ISSUE_LABELS[reason] || 'archivo DICOM no utilizable';
+}
+
+const isFiniteTriple = (v) => Array.isArray(v) && v.length >= 3
+    && Number.isFinite(v[0]) && Number.isFinite(v[1]) && Number.isFinite(v[2]);
+const hasIpp = (meta) => isFiniteTriple(meta?.ipp);
+
+function dicomStr(ds, tag) {
+    return (ds.string(tag) || '').replace(/\0/g, '').trim();
+}
+
+function normalFromIop(iop) {
+    if (!Array.isArray(iop) || iop.length < 6 || !iop.every((n) => Number.isFinite(n))) return null;
+    const nx = iop[1] * iop[5] - iop[2] * iop[4];
+    const ny = iop[2] * iop[3] - iop[0] * iop[5];
+    const nz = iop[0] * iop[4] - iop[1] * iop[3];
+    const len = Math.hypot(nx, ny, nz);
+    if (!(len > 1e-8)) return null;
+    return [nx / len, ny / len, nz / len];
+}
+
+// Sin IOP válida: eje con mayor rango de IPP (funciona para series axiales u oblicuas).
+function dominantIppAxis(ipps) {
+    const min = [Infinity, Infinity, Infinity];
+    const max = [-Infinity, -Infinity, -Infinity];
+    for (const p of ipps) {
+        if (!isFiniteTriple(p)) continue;
+        for (let k = 0; k < 3; k++) {
+            if (p[k] < min[k]) min[k] = p[k];
+            if (p[k] > max[k]) max[k] = p[k];
+        }
+    }
+    let axis = 2;
+    let best = -1;
+    for (let k = 0; k < 3; k++) {
+        const span = max[k] - min[k];
+        if (Number.isFinite(span) && span > best) { best = span; axis = k; }
+    }
+    const n = [0, 0, 0];
+    n[axis] = 1;
+    return n;
+}
+
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+// Lee los campos de cabecera que necesita el visor multiarchivo.
+function readDicomHeader(ds) {
+    const tsUid = dicomStr(ds, 'x00020010');
+    const framesRaw = ds.intString('x00280008');
+    const seriesNumberRaw = ds.intString('x00200011');
+    const instanceNumberRaw = ds.intString('x00200013');
+    const wcTag = multiDS(ds, 'x00281050');
+    const wwTag = multiDS(ds, 'x00281051');
+    const iop = multiDS(ds, 'x00200037');
+    const ipp = multiDS(ds, 'x00200032');
+    return {
+        tsUid,
+        transferSyntax: tsUid,
+        compressed: isCompressedTransferSyntax(tsUid),
+        rows: ds.uint16('x00280010') || 0,
+        cols: ds.uint16('x00280011') || 0,
+        framesDeclared: Number.isFinite(framesRaw) && framesRaw > 0 ? framesRaw : 1,
+        bitsAllocated: ds.uint16('x00280100') || 0,
+        pixelRepresentation: ds.uint16('x00280103') || 0,
+        samplesPerPixel: ds.uint16('x00280002') || 1,
+        photo: dicomStr(ds, 'x00280004'),
+        slope: firstNum(ds, 'x00281053') ?? 1,
+        intercept: firstNum(ds, 'x00281052') ?? 0,
+        wc: wcTag ? wcTag[0] : null,
+        ww: wwTag ? wwTag[0] : null,
+        spacingTag: multiDS(ds, 'x00280030'),
+        sliceThickness: firstNum(ds, 'x00180050'),
+        sliceGap: firstNum(ds, 'x00180088'),
+        iop: iop && iop.length >= 6 ? iop : null,
+        ipp: isFiniteTriple(ipp) ? [ipp[0], ipp[1], ipp[2]] : null,
+        modality: dicomStr(ds, 'x00080060'),
+        patientName: dicomStr(ds, 'x00100010').replace(/\^/g, ' ').replace(/\s+/g, ' ').trim(),
+        studyDate: dicomStr(ds, 'x00080020'),
+        studyDescription: dicomStr(ds, 'x00081030'),
+        seriesDescription: dicomStr(ds, 'x0008103e'),
+        seriesNumber: Number.isFinite(seriesNumberRaw) ? seriesNumberRaw : null,
+        instanceNumber: Number.isFinite(instanceNumberRaw) ? instanceNumberRaw : null,
+        seriesUid: dicomStr(ds, 'x0020000e'),
+        studyUid: dicomStr(ds, 'x0020000d'),
+        frameOfReferenceUid: dicomStr(ds, 'x00200052'),
+        manufacturer: dicomStr(ds, 'x00080070'),
+        kvp: firstNum(ds, 'x00180060'),
+        mas: firstNum(ds, 'x00181151'),
+    };
+}
+
+/**
+ * probeDicom(bytes) -> metadata + factibilidad de decodificación CPU.
+ * No copia el pixel data: solo valida y devuelve offsets. `ok:true` significa
+ * que buildDicomVolume / buildDicomVolumeFromSlices pueden leer ese archivo.
+ * Aun con ok:false devuelve los metadatos de cabecera legibles (seriesUid,
+ * ipp, instanceNumber...) para poder ubicar el corte faltante en la serie.
+ */
+export function probeDicom(bytes) {
+    const u8 = bytes instanceof Uint8Array
+        ? bytes
+        : (bytes && typeof bytes.byteLength === 'number'
+            ? new Uint8Array(bytes.buffer || bytes, bytes.byteOffset || 0, bytes.byteLength)
+            : null);
+    if (!u8 || u8.length < 8) return { ok: false, reason: 'empty' };
+    let ds;
+    try {
+        ds = dicomParser.parseDicom(u8);
+    } catch {
+        return { ok: false, reason: 'parse' };
+    }
+    const header = readDicomHeader(ds);
+    const base = {
+        ...header,
+        ok: false,
+        frames: header.framesDeclared,
+        pixelOffset: null,
+        pixelLength: 0,
+        hasPixelData: !!ds.elements['x7fe00010'],
+    };
+    if (header.compressed) return { ...base, reason: 'compressed', compressed: true };
+    if (!header.rows || !header.cols) return { ...base, reason: 'dims' };
+    if (header.samplesPerPixel !== 1) return { ...base, reason: 'samples' };
+    if (header.bitsAllocated !== 8 && header.bitsAllocated !== 16) return { ...base, reason: 'bits' };
+    const px = ds.elements['x7fe00010'];
+    if (!px) return { ...base, reason: 'pixeldata' };
+    const frameBytes = header.rows * header.cols * (header.bitsAllocated / 8);
+    const available = px.length;
+    const pixelInfo = { pixelOffset: px.dataOffset, pixelLength: available, hasPixelData: true };
+    if (frameBytes <= 0 || available < frameBytes * header.framesDeclared) {
+        return { ...base, ...pixelInfo, reason: 'encapsulated' };
+    }
+    const nFramesReal = Math.floor(available / frameBytes);
+    return { ...base, ...pixelInfo, ok: true, reason: undefined, frames: nFramesReal };
+}
+
+function naturalCompare(a, b) {
+    return String(a ?? '').localeCompare(String(b ?? ''), 'es', { numeric: true, sensitivity: 'base' });
+}
+
+function parentFolderOf(relPath) {
+    const s = String(relPath || '').replace(/\\/g, '/');
+    const i = s.lastIndexOf('/');
+    return i > 0 ? s.slice(0, i) : '';
+}
+
+/**
+ * groupDicomSeries(items) -> { studies, series }
+ * items: [{ id?, name?, relativePath?, group?, study?, studyUid?, series?, seriesUid?,
+ *           seriesNumber?, seriesDescription?, modality?, meta? }]
+ * `meta` es el resultado de probeDicom (recomendado). Agrupa por
+ * StudyInstanceUID/SeriesInstanceUID real; si el archivo no tiene UID (p.ej.
+ * corrupto) usa la metadata de subida o la carpeta padre. Los archivos
+ * ilegibles sin UID se adjuntan a la única serie legible del estudio (o al
+ * mismo `group`) para que el visor los reporte junto a la serie.
+ * `series` es la lista plana ordenada (la usa el selector de serie/archivo);
+ * cada serie incluye `items` con los objetos originales.
+ */
+export function groupDicomSeries(items) {
+    const list = Array.isArray(items) ? items.filter(Boolean) : [];
+    const raw = new Map();
+    list.forEach((item, index) => {
+        const meta = item.meta || null;
+        const realStudy = meta?.studyUid || item.studyUid || '';
+        const realSeries = meta?.seriesUid || item.seriesUid || '';
+        const folder = parentFolderOf(item.relativePath || item.path || '');
+        const labelSeries = item.series || '';
+        const studyKey = realStudy || item.study || item.group || '__study__';
+        const seriesKey = realSeries
+            ? `uid:${realSeries}`
+            : labelSeries
+                ? `label:${labelSeries}`
+                : folder ? `dir:${folder}` : '__series__';
+        const key = `${studyKey}::${seriesKey}`;
+        let g = raw.get(key);
+        if (!g) {
+            g = {
+                key, studyKey, seriesKey, realStudy, realSeries,
+                groupIds: new Set(), hints: new Set(), items: [], firstIndex: index,
+            };
+            raw.set(key, g);
+        }
+        if (item.group) g.groupIds.add(String(item.group));
+        // Pistas legibles (etiqueta de subida, carpeta, descripción) para reubicar
+        // archivos sin UID legible dentro de un estudio con varias series.
+        if (labelSeries) g.hints.add(labelSeries);
+        if (folder) g.hints.add(folder);
+        if (meta?.seriesDescription) g.hints.add(meta.seriesDescription);
+        g.items.push(item);
+        g.firstIndex = Math.min(g.firstIndex, index);
+        g.realStudy = g.realStudy || realStudy;
+        g.realSeries = g.realSeries || realSeries;
+    });
+    const all = [...raw.values()];
+
+    const decorate = (g) => {
+        const probed = g.items.map((it) => ({ item: it, meta: it.meta || null }));
+        const valid = probed.filter((p) => p.meta?.ok);
+        // Comprimidos (JPEG, etc.): no pasan por el MPR CPU, pero el visor los
+        // abre como pila 2D con cornerstone; cuentan como serie "viva" para no
+        // fusionarlos con otra serie ni tratarlos como corruptos.
+        const compressed = probed.filter((p) => p.meta?.reason === 'compressed');
+        const firstValid = valid[0]?.meta || null;
+        const findMeta = (pick) => {
+            for (const it of g.items) {
+                const v = it.meta ? pick(it.meta) : null;
+                if (v != null && v !== '') return v;
+            }
+            return null;
+        };
+        g.validCount = valid.length;
+        g.compressedCount = compressed.length;
+        g.readableCount = valid.length + compressed.length;
+        g.invalidCount = g.items.length - g.readableCount;
+        g.frameCount = valid.reduce((n, p) => n + (p.meta.frames || 1), 0)
+            + compressed.reduce((n, p) => n + (p.meta.frames || 1), 0);
+        g.seriesUid = firstValid?.seriesUid || g.realSeries || '';
+        g.studyUid = firstValid?.studyUid || g.realStudy || '';
+        g.dims = firstValid ? { x: firstValid.cols, y: firstValid.rows } : null;
+        g.spacing = firstValid?.spacingTag ? { x: firstValid.spacingTag[1], y: firstValid.spacingTag[0] } : null;
+        g.seriesDescription = firstValid?.seriesDescription || findMeta((m) => m.seriesDescription) || '';
+        // Etiqueta de respaldo que ya calculó el uploader (descripción > carpeta > modalidad).
+        g.uploadSeriesLabel = g.items.map((it) => it.series).find((v) => typeof v === 'string' && v.trim()) || '';
+        g.seriesNumber = firstValid?.seriesNumber ?? findMeta((m) => (Number.isFinite(m.seriesNumber) ? m.seriesNumber : null));
+        g.modality = firstValid?.modality || findMeta((m) => m.modality) || '';
+        g.patientName = firstValid?.patientName || findMeta((m) => m.patientName) || '';
+        g.studyDate = firstValid?.studyDate || findMeta((m) => m.studyDate) || '';
+        g.studyDescription = firstValid?.studyDescription || findMeta((m) => m.studyDescription) || '';
+        return g;
+    };
+    all.forEach(decorate);
+
+    // Archivos ilegibles sin UID de serie: adjuntar a la única serie legible que corresponda.
+    const validGroups = all.filter((g) => g.readableCount > 0);
+    const deadGroups = all.filter((g) => g.readableCount === 0);
+    const mergedAway = new Set();
+    for (const dead of deadGroups) {
+        let candidates = [];
+        const matchHint = (list) => {
+            const byHint = list.filter((v) => [...dead.hints].some((h) => v.hints.has(h)));
+            return byHint.length === 1 ? byHint : list;
+        };
+        if (dead.realStudy) {
+            // Estudio real conocido: solo puede pertenecer a una serie de ese estudio.
+            candidates = matchHint(validGroups.filter((v) => v.realStudy === dead.realStudy));
+        } else if (dead.groupIds.size) {
+            candidates = matchHint(validGroups.filter((v) => [...dead.groupIds].some((id) => v.groupIds.has(id))));
+        } else {
+            candidates = matchHint(validGroups);
+        }
+        if (candidates.length === 1) {
+            const target = candidates[0];
+            target.items.push(...dead.items);
+            dead.items.forEach((it) => { if (it.group) target.groupIds.add(String(it.group)); });
+            mergedAway.add(dead.key);
+        }
+    }
+    const groups = all.filter((g) => !mergedAway.has(g.key));
+    groups.forEach(decorate);
+    groups.sort((a, b) => a.firstIndex - b.firstIndex);
+
+    const studyMap = new Map();
+    let studyAuto = 0;
+    for (const g of groups) {
+        // Sin StudyInstanceUID real: mismo `study`/`group` declarado (o "__study__")
+        // comparte estudio; así una carpeta sin UIDs no se parte en estudios falsos.
+        const skey = g.realStudy || g.studyKey || 'auto:__study__';
+        let st = studyMap.get(skey);
+        if (!st) {
+            studyAuto++;
+            st = {
+                key: skey,
+                studyUid: g.realStudy || '',
+                label: g.studyDescription || `Estudio ${studyAuto}`,
+                patientName: g.patientName || '',
+                studyDate: g.studyDate || '',
+                firstIndex: g.firstIndex,
+                series: [],
+            };
+            studyMap.set(skey, st);
+        }
+        st.firstIndex = Math.min(st.firstIndex, g.firstIndex);
+        st.patientName = st.patientName || g.patientName;
+        st.studyDate = st.studyDate || g.studyDate;
+        if (g.studyDescription && (!st.label || st.label.startsWith('Estudio '))) st.label = g.studyDescription;
+        g.studyKeyFinal = skey;
+        st.series.push(g);
+    }
+    const studies = [...studyMap.values()].sort((a, b) => a.firstIndex - b.firstIndex);
+    const series = [];
+    studies.forEach((st, si) => {
+        st.series.sort((a, b) => a.firstIndex - b.firstIndex);
+        st.series.forEach((g, gi) => {
+            g.label = g.seriesDescription || g.uploadSeriesLabel
+                || (g.seriesNumber != null ? `Serie ${g.seriesNumber}` : `Serie ${gi + 1}`);
+            g.studyLabel = st.label;
+            g.studyIndex = si;
+            g.index = series.length;
+            g.key = `${g.studyKeyFinal}::${g.seriesKey}`;
+            series.push(g);
+        });
+    });
+    return { studies, series };
+}
+
+// Decide el criterio de ordenamiento de una lista de cortes con `meta`.
+function chooseOrder(entries) {
+    let normal = null;
+    const iop = entries.map((e) => e.meta?.iop).find((v) => Array.isArray(v) && v.length >= 6 && v.every(Number.isFinite));
+    if (iop) normal = normalFromIop(iop);
+    const allIpp = entries.length > 0 && entries.every((e) => hasIpp(e.meta));
+    const allInst = entries.length > 0 && entries.every((e) => Number.isFinite(e.meta?.instanceNumber));
+    if (allIpp) {
+        if (!normal) normal = dominantIppAxis(entries.map((e) => e.meta.ipp));
+        return { mode: 'ipp', normal };
+    }
+    if (allInst) return { mode: 'instance', normal: null };
+    return { mode: 'name', normal: null };
+}
+
+function sliceName(item) {
+    return item?.name || item?.relativePath || 'archivo';
+}
+function sliceLongName(item) {
+    return `${item?.relativePath || ''}/${item?.name || ''}`;
+}
+
+function orderValue(entry, mode, normal) {
+    if (mode === 'ipp') return dot3(entry.meta.ipp, normal);
+    if (mode === 'instance') return Number(entry.meta.instanceNumber);
+    return 0;
+}
+
+/**
+ * orderDicomSlices(items) -> items ordenados (mismo array de objetos, sin mutar).
+ * Criterio: proyección del IPP sobre la normal de la IOP (ascendente); si todos
+ * tienen InstanceNumber, por instancia; si no, por ruta/nombre natural.
+ * No elimina duplicados ni rellena huecos: eso lo hace buildDicomVolumeFromSlices.
+ */
+export function orderDicomSlices(items) {
+    const list = (Array.isArray(items) ? items : []).filter(Boolean);
+    if (list.length < 2) return list.slice();
+    const entries = list.map((item) => ({ item, meta: item.meta || {} }));
+    const { mode, normal } = chooseOrder(entries);
+    return entries
+        .map((e, i) => ({ e, v: orderValue(e, mode, normal), i }))
+        .sort((a, b) => {
+            if (mode === 'name') return naturalCompare(sliceLongName(a.e.item), sliceLongName(b.e.item)) || a.i - b.i;
+            return (a.v - b.v) || naturalCompare(sliceLongName(a.e.item), sliceLongName(b.e.item)) || a.i - b.i;
+        })
+        .map((x) => x.e.item);
+}
+
+function medianSorted(sorted) {
+    if (!sorted.length) return null;
+    const mid = (sorted.length - 1) >> 1;
+    return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid] + sorted[mid + 1]) / 2;
+}
+
+function decodeSliceInto(bytes, meta, out, offset, count) {
+    const view = new DataView(bytes.buffer, bytes.byteOffset + meta.pixelOffset, meta.pixelLength);
+    const slope = Number.isFinite(meta.slope) ? meta.slope : 1;
+    const intercept = Number.isFinite(meta.intercept) ? meta.intercept : 0;
+    if (meta.bitsAllocated === 8) {
+        for (let i = 0; i < count; i++) out[offset + i] = view.getUint8(i) * slope + intercept;
+    } else if (meta.pixelRepresentation === 1) {
+        for (let i = 0; i < count; i++) out[offset + i] = view.getInt16(i * 2, true) * slope + intercept;
+    } else {
+        for (let i = 0; i < count; i++) out[offset + i] = view.getUint16(i * 2, true) * slope + intercept;
+    }
+}
+
+// Mismas estadísticas que buildDicomVolume (frameStats, primer frame con
+// contenido, rango HU y percentiles 2-98 muestreados).
+function computeVolumeStats(volume, voxelsPerFrame, nFrames) {
+    const frameStats = new Array(nFrames);
+    let firstContentFrame = -1;
+    for (let f = 0; f < nFrames; f++) {
+        const off = f * voxelsPerFrame;
+        let sum = 0;
+        for (let i = 0; i < voxelsPerFrame; i++) sum += volume[off + i];
+        frameStats[f] = { mean: sum / voxelsPerFrame };
+        if (firstContentFrame < 0 && frameHasContent(volume.subarray(off, off + voxelsPerFrame))) firstContentFrame = f;
+    }
+    if (firstContentFrame < 0) firstContentFrame = 0;
+    const nVox = volume.length;
+    let huMin = Infinity;
+    let huMax = -Infinity;
+    const stride = Math.max(1, Math.floor(nVox / 400000));
+    for (let i = 0; i < nVox; i += stride) {
+        const v = volume[i];
+        if (v < huMin) huMin = v;
+        if (v > huMax) huMax = v;
+    }
+    if (!Number.isFinite(huMin)) { huMin = 0; huMax = 1; }
+    const sample = [];
+    const stride2 = Math.max(1, Math.floor(nVox / 200000));
+    for (let i = 0; i < nVox; i += stride2) sample.push(volume[i]);
+    sample.sort((a, b) => a - b);
+    const p2 = sample.length ? sample[Math.floor(0.02 * (sample.length - 1))] : huMin;
+    const p98 = sample.length ? sample[Math.floor(0.98 * (sample.length - 1))] : huMax;
+    return {
+        frameStats, firstContentFrame, huMin, huMax,
+        autoRange: { lower: p2, upper: p98 },
+        fullRange: { lower: huMin, upper: huMax },
+    };
+}
+
+function issueOut(issue) {
+    return {
+        name: issue.name || sliceName(issue.item),
+        relativePath: issue.relativePath || '',
+        reason: issue.reason,
+        message: issue.message || dicomIssueLabel(issue.reason),
+        ...(issue.meta?.error ? { error: issue.meta.error } : {}),
+    };
+}
+
+/**
+ * buildDicomVolumeFromSlices(items, opts) -> mismo contrato que buildDicomVolume
+ * para una SERIE de cortes DICOM individuales (carpeta). `items`:
+ *   [{ bytes: Uint8Array, name?, relativePath?, meta? }]  (meta = probeDicom).
+ * Acepta también archivos corruptos dentro de `items`: los separa, intenta
+ * ubicarlos por IPP/InstanceNumber y los rellena con aire si es posible.
+ *
+ * Éxito: { ok:true, multiSlice:true, volume, dims, spacing, spacingZSource,
+ *          voi, autoRange, fullRange, firstContentFrame, frameStats, huMin, huMax,
+ *          info, warnings:[{code,message}], corrupt:[...], missing:{count,gaps},
+ *          sliceOrder:[nombre|'(aire)'], sliceCount, filledSlices, fileCount,
+ *          incomplete }
+ * Fallo: { ok:false, reason, message, errors?:[...], compressed? }
+ *   reason: empty | corrupt | compressed | multiframe-mixed | too-large |
+ *           too-many-missing | ...
+ */
+export function buildDicomVolumeFromSlices(items, opts = {}) {
+    const maxVoxels = opts.maxVoxels ?? MAX_MULTISLICE_VOXELS;
+    const maxMissingFill = opts.maxMissingFill ?? MAX_MISSING_FILL;
+    const maxSlices = opts.maxSlices ?? MAX_MULTISLICE_SLICES;
+    const list = (Array.isArray(items) ? items : []).filter(Boolean);
+    if (!list.length) {
+        return { ok: false, reason: 'empty', message: 'No hay archivos DICOM para reconstruir la serie.' };
+    }
+
+    const probed = list.map((it) => {
+        let bytes = it.bytes;
+        if (bytes && !(bytes instanceof Uint8Array)) {
+            try { bytes = new Uint8Array(bytes); } catch { bytes = null; }
+        }
+        const meta = it.meta && typeof it.meta === 'object' && ('pixelOffset' in it.meta || it.meta.ok === false)
+            ? it.meta
+            : (bytes ? probeDicom(bytes) : { ok: false, reason: 'no-bytes' });
+        return { item: it, bytes, meta };
+    });
+
+    const validAll = probed.filter((p) => p.meta.ok);
+    const rawIssues = probed.filter((p) => !p.meta.ok).map(({ item, meta }) => ({
+        item, meta,
+        name: sliceName(item),
+        relativePath: item.relativePath || '',
+        reason: meta.reason || 'parse',
+        message: meta.reason === 'download' && meta.error
+            ? `no se pudo descargar: ${meta.error}`
+            : dicomIssueLabel(meta.reason),
+        compressed: meta.reason === 'compressed',
+    }));
+
+    if (!validAll.length) {
+        const compressedOnly = rawIssues.length > 0 && rawIssues.every((i) => i.reason === 'compressed');
+        return {
+            ok: false,
+            reason: compressedOnly ? 'compressed' : 'corrupt',
+            compressed: compressedOnly,
+            message: compressedOnly
+                ? 'La serie usa compresión DICOM no soportada por el reconstruidor MPR.'
+                : `No se pudo leer ningún corte de la serie: ${rawIssues.length} archivo(s) corrupto(s) o no soportado(s).`,
+            errors: rawIssues.map(issueOut),
+        };
+    }
+
+    // Un solo archivo multi-frame: misma ruta que el CBCT de archivo único actual.
+    if (validAll.length === 1 && validAll[0].meta.frames > 1) {
+        const v = validAll[0];
+        const legacy = buildDicomVolume(v.bytes);
+        if (!legacy.ok) {
+            return {
+                ...legacy,
+                message: `No se pudo reconstruir el archivo multi-frame (${dicomIssueLabel(legacy.reason)}).`,
+                errors: rawIssues.map(issueOut),
+            };
+        }
+        const issues = rawIssues.map(issueOut);
+        const warnings = [];
+        if (issues.length) {
+            warnings.push({
+                code: 'unusable-files',
+                message: `${issues.length} archivo(s) de la serie no se pudieron usar: ${issues.slice(0, 4).map((i) => i.name).join(', ')}${issues.length > 4 ? ` y ${issues.length - 4} más` : ''}.`,
+            });
+        }
+        return {
+            ...legacy,
+            info: {
+                ...legacy.info,
+                seriesUid: v.meta.seriesUid || '',
+                studyUid: v.meta.studyUid || '',
+                seriesNumber: v.meta.seriesNumber ?? null,
+                studyDescription: v.meta.studyDescription || '',
+            },
+            multiSlice: false,
+            fileCount: list.length,
+            sliceCount: 1,
+            filledSlices: 0,
+            sliceOrder: [sliceName(v.item)],
+            corrupt: issues,
+            warnings,
+            incomplete: issues.length > 0,
+        };
+    }
+
+    if (validAll.some((p) => p.meta.frames > 1)) {
+        return {
+            ok: false,
+            reason: 'multiframe-mixed',
+            message: 'No se pueden combinar archivos multi-frame con cortes individuales en la misma serie. Abre el archivo multi-frame por separado.',
+            errors: rawIssues.map(issueOut),
+        };
+    }
+
+    // Dimensiones de referencia: la más frecuente entre los cortes válidos.
+    const dimCounts = new Map();
+    for (const p of validAll) {
+        const k = `${p.meta.rows}x${p.meta.cols}`;
+        dimCounts.set(k, (dimCounts.get(k) || 0) + 1);
+    }
+    const refDimKey = [...dimCounts.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0][0];
+    const [rows, cols] = refDimKey.split('x').map(Number);
+    const issues = [...rawIssues];
+    const valid = [];
+    for (const p of validAll) {
+        if (p.meta.rows !== rows || p.meta.cols !== cols) {
+            issues.push({
+                item: p.item,
+                meta: p.meta,
+                name: sliceName(p.item),
+                relativePath: p.item.relativePath || '',
+                reason: 'dims-mismatch',
+                message: `mide ${p.meta.rows}×${p.meta.cols} y el resto de la serie ${rows}×${cols}`,
+                compressed: false,
+            });
+        } else {
+            valid.push(p);
+        }
+    }
+
+    // Cortes inservibles que sí tienen posición conocida (cabecera legible):
+    // se rellenan con aire en su posición para no comprimir la escala.
+    const entries = valid.map((p) => ({ kind: 'valid', item: p.item, bytes: p.bytes, meta: p.meta }));
+    const unplaced = [];
+    for (const issue of issues) {
+        const frames = Number.isFinite(issue.meta?.frames) ? issue.meta.frames : 1;
+        const positionable = issue.reason !== 'dims-mismatch'
+            && frames === 1
+            && (hasIpp(issue.meta) || Number.isFinite(issue.meta?.instanceNumber));
+        if (positionable) {
+            entries.push({ kind: 'placeholder', item: issue.item, meta: issue.meta, issue });
+        } else {
+            unplaced.push(issue);
+        }
+    }
+
+    const { mode, normal } = chooseOrder(entries.map((e) => ({ meta: e.meta })));
+    entries.forEach((e) => { e.val = orderValue(e, mode, normal); });
+    entries.sort((a, b) => {
+        if (mode === 'name') return naturalCompare(sliceLongName(a.item), sliceLongName(b.item));
+        return (a.val - b.val) || naturalCompare(sliceLongName(a.item), sliceLongName(b.item));
+    });
+
+    // Paso típico entre cortes (mediana de diferencias positivas).
+    let step = null;
+    if (mode !== 'name') {
+        const diffs = [];
+        for (let i = 1; i < entries.length; i++) {
+            const d = entries[i].val - entries[i - 1].val;
+            if (d > (mode === 'ipp' ? 1e-4 : 0)) diffs.push(d);
+        }
+        diffs.sort((a, b) => a - b);
+        step = medianSorted(diffs);
+        if (mode === 'ipp' && !(step > 1e-4)) step = null;
+        if (mode === 'instance' && !(step > 0)) step = null;
+    }
+
+    // Duplicados (misma posición): se conserva un solo corte (preferimos el válido).
+    const kept = [];
+    const duplicates = [];
+    for (const e of entries) {
+        const prev = kept[kept.length - 1];
+        if (prev && mode !== 'name') {
+            const d = e.val - prev.val;
+            const tol = mode === 'ipp' ? (step ? step * 0.25 : 1e-4) : 1e-9;
+            if (d <= tol) {
+                if (prev.kind === 'placeholder' && e.kind === 'valid') {
+                    kept[kept.length - 1] = e;
+                    duplicates.push(prev);
+                } else {
+                    duplicates.push(e);
+                }
+                continue;
+            }
+        }
+        kept.push(e);
+    }
+
+    // Huecos de posición (faltan cortes entre dos consecutivos).
+    const expanded = [];
+    const gaps = [];
+    let totalMissing = 0;
+    for (let i = 0; i < kept.length; i++) {
+        const cur = kept[i];
+        if (i > 0 && mode !== 'name' && step) {
+            const ratio = (cur.val - kept[i - 1].val) / step;
+            if (ratio >= 1.75) {
+                const missing = Math.max(0, Math.round(ratio) - 1);
+                if (missing > 0) {
+                    const gap = {
+                        after: sliceName(kept[i - 1].item),
+                        before: sliceName(cur.item),
+                        missing,
+                        ...(mode === 'ipp' ? { positionMm: Math.round(kept[i - 1].val * 10) / 10 } : {}),
+                    };
+                    gaps.push(gap);
+                    totalMissing += missing;
+                    for (let k = 0; k < missing; k++) expanded.push({ kind: 'air' });
+                }
+            }
+        }
+        expanded.push(cur);
+    }
+
+    if (totalMissing > maxMissingFill) {
+        return {
+            ok: false,
+            reason: 'too-many-missing',
+            message: `Se detectaron demasiados cortes faltantes o posiciones inconsistentes (${totalMissing} huecos; ${expanded.length} cortes esperados). Revisa la subida de la serie.`,
+            errors: issues.map(issueOut),
+        };
+    }
+    if (expanded.length > maxSlices) {
+        return {
+            ok: false,
+            reason: 'too-many-slices',
+            message: `La serie tiene demasiados cortes para el visor (${expanded.length}; máximo ${maxSlices}). Divide la serie o usa un CBCT con menos cortes.`,
+            errors: issues.map(issueOut),
+        };
+    }
+
+    const zCount = expanded.length;
+    const voxelsPerFrame = rows * cols;
+    const voxels = voxelsPerFrame * zCount;
+    if (!Number.isFinite(voxels) || voxels <= 0 || voxels > maxVoxels) {
+        return {
+            ok: false,
+            reason: 'too-large',
+            message: `El estudio es demasiado grande para el visor (${cols}×${rows}×${zCount} ≈ ${Math.round(voxels * 4 / 1048576)} MB de volumen HU). Reduce la serie o usa un CBCT con menos cortes.`,
+            errors: issues.map(issueOut),
+        };
+    }
+
+    // Volumen HU: fondo aire (-1000 HU) para huecos y cortes corruptos ubicados.
+    const volume = new Float32Array(voxels);
+    volume.fill(-1000);
+    const sliceOrder = [];
+    for (let k = 0; k < zCount; k++) {
+        const e = expanded[k];
+        if (e.kind === 'valid') {
+            decodeSliceInto(e.bytes, e.meta, volume, k * voxelsPerFrame, voxelsPerFrame);
+            sliceOrder.push(sliceName(e.item));
+        } else {
+            sliceOrder.push('(aire)');
+        }
+    }
+
+    const firstValid = valid[0].meta;
+    const stats = computeVolumeStats(volume, voxelsPerFrame, zCount);
+    const sx = firstValid.spacingTag ? firstValid.spacingTag[1] : 1;
+    const sy = firstValid.spacingTag ? firstValid.spacingTag[0] : sx;
+    const spacingZ = mode === 'ipp' && step
+        ? { z: step, source: 'ipp' }
+        : inferSpacingZ({
+            perFrameIpp: null,
+            nFrames: zCount,
+            sliceThickness: firstValid.sliceThickness,
+            sliceGap: firstValid.sliceGap,
+            iop: firstValid.iop,
+        });
+
+    const corrupt = issues.map(issueOut);
+    const warnings = [];
+    if (totalMissing > 0) {
+        warnings.push({
+            code: 'missing-slices',
+            message: `Faltan ${totalMissing} ${totalMissing === 1 ? 'corte' : 'cortes'} en la serie (${gaps.length} ${gaps.length === 1 ? 'hueco' : 'huecos'} de posición). Se rellenaron con aire para conservar la escala; revisa la subida.`,
+        });
+    }
+    if (corrupt.length) {
+        const names = corrupt.slice(0, 4).map((i) => i.name).join(', ');
+        const more = corrupt.length > 4 ? ` y ${corrupt.length - 4} más` : '';
+        const reasons = [...new Set(corrupt.map((i) => i.message))].slice(0, 2).join('; ');
+        warnings.push({
+            code: 'unusable-files',
+            message: `${corrupt.length} ${corrupt.length === 1 ? 'archivo' : 'archivos'} de la serie no se ${corrupt.length === 1 ? 'pudo' : 'pudieron'} usar (${names}${more}): ${reasons}.`,
+        });
+    }
+    if (unplaced.length) {
+        warnings.push({
+            code: 'unplaced-files',
+            message: `${unplaced.length} archivo(s) ilegible(s) no tienen posición (IPP/InstanceNumber): la serie puede estar incompleta.`,
+        });
+    }
+    if (duplicates.length) {
+        warnings.push({
+            code: 'duplicate-slices',
+            message: `Se ignoraron ${duplicates.length} ${duplicates.length === 1 ? 'corte duplicado' : 'cortes duplicados'} en la misma posición: ${duplicates.slice(0, 4).map((d) => sliceName(d.item)).join(', ')}${duplicates.length > 4 ? ` y ${duplicates.length - 4} más` : ''}.`,
+        });
+    }
+
+    const info = {
+        modality: firstValid.modality,
+        patientName: firstValid.patientName,
+        studyDate: firstValid.studyDate,
+        studyDescription: firstValid.studyDescription,
+        seriesDescription: firstValid.seriesDescription,
+        seriesUid: firstValid.seriesUid,
+        studyUid: firstValid.studyUid,
+        seriesNumber: firstValid.seriesNumber,
+        manufacturer: firstValid.manufacturer,
+        kvp: firstValid.kvp,
+        mas: firstValid.mas,
+        thickness: firstValid.sliceThickness,
+        transferSyntax: firstValid.tsUid,
+        fileCount: list.length,
+        sliceCount: valid.length,
+        filledSlices: totalMissing,
+    };
+
+    return {
+        ok: true,
+        compressed: false,
+        multiSlice: true,
+        dims: { x: cols, y: rows, z: zCount },
+        spacing: { x: sx, y: sy, z: spacingZ.z },
+        spacingZSource: spacingZ.source,
+        slope: firstValid.slope,
+        intercept: firstValid.intercept,
+        voi: {
+            wc: firstValid.wc ?? Math.round((stats.huMin + stats.huMax) / 2),
+            ww: firstValid.ww ?? Math.max(1, stats.huMax - stats.huMin),
+        },
+        autoRange: stats.autoRange,
+        fullRange: stats.fullRange,
+        firstContentFrame: stats.firstContentFrame,
+        frameStats: stats.frameStats,
+        huMin: stats.huMin,
+        huMax: stats.huMax,
+        photo: firstValid.photo,
+        info,
+        volume,
+        fileCount: list.length,
+        sliceCount: valid.length,
+        filledSlices: totalMissing,
+        sliceOrder,
+        corrupt,
+        missing: { count: totalMissing, gaps },
+        warnings,
+        incomplete: totalMissing > 0 || corrupt.length > 0 || unplaced.length > 0,
+    };
+}
+
 export { CLAMP };

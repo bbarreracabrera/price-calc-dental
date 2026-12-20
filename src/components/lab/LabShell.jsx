@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus, Zap, CreditCard, Package, Plus, Pencil, Trash2, DollarSign, Clock, LayoutDashboard, Star } from 'lucide-react';
+import { Cloud, FlaskConical, LogOut, Building2, Upload, Save, Check, X, Clock3, Loader2, Search, UserPlus, Zap, MessageCircle, Package, Plus, Pencil, Trash2, DollarSign, Clock, LayoutDashboard, Star } from 'lucide-react';
 import { ConfirmModal } from '../UIComponents';
 import { CATALOGO_CATEGORIAS, normalizeCatalogItem, fmtPrecio } from './catalog';
 import LabResumenTab from './LabResumenTab';
@@ -78,27 +78,12 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
 
     // L5: suscripción Lab Pro (labs.data.subscription, escrita por el
     // dispatcher de preapproval de mercadopago-webhook con external_reference
-    // 'lab:<admin_email>'). El CTA replica el patrón de suscripción de
-    // clínicas: saas-subscribe con entity_type='lab' → redirect a init_point.
+    // 'lab:<admin_email>'). Lab Pro está EN PREPARACIÓN: no se ofrece checkout
+    // (el plan real no existe y no se cobra); el CTA es consultar por WhatsApp.
     const subscription = labProfile?.data?.subscription || null;
-    const [subscribing, setSubscribing] = useState(false);
-
-    const startLabProCheckout = async () => {
-        if (!labEmail || subscribing) return;
-        setSubscribing(true);
-        try {
-            const { data, error } = await supabase.functions.invoke('saas-subscribe', {
-                body: { email: labEmail, entity_type: 'lab' },
-            });
-            if (error) throw error;
-            if (!data?.init_point) throw new Error('No se pudo iniciar la suscripción. Intenta más tarde.');
-            window.location.href = data.init_point;
-        } catch (err) {
-            console.error('[LabShell] error saas-subscribe:', err?.message || err);
-            notify('No se pudo iniciar la suscripción. Intenta más tarde.', 'error');
-            setSubscribing(false);
-        }
-    };
+    const LAB_PRO_WHATSAPP = 'https://wa.me/56932745439?text=' + encodeURIComponent(
+        'Hola, quiero consultar por Lab Pro en Chronoa. ¿Cuándo se habilita?'
+    );
 
     const labEmail = session?.user?.email;
 
@@ -839,10 +824,11 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                                 <div className="space-y-2">
                                     <p className="text-2xl font-black tracking-tight text-[#241F1B]">
                                         Lab Pro
-                                        <span className="ml-2 text-sm font-bold text-[#8A7F74]">$14.990 CLP / mes</span>
+                                        <span className="ml-2 text-sm font-bold text-[#8A7F74]">$14.990 CLP / mes + IVA</span>
                                     </p>
                                     <p className="text-sm font-bold text-[#5E554E] max-w-md">
-                                        Directorio de labs para clínicas, enlaces bidireccionales y obras de laboratorio integradas con tu clínica.
+                                        En preparación: incluirá trabajos externos, multi-técnico, materiales y analítica.
+                                        Hoy podés usar el plan gratuito (perfil, catálogo, enlaces, reputación y resumen).
                                     </p>
                                 </div>
                                 {(() => {
@@ -862,20 +848,26 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                                 </p>
                             )}
                             {subscription?.status !== 'active' && (
-                                <div className="pt-2">
-                                    <button
-                                        onClick={startLabProCheckout}
-                                        disabled={subscribing}
-                                        className="flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3.5 bg-[#241F1B] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:bg-[#38302B] transition-colors disabled:opacity-60"
+                                <div className="pt-2 space-y-2">
+                                    <div className="inline-flex items-center gap-2 px-4 py-2.5 rounded-[3px] bg-[#FBFAF8] border border-[#D9D2C7] text-[11px] font-black uppercase tracking-widest text-[#5E554E]">
+                                        <Clock3 size={14} /> Próximamente · cobro no habilitado
+                                    </div>
+                                    <p className="text-xs font-bold text-[#5E554E] max-w-lg">
+                                        Lab Pro está en preparación y no se cobra hasta habilitar sus funciones. Si querés que te avisemos, escribinos.
+                                    </p>
+                                    <a
+                                        href={LAB_PRO_WHATSAPP}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center justify-center gap-2 w-full sm:w-auto px-8 py-3.5 bg-[#241F1B] text-white rounded-[3px] text-[11px] font-black uppercase tracking-widest hover:bg-[#38302B] transition-colors"
                                     >
-                                        {subscribing ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
-                                        {subscription?.status === 'past_due' || subscription?.status === 'cancelled' ? 'Renovar Lab Pro' : 'Suscribirse a Lab Pro'}
-                                    </button>
+                                        <MessageCircle size={14} /> Consultar por WhatsApp
+                                    </a>
                                 </div>
                             )}
                             <div className="pt-4 border-t border-[#D9D2C7]/50">
                                 <p className="text-[11px] font-bold text-[#8A7F74] leading-relaxed">
-                                    El pago se procesa con MercadoPago (suscripción recurrente). El estado se actualiza automáticamente cuando MercadoPago notifica el pago; si acabas de pagar, recarga esta página en unos segundos.
+                                    Cuando Lab Pro se habilite, el pago se procesará con MercadoPago (suscripción recurrente) y el estado se actualizará automáticamente con la notificación del pago. Hasta entonces no hay ningún cargo ni checkout activo.
                                 </p>
                             </div>
                         </div>

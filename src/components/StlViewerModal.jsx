@@ -1,7 +1,11 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Loader2, AlertCircle, RotateCcw, Box, Grid3x3, Ruler, Camera, Scissors, Info, Slice, Spline, Tag } from 'lucide-react';
-import { parseStl, splitJaws, dist3, boundsOf } from '../utils/stlCore';
+import { X, Loader2, AlertCircle, RotateCcw, Box, Grid3x3, Ruler, Camera, Scissors, Info, Slice, Spline, Tag, Eye, EyeOff, ChevronDown, ChevronUp, Layers } from 'lucide-react';
+import {
+    parseStl, splitJaws, dist3, boundsOf,
+    groupStlFiles, resolveStlGroup, detectArch, normalizeArch, buildArchLayout, unionBounds, stlEntryKey,
+    ARCH_COMPARE_GAP_MM,
+} from '../utils/stlCore';
 import { createStlCutController } from '../utils/stlCutController';
 import StlCutPanel from './StlCutPanel';
 
@@ -14,7 +18,20 @@ import StlCutPanel from './StlCutPanel';
  * (malla única -> jawMode null), HUD con dimensiones y triángulos,
  * captura PNG a la ficha y destroy completo.
  *
- * Props: { file?: File|Blob, signedUrl?: string, storagePath?: string, fileName?: string, onClose: () => void }
+ * V6 — MULTI-STL: varios modelos por paciente/caso.
+ *  - `stlFiles`: entradas de `patient.files` del grupo/paciente (se agrupan por
+ *    `group`; `kind:'stl'` o extensión .stl). El visor resuelve el grupo que
+ *    contiene el archivo activo y lista sus modelos para mostrar/ocultar.
+ *  - `activeFileId`: id (o path/nombre) de la entrada clickeada en la ficha.
+ *  - `caseLabel`: etiqueta opcional del caso para el título.
+ *  - Sin `stlFiles`, o si no hay grupo, se comporta como el STL único de antes.
+ * Comparación de arcadas: `detectArch` conservador (metadata/nombre/ruta) y
+ * `buildArchLayout` coloca la superior encima de la inferior (solo traslación,
+ * sin espejo/escala), con gap oclusal de 1 mm y X/Z centrados. Los modelos sin
+ * clasificar van en fila y se pueden reclasificar a mano (Sup/Inf).
+ * El corte 2D opera sobre la unión de mallas VISIBLES en su posición actual.
+ *
+ * Props: { file?, signedUrl?, storagePath?, fileName?, stlFiles?, activeFileId?, caseLabel?, onClose: () => void }
  */
 
 const VIEWS = [
@@ -66,11 +83,18 @@ function makeMatcapTexture(THREE) {
     return tex;
 }
 
-export default function StlViewerModal({ file, signedUrl, storagePath, fileName, onClose }) {
+export default function StlViewerModal({
+    file, signedUrl, storagePath, fileName,
+    stlFiles, activeFileId, caseLabel,
+    onClose,
+}) {
     const [status, setStatus] = useState('loading'); // loading | ready | error
     const [errorMsg, setErrorMsg] = useState('');
     const [activeView, setActiveView] = useState(null);
-    const [hud, setHud] = useState({ triangles: 0, dims: null, jawMode: null, wireframe: false, opacity: 1 });
+    const [hud, setHud] = useState({
+        triangles: 0, dims: null, jawMode: null, wireframe: false, opacity: 1,
+        visibleCount: 0, totalCount: 0, layoutMode: 'empty', archSummary: '', hasUnclassified: false,
+    });
     const [wireframe, setWireframe] = useState(false);
     const [opacity, setOpacity] = useState(1);
     const [showGrid, setShowGrid] = useState(true);
@@ -88,6 +112,15 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
     const [polylines, setPolylines] = useState([]);      // { pts, mm }
     const [pendingPoly, setPendingPoly] = useState([]);  // puntos en curso
     const [notes, setNotes] = useState([]);              // { p, text }
+    // V6 — multi-STL
+    const [modelsMeta, setModelsMeta] = useState([]);    // [{ id, name, autoArch, isSplit, triangles }]
+    const [loadErrors, setLoadErrors] = useState([]);    // [{ id, name, error }] modelos del grupo que fallaron
+    const [groupInfo, setGroupInfo] = useState(null);    // { id, label, count }
+    const [visibleIds, setVisibleIds] = useState([]);    // ids de modelos visibles
+    const [archOverrides, setArchOverrides] = useState({}); // id -> 'upper' | 'lower' (manual)
+    const [compareArchs, setCompareArchs] = useState(true);
+    const [modelsCollapsed, setModelsCollapsed] = useState(false);
+    const [loadingMsg, setLoadingMsg] = useState('');
 
     const containerRef = useRef(null);
     const stageRef = useRef(null);
@@ -96,7 +129,6 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
     const measureModeRef = useRef(measureMode);
     const showGridRef = useRef(showGrid);
     const pendingPointRef = useRef(null);
-    const parsedRef = useRef(null);   // STL parseado (triángulos para el worker de corte)
     const cutCtlRef = useRef(null);
     const cutThicknessRef = useRef(0);
     const cutModeRef = useRef(false);
@@ -105,10 +137,24 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
     const noteElsRef = useRef(new Map()); // idx -> { el, p }
     const notesSyncRef = useRef(null);
     const notesOverlayRef = useRef(null);
+    const stlFilesRef = useRef(stlFiles);
+    stlFilesRef.current = stlFiles;
+    const viewStateRef = useRef({ visibleIds: [], archOverrides: {}, compareArchs: true });
+    const fitNextLayoutRef = useRef(false);
     cutThicknessRef.current = cutThickness;
     cutModeRef.current = cutMode;
     polyToolRef.current = polyTool;
     pendingPolyRef.current = pendingPoly;
+    viewStateRef.current = { visibleIds, archOverrides, compareArchs };
+
+    // Firma estable del contenido de `stlFiles`: si el padre re-renderiza y
+    // entrega un array nuevo con la misma metadata, NO recargamos el visor.
+    const stlFilesKey = useMemo(() => (Array.isArray(stlFiles)
+        ? stlFiles.map((e) => [
+            e?.id ?? '', e?.group ?? e?.groupId ?? e?.caseId ?? '', e?.arch ?? '',
+            e?.path ?? e?.storagePath ?? e?.url ?? '', e?.name ?? e?.fileName ?? '',
+        ].join('~')).join('|')
+        : ''), [stlFiles]);
 
     const showToast = useCallback((msg) => {
         setToast(msg);
@@ -116,8 +162,134 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
         showToast._t = window.setTimeout(() => setToast(''), 2000);
     }, []);
 
+    // Lerp suave de cámara + target + up (~350ms). Se define antes del efecto de
+    // carga para poder re-encuadrar tras recomponer los modelos visibles.
+    const lerpCamera = useCallback((s, toPos, toTarget, toUp) => {
+        cancelAnimationFrame(s.lerpRaf);
+        const startPos = s.camera.position.clone();
+        const startTarget = s.controls.target.clone();
+        const startUp = s.camera.up.clone();
+        const endUp = new (s.camera.up.constructor)(toUp.x, toUp.y, toUp.z);
+        const t0 = performance.now();
+        const DUR = 380;
+        const step = () => {
+            const k = Math.min(1, (performance.now() - t0) / DUR);
+            const e = 1 - Math.pow(1 - k, 3); // easeOutCubic
+            s.camera.position.lerpVectors(startPos, toPos, e);
+            s.controls.target.lerpVectors(startTarget, toTarget, e);
+            s.camera.up.lerpVectors(startUp, endUp, e);
+            s.controls.update();
+            if (k < 1) s.lerpRaf = requestAnimationFrame(step);
+        };
+        step();
+    }, []);
+
+    /**
+     * Recompone la escena según `visibleIds`, `archOverrides` y `compareArchs`:
+     * posiciona cada malla (solo traslación) con `buildArchLayout`, recalcula
+     * bounds/luces/grid/clipping, actualiza el HUD y, si `fit`, re-encuadra la
+     * cámara. Las mallas no visibles quedan con `visible=false` (no las toca el
+     * raycasting de medición ni entran al worker de corte).
+     */
+    const applySceneLayout = useCallback(({ fit = false } = {}) => {
+        const s = threeRef.current;
+        if (!s || !s.models) return;
+        const { visibleIds: visIds, archOverrides: overrides, compareArchs: compare } = viewStateRef.current;
+        const visibleSet = new Set(visIds);
+        const visibleModels = s.models.filter((m) => visibleSet.has(m.id));
+        const layout = buildArchLayout(
+            visibleModels.map((m) => ({
+                id: m.id,
+                arch: overrides[m.id] ? normalizeArch(overrides[m.id]) : (m.autoArch || null),
+                jawMode: m.jaws?.jawMode === 'split' ? 'split' : null,
+                bounds: m.bounds,
+            })),
+            { compare, gapMm: ARCH_COMPARE_GAP_MM }
+        );
+        s.layout = layout;
+        for (const { mesh, modelId } of s.meshEntries) {
+            const on = visibleSet.has(modelId);
+            mesh.visible = on;
+            const tf = on ? (layout.transforms[modelId] || [0, 0, 0]) : [0, 0, 0];
+            mesh.position.set(tf[0], tf[1], tf[2]);
+        }
+        const frame = layout.frame;
+        if (!frame) {
+            s.hasVisible = false;
+            setHud((h) => ({
+                ...h, triangles: 0, dims: null, jawMode: null,
+                visibleCount: 0, layoutMode: 'empty', archSummary: 'Sin modelos visibles', hasUnclassified: false,
+            }));
+            return;
+        }
+        s.hasVisible = true;
+        const b = { min: frame.min.slice(), max: frame.max.slice(), size: frame.size.slice() };
+        s.bounds = b;
+        s.center.set((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
+        const maxDim = Math.max(b.size[0], b.size[1], b.size[2]) || 1;
+        s.maxDim = maxDim;
+        s.floorY = b.min[1] - maxDim * 0.01;
+        const center = s.center;
+
+        // Luces y sombras siguen el encuadre actual (fila o comparación).
+        const { key, fill, rim, floor } = s.lights;
+        key.position.set(center.x + maxDim * 1.5, center.y + maxDim * 2.2, center.z + maxDim * 1.8);
+        fill.position.set(center.x - maxDim * 1.5, center.y + maxDim * 0.6, center.z - maxDim * 1.2);
+        rim.position.set(center.x - maxDim * 0.4, center.y - maxDim * 1.8, center.z - maxDim * 1.4);
+        for (const light of [key, fill, rim]) {
+            light.target.position.copy(center);
+            light.target.updateMatrixWorld();
+        }
+        key.shadow.camera.left = -maxDim * 2;
+        key.shadow.camera.right = maxDim * 2;
+        key.shadow.camera.top = maxDim * 2;
+        key.shadow.camera.bottom = -maxDim * 2;
+        key.shadow.camera.near = 0.1;
+        key.shadow.camera.far = maxDim * 8;
+        key.shadow.camera.updateProjectionMatrix();
+        floor.position.set(center.x, s.floorY, center.z);
+        const floorScale = maxDim / (s.floorBaseMaxDim || maxDim);
+        floor.scale.set(floorScale, floorScale, 1);
+
+        s.buildGrid();
+        s.controls.minDistance = maxDim * 0.2;
+        s.controls.maxDistance = maxDim * 12;
+        s.syncClips();
+
+        const dist = maxDim * 2.4;
+        s.homeTarget.copy(center);
+        s.homePosition.set(center.x + dist * 0.55, center.y + dist * 0.35, center.z + dist * 0.95);
+        if (fit) lerpCamera(s, s.homePosition, s.homeTarget, { x: 0, y: 1, z: 0 });
+
+        const archOf = (m) => (m.jaws?.jawMode === 'split' ? null : (overrides[m.id] ? normalizeArch(overrides[m.id]) : (m.autoArch || null)));
+        const anySplit = visibleModels.some((m) => m.jaws?.jawMode === 'split');
+        const hasUpper = visibleModels.some((m) => archOf(m) === 'upper');
+        const hasLower = visibleModels.some((m) => archOf(m) === 'lower');
+        let archSummary;
+        if (layout.mode === 'paired') archSummary = 'Superior + inferior · comparación oclusal';
+        else if (anySplit) archSummary = 'Superior + inferior detectadas';
+        else if (hasUpper && hasLower) archSummary = 'Superior + inferior · posición original';
+        else if (layout.mode === 'row') archSummary = `Varios modelos en fila (${visibleModels.length})`;
+        else if (hasUpper) archSummary = 'Arco superior';
+        else if (hasLower) archSummary = 'Arco inferior';
+        else archSummary = 'Malla única / sin clasificar';
+        const triangles = visibleModels.reduce((acc, m) => acc + (m.triangles || 0), 0);
+        setHud({
+            triangles,
+            dims: { x: b.size[0], y: b.size[1], z: b.size[2] },
+            jawMode: anySplit || layout.mode === 'paired' ? 'split' : null,
+            wireframe: s.material.wireframe,
+            opacity: s.material.opacity,
+            visibleCount: visibleModels.length,
+            totalCount: s.models.length,
+            layoutMode: layout.mode,
+            archSummary,
+            hasUnclassified: layout.unclassifiedIds.length > 0,
+        });
+    }, [lerpCamera]);
+
     // =====================================================================
-    // CARGA + ESCENA
+    // CARGA + ESCENA (STL único o grupo multi-STL)
     // =====================================================================
     useEffect(() => {
         let cancelled = false;
@@ -127,37 +299,169 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 setStatus('loading');
                 setErrorMsg('');
                 setBusy(true);
+                setLoadingMsg('');
+                setModelsMeta([]);
+                setLoadErrors([]);
+                setGroupInfo(null);
+                setVisibleIds([]);
+                setArchOverrides({});
+                setCompareArchs(true);
+                setCutMode(false);
+                setCutResult(null);
+                setActiveView(null);
+                setMeasurements([]);
+                setPendingPoint(null);
+                pendingPointRef.current = null;
+                setPolylines([]);
+                setPendingPoly([]);
+                setNotes([]);
+                setHud((h) => ({
+                    ...h, triangles: 0, dims: null, jawMode: null,
+                    visibleCount: 0, totalCount: 0, layoutMode: 'empty', archSummary: '', hasUnclassified: false,
+                }));
 
-                let fileObj = file;
-                let url = signedUrl;
-                if (!fileObj && !url && storagePath) {
-                    const { getSecureUrl } = await import('../utils/securityFixes');
-                    url = await getSecureUrl('patient-images', storagePath);
-                    if (!url) throw new Error('No se pudo generar la URL firmada del archivo.');
+                // --- 1) Descriptores a cargar: grupo del STL activo o STL único ---
+                const active = {
+                    id: activeFileId ?? null,
+                    fileId: activeFileId ?? null,
+                    path: storagePath || null,
+                    storagePath: storagePath || null,
+                    name: fileName || null,
+                    fileName: fileName || null,
+                    signedUrl: signedUrl || null,
+                };
+                // `stlFilesKey` forma parte de las dependencias: si cambia el
+                // contenido de la metadata se recarga; si solo cambia la identidad
+                // del array (re-render del padre), no.
+                const filesMeta = stlFilesKey && Array.isArray(stlFilesRef.current) ? stlFilesRef.current : [];
+                const allGroups = filesMeta.length ? groupStlFiles(filesMeta) : [];
+                const group = filesMeta.length
+                    ? (resolveStlGroup(filesMeta, active) || (allGroups.length === 1 ? allGroups[0] : null))
+                    : null;
+                let groupData = null;
+                let descriptors = [];
+                if (group) {
+                    descriptors = group.entries.map(descriptorFromEntry);
+                    groupData = { id: group.id, label: caseLabel || group.label || 'Caso STL', count: group.count };
+                    // Reutiliza blob/URL ya disponibles del archivo activo (sin re-descargar).
+                    const idx = descriptors.findIndex((d) => descriptorMatchesActive(d, active));
+                    if (idx >= 0) {
+                        if (file) descriptors[idx].file = file;
+                        if (signedUrl && !descriptors[idx].signedUrl) descriptors[idx].signedUrl = signedUrl;
+                    } else if (file || signedUrl || storagePath || fileName) {
+                        descriptors.unshift({
+                            id: activeFileId || '__active__',
+                            name: fileName || 'Modelo 3D',
+                            path: storagePath || null,
+                            signedUrl: signedUrl || null,
+                            file: file || null,
+                            entry: null,
+                        });
+                        groupData.count += 1;
+                    }
                 }
-                if (!fileObj && url) {
+                if (!descriptors.length) {
+                    descriptors = [{
+                        id: activeFileId || '__active__',
+                        name: fileName || 'Modelo 3D',
+                        path: storagePath || null,
+                        signedUrl: signedUrl || null,
+                        file: file || null,
+                        entry: null,
+                    }];
+                }
+                // ids únicos por si la metadata trae duplicados
+                const usedIds = new Set();
+                for (let i = 0; i < descriptors.length; i++) {
+                    let id = descriptors[i].id || `stl-${i}`;
+                    if (usedIds.has(id)) {
+                        let k = 2;
+                        while (usedIds.has(`${id}#${k}`)) k++;
+                        id = `${id}#${k}`;
+                    }
+                    usedIds.add(id);
+                    descriptors[i].id = id;
+                }
+
+                // --- 2) Descarga + parseo + clustering por modelo (tolerante a fallos) ---
+                const loadBuffer = async (desc) => {
+                    if (desc.file && typeof desc.file.arrayBuffer === 'function') return desc.file.arrayBuffer();
+                    let url = desc.signedUrl;
+                    if (!url && desc.path) {
+                        if (/^https?:\/\//i.test(desc.path)) {
+                            url = desc.path;
+                        } else {
+                            const { getSecureUrl } = await import('../utils/securityFixes');
+                            url = await getSecureUrl('patient-images', desc.path);
+                            if (!url) throw new Error('No se pudo generar la URL firmada del archivo.');
+                        }
+                    }
+                    if (!url) throw new Error('No hay archivo ni URL firmada disponible.');
                     const res = await fetch(url);
                     if (!res.ok) throw new Error(`No se pudo descargar el archivo (${res.status})`);
-                    fileObj = await res.blob();
+                    const blob = await res.blob();
+                    return blob.arrayBuffer();
+                };
+
+                const loaded = [];
+                const failed = [];
+                const multi = descriptors.length > 1;
+                for (let i = 0; i < descriptors.length; i++) {
+                    if (cancelled) return;
+                    const desc = descriptors[i];
+                    if (multi) setLoadingMsg(`Analizando modelo ${i + 1} de ${descriptors.length}…`);
+                    try {
+                        const buffer = await loadBuffer(desc);
+                        if (cancelled) return;
+                        const parsed = parseStl(buffer);
+                        if (!parsed.count) throw new Error('El STL no contiene geometría (0 triángulos).');
+                        // yield para no congelar la UI entre modelos
+                        await new Promise((r) => setTimeout(r, multi ? 16 : 30));
+                        if (cancelled) return;
+                        const jaws = splitJaws(parsed.triangles, parsed.count);
+                        if (cancelled) return;
+                        // Un archivo con 2 arcadas detectadas no se reclasifica por nombre.
+                        const autoArch = jaws.jawMode === 'split' ? null : detectArch(desc.entry || { name: desc.name });
+                        loaded.push({
+                            id: desc.id,
+                            name: desc.name,
+                            parsed,
+                            jaws,
+                            bounds: boundsOf(parsed.triangles, parsed.count),
+                            triangles: parsed.count,
+                            autoArch,
+                        });
+                    } catch (err) {
+                        console.error('[StlViewerModal modelo]', desc.name, err);
+                        failed.push({ id: desc.id, name: desc.name, error: err?.message || 'No se pudo abrir el modelo STL.' });
+                    }
                 }
-                if (!fileObj) throw new Error('No hay archivo ni URL firmada disponible.');
+                if (cancelled) return;
+                if (!loaded.length) {
+                    const first = failed[0];
+                    throw new Error(first?.error || 'No se pudo abrir el modelo STL. Puede estar corrupto o vacío.');
+                }
 
-                const buffer = await fileObj.arrayBuffer();
-                if (cancelled) return;
-                const parsed = parseStl(buffer);
-                if (!parsed.count) throw new Error('El STL no contiene geometría (0 triángulos).');
-                parsedRef.current = parsed;
-                if (cancelled) return;
-
-                // Clustering de arcadas (chunked con yield para no congelar la UI)
-                await new Promise((r) => setTimeout(r, 30));
-                if (cancelled) return;
-                const jaws = splitJaws(parsed.triangles, parsed.count);
+                // --- 3) Composición inicial: todos visibles; comparación activa ---
+                const initialVisible = loaded.map((m) => m.id);
+                const initialLayout = buildArchLayout(
+                    loaded.map((m) => ({
+                        id: m.id,
+                        arch: m.autoArch || null,
+                        jawMode: m.jaws.jawMode === 'split' ? 'split' : null,
+                        bounds: m.bounds,
+                    })),
+                    { compare: true, gapMm: ARCH_COMPARE_GAP_MM }
+                );
+                const initialFrame = initialLayout.frame || unionBounds(loaded.map((m) => m.bounds));
+                if (!initialFrame) throw new Error('El STL no contiene geometría utilizable.');
+                viewStateRef.current = { visibleIds: initialVisible, archOverrides: {}, compareArchs: true };
 
                 const { THREE, OrbitControls } = await importThree();
                 if (cancelled) return;
 
                 const container = containerRef.current;
+                if (!container) return;
                 const width = container.clientWidth || 800;
                 const height = container.clientHeight || 600;
 
@@ -176,11 +480,13 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
                 container.appendChild(renderer.domElement);
 
-                // Auto-centrado
-                const b = boundsOf(parsed.triangles, parsed.count);
-                const center = new THREE.Vector3((b.min[0] + b.max[0]) / 2, (b.min[1] + b.max[1]) / 2, (b.min[2] + b.max[2]) / 2);
-                const size = new THREE.Vector3(b.size[0], b.size[1], b.size[2]);
-                const maxDim = Math.max(b.size[0], b.size[1], b.size[2]) || 1;
+                // Auto-centrado sobre el encuadre compuesto inicial
+                const center = new THREE.Vector3(
+                    (initialFrame.min[0] + initialFrame.max[0]) / 2,
+                    (initialFrame.min[1] + initialFrame.max[1]) / 2,
+                    (initialFrame.min[2] + initialFrame.max[2]) / 2
+                );
+                const maxDim = Math.max(initialFrame.size[0], initialFrame.size[1], initialFrame.size[2]) || 1;
                 const dist = maxDim * 2.4;
 
                 camera.position.set(center.x + dist * 0.55, center.y + dist * 0.35, center.z + dist * 0.95);
@@ -189,11 +495,12 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 camera.far = dist * 60;
                 camera.updateProjectionMatrix();
 
-                // Luz 3-puntos + sombras
+                // Luz 3-puntos + sombras (targets al centro: encuadre estable en fila/comparación)
                 const ambient = new THREE.HemisphereLight(0xfff6ec, 0x2a2420, 0.75);
                 scene.add(ambient);
                 const key = new THREE.DirectionalLight(0xffffff, 2.2);
                 key.position.set(center.x + maxDim * 1.5, center.y + maxDim * 2.2, center.z + maxDim * 1.8);
+                key.target.position.copy(center);
                 key.castShadow = true;
                 key.shadow.mapSize.set(2048, 2048);
                 key.shadow.camera.left = -maxDim * 2;
@@ -204,15 +511,20 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 key.shadow.camera.far = maxDim * 8;
                 key.shadow.bias = -0.0005;
                 scene.add(key);
+                scene.add(key.target);
                 const fill = new THREE.DirectionalLight(0xdfe8f5, 0.7);
                 fill.position.set(center.x - maxDim * 1.5, center.y + maxDim * 0.6, center.z - maxDim * 1.2);
+                fill.target.position.copy(center);
                 scene.add(fill);
+                scene.add(fill.target);
                 const rim = new THREE.DirectionalLight(0xffe4d0, 0.9);
                 rim.position.set(center.x - maxDim * 0.4, center.y - maxDim * 1.8, center.z - maxDim * 1.4);
+                rim.target.position.copy(center);
                 scene.add(rim);
+                scene.add(rim.target);
 
                 // Suelo receptor de sombras
-                const floorY = b.min[1] - maxDim * 0.01;
+                const floorY = initialFrame.min[1] - maxDim * 0.01;
                 const floor = new THREE.Mesh(
                     new THREE.PlaneGeometry(maxDim * 8, maxDim * 8),
                     new THREE.ShadowMaterial({ opacity: 0.35 })
@@ -234,18 +546,17 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 });
                 const matcapMaterial = new THREE.MeshMatcapMaterial({ matcap: matcap, color: 0xffffff });
 
-                // Mallas (una o dos arcadas)
+                // Mallas: una por modelo (dos si el archivo trae 2 arcadas por splitJaws)
                 const meshGroup = new THREE.Group();
                 scene.add(meshGroup);
-                const meshes = [];
-                const makeMesh = (triIdxArray) => {
-                    // Submalla por índices de triángulos -> BufferGeometry no indexada
-                    const n = triIdxArray ? triIdxArray.length : parsed.count;
+                const meshEntries = []; // [{ mesh, modelId }]
+                const makeMesh = (model, triIdxArray) => {
+                    const srcTris = model.parsed.triangles;
+                    const n = triIdxArray ? triIdxArray.length : model.parsed.count;
                     const pos = new Float32Array(n * 9);
-                    const tri = parsed.triangles;
                     for (let t = 0; t < n; t++) {
                         const src = (triIdxArray ? triIdxArray[t] : t) * 9;
-                        pos.set(tri.subarray(src, src + 9), t * 9);
+                        pos.set(srcTris.subarray(src, src + 9), t * 9);
                     }
                     const geo = new THREE.BufferGeometry();
                     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
@@ -255,41 +566,55 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                     const mesh = new THREE.Mesh(geo, material);
                     mesh.castShadow = true;
                     mesh.receiveShadow = true;
+                    mesh.userData.modelId = model.id;
+                    const tf = initialLayout.transforms[model.id] || [0, 0, 0];
+                    mesh.position.set(tf[0], tf[1], tf[2]);
                     meshGroup.add(mesh);
-                    meshes.push(mesh);
+                    meshEntries.push({ mesh, modelId: model.id });
                     return mesh;
                 };
-                let jawMode = null;
-                if (jaws.jawMode === 'split') {
-                    makeMesh(jaws.upper.tris);
-                    makeMesh(jaws.lower.tris);
-                    jawMode = 'split';
-                } else {
-                    makeMesh(null);
+                for (const model of loaded) {
+                    if (model.jaws.jawMode === 'split' && model.jaws.upper && model.jaws.lower) {
+                        makeMesh(model, model.jaws.upper.tris);
+                        makeMesh(model, model.jaws.lower.tris);
+                    } else {
+                        makeMesh(model, null);
+                    }
                 }
 
-                // Grid 10mm + ejes (alineado al bounding box, celda de 10mm asumiendo STL en mm)
+                // Grid 10mm + ejes (alineado al bounding box actual; celda ~10mm)
                 const gridGroup = new THREE.Group();
                 const buildGrid = () => {
+                    for (const child of [...gridGroup.children]) {
+                        if (child.geometry) child.geometry.dispose();
+                        if (child.material) {
+                            if (Array.isArray(child.material)) child.material.forEach((mm) => mm.dispose());
+                            else child.material.dispose();
+                        }
+                    }
                     gridGroup.clear();
                     if (!showGridRef.current) return;
-                    const divX = Math.max(1, Math.round(size.x / 10));
-                    const divZ = Math.max(1, Math.round(size.z / 10));
+                    const st = threeRef.current;
+                    const gb = st?.bounds || initialFrame;
+                    const gc = st?.center || center;
+                    const gFloorY = st?.floorY ?? floorY;
+                    const gMax = st?.maxDim || maxDim;
+                    const gx = Math.max(1, gb.max[0] - gb.min[0]);
+                    const gz = Math.max(1, gb.max[2] - gb.min[2]);
+                    const divX = Math.max(1, Math.round(gx / 10));
+                    const divZ = Math.max(1, Math.round(gz / 10));
                     const grid = new THREE.GridHelper(
-                        Math.max(size.x, size.z),
+                        Math.max(gx, gz),
                         Math.max(divX, divZ),
                         new THREE.Color(0x8a8177),
                         new THREE.Color(0x3a332e)
                     );
-                    // GridHelper es cuadrado: usar la división media para celdas ~10mm
-                    grid.position.set(center.x, floorY, center.z);
+                    grid.position.set(gc.x, gFloorY, gc.z);
                     gridGroup.add(grid);
-                    // Ejes RGB en el centro
-                    const axes = new THREE.AxesHelper(Math.max(8, maxDim * 0.15));
-                    axes.position.set(center.x, floorY + 0.1, center.z);
+                    const axes = new THREE.AxesHelper(Math.max(8, gMax * 0.15));
+                    axes.position.set(gc.x, gFloorY + 0.1, gc.z);
                     gridGroup.add(axes);
                 };
-                buildGrid();
                 scene.add(gridGroup);
 
                 // Controles orbitales
@@ -307,26 +632,25 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 };
                 controls.update();
 
-                // Clipping planes (global, aplicado a los materiales)
+                // Clipping planes (global, aplicado a los materiales); leen s.bounds actual
                 const clipPlanes = {
                     x: new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0),
                     y: new THREE.Plane(new THREE.Vector3(0, -1, 0), 0),
                     z: new THREE.Plane(new THREE.Vector3(0, 0, -1), 0),
                 };
-                const syncClips = () => {
+                const applyClips = (boundsNow) => {
                     const active = [];
                     const c = clipsRef.current;
                     for (const axis of ['x', 'y', 'z']) {
-                        const s = c[axis];
-                        if (!s.on) continue;
+                        const state = c[axis];
+                        if (!state.on) continue;
+                        const index = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
                         const plane = clipPlanes[axis];
-                        const neg = s.inv ? -1 : 1;
+                        const neg = state.inv ? -1 : 1;
                         plane.normal.set(axis === 'x' ? -neg : 0, axis === 'y' ? -neg : 0, axis === 'z' ? -neg : 0);
-                        // t en [0,1]: 0 = borde min, 1 = borde max. Con normal invertida apuntando "hacia dentro",
-                        // constant = -(posición del plano a lo largo de la normal)
-                        const min = b.min[axis === 'x' ? 0 : axis === 'y' ? 1 : 2];
-                        const maxV = b.max[axis === 'x' ? 0 : axis === 'y' ? 1 : 2];
-                        const pos = min + (maxV - min) * s.t;
+                        const min = boundsNow.min[index];
+                        const maxV = boundsNow.max[index];
+                        const pos = min + (maxV - min) * state.t;
                         plane.constant = -pos * neg;
                         active.push(plane);
                     }
@@ -335,7 +659,7 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                     matcapMaterial.clippingPlanes = active;
                     matcapMaterial.clipShadows = true;
                 };
-                syncClips();
+                applyClips(initialFrame);
 
                 // Loop de render
                 let animationId = 0;
@@ -357,7 +681,7 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 });
                 ro.observe(container);
 
-                // Medición / polilínea / anotaciones por raycasting (click)
+                // Medición / polilínea / anotaciones por raycasting (solo mallas visibles)
                 const raycaster = new THREE.Raycaster();
                 const onClick = (e) => {
                     const mode = polyToolRef.current;
@@ -368,7 +692,8 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                         -((e.clientY - rect.top) / rect.height) * 2 + 1
                     );
                     raycaster.setFromCamera(ndc, camera);
-                    const hits = raycaster.intersectObjects(meshes, false);
+                    const visibleMeshes = meshEntries.filter((entry) => entry.mesh.visible).map((entry) => entry.mesh);
+                    const hits = raycaster.intersectObjects(visibleMeshes, false);
                     if (!hits.length) return;
                     const p = [hits[0].point.x, hits[0].point.y, hits[0].point.z];
                     if (measureModeRef.current) {
@@ -405,33 +730,39 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 threeRef.current = {
                     THREE,
                     renderer, scene, camera, controls,
-                    meshes, meshGroup, gridGroup, buildGrid,
+                    meshes: meshEntries.map((entry) => entry.mesh),
+                    meshEntries, meshGroup, gridGroup, buildGrid,
                     material, matcapMaterial,
-                    clipPlanes, syncClips, bounds: b, center, maxDim,
+                    clipPlanes,
+                    syncClips: () => applyClips(threeRef.current?.bounds || initialFrame),
+                    bounds: { min: initialFrame.min.slice(), max: initialFrame.max.slice(), size: initialFrame.size.slice() },
+                    center, maxDim, floorY,
+                    models: loaded,
+                    lights: { ambient, key, fill, rim, floor },
+                    floorBaseMaxDim: maxDim,
+                    layout: initialLayout,
+                    hasVisible: true,
                     animationId: 0, resizeObserver: ro,
                     homePosition: camera.position.clone(),
                     homeTarget: center.clone(),
                 };
                 // reenganchar animate a la ref (animationId real)
                 threeRef.current.animationId = animationId;
-
-                if (cancelled) { cleanup?.(); return; }
-                setHud({
-                    triangles: parsed.count,
-                    dims: { x: b.size[0], y: b.size[1], z: b.size[2] },
-                    jawMode,
-                    wireframe: false,
-                    opacity: 1,
-                });
-                setStatus('ready');
-                setBusy(false);
+                buildGrid();
 
                 cleanup = () => {
                     cancelAnimationFrame(animationId);
                     ro.disconnect();
                     controls.dispose();
                     renderer.domElement.removeEventListener('click', onClick);
-                    for (const m of meshes) { m.geometry.dispose(); }
+                    for (const { mesh } of meshEntries) mesh.geometry.dispose();
+                    for (const child of [...gridGroup.children]) {
+                        if (child.geometry) child.geometry.dispose();
+                        if (child.material) {
+                            if (Array.isArray(child.material)) child.material.forEach((mm) => mm.dispose());
+                            else child.material.dispose();
+                        }
+                    }
                     material.dispose();
                     matcapMaterial.dispose();
                     matcap.dispose();
@@ -447,6 +778,27 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                     }
                     threeRef.current = null;
                 };
+
+                if (cancelled) { cleanup(); return; }
+
+                // Estado React: modelos, grupo y visibilidad inicial
+                setModelsMeta(loaded.map((m) => ({
+                    id: m.id, name: m.name, autoArch: m.autoArch || null,
+                    isSplit: m.jaws.jawMode === 'split', triangles: m.triangles,
+                })));
+                setLoadErrors(failed);
+                setGroupInfo(groupData);
+                setVisibleIds(initialVisible);
+                setArchOverrides({});
+                setCompareArchs(true);
+                setBusy(false);
+                setLoadingMsg('');
+                // La ref puede haber quedado con el estado previo (vacío) durante
+                // los awaits; fijamos la composición inicial justo antes de aplicar.
+                viewStateRef.current = { visibleIds: initialVisible, archOverrides: {}, compareArchs: true };
+                // Aplica layout inicial + HUD (idempotente con el efecto de layout)
+                applySceneLayout({ fit: false });
+                setStatus('ready');
             } catch (err) {
                 console.error('[StlViewerModal]', err);
                 if (!cancelled) {
@@ -455,12 +807,13 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                         : (err?.message || 'No se pudo abrir el modelo STL. Puede estar corrupto o vacío.'));
                     setStatus('error');
                     setBusy(false);
+                    setLoadingMsg('');
                 }
             }
         };
         run();
         return () => { cancelled = true; cleanup?.(); };
-    }, [file, signedUrl, storagePath]);
+    }, [file, signedUrl, storagePath, fileName, activeFileId, stlFilesKey, caseLabel, applySceneLayout]);
 
     // Marcadores de medición + polilíneas + anotaciones (sincronizados con el estado React)
     useEffect(() => {
@@ -530,13 +883,57 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
     }, [measurements, pendingPoint, polylines, pendingPoly, notes]);
 
     // =====================================================================
+    // V6 — RECOMPOSICIÓN DE LA ESCENA AL MOSTRAR/OCULTAR O COMPARAR
+    // =====================================================================
+    useEffect(() => {
+        if (status !== 'ready') return;
+        const fit = fitNextLayoutRef.current;
+        fitNextLayoutRef.current = false;
+        applySceneLayout({ fit });
+    }, [status, visibleIds, archOverrides, compareArchs, applySceneLayout]);
+
+    // =====================================================================
     // V3 CUT VIEW: gizmo del plano + worker de intersección
     // =====================================================================
     useEffect(() => {
-        if (!cutMode || status !== 'ready') return;
+        if (!cutMode || status !== 'ready') return undefined;
         const s = threeRef.current;
-        const parsed = parsedRef.current;
-        if (!s || !parsed) return;
+        if (!s) return undefined;
+        // Corte 2D sobre la UNIÓN de mallas visibles, en su posición actual
+        // (traslación de comparación incluida; sin espejo ni escala). El worker
+        // recibe una copia en coordenadas de mundo para que el gizmo (que vive
+        // en la escena) coincida con lo que se ve. Si hay comparación, actúa
+        // sobre ambos modelos visibles, no sobre una arcada aislada.
+        const chunks = [];
+        let count = 0;
+        for (const { mesh } of s.meshEntries) {
+            if (!mesh.visible) continue;
+            const attr = mesh.geometry?.attributes?.position;
+            if (!attr || !attr.array) continue;
+            chunks.push({ array: attr.array, x: mesh.position.x, y: mesh.position.y, z: mesh.position.z });
+            count += Math.floor(attr.array.length / 9);
+        }
+        if (!count) {
+            showToast('No hay modelos visibles para cortar');
+            setCutMode(false);
+            return undefined;
+        }
+        const combined = new Float32Array(count * 9);
+        let w = 0;
+        for (const chunk of chunks) {
+            const arr = chunk.array;
+            for (let i = 0; i + 8 < arr.length; i += 9) {
+                combined[w++] = arr[i] + chunk.x;
+                combined[w++] = arr[i + 1] + chunk.y;
+                combined[w++] = arr[i + 2] + chunk.z;
+                combined[w++] = arr[i + 3] + chunk.x;
+                combined[w++] = arr[i + 4] + chunk.y;
+                combined[w++] = arr[i + 5] + chunk.z;
+                combined[w++] = arr[i + 6] + chunk.x;
+                combined[w++] = arr[i + 7] + chunk.y;
+                combined[w++] = arr[i + 8] + chunk.z;
+            }
+        }
         let ctl = null;
         try {
             ctl = createStlCutController({
@@ -545,8 +942,8 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 scene: s.scene,
                 camera: s.camera,
                 controls: s.controls,
-                triangles: parsed.triangles,
-                count: parsed.count,
+                triangles: combined,
+                count,
                 initialPoint: s.center.clone(),
                 initialNormal: new s.THREE.Vector3(0, 1, 0),
                 planeSize: s.maxDim * 1.25,
@@ -557,7 +954,7 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
             console.error('[StlViewerModal cut]', err);
             showToast('No se pudo iniciar el corte 2D');
             setCutMode(false);
-            return;
+            return undefined;
         }
         cutCtlRef.current = ctl;
         return () => {
@@ -565,7 +962,7 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
             cutCtlRef.current = null;
             setCutResult(null);
         };
-    }, [cutMode, status, showToast]);
+    }, [cutMode, status, visibleIds, archOverrides, compareArchs, showToast]);
 
     useEffect(() => {
         cutCtlRef.current?.setThickness(cutThickness);
@@ -612,28 +1009,7 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                 : up;
         lerpCamera(s, pos, controls.target.clone(), targetUp);
         setActiveView(viewId);
-    }, []);
-
-    // Lerp suave de cámara + target + up (~350ms)
-    const lerpCamera = useCallback((s, toPos, toTarget, toUp) => {
-        cancelAnimationFrame(s.lerpRaf);
-        const startPos = s.camera.position.clone();
-        const startTarget = s.controls.target.clone();
-        const startUp = s.camera.up.clone();
-        const endUp = new (s.camera.up.constructor)(toUp.x, toUp.y, toUp.z);
-        const t0 = performance.now();
-        const DUR = 380;
-        const step = () => {
-            const k = Math.min(1, (performance.now() - t0) / DUR);
-            const e = 1 - Math.pow(1 - k, 3); // easeOutCubic
-            s.camera.position.lerpVectors(startPos, toPos, e);
-            s.controls.target.lerpVectors(startTarget, toTarget, e);
-            s.camera.up.lerpVectors(startUp, endUp, e);
-            s.controls.update();
-            if (k < 1) s.lerpRaf = requestAnimationFrame(step);
-        };
-        step();
-    }, []);
+    }, [lerpCamera]);
 
     // =====================================================================
     // ACCIONES
@@ -716,6 +1092,61 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
         }
     }, [capturing, showToast]);
 
+    // --- V6: selección de modelos, arcadas y comparación ---
+    // Al recomponer la vista se limpian mediciones/polilíneas/notas: sus puntos
+    // viven en coordenadas de mundo y dejarían de corresponder a la superficie.
+    const clearAnnotations = useCallback(() => {
+        setMeasurements([]);
+        pendingPointRef.current = null;
+        setPendingPoint(null);
+        setPolylines([]);
+        setPendingPoly([]);
+        setNotes([]);
+    }, []);
+
+    const handleToggleModel = useCallback((id) => {
+        clearAnnotations();
+        setActiveView(null);
+        // Al mostrar/ocultar cambia la composición (p. ej. pareja -> arco único):
+        // re-encuadramos para que el modelo restante no quede fuera de cámara.
+        fitNextLayoutRef.current = true;
+        setVisibleIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+    }, [clearAnnotations]);
+
+    const handleSoloModel = useCallback((id) => {
+        clearAnnotations();
+        setActiveView(null);
+        fitNextLayoutRef.current = true;
+        setVisibleIds([id]);
+    }, [clearAnnotations]);
+
+    const handleShowAll = useCallback(() => {
+        clearAnnotations();
+        setActiveView(null);
+        fitNextLayoutRef.current = true;
+        setVisibleIds(modelsMeta.map((m) => m.id));
+    }, [clearAnnotations, modelsMeta]);
+
+    const handleArchOverride = useCallback((id, value) => {
+        const arch = normalizeArch(value);
+        clearAnnotations();
+        setActiveView(null);
+        fitNextLayoutRef.current = true;
+        setArchOverrides((prev) => {
+            const next = { ...prev };
+            if (arch) next[id] = arch;
+            else delete next[id];
+            return next;
+        });
+    }, [clearAnnotations]);
+
+    const handleCompareToggle = useCallback(() => {
+        clearAnnotations();
+        setActiveView(null);
+        fitNextLayoutRef.current = true;
+        setCompareArchs((v) => !v);
+    }, [clearAnnotations]);
+
     // =====================================================================
     // TECLADO
     // =====================================================================
@@ -753,6 +1184,30 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
 
     const fmtMm = (v) => (v >= 100 ? v.toFixed(0) : v.toFixed(1));
 
+    // V6: textos derivados del estado multi-STL / comparación / corte.
+    const totalEntries = modelsMeta.length + loadErrors.length;
+    const showModelsPanel = totalEntries > 1;
+    // En un caso multi mostramos la etiqueta del caso; en STL único, el archivo.
+    const displayTitle = (groupInfo && groupInfo.count > 1)
+        ? (caseLabel || groupInfo.label || 'Caso STL')
+        : (fileName || caseLabel || groupInfo?.label || 'Modelo 3D');
+    const cutScopeNote = hud.layoutMode === 'paired'
+        ? `Corte 2D sobre la malla visible combinada (${hud.visibleCount} modelos), en su posición de comparación.`
+        : (hud.visibleCount > 1
+            ? `Corte 2D sobre la malla visible combinada (${hud.visibleCount} modelos).`
+            : 'Corte 2D sobre la malla visible.');
+    const compositionNote = hud.layoutMode === 'paired'
+        ? 'Superior sobre inferior: planos oclusales enfrentados con 1 mm de luz y X/Z centrados. Solo traslación, sin espejo ni escala.'
+        : (hud.layoutMode === 'row'
+            ? (hud.hasUnclassified
+                ? 'Hay modelos sin arcada asignada: van en fila, no en oclusión. Elige Sup/Inf para compararlos.'
+                : 'Modelos en fila, sin solape en X. Activa "Comparar arcadas" o ajusta las arcadas.')
+            : (hud.layoutMode === 'original'
+                ? (compareArchs
+                    ? 'Posición original de cada archivo (un archivo con 2 arcadas ya trae su relación).'
+                    : 'Comparación desactivada: posición original de cada archivo.')
+                : ''));
+
     return createPortal(
         <div
             className="fixed inset-0 z-[300] bg-black/90 flex items-center justify-center p-1 md:p-4 animate-in fade-in duration-150"
@@ -765,7 +1220,7 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                         <div className="w-7 h-7 rounded-[3px] bg-[#D3A9A0] text-[#241F1B] flex items-center justify-center shrink-0">
                             <Box size={14} />
                         </div>
-                        <span className="text-[11px] font-black uppercase tracking-widest text-white mr-2 hidden xl:inline truncate max-w-[200px]">{fileName || 'Modelo 3D'}</span>
+                        <span title={displayTitle} className="text-[11px] font-black uppercase tracking-widest text-white mr-2 hidden xl:inline truncate max-w-[220px]">{displayTitle}</span>
                         <div className="w-px h-5 bg-[#3a332e] mx-0.5 shrink-0" />
                         {VIEWS.map(viewBtn)}
                         <div className="w-px h-5 bg-[#3a332e] mx-0.5 shrink-0" />
@@ -792,8 +1247,8 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                         </button>
                         <button
                             onClick={() => setCutMode((v) => !v)}
-                            disabled={!isReady}
-                            title="Cut view: sección 2D por plano libre con espesor y medición"
+                            disabled={!isReady || (hud.visibleCount ?? 0) === 0}
+                            title="Cut view: sección 2D por plano libre con espesor y medición. Actúa sobre la malla visible (combinada si hay varios modelos)."
                             className={`flex items-center gap-1.5 px-2 py-1.5 rounded-[3px] text-[10px] font-black uppercase tracking-widest transition-colors shrink-0 disabled:opacity-40 ${cutMode ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/70 hover:text-white hover:bg-white/10'}`}
                         >
                             <Slice size={13} /> <span className="hidden lg:inline">Corte</span>
@@ -850,11 +1305,119 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                             <div ref={containerRef} className="absolute inset-0" style={{ touchAction: 'none' }} />
                             <div ref={notesOverlayRef} className="absolute inset-0 pointer-events-none overflow-hidden" />
 
+                            {/* V6: lista de modelos del caso (mostrar/ocultar, arcada, comparar) */}
+                            {showModelsPanel && isReady && (
+                                <div className="absolute top-3 left-3 z-20 w-64 max-w-[78vw] rounded-md border border-[#3a332e] bg-[#1B1714]/95 backdrop-blur-sm shadow-xl">
+                                    <div className="flex items-center gap-1.5 px-2.5 py-2 border-b border-[#3a332e]">
+                                        <Layers size={12} className="text-[#D3A9A0] shrink-0" />
+                                        <span className="text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/80 truncate">
+                                            Modelos <span className="text-[#D3A9A0] tabular-nums">{hud.visibleCount}/{totalEntries}</span>
+                                        </span>
+                                        <button
+                                            onClick={() => setModelsCollapsed((v) => !v)}
+                                            aria-label={modelsCollapsed ? 'Expandir lista de modelos' : 'Colapsar lista de modelos'}
+                                            className="ml-auto p-0.5 text-[#D9D2C7]/60 hover:text-white"
+                                        >
+                                            {modelsCollapsed ? <ChevronDown size={13} /> : <ChevronUp size={13} />}
+                                        </button>
+                                    </div>
+                                    {!modelsCollapsed && (
+                                        <div className="p-1.5 space-y-1 max-h-[46vh] overflow-y-auto">
+                                            {modelsMeta.map((m) => {
+                                                const on = visibleIds.includes(m.id);
+                                                const effectiveArch = m.isSplit ? null : (archOverrides[m.id] || m.autoArch || null);
+                                                return (
+                                                    <div
+                                                        key={m.id}
+                                                        className={`rounded-[3px] border px-1.5 py-1.5 transition-colors ${on ? 'border-[#D3A9A0]/35 bg-[#241F1B]' : 'border-transparent opacity-60'}`}
+                                                    >
+                                                        <div className="flex items-center gap-1.5">
+                                                            <button
+                                                                onClick={() => handleToggleModel(m.id)}
+                                                                aria-label={`${on ? 'Ocultar' : 'Mostrar'} ${m.name}`}
+                                                                aria-pressed={on}
+                                                                title={on ? 'Ocultar modelo' : 'Mostrar modelo'}
+                                                                className={`shrink-0 p-1 rounded-[3px] transition-colors ${on ? 'text-[#D3A9A0] hover:bg-white/10' : 'text-[#D9D2C7]/50 hover:text-white hover:bg-white/10'}`}
+                                                            >
+                                                                {on ? <Eye size={13} /> : <EyeOff size={13} />}
+                                                            </button>
+                                                            <span title={m.name} className="flex-1 min-w-0 truncate text-[10px] font-bold text-[#D9D2C7]">{m.name}</span>
+                                                            <button
+                                                                onClick={() => handleSoloModel(m.id)}
+                                                                title="Mostrar solo este modelo"
+                                                                aria-label={`Mostrar solo ${m.name}`}
+                                                                className="shrink-0 px-1 py-0.5 rounded-[3px] text-[8px] font-black uppercase tracking-widest text-[#D9D2C7]/50 hover:text-white hover:bg-white/10"
+                                                            >
+                                                                Solo
+                                                            </button>
+                                                        </div>
+                                                        <div className="mt-1 pl-6 flex items-center gap-1.5">
+                                                            {m.isSplit ? (
+                                                                <span className="text-[8px] font-black uppercase tracking-widest text-[#7FC8A9]/80">2 arcadas en archivo · splitJaws</span>
+                                                            ) : (
+                                                                <>
+                                                                    <select
+                                                                        value={archOverrides[m.id] || 'auto'}
+                                                                        onChange={(e) => handleArchOverride(m.id, e.target.value)}
+                                                                        aria-label={`Arcada de ${m.name}`}
+                                                                        title="Arcada del modelo: Auto (por metadata/nombre/ruta), Superior o Inferior"
+                                                                        className="text-[9px] font-black uppercase tracking-wider bg-[#241F1B] border border-[#3a332e] rounded-[3px] px-1 py-0.5 text-[#D9D2C7]/80 outline-none focus:border-[#D3A9A0]"
+                                                                    >
+                                                                        <option value="auto">Auto ({m.autoArch === 'upper' ? 'sup' : m.autoArch === 'lower' ? 'inf' : 'sin pista'})</option>
+                                                                        <option value="upper">Superior</option>
+                                                                        <option value="lower">Inferior</option>
+                                                                    </select>
+                                                                    {effectiveArch && (
+                                                                        <span className={`text-[8px] font-black uppercase tracking-widest px-1 py-0.5 rounded-[2px] ${effectiveArch === 'upper' ? 'bg-[#D3A9A0]/20 text-[#D3A9A0]' : 'bg-[#7FC8A9]/15 text-[#7FC8A9]'}`}>
+                                                                            {effectiveArch === 'upper' ? 'Sup' : 'Inf'}
+                                                                        </span>
+                                                                    )}
+                                                                </>
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                );
+                                            })}
+                                            {loadErrors.map((e) => (
+                                                <div key={`err-${e.id}`} className="flex items-start gap-1.5 rounded-[3px] border border-red-400/20 bg-red-400/5 px-1.5 py-1.5">
+                                                    <AlertCircle size={12} className="text-red-400 shrink-0 mt-0.5" />
+                                                    <div className="min-w-0">
+                                                        <p className="truncate text-[9px] font-bold text-[#D9D2C7]/70" title={e.name}>{e.name}</p>
+                                                        <p className="text-[8px] font-bold text-red-300/70 leading-relaxed">No se pudo cargar: {e.error}</p>
+                                                    </div>
+                                                </div>
+                                            ))}
+                                            <div className="flex items-center justify-between gap-1 pt-1.5 border-t border-[#3a332e]">
+                                                <button
+                                                    onClick={handleShowAll}
+                                                    className="px-1.5 py-1 rounded-[3px] text-[8px] font-black uppercase tracking-widest text-[#D9D2C7]/60 hover:text-white hover:bg-white/10"
+                                                >
+                                                    Mostrar todos
+                                                </button>
+                                                <button
+                                                    onClick={handleCompareToggle}
+                                                    aria-pressed={compareArchs}
+                                                    title="Comparar arcadas: superior sobre inferior en el plano oclusal (solo traslación, 1 mm de luz)"
+                                                    className={`flex items-center gap-1 px-1.5 py-1 rounded-[3px] text-[8px] font-black uppercase tracking-widest transition-colors ${compareArchs ? 'bg-[#D3A9A0] text-[#241F1B]' : 'text-[#D9D2C7]/60 border border-[#3a332e] hover:text-white hover:bg-white/10'}`}
+                                                >
+                                                    <Layers size={10} /> Comparar arcadas
+                                                </button>
+                                            </div>
+                                            <p className="px-1 pt-1 text-[8px] font-bold text-[#D9D2C7]/40 leading-relaxed">
+                                                {compareArchs
+                                                    ? 'La superior se coloca sobre la inferior (1 mm de luz). Solo si ambas arcadas están identificadas.'
+                                                    : 'Comparación apagada: cada archivo conserva su posición original.'}
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             {status === 'loading' && (
                                 <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-[#D9D2C7]">
                                     <Loader2 size={32} className="animate-spin text-[#D3A9A0]" />
                                     <p className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7]/70">
-                                        {busy ? 'Analizando malla...' : 'Cargando modelo 3D...'}
+                                        {loadingMsg || (busy ? 'Analizando malla...' : 'Cargando modelo 3D...')}
                                     </p>
                                 </div>
                             )}
@@ -863,6 +1426,13 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                                     <AlertCircle size={32} className="text-red-400" />
                                     <p className="text-sm font-black text-white uppercase tracking-widest">Error al abrir el archivo</p>
                                     <p className="text-[12px] text-white/60 max-w-sm font-medium">{errorMsg}</p>
+                                </div>
+                            )}
+                            {isReady && (hud.visibleCount ?? 0) === 0 && (
+                                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 pointer-events-none text-center px-6">
+                                    <EyeOff size={24} className="text-[#D3A9A0]/60" />
+                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7]/70">Sin modelos visibles</p>
+                                    <p className="text-[10px] font-bold text-[#D9D2C7]/40 max-w-xs">Activa uno o más modelos en la lista para verlos, medirlos o cortarlos.</p>
                                 </div>
                             )}
                             {isReady && measureMode && (
@@ -944,20 +1514,30 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                             thickness={cutThickness}
                             onThickness={setCutThickness}
                             onClose={() => setCutMode(false)}
+                            scopeNote={cutScopeNote}
                         />
                     )}
 
                     {/* Sidebar HUD */}
-                    <div className="w-52 shrink-0 border-l border-[#3a332e] bg-[#1B1714] p-3 overflow-y-auto hidden md:block">
+                    <div className="w-60 shrink-0 border-l border-[#3a332e] bg-[#1B1714] p-3 overflow-y-auto hidden md:block">
                         <div className="flex items-center gap-2 mb-3">
                             <Info size={13} className="text-[#D3A9A0]" />
                             <span className="text-[10px] font-black uppercase tracking-widest text-[#D9D2C7]/80">Modelo</span>
                         </div>
                         {hud.dims && (
                             <div className="space-y-1.5 text-[10px] font-bold text-[#D9D2C7]/80">
+                                {(hud.totalCount ?? 0) > 1 && (
+                                    <p><span className="text-white/40">Visibles:</span> {hud.visibleCount} de {hud.totalCount}</p>
+                                )}
                                 <p><span className="text-white/40">Dimensiones:</span> {fmtMm(hud.dims.x)}×{fmtMm(hud.dims.y)}×{fmtMm(hud.dims.z)} mm</p>
                                 <p><span className="text-white/40">Triángulos:</span> {hud.triangles.toLocaleString('es-CL')}</p>
-                                <p><span className="text-white/40">Arcadas:</span> {hud.jawMode === 'split' ? 'Superior + inferior detectadas' : 'Malla única'}</p>
+                                <p><span className="text-white/40">Arcadas:</span> {hud.archSummary || (hud.jawMode === 'split' ? 'Superior + inferior detectadas' : 'Malla única')}</p>
+                                {compositionNote && (
+                                    <p className="text-[9px] font-bold text-[#7FC8A9]/70 leading-relaxed">{compositionNote}</p>
+                                )}
+                                {cutMode && (
+                                    <p className="text-[9px] font-bold text-[#D3A9A0]/80 leading-relaxed">{cutScopeNote}</p>
+                                )}
                                 {measurements.length > 0 && (
                                     <div className="pt-2">
                                         <p className="text-white/40 uppercase tracking-widest mb-1">Mediciones</p>
@@ -969,11 +1549,19 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
                             </div>
                         )}
                         <div className="h-px bg-[#3a332e] my-3" />
+                        <div className="rounded-[3px] border border-[#3a332e] bg-[#241F1B] p-2">
+                            <p className="text-[9px] font-black uppercase tracking-widest text-[#D3A9A0]/80">Flujo CAD/CAM</p>
+                            <p className="mt-1 text-[9px] font-bold leading-relaxed text-[#D9D2C7]/50">
+                                Preparado para revisión y flujo CAD/CAM. Sin fresado ni validación clínica; no reemplaza software CAD.
+                            </p>
+                        </div>
+                        <div className="h-px bg-[#3a332e] my-3" />
                         <div className="space-y-1 text-[9px] font-bold text-[#D9D2C7]/40 uppercase tracking-wider leading-relaxed">
                             <p>Arrastre izq: rotar</p>
                             <p>Clic der: pan · Rueda: zoom</p>
                             <p>M: medir · R: reset · Esc: cerrar</p>
                             {cutMode && <p>Corte: manija central mueve el plano, bordes giran</p>}
+                            {showModelsPanel && <p>Lista de modelos: ojo muestra/oculta · Solo aísla</p>}
                         </div>
                     </div>
                 </div>
@@ -987,6 +1575,45 @@ export default function StlViewerModal({ file, signedUrl, storagePath, fileName,
         </div>,
         document.body
     );
+}
+
+// ============================================================================
+// Helpers de carga multi-STL (fuera del componente; no importan three.js)
+// ============================================================================
+function baseNameOf(value) {
+    return String(value || '').split('?')[0].split('#')[0].split(/[\\/]/).pop() || '';
+}
+
+/** Convierte una entrada de `patient.files` en descriptor de carga. */
+function descriptorFromEntry(entry) {
+    const rawUrl = typeof entry.url === 'string' ? entry.url : '';
+    // Para STL el bucket es privado: si hay `path`/`storagePath`, SIEMPRE se
+    // resuelve URL firmada (el `url` público legacy del entry puede dar 403).
+    // `signedUrl` explícito (p. ej. el del archivo activo) sí se usa directo.
+    const path = entry.path || entry.storagePath || (rawUrl && !/^https?:\/\//i.test(rawUrl) ? rawUrl : null);
+    const direct = entry.signedUrl || (!path && /^https?:\/\//i.test(rawUrl) ? rawUrl : null);
+    return {
+        id: stlEntryKey(entry) || `stl-${Math.random().toString(36).slice(2, 9)}`,
+        name: entry.name || entry.fileName || baseNameOf(path || direct) || 'Modelo STL',
+        path: path || null,
+        signedUrl: direct || null,
+        file: entry.file || null,
+        entry,
+    };
+}
+
+/** ¿El descriptor corresponde a la entrada activa (id, path, url o nombre)? */
+function descriptorMatchesActive(desc, active) {
+    if (!desc || !active) return false;
+    const activeVals = [active.id, active.fileId, active.path, active.storagePath, active.url, active.signedUrl, active.name, active.fileName]
+        .filter((v) => v != null && String(v).trim() !== '').map(String);
+    if (!activeVals.length) return false;
+    const descVals = [desc.id, desc.path, desc.name, desc.signedUrl, desc.entry?.id, desc.entry?.fileId, desc.entry?.path, desc.entry?.storagePath, desc.entry?.url, desc.entry?.name, desc.entry?.fileName]
+        .filter((v) => v != null && String(v).trim() !== '').map(String);
+    if (activeVals.some((key) => descVals.includes(key))) return true;
+    const activeBases = activeVals.map(baseNameOf).filter(Boolean);
+    const descBases = descVals.map(baseNameOf).filter(Boolean);
+    return activeBases.some((key) => descBases.includes(key));
 }
 
 // three.js se importa dinámicamente una sola vez por sesión (singleton de módulo)

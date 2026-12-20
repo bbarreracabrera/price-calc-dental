@@ -15,7 +15,10 @@ const ViewerFallback = () => (
 );
 
 // --- COMPONENTE DE SEGURIDAD: URLS FIRMADAS PARA BUCKET PRIVADO ---
-export const PrivateImage = ({ img, onClick, className }) => {
+// `dicomFiles`/`stlFiles`/`caseLabel` (opcionales) traen el lote del mismo
+// `group` para que el visor muestre la serie/caso completo; si no vienen
+// (archivos legacy sin `group`), se mantiene el comportamiento de un archivo.
+export const PrivateImage = ({ img, onClick, className, dicomFiles, stlFiles, caseLabel }) => {
     const [dicomOpen, setDicomOpen] = useState(false);
     const [stlOpen, setStlOpen] = useState(false);
     const [signedUrl, setSignedUrl] = useState(null);
@@ -48,8 +51,10 @@ export const PrivateImage = ({ img, onClick, className }) => {
     const ext = getExtension(img.path || img.url || signedUrl);
     const isPdf = ext === 'pdf';
     const isImage = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp'].includes(ext) || signedUrl.includes('image/');
-    const isDicom = ['dcm', 'dicom'].includes(ext);
-    const isStl = ext === 'stl';
+    // El `kind` persistido manda: cubre carpetas CBCT con cortes sin extensión,
+    // `.ima` o DICOM renombrados. La extensión queda como fallback legacy.
+    const isDicom = img.kind === 'dicom' || ['dcm', 'dicom', 'ima'].includes(ext);
+    const isStl = img.kind === 'stl' || ext === 'stl';
     const isZip = ['zip', 'rar'].includes(ext);
 
     if (isPdf || isDicom || isStl || isZip || !isImage) {
@@ -80,6 +85,9 @@ export const PrivateImage = ({ img, onClick, className }) => {
                         signedUrl={signedUrl}
                         storagePath={img.path || img.url}
                         fileName={(img.path || img.url || '').split('/').pop()}
+                        dicomFiles={img.group ? dicomFiles : undefined}
+                        activeFileId={img.group ? img.id : undefined}
+                        caseLabel={img.group ? caseLabel : undefined}
                         onClose={() => setDicomOpen(false)}
                     />
                 </Suspense>
@@ -90,6 +98,9 @@ export const PrivateImage = ({ img, onClick, className }) => {
                         signedUrl={signedUrl}
                         storagePath={img.path || img.url}
                         fileName={(img.path || img.url || '').split('/').pop()}
+                        stlFiles={img.group ? stlFiles : undefined}
+                        activeFileId={img.group ? img.id : undefined}
+                        caseLabel={img.group ? caseLabel : undefined}
                         onClose={() => setStlOpen(false)}
                     />
                 </Suspense>

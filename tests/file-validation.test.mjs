@@ -6,6 +6,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { hasSafeFileSignature, isBlockedUpload } from '../src/utils/fileSignatures.js';
+import {
+    classifyImagingFile,
+    fileExtension,
+    hasDicomSignature,
+} from '../src/utils/imagingFiles.js';
 
 const bytes = (...values) => new Uint8Array(values);
 const text = (value) => new TextEncoder().encode(value);
@@ -67,5 +72,60 @@ test('bloquea HTML/SVG/JS por extensión o MIME, pero permite DICOM/STL/PDF/imag
         ['radiografia.dicom', ''],
     ]) {
         assert.equal(isBlockedUpload(name, mime), false, `${name} / ${mime}`);
+    }
+});
+
+test('fileExtension y classifyImagingFile distinguen DICOM, STL, imagen, PDF y otros', () => {
+    assert.equal(fileExtension('CBCT/Serie A/IMG0001.DCM'), 'dcm');
+    assert.equal(fileExtension('modelo.STL'), 'stl');
+    assert.equal(fileExtension('sin-extension'), '');
+    assert.equal(fileExtension('carpeta.con.puntos/archivo'), '');
+    assert.equal(classifyImagingFile({ name: 'IMG0001.dcm', type: '' }), 'dicom');
+    assert.equal(classifyImagingFile({ name: 'slices.IMA', type: 'application/octet-stream' }), 'dicom');
+    assert.equal(classifyImagingFile({ name: 'DICOMDIR', type: 'application/dicom' }), 'dicom');
+    assert.equal(classifyImagingFile({ name: 'arcada.stl', type: '' }), 'stl');
+    assert.equal(classifyImagingFile({ name: 'arcada.BIN', type: 'model/stl' }), 'stl');
+    assert.equal(classifyImagingFile({ name: 'foto.JPG', type: '' }), 'image');
+    assert.equal(classifyImagingFile({ name: 'foto.png', type: 'image/png' }), 'image');
+    assert.equal(classifyImagingFile({ name: 'informe.pdf', type: 'application/pdf' }), 'pdf');
+    assert.equal(classifyImagingFile({ name: 'nota.docx', type: 'application/octet-stream' }), 'other');
+    // HTML/SVG nunca se clasifican como imagen (además isBlockedUpload los rechaza).
+    assert.equal(classifyImagingFile({ name: 'pagina.html', type: 'text/html' }), 'other');
+    assert.equal(classifyImagingFile({ name: 'logo.svg', type: 'image/svg+xml' }), 'other');
+    assert.equal(classifyImagingFile({ name: 'logo.svg', type: 'image/png' }), 'other');
+});
+
+test('firma DICOM: exige "DICM" en el offset 128 y no confunde texto/SVG con DICOM', () => {
+    const valid = new Uint8Array(132);
+    valid.set(new TextEncoder().encode('DICM'), 128);
+    assert.equal(hasDicomSignature(valid), true);
+    assert.equal(hasDicomSignature(valid.slice(0, 131)), false);
+    assert.equal(hasDicomSignature(new TextEncoder().encode('DICM')), false);
+    assert.equal(hasDicomSignature(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"></svg>')), false);
+    assert.equal(hasDicomSignature(new TextEncoder().encode('<?xml version="1.0"?>')), false);
+    assert.equal(hasDicomSignature(null), false);
+    assert.equal(hasDicomSignature(undefined), false);
+});
+
+test('un DICOM/STL legítimo no se bloquea aunque el navegador reporte MIME genérico o vacío', () => {
+    for (const [name, mime] of [
+        ['IMG0001.dcm', ''],
+        ['IMG0002.DCM', 'application/octet-stream'],
+        ['corte.ima', 'application/octet-stream'],
+        ['DICOMDIR', ''],
+        ['maxilar.stl', ''],
+        ['mandibula.STL', 'application/octet-stream'],
+        ['modelo.stl', 'model/stl'],
+    ]) {
+        assert.equal(isBlockedUpload(name, mime), false, `${name} / ${mime || '(vacío)'}`);
+    }
+    // Lo bloqueado por extensión sigue bloqueado aunque el MIME finja ser DICOM/STL.
+    for (const [name, mime] of [
+        ['estudio.dcm.html', 'application/dicom'],
+        ['modelo.stl.svg', 'model/stl'],
+        ['foto.png', 'image/svg+xml'],
+        ['pagina.htm', 'application/dicom'],
+    ]) {
+        assert.equal(isBlockedUpload(name, mime), true, `${name} / ${mime}`);
     }
 });

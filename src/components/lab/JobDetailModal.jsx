@@ -1,7 +1,9 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { X, User, Calendar, FileText, Palette, Mail, ArrowRight, Loader2, Files, UploadCloud, Send, MessageSquare } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { X, User, Calendar, FileText, Palette, Mail, ArrowRight, Loader2, Files, UploadCloud, MessageSquare } from 'lucide-react';
 import { supabase } from '../../supabase';
 import LabFileGallery from './LabFileGallery';
+import LabChatThread from './LabChatThread.jsx';
+import { sendChatMessage, markChatRead } from './labChatService.js';
 import { getSecureUrl } from '../../utils/securityFixes';
 
 const STATUS_FLOW   = ['recibido', 'cad_cam', 'ceramica', 'listo', 'despachado'];
@@ -23,25 +25,10 @@ const formatDate = (str) => {
     }
 };
 
-// C6: mensaje del chat clínica-lab, persistido en lab_works.data.messages
-// [{id, from:'clinic'|'lab', text, at, readLab}]. Helper a nivel de módulo
-// para mantener la pureza de render (Date.now fuera del alcance del compilador).
-const buildChatMessage = (from, text) => ({
-    id: Date.now().toString() + Math.random().toString(36).slice(2, 6),
-    from,
-    text,
-    at: new Date().toISOString(),
-    readLab: from === 'lab',
-});
-
 export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, session, onRefresh }) {
     const [labFiles, setLabFiles] = useState([]);
     const [loadingFiles, setLoadingFiles] = useState(false);
     const [uploadingLabFile, setUploadingLabFile] = useState(false);
-    // C6: chat clínica-lab por trabajo
-    const [chatInput, setChatInput] = useState('');
-    const chatEndRef = useRef(null);
-
     // Cargar archivos de lab_work_files al abrir el modal (y tras subir/eliminar)
     const loadFiles = React.useCallback(async () => {
         if (!job?.id) return;
@@ -59,11 +46,17 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
 
     useEffect(() => { loadFiles(); }, [loadFiles]);
 
-    // C6: autoscroll del thread al fondo cuando llega un mensaje nuevo
+    // C6/G2: al abrir el detalle, el lab marca como leídos los mensajes de la
+    // clínica (por si el modal se abrió sin pasar por el click del kanban).
+    // Idempotente: markChatRead solo escribe si había no leídos.
     useEffect(() => {
-        const n = Array.isArray(job?.messages) ? job.messages.length : 0;
-        if (n > 0) chatEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-    }, [job?.id, Array.isArray(job?.messages) ? job.messages.length : 0]); // eslint-disable-line react-hooks/exhaustive-deps
+        if (!job?.id) return undefined;
+        let cancelled = false;
+        markChatRead(supabase, job.id, 'lab').then((res) => {
+            if (!cancelled && res?.ok && res.changed) onRefresh?.();
+        }).catch((e) => console.error('[JobDetailModal] marcar leído:', e?.message || e));
+        return () => { cancelled = true; };
+    }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!job) return null;
 
@@ -72,32 +65,18 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
     // así que el thread se actualiza solo cuando llega un mensaje nuevo.
     const messages = Array.isArray(job.messages) ? job.messages : [];
 
-    // Envío con el mismo update de lab_works que usa updateJobStatus
-    // (merge sobre data JSONB + refresh para que el kanban y el badge reaccionen).
-    const handleSendChat = async () => {
-        const text = chatInput.trim();
-        if (!text || !job.id) return;
-        setChatInput('');
-        const existingData = job.data || {};
-        const prev = Array.isArray(existingData.messages) ? existingData.messages : [];
-        const { error } = await supabase
-            .from('lab_works')
-            .update({
-                data: { ...existingData, messages: [...prev, buildChatMessage('lab', text)] },
-            })
-            .eq('id', job.id);
-        if (error) {
-            notify?.('Error al enviar el mensaje');
-            return;
+    // Envío del laboratorio: relee la fila fresca (labChatService), agrega el
+    // mensaje con from:'lab' (readClinic:false) y refresca el kanban para que
+    // el hilo vivo y el badge de no leídos de la clínica reaccionen.
+    const handleSendChat = async (text) => {
+        if (!job.id) return false;
+        const res = await sendChatMessage(supabase, job.id, 'lab', text);
+        if (!res.ok) {
+            notify?.(res.message || 'Error al enviar el mensaje', 'error');
+            return false;
         }
         onRefresh?.();
-    };
-
-    const handleChatKeyDown = (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            handleSendChat();
-        }
+        return true;
     };
 
     const currentIdx = STATUS_FLOW.indexOf(job.status);
@@ -252,46 +231,15 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
                         </Section>
                     )}
 
-                    {/* C6: CHAT CLÍNICA-LAB POR TRABAJO */}
+                    {/* G2: CHAT CLÍNICA ↔ LAB POR TRABAJO (hilo compartido) */}
                     <Section icon={<MessageSquare size={15} />} title={`Conversación con la clínica${messages.length > 0 ? ` (${messages.length})` : ''}`}>
-                        {messages.length === 0 ? (
-                            <p className="text-xs text-[#8A7F74] font-bold italic">Sin mensajes aún. Escribe abajo para coordinar este trabajo con la clínica.</p>
-                        ) : (
-                            <div className="max-h-64 overflow-y-auto custom-scrollbar bg-[#FBFAF8]/60 border border-[#D9D2C7]/40 rounded-[3px] p-3 space-y-2">
-                                {messages.map(m => (
-                                    <div key={m.id} className={`flex ${m.from === 'clinic' ? 'justify-end' : 'justify-start'}`}>
-                                        <div className={`max-w-[80%] px-3 py-2 rounded-[3px] ${
-                                            m.from === 'clinic'
-                                                ? 'bg-[#46523C] text-white rounded-br-sm'
-                                                : 'bg-[#FBFAF8] border border-[#D9D2C7]/70 text-[#241F1B] rounded-bl-sm'
-                                        }`}>
-                                            <p className="text-[10px] font-black uppercase tracking-widest opacity-70 mb-0.5">
-                                                {m.from === 'clinic' ? 'Clínica' : 'Laboratorio'} · {m.at ? new Date(m.at).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
-                                            </p>
-                                            <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>
-                                        </div>
-                                    </div>
-                                ))}
-                                <div ref={chatEndRef} />
-                            </div>
-                        )}
-                        <div className="flex items-center gap-2 mt-3">
-                            <input
-                                type="text"
-                                value={chatInput}
-                                onChange={e => setChatInput(e.target.value)}
-                                onKeyDown={handleChatKeyDown}
-                                placeholder="Escribe un mensaje a la clínica..."
-                                className="flex-1 px-4 py-2.5 bg-white border border-[#D9D2C7] rounded-[3px] text-sm text-[#241F1B] placeholder-[#8A7F74] focus:outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors"
-                            />
-                            <button
-                                onClick={handleSendChat}
-                                disabled={!chatInput.trim()}
-                                className={`p-2.5 rounded-[3px] transition-colors ${chatInput.trim() ? 'bg-[#241F1B] text-white hover:bg-[#1a1512]' : 'bg-[#FBFAF8] text-[#D9D2C7] cursor-not-allowed'}`}
-                            >
-                                <Send size={16} />
-                            </button>
-                        </div>
+                        <LabChatThread
+                            messages={messages}
+                            viewer="lab"
+                            onSend={handleSendChat}
+                            emptyText="Sin mensajes aún. Escribe abajo para coordinar este trabajo con la clínica."
+                            placeholder="Escribe un mensaje a la clínica..."
+                        />
                     </Section>
 
                     {/* ── GALERÍA DE ARCHIVOS MÚLTIPLES ── */}

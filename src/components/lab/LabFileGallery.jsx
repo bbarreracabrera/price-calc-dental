@@ -182,7 +182,7 @@ export default function LabFileGallery({
             </div>
 
             <p className="text-[11px] text-[#5F7A61] font-bold flex items-center gap-1 mt-2">
-                <Lock size={9} /> Acceso seguro · URLs firmadas · Ley 19.628
+                <Lock size={9} /> Acceso seguro · URLs firmadas
             </p>
 
             {/* Lightbox simple de imágenes (mismo patrón de modal del resto de la app) */}
