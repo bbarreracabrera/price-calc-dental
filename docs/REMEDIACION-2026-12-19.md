@@ -549,6 +549,23 @@ Se validó la función desplegada contra el proyecto real usando una sesión tem
 
 ---
 
+## 26. DSD P0 (parcial): matemática de proporciones y mapeo FDI (20-12-2026)
+
+Primera tanda de los P0 que levantó la investigación DSD, sin tocar aún calibración, privacidad ni presentación:
+
+- **Eliminado el factor 6 de RED/PDI:** `referenceWidth` ahora significa siempre **ancho del incisivo central (mm)**. RED usa una razón recurrente (guía 0,72) desde la línea media; con 8 mm el central mide 8 mm (antes 18,24 mm) y el lateral 5,76 mm. PDI usa esos anchos y deriva el alto de cada diente con `pdiRatio`.
+- **Golden corregido:** central:lateral y lateral:canino ≈ 1,618 (canino = lateral/1,618; antes 0,95×lateral). Molares/premolares se derivan como guía decreciente. Sigue siendo una guía opcional, no una regla universal.
+- **FDI explícito:** nuevo `src/utils/dsdFdi.js`; 11/21 central, 12/22 lateral, 13/23 canino, 14/24 y 15/25 premolares, 16/26–18/28 molares. `DSDStudio.drawToothShapes` usa `getToothShapeType(box.id)` en vez de rangos numéricos.
+- **Curva de sonrisa:** se corrigió el signo (en canvas Y crece hacia abajo); el centro queda más abajo que las comisuras. Sigue siendo una sinusoide guía no anclada a bordes incisales/labio inferior.
+- **Lenguaje:** la UI habla de “Guía de proporciones (referencia editable)” y “Ancho del incisivo central”; se agregó nota de que son guías no universales y que la calibración actual es estimada (10,4 mm). `generateProportionReport` y las descripciones PDI dejaron de afirmar “universalmente bella”, “ideal”, “femenino/juvenil”, “datos clínicos reales” o “recomendada para la mayoría”.
+- **Pruebas:** `tests/dsd-proportions.test.mjs` (7) cubren RED/Golden/PDI, cajas a 80 px (no 182,4), curva, FDI y lenguaje. `npm test` = **98 pruebas**.
+
+**P0 DSD aún pendientes:** calibración real con medida conocida y persistencia de incertidumbre; consentimiento específico de imágenes faciales + bucket privado/borrado real; versionado JSON/landmarks; retirar visagismo/personalidad/beneficios de presentación y estilos; export honesto con disclaimer; E2E del lienzo. La matemática ya no produce el central de 18,24 mm, pero el DSD sigue siendo un simulador 2D de comunicación, no una predicción clínica.
+
+**Verificación:** ESLint de archivos DSD → 0E/0W; `npm test` → 98/98; `npm run build` → exit 0 (`✓ built in 46.34s`; PWA 122 entries / 7907.90 KiB); `git diff --check` limpio. Logs: `analysis/test-dsd-math.txt`, `analysis/turn25-build.txt`. Sin prueba visual/E2E del lienzo: los cambios matemáticos están cubiertos por unitarios; falta validar en el preview que las cajas se vean razonables.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

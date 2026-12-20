@@ -9,6 +9,7 @@ import {
 import {
     calculateToothBoxes, calculateSmileCurve, generateProportionReport
 } from '../utils/dsdProportions';
+import { getToothShapeType } from '../utils/dsdFdi';
 import { getAllSmileStyles, getSmileStyle } from '../utils/smileStyles';
 import DSDPresentationMode from './DSDPresentationMode';
 import DSDAssistant from './DSDAssistant';
@@ -383,13 +384,9 @@ export default function DSDStudio({
         ctx.fillStyle = '#FFF';
 
         boxes.forEach(box => {
-            const toothId = box.id;
-            let toothType = 'central';
-            if (toothId >= 12 && toothId <= 22) toothType = 'central';
-            else if (toothId >= 13 && toothId <= 23) toothType = 'lateral';
-            else if (toothId >= 14 && toothId <= 24) toothType = 'canine';
-            else if (toothId >= 15 && toothId <= 25) toothType = 'premolar';
-            else if (toothId >= 16 && toothId <= 26) toothType = 'molar';
+            // FDI explícito: 11/21 central, 12/22 lateral, 13/23 canino,
+            // 14/24 y 15/25 premolares, 16/26 a 18/28 molares.
+            const toothType = getToothShapeType(box.id);
 
             const shapePoints = style.toothShapes[toothType];
             if (!shapePoints) return;
@@ -849,21 +846,24 @@ export default function DSDStudio({
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-gray-300 text-xs">Teoría de Proporciones</label>
+                            <label className="text-gray-300 text-xs">Guía de proporciones (referencia editable)</label>
                             <select
                                 value={proportionTheory}
                                 onChange={(e) => setProportionTheory(e.target.value)}
                                 className="w-full bg-gray-700 text-white rounded p-2 text-sm"
                             >
-                                <option value="RED">RED Proportion</option>
-                                <option value="GOLDEN">Golden Proportion</option>
-                                <option value="CHU">Chu Proportion</option>
-                                <option value="PDI">PDI</option>
+                                <option value="RED">RED (recurrente)</option>
+                                <option value="GOLDEN">Áurea (guía)</option>
+                                <option value="CHU">Chu (guía)</option>
+                                <option value="PDI">PDI (ancho/alto)</option>
                             </select>
                         </div>
                         <div className="space-y-2">
-                            <label className="text-gray-300 text-xs">Ancho de referencia (mm): {referenceWidth}</label>
+                            <label className="text-gray-300 text-xs">Ancho del incisivo central (mm): {referenceWidth}</label>
                             <input type="number" min="4" max="12" value={referenceWidth} onChange={(e) => setReferenceWidth(Number(e.target.value))} className="w-full bg-gray-700 text-white rounded p-1" />
+                            <p className="text-[10px] leading-snug text-gray-400">
+                                Guías editables: no son universales ni predicen el resultado clínico. Calibración actual estimada (10,4 mm promedio) hasta ingresar una medida conocida del paciente.
+                            </p>
                         </div>
 
                         {pixelPerMM && (
