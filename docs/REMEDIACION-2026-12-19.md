@@ -650,6 +650,19 @@ Primera tanda de los P0 del plan de experiencia:
 
 ---
 
+## 33. Odontograma más legible (20-12-2026)
+
+- **Dientes más grandes:** `ToothSVG` en odontograma pasa de 42 a **52 px** (`flex-shrink-0` para que no se compriman en pantallas angostas; el lienzo ya tenía scroll horizontal). Las etiquetas V/L/P suben de opacidad 40% a 70%.
+- **Caras visibles:** el borde de las 5 zonas clínicas pasa de `#D9D2C7` / 1,2 a **`#8A7F74` / 2**, y la cara activa usa un rosa más notorio (`#D3A9A066`). Antes los bordes se veían casi invisibles al tamaño real.
+- **Leyenda:** sobre el lienzo se muestran los colores (Caries, Restauración, Sellante, Carilla) y la orientación de caras (Superior V/P; Inferior L/V). Colores centralizados en `src/utils/toothLegend.js`.
+- **Pruebas:** `tests/odontogram-legibility.test.mjs` (2) validan tamaño, bordes, leyenda y orientación. `npm test` = **117 pruebas**.
+
+**Pendiente de odontograma/perio:** la anatomía sigue siendo vectorial esquemática (no fotorrealista); no se tocaron todavía hallazgos/edición, la duplicación BOP/O'Leary, la fila Nota ni las notas de snapshot del perio; sin revisión visual/E2E. El usuario pidió además una estética más realista: eso requiere una tanda de diseño específica, no solo tamaño/contraste.
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **117/117**; `npm run build` → exit 0 (`✓ built in 42.77s`; PWA 121 entries / 7912.12 KiB); `git diff --check` limpio. Logs: `analysis/test-odontogram.txt`, `analysis/turn33-build.txt`. Sin revisión visual en navegador; conviene mirar el odontograma en desktop y móvil para confirmar tamaño/scroll y que la leyenda no desplace demasiado el lienzo.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

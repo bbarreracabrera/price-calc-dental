@@ -171,7 +171,7 @@ export const ToothSVG = ({ number, faces, status, size = 42, interactive = false
         const f = faces?.[faceId];
         if (f && FACE_COLORS[f]) return FACE_COLORS[f];
         // Foco rosado #D3A9A0: cara activa (selección) y hover usan la misma tinta
-        if (interactive && faceId === activeFace) return '#D3A9A044';
+        if (interactive && faceId === activeFace) return '#D3A9A066';
         return 'transparent';
     };
 
@@ -252,8 +252,8 @@ export const ToothSVG = ({ number, faces, status, size = 42, interactive = false
                                 key={z.id}
                                 points={z.points}
                                 fill={getFaceFill(z.id)}
-                                stroke="#D9D2C7"
-                                strokeWidth={1.2}
+                                stroke="#8A7F74"
+                                strokeWidth={2}
                                 className={interactive ? 'cursor-pointer hover:fill-[#D3A9A0]/25 transition-all' : 'pointer-events-none'}
                                 onClick={handleClick(z.id)}
                             />

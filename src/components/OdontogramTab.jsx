@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Button } from './UIComponents';
 import { ToothSVG } from './ToothSystem';
+import { FACE_COLOR_LEGEND } from '../utils/toothLegend';
 import { TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED, getLocalDate, fdiLabel } from '../constants';
 import { useDialog } from './DialogProvider';
 import { diffOdontogramaSnapshot } from '../utils/diffSnapshots';
@@ -201,17 +202,17 @@ export default function OdontogramTab({
 
     // --- CASILLA INDIVIDUAL DEL ODONTOGRAMA (recuadro rellenable, sin diente dibujado) ---
     const OdontogramCell = ({ n, edgeLabelTop, edgeLabelBottom }) => (
-        <div className={`flex flex-col items-center group transition-transform relative pt-4 pb-4 ${!viewingSnapshotId ? 'cursor-pointer hover:scale-105' : ''}`}>
-            <span className="absolute top-0 text-[11px] font-black text-[#5E554E] opacity-40 group-hover:opacity-100 transition-opacity">{edgeLabelTop}</span>
+        <div className={`flex shrink-0 flex-col items-center group transition-transform relative pt-4 pb-4 ${!viewingSnapshotId ? 'cursor-pointer hover:scale-105' : ''}`}>
+            <span className="absolute top-0 text-[11px] font-black text-[#5E554E] opacity-70 group-hover:opacity-100 transition-opacity">{edgeLabelTop}</span>
             <ToothSVG
                 number={n}
                 faces={activeTeethData[n]?.faces}
                 status={activeTeethData[n]?.status}
-                size={42}
+                size={52}
                 interactive={!viewingSnapshotId}
                 onFaceClick={(face) => handleToothClick(n, face)}
             />
-            <span className="absolute bottom-0 text-[11px] font-black text-[#5E554E] opacity-40 group-hover:opacity-100 transition-opacity">{edgeLabelBottom}</span>
+            <span className="absolute bottom-0 text-[11px] font-black text-[#5E554E] opacity-70 group-hover:opacity-100 transition-opacity">{edgeLabelBottom}</span>
         </div>
     );
 
@@ -308,6 +309,16 @@ export default function OdontogramTab({
             </div>
 
             {/* LIENZO DEL ODONTOGRAMA */}
+            <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 px-2 text-[11px] font-bold text-[#5E554E]">
+                <span className="uppercase tracking-widest text-[10px] font-black text-[#8A7F74]">Leyenda</span>
+                {FACE_COLOR_LEGEND.map(f => (
+                    <span key={f.key} className="flex items-center gap-1.5">
+                        <span className="w-2.5 h-2.5 rounded-sm border border-[#8A7F74]/50" style={{ backgroundColor: f.color }} />
+                        {f.label}
+                    </span>
+                ))}
+                <span className="w-full md:w-auto text-[#8A7F74]">Superior: V = vestibular, P = palatino · Inferior: L = lingual, V = vestibular</span>
+            </div>
             <Card 
                 className={`w-full flex flex-col items-center gap-8 py-10 bg-white border-[#D9D2C7]/40 shadow-sm overflow-x-auto relative ${activeTool === 'brush' ? 'ring-2 ring-[#D3A9A0] ring-offset-2' : ''}`}
                 style={{ ...hideScrollStyles, boxShadow: 'inset 0 10px 30px -5px rgba(91,102,81,0.03)' }}
