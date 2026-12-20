@@ -10,7 +10,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { readMpToken, mpFetchWithRefresh } from "../_shared/mp-token.ts";
 
 const MP_API = "https://api.mercadopago.com";
-const DEFAULT_FRONTEND_URL = "https://shiningclouddental.vercel.app";
+const DEFAULT_FRONTEND_URL = "https://chronoasolutions.cl";
 const LINK_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 function json(body: unknown, status = 200) {

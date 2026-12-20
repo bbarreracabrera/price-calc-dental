@@ -83,7 +83,7 @@ serve(async (req) => {
         }
 
         const redirectUri = Deno.env.get("MP_REDIRECT_URI")
-            ?? `https://shiningclouddental.vercel.app/mp-oauth-callback`;
+    ?? `https://chronoasolutions.cl/mp-oauth-callback`;
 
         // Intercambio del código por tokens (OAuth de MercadoPago)
         const tokenRes = await fetch(`${MP_API}/oauth/token`, {

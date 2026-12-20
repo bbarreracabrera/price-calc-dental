@@ -197,6 +197,6 @@ body{margin:0;padding:0;background:#FDFBF7;font-family:-apple-system,BlinkMacSys
 <p class="text" style="font-size:12px">¿Necesitas reagendar? Contáctanos directamente respondiendo este correo.</p>
 </div>
 <div class="footer"><p>Enviado por <strong>${clinicName}</strong> a través de Chronoa Solutions<br>
-<a href="https://shiningclouddental.vercel.app">shiningclouddental.vercel.app</a></p></div>
+<a href="https://chronoasolutions.cl">chronoasolutions.cl</a></p></div>
 </div></body></html>`;
 }

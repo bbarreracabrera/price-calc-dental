@@ -46,7 +46,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 
 const MP_API = "https://api.mercadopago.com";
-const APP_BASE_URL = "https://shiningclouddental.vercel.app";
+const APP_BASE_URL = "https://chronoasolutions.cl";
 
 interface SecureSettingsData {
     mp_access_token?: string;

@@ -6,7 +6,7 @@
  *
  * SECRETS REQUERIDOS EN SUPABASE:
  * - MP_PLATFORM_ACCESS_TOKEN: token de la cuenta plataforma de MercadoPago
- * - SaaS_FRONTEND_URL: URL del frontend (default: https://shiningclouddental.vercel.app)
+ * - SaaS_FRONTEND_URL: URL del frontend (default: https://chronoasolutions.cl)
  */
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -80,7 +80,7 @@ serve(async (req) => {
         }
 
         const MP_PLATFORM_ACCESS_TOKEN = Deno.env.get("MP_PLATFORM_ACCESS_TOKEN");
-        const FRONTEND_URL = Deno.env.get("SaaS_FRONTEND_URL") || "https://shiningclouddental.vercel.app";
+const FRONTEND_URL = Deno.env.get("SaaS_FRONTEND_URL") || "https://chronoasolutions.cl";
 
         if (!MP_PLATFORM_ACCESS_TOKEN) {
             console.error("[saas-subscribe] MP_PLATFORM_ACCESS_TOKEN no configurada");

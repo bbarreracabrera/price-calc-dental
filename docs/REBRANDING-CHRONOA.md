@@ -66,3 +66,14 @@
 7. **Lanzamiento:** enero 2027, soft launch con el grupo de ~10 personas del dueño; se llevarán a cabo todas las funciones conversadas, con agentes coordinados por tarea para acelerar.
 
 **Equipos activos (coordinación entre sí):** `legal-researcher`, `anatomy-researcher`, `bot-architect` (esta ronda). Investigaciones previas ya completas: WhatsApp número propio, dictado IA, periodontograma SEPA y odontograma Dododentist.
+
+## 8. Estado del dominio y configuración (20-12-2026, tras compra en NIC)
+
+- El dueño compró **`chronoasolutions.cl`** directamente en NIC; descartó `.com`.
+- **Vercel:** dominio agregado al proyecto `price-calc-dental` (org `benjamins-projects-a7d5004f`). Vercel pide nameservers `ns1.vercel-dns.com` y `ns2.vercel-dns.com`; al momento de verificar, el DNS aún devolvía **NXDOMAIN** / nameservers `-` (NIC en propagación o delegación pendiente). Comprobar en el panel NIC que los dos nameservers quedaron guardados.
+- **Supabase Auth:** `site_url` actualizado a `https://chronoasolutions.cl`; allowlist agrega `https://chronoasolutions.cl/**` y conserva las URLs antiguas de `shiningclouddental.vercel.app`. Aplicado vía Management API (`patch_http=200`).
+- **Secretos Supabase:** `SaaS_FRONTEND_URL=https://chronoasolutions.cl`, `BOOKING_ALLOWED_ORIGIN=https://chronoasolutions.cl`, `MP_REDIRECT_URI=https://chronoasolutions.cl/mp-oauth-callback` (set exit 0).
+- **Vercel env:** `VITE_MP_REDIRECT_URI=https://chronoasolutions.cl/mp-oauth-callback` (Production) actualizado. **Falta agregar esa URL exacta como redirect permitido en la app de MercadoPago**; sin eso el botón “Conectar MercadoPago” fallará. También hay que actualizar `VITE_MP_CLIENT_ID` si cambia la app.
+- **Funciones redesplegadas con JWT:** `create-cxc-payment`, `invite-lab`, `mp-oauth-exchange`, `mp-proxy` (defaults/footers/redirect a `.cl`). `saas-subscribe` lee el secreto nuevo; `create-payment` y `send-reminders` aún tienen fallback/footer con la URL vieja y no se redesplegaron (revisar flags públicos antes). `RESEND_FROM_EMAIL` y verificación de dominio en Resend siguen pendientes (correos aún con remitente anterior).
+- **⚠️ Producción:** Vercel sirve en el dominio la rama `main` (deployment antiguo `8ee1aca`), no la rama `fix/seguridad-critica`. El dominio agregado apuntaría a la app **antigua** hasta fusionar PR #2 o publicar la rama en producción. No se fusionó sin autorización del dueño.
+- **Pendiente:** propagación DNS; agregar redirect MP; verificar dominio en Resend y actualizar `RESEND_FROM_EMAIL`; deploy de producción; probar login/OAuth/booking con el dominio nuevo.

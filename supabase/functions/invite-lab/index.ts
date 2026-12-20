@@ -87,7 +87,7 @@ serve(async (req) => {
         // Escapar los campos controlados por el cliente antes de interpolarlos
         const safeClinicName = escapeHTML(clinic_name);
         const safeLabName = escapeHTML(lab_name || "Laboratorio");
-        const safeMagicLink = escapeHTML(magic_link || "https://shiningclouddental.vercel.app");
+const safeMagicLink = escapeHTML(magic_link || "https://chronoasolutions.cl");
 
         const html = buildInviteHTML({
             lab_name: safeLabName,
@@ -173,6 +173,6 @@ body{margin:0;padding:0;background:#FDFBF7;font-family:-apple-system,BlinkMacSys
 <p class="disclaimer">Este enlace expira en <strong>1 hora</strong>. Si no fuiste tú o no reconoces a esta clínica, ignora este mensaje.</p>
 </div>
 <div class="footer"><p>Enviado por <strong>${clinic_name}</strong> a través de Chronoa Solutions<br>
-<a href="https://shiningclouddental.vercel.app">shiningclouddental.vercel.app</a></p></div>
+<a href="https://chronoasolutions.cl">chronoasolutions.cl</a></p></div>
 </div></body></html>`;
 }
