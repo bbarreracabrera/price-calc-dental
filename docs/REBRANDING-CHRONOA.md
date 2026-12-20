@@ -90,3 +90,11 @@
 - API Vercel `/v5/domains/chronoasolutions.cl`: **`verified: true`**, `cdnEnabled: true`, intendedNameservers `ns1/ns2.vercel-dns.com`. El CLI `vercel domains inspect` seguía mostrando caché anterior (nameservers `-`), pero la API es la fuente actual.
 - HTTP devuelve la app **antigua** (`<title>ShiningCloud | Dental</title>`) porque producción es `main`. HTTPS aún devuelve `ECONNRESET`/fallo de handshake: certificado en provisión. Reintentar; no volver a tocar NIC.
 - **Falta autorización del dueño para fusionar PR #2** y luego verificar HTTPS, login, landing, OAuth/MP y reserva pública en el dominio nuevo.
+
+### Actualización 01:20–01:25 (dominio operativo en preview; HTTPS emitido)
+
+- Causa del fallo TLS: `chronoasolutions.cl` estaba aliaseado al deployment de producción **antiguo** `price-calc-dental-8qr772xb1` (18-dic), no a la rama nueva.
+- Se creó un **alias temporal** de `chronoasolutions.cl` al preview `price-calc-dental-axh1kqp2r` (commit `2b6f5a6`, rama `fix/seguridad-critica`, CI #48 verde). Vercel emitió el certificado (`cert_Tq9ZfzGEN6iTRdTDZ2kvDm74`, 8 s) y `https://chronoasolutions.cl` responde **200** con `<title>Chronoa Solutions | Software Dental</title>`.
+- **No se fusionó PR #2.** El alias apunta a un preview de la rama; la producción de Vercel (`main`) sigue siendo la versión antigua. Cuando el dueño autorice, se fusiona y se actualiza el alias/deploy de producción.
+- Se agregaron `VITE_MP_CLIENT_ID` y `VITE_MP_REDIRECT_URI=https://chronoasolutions.cl/mp-oauth-callback` al entorno **Preview** de Vercel (faltaban; solo estaban en Production). El preview actual (2b6f5a6) se construyó antes de agregarlas: hay que redeploy/realiasar para que el OAuth use esas variables. Sigue pendiente agregar la redirect URL exacta en la app de MercadoPago.
+- HTTPS, landing y title verificados por HTTP. **No** se probó login/OAuth con navegador.
