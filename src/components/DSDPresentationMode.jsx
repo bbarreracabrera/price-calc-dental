@@ -56,7 +56,7 @@ export default function DSDPresentationMode({
                     <h2 className="text-white font-black text-lg uppercase tracking-widest">
                         {currentStyle.name}
                     </h2>
-                    <span className="text-white/40 text-sm">— {currentStyle.description}</span>
+                    <span className="text-white/40 text-sm">— Simulación 2D (guía editable)</span>
                 </div>
                 <button
                     onClick={onClose}
@@ -118,51 +118,11 @@ export default function DSDPresentationMode({
 
                     <div className="h-px bg-white/10" />
 
-                    {/* Personalidad */}
-                    <div className="space-y-3">
-                        <h4 className="text-white/40 text-xs font-black uppercase tracking-widest">
-                            Personalidad Asociada
-                        </h4>
-                        <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                                <div 
-                                    className="w-3 h-3 rounded-full"
-                                    style={{ backgroundColor: currentStyle.colorHex }}
-                                />
-                                <span className="text-white font-bold text-sm">
-                                    {presentation.personality.primary}
-                                </span>
-                                <span className="text-white/40 text-sm">
-                                    ({presentation.personality.secondary})
-                                </span>
-                            </div>
-                            <div className="flex flex-wrap gap-2 mt-2">
-                                {presentation.personality.traits.map((trait, i) => (
-                                    <span
-                                        key={i}
-                                        className="px-2 py-1 bg-white/5 border border-white/10 rounded text-white/70 text-[11px] font-medium"
-                                    >
-                                        {trait}
-                                    </span>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="h-px bg-white/10" />
-
-                    {/* Beneficios */}
-                    <div className="space-y-3">
-                        <h4 className="text-white/40 text-xs font-black uppercase tracking-widest">
-                            Beneficios de Este Diseño
-                        </h4>
-                        <div className="space-y-2">
-                            {presentation.benefits.map((benefit, i) => (
-                                <p key={i} className="text-white/70 text-sm">
-                                    {benefit}
-                                </p>
-                            ))}
-                        </div>
+                    {/* Disclaimer obligatorio de simulación */}
+                    <div className="rounded-lg border border-amber-400/30 bg-amber-400/10 p-3">
+                        <p className="text-amber-200 text-xs leading-relaxed font-bold">
+                            {presentation.disclaimer}
+                        </p>
                     </div>
 
                     <div className="h-px bg-white/10" />
@@ -170,7 +130,7 @@ export default function DSDPresentationMode({
                     {/* Proporciones */}
                     <div className="space-y-2">
                         <h4 className="text-white/40 text-xs font-black uppercase tracking-widest">
-                            Teoría de Proporciones
+                            Guía de proporciones
                         </h4>
                         <div className="bg-white/5 border border-white/10 rounded-lg p-3 space-y-1">
                             <p className="text-white font-bold text-sm">
@@ -180,18 +140,6 @@ export default function DSDPresentationMode({
                                 {presentation.proportions.description}
                             </p>
                         </div>
-                    </div>
-
-                    <div className="h-px bg-white/10" />
-
-                    {/* Ideal Para */}
-                    <div className="space-y-2">
-                        <h4 className="text-white/40 text-xs font-black uppercase tracking-widest">
-                            Ideal Para
-                        </h4>
-                        <p className="text-white/70 text-sm italic">
-                            "{presentation.idealFor}"
-                        </p>
                     </div>
 
                     {/* Action Buttons */}

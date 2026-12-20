@@ -628,11 +628,15 @@ export const generateStylePresentation = (styleId) => {
     if (!style) return null;
 
     return {
-        title: style.proposal.title,
-        description: style.proposal.description,
-        personality: style.personality,
-        benefits: style.proposal.benefits,
-        idealFor: style.proposal.idealFor,
+        // Presentación neutral: los estilos son formas de referencia para
+        // comunicar una simulación, no rasgos de personalidad ni beneficios
+        // clínicos prometidos. No se exponen los textos de marketing antiguos.
+        title: style.name,
+        description: 'Forma dental de referencia para la simulación visual. Es una guía editable de comunicación, no una recomendación ni una predicción del resultado clínico.',
+        personality: null,
+        benefits: [],
+        idealFor: '',
+        disclaimer: 'Simulación 2D de comunicación. No es una predicción del resultado clínico: la forma final depende de la evaluación, el laboratorio y las pruebas clínicas. Las proporciones son guías editables y no universales.',
         clinical: style.clinical,
         proportions: style.proportions,
         visual: style.visual

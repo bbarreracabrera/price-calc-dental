@@ -1,5 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import {
     calculateREDProportion,
     calculateGoldenProportion,
@@ -9,6 +12,9 @@ import {
     generateProportionReport,
 } from '../src/utils/dsdProportions.js';
 import { getToothShapeType } from '../src/utils/dsdFdi.js';
+import { getAllSmileStyles, generateStylePresentation } from '../src/utils/smileStyles.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 const near = (a, b, eps = 0.001) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
@@ -80,4 +86,21 @@ test('reporte de proporciones usa lenguaje neutral y sin claims universales', ()
         const text = [report.description, ...(report.advantages || []), report.clinical_use].join(' ');
         assert.doesNotMatch(text, /Universalmente reconocida|Ideal para|femenino|juvenil|Basada en datos clínicos reales|Recomendada para la mayoría de casos/);
     }
+});
+
+test('presentación DSD: sin personalidad/beneficios, con disclaimer y sin descripciones de marketing', () => {
+    const styles = getAllSmileStyles();
+    assert.ok(styles.length > 0);
+    for (const style of styles) {
+        const p = generateStylePresentation(style.id);
+        assert.ok(p);
+        assert.equal(p.personality, null);
+        assert.deepEqual(p.benefits, []);
+        assert.equal(p.idealFor, '');
+        assert.match(p.disclaimer, /Simulación 2D/);
+        assert.doesNotMatch(p.description, /personalidad|ideal|juvenil|femenin|beneficio|universal/i);
+    }
+    const ui = readFileSync(join(root, 'src/components/DSDPresentationMode.jsx'), 'utf8');
+    assert.match(ui, /presentation\.disclaimer/);
+    assert.doesNotMatch(ui, /Personalidad Asociada|Beneficios de Este Diseño|Ideal Para/);
 });

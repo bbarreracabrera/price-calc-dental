@@ -566,6 +566,18 @@ Primera tanda de los P0 que levantó la investigación DSD, sin tocar aún calib
 
 ---
 
+## 27. DSD P0 (parcial): presentación sin visagismo y con disclaimer (20-12-2026)
+
+- `generateStylePresentation` ya no expone personalidad, beneficios ni “ideal para”: devuelve `personality: null`, `benefits: []`, `idealFor: ''` y una descripción neutral. Los textos de marketing antiguos siguen en las definiciones de estilos, pero **no se muestran** en la presentación.
+- `DSDPresentationMode` elimina las secciones “Personalidad Asociada”, “Beneficios de Este Diseño” e “Ideal Para”; agrega un **aviso ámbar obligatorio** de simulación 2D (no es predicción del resultado; la forma final depende de evaluación, laboratorio y pruebas clínicas; proporciones guía no universales). El encabezado muestra “Simulación 2D (guía editable)” en vez de la descripción de marketing.
+- Prueba nueva en `tests/dsd-proportions.test.mjs`: recorre todos los estilos y verifica presentación neutral + disclaimer + ausencia de secciones retiradas. `npm test` = **99 pruebas**.
+
+**Sigue pendiente P0:** calibración real, consentimiento/privacidad de imágenes, versionado JSON/landmarks, export con marca de agua/disclaimer, y terminar de limpiar los textos de marketing de `smileStyles` (aunque ya no se muestran en la propuesta).
+
+**Verificación:** lint de archivos DSD → 0E/0W; `npm test` → 99/99; `npm run build` → exit 0 (`✓ built in 1m 4s`; PWA 122 entries / 7907.21 KiB); `git diff --check` limpio. Logs: `analysis/test-dsd-presentation.txt`, `analysis/turn26-build.txt`. Sin E2E visual de la presentación.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
