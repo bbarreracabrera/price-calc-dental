@@ -706,6 +706,36 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 37. Informes legales, activos anatómicos y bot estándar; gate de voz (20-12-2026)
+
+### 37.1 Revisión legal chilena (`analysis/legal-review-chile-2027.md`)
+
+- **Ley 21.719 rige desde el 15-10-2027** (postergada por Ley 21.855); en enero rigen 19.628, 20.584, Decretos 31/38/41, 19.799 y 19.496. No afirmar “cumplimos 21.719”.
+- La política actual es **borrador no defendible**: no identifica responsable legal, encargados/subencargados, transferencias ni procedimiento de derechos; afirma AES-256 local y “no se ceden” de forma exagerada; falta DPA por clínica (art. 8 Ley 19.628).
+- **Riesgo inmediato voz:** Web Speech puede enviar audio a servidores del navegador (Google/Microsoft) sin DPA ni consentimiento. Se implementó **gate por `VITE_ENABLE_BROWSER_VOICE === 'true'`**: botones de borrador se ocultan y el asistente de voz avisa que está deshabilitado hasta conectar el proveedor con acuerdo de datos. **Por defecto queda apagado.**
+- **Consentimientos:** hash SHA-256 en cliente no es prueba de autenticidad; “Verificado” sobreafirma; falta tabla append-only, versión, profesional, representante de menores y sello de servidor.
+- **Retención:** 15 años desde el último ingreso de información (Decreto 41 art. 11), no “última atención”; faltan control técnico, bloqueo de borrado y acta de eliminación (Dec. 41 art. 12).
+- **Comunicaciones:** no hay opt-in operativo/marketing separado ni baja; los recordatorios por email salen sin verificar consentimiento. **Bot:** opt-in Meta ≠ base de licitud; RAG solo documentos aprobados; NNA; DPIA; art. 10 bis Ley 20.584 (acreditación MINSAL) es pregunta abierta para el abogado.
+- Se preparó checklist de 10 acciones y textos sugeridos (no asesoría legal). **El gate de privacidad NO está cerrado**; falta abogado, DPA, consentimientos, opt-in, retención y proveedor de voz.
+
+### 37.2 Activos anatómicos abiertos (`analysis/open-anatomy-assets.md`)
+
+- **Fuente recomendada:** `React-Advanced-Odontogram` (ZoliQua), perfil `measured`, **MIT © 2026 Zoltán Dul**; 40 SVG (26 laterales + 14 oclusales), dentición permanente y temporal, raíces/CEJ/furca, espejo contralateral. Licencia cubre expresamente los dibujos; conservar LICENSE + avisos in-file + NOTICE/CRÉDITOS; fijar versión (npm 2.9.0 o commit `93b774b` 2.9.1) y hashes.
+- **Ruta:** vendorizar solo el arte medido + adaptador/renderer Chronoa (`ToothAnatomy`, `FaceRosette`, `PerioTooth`); **no** reemplazar el motor completo en enero ni dibujar 40 plantillas desde cero. CEJ varía 49,6–63,0 % de altura: hay que re-anclar el overlay perio (hoy asume 50 %) y recalibrar regla/px-mm.
+- Complementos: Servier Medical Art **CC BY 4.0** directo del sitio (solo modal educativo/arcadas); PD: `Tooth Section numbered.svg`, `Gray997.png`. **Descartados:** Open Dental y wpoch (GPL), repos sin licencia/procedencia, Tandil; **no copiar** SEPA ni Dododentist.
+- Falta validación de abogado de PI, aprobación del dueño para vendorizar RAO y QA visual/clínico. La fila de placa no se agrega (decisión del dueño).
+
+### 37.3 Arquitectura estándar del bot (`analysis/bot-standard-architecture.md`)
+
+- Estándar adoptado: WhatsApp Cloud API con número propio de cada clínica (Tech Provider, Embedded Signup v4 + Coexistence), webhook HMAC con raw body, cola/outbox idempotente, sesión 24 h, IA con **tools** sobre agenda/arancel reales (nunca inventa disponibilidad/precios), RAG solo documentos aprobados, ejecución determinista en servidor, handoff, plantillas/opt-in/opt-out, auditoría y topes atómicos por clínica.
+- **Bloqueantes del código:** `uq_appointments_slot_activo` es único por `(admin_email, date, time)` sin profesional (bloquearía a dos profesionales a la misma hora); `checkAppointmentConflict` es lógica de cliente sin RPC de disponibilidad; `team` sin especialidad/horario; `catalog` sin duración; `create-booking` anónimo; `send-reminders` en UTC y `clinicName` cae a admin_email. Resolver antes de que el bot reserve.
+- **MVP enero:** recepcionista administrativo (horarios, dirección, profesionales, valores, disponibilidad real, agendar/confirmar/cancelar, derivar); **no** diagnóstico, triage, tratamiento ni recetas. 10 tenants, piloto API 1–3 clínicas, gate 15-ene. Topes: CLP 5.000 IA/mes, 100 conversaciones IA, 8 turnos, 600 mensajes servicio y 500 utility; Meta lo paga la clínica vía Tech Provider.
+- **Decisiones abiertas:** D1 ¿10 dentistas = 10 clinicas/tenants? · D2 responsable Meta/App Review · D3 proveedor IA con no-training/transferencia o flujo determinista · D4 nuevo paciente = solicitud que recepción aprueba · D5 link de pago recién F3 (febrero) · D6 topes/add-on.
+
+**Gate de voz:** lint 0E/0W; `tests/voice-draft.test.mjs` → 3 pruebas; `npm test` = **125 pruebas**; `npm run build` → exit 0 (`✓ built in 38.26s`; PWA 117 entries / 7871.53 KiB); logs `analysis/test-voice-gate.txt`, `analysis/turn40-build.txt`. Sin API key de proveedor todavía; sin Edge Function `voice-transcribe`; sin consentimiento/DPA/transferencia de voz. Con el flag apagado (default), los botones de dictado no se muestran y el asistente avisa que está deshabilitado.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

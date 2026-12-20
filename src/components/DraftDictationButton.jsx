@@ -8,6 +8,10 @@ import { Mic, Square } from 'lucide-react';
 export default function DraftDictationButton({ onText, notify, label = 'Dictar borrador' }) {
     const [listening, setListening] = useState(false);
     const recognitionRef = useRef(null);
+    // Gate legal P0: Web Speech puede enviar el audio a servidores del
+    // navegador. Solo se muestra en un piloto explícito; el flujo normal
+    // usará la Edge Function con proveedor bajo acuerdo de datos.
+    const enabled = import.meta.env.VITE_ENABLE_BROWSER_VOICE === 'true';
 
     useEffect(() => () => {
         try { recognitionRef.current?.stop(); } catch { /* noop */ }
@@ -19,6 +23,7 @@ export default function DraftDictationButton({ onText, notify, label = 'Dictar b
     };
 
     const start = () => {
+        if (!enabled) return;
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) {
             notify?.('Este navegador no soporta dictado por voz. Usa Chrome o Edge actualizado.', 'error');
@@ -52,6 +57,8 @@ export default function DraftDictationButton({ onText, notify, label = 'Dictar b
             setListening(false);
         }
     };
+
+    if (!enabled) return null;
 
     return (
         <button

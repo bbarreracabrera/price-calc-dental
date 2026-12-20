@@ -265,6 +265,12 @@ export function useVoiceAssistant(props) {
     const esComandoUndo = (text) => /\b(deshacer|deshago|des haz|undo|retrocede|vuelve atras|vuelve atrás)\b/.test(text);
 
     const toggleVoice = () => {
+        // Gate legal P0: el dictado Web Speech del navegador no debe usarse con
+        // datos identificables sin consentimiento, aviso y proveedor bajo DPA.
+        if (import.meta.env.VITE_ENABLE_BROWSER_VOICE !== 'true') {
+            latestProps.current.notify('El dictado por voz está deshabilitado hasta conectar el proveedor con acuerdo de datos. El borrador escrito sigue disponible.');
+            return;
+        }
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRecognition) { latestProps.current.notify("Navegador no soporta IA de voz. Usa Chrome."); return; }
 

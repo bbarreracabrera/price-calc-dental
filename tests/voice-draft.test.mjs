@@ -16,6 +16,8 @@ test('dictado de borrador: Web Speech es-CL, sin autoguardado, entrega texto edi
     assert.match(c, /onText\?\.\(clean\)/);
     assert.doesNotMatch(c, /savePatientData|saveToSupabase/);
     assert.match(c, /no se guarda solo/);
+    assert.match(c, /VITE_ENABLE_BROWSER_VOICE === 'true'/);
+    assert.match(c, /if \(!enabled\) return null/);
 });
 
 test('Evolución y notas de pieza usan dictado de borrador editable', () => {
@@ -28,4 +30,11 @@ test('Evolución y notas de pieza usan dictado de borrador editable', () => {
     assert.match(tooth, /<DraftDictationButton[\s\S]{0,400}setToothModalData\(prev/);
     assert.match(tooth, /notes: prev\.notes/);
     assert.match(tooth, /revisa antes de Guardar Clínica/);
+});
+
+test('Web Speech queda apagado por defecto hasta proveedor con DPA (gate legal)', () => {
+    const voice = read('src/hooks/useVoiceAssistant.js');
+    assert.match(voice, /VITE_ENABLE_BROWSER_VOICE !== 'true'[\s\S]{0,500}dictado por voz está deshabilitado hasta conectar el proveedor/);
+    const comp = read('src/components/DraftDictationButton.jsx');
+    assert.match(comp, /Gate legal P0/);
 });
