@@ -905,6 +905,8 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 **Verificación:** ESLint 0E/0W; `npm test` → **140/140**; `npm run build` → exit 0 (`✓ built in 42.58s`; PWA 117 entries / 7879.28 KiB); migración aplicada con `supabase db push` (exit 0); logs `analysis/test-consent-registry.txt`, `analysis/turn52-build.txt`. Sin prueba E2E de la RPC con sesión real ni lectura del registro desde la UI.
 
+**Prueba real en Supabase (transacción con rollback, `analysis/test-consent-rpc.sql`):** con un paciente de prueba y JWT simulado de su clínica, `record_patient_consent` insertó 1 fila con `signed_at` no nulo y `admin_email` correcto; una **segunda clínica fue rechazada**; con rol `authenticated` el **UPDATE y DELETE fueron bloqueados**. Resultado: `ok: RPC registra consentimiento con sello y bloquea otra clínica`. No se probó aún desde la UI/consola del navegador ni lectura del registro por la clínica.
+
 ---
 
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
