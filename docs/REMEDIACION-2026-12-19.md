@@ -911,6 +911,17 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 51. Link de baja firmado en recordatorios por email (20-12-2026)
+
+- Nuevo `_shared/unsubscribe.ts`: token HMAC-SHA256 con payload `{p: patient_id, a: admin_email, e: exp}` y **TTL 90 días**, secreto `UNSUBSCRIBE_SECRET` (generado aleatorio y cargado en Supabase; no se imprime).
+- Nueva Edge Function pública `communication-unsubscribe` (`--no-verify-jwt`): valida firma/expiración, busca al paciente por id + admin_email, actualiza `communicationPrefs` → `emailReminders=false`, `marketingEmail=false` (WhatsApp no se toca), `source='email_unsubscribe_link'`, y responde una página HTML genérica. No revela datos ni permite enumerar.
+- `send-reminders` (redesplegada): si hay secreto, agrega al footer “Darse de baja de estos recordatorios” con URL a la función y token firmado; si no hay secreto, no inventa link y deja error en logs. Sigue exigiendo JWT de service role y opt-in `emailReminders=true`.
+- Pruebas: `tests/unsubscribe.test.mjs`; `npm test` = **141 pruebas**. Smoke real: `communication-unsubscribe?token=invalido` → **400** con página “Enlace no válido” (no se imprimen datos).
+
+**Pendiente:** no se probó una baja real desde un correo (requiere envío Resend + token válido); no hay página de preferencias para marketing WhatsApp; el link solo da de baja email. La baja queda registrada en el JSON del paciente (no en tabla append-only). Revisar con abogado el texto y la retención de evidencia.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

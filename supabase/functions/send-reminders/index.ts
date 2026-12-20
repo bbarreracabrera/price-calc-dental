@@ -24,6 +24,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { signUnsubscribeToken } from "../_shared/unsubscribe.ts";
 
 const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
@@ -126,7 +127,15 @@ serve(async (req) => {
             ? `⏰ Recordatorio: Tu cita es mañana — ${clinicName}`
             : `📅 Recordatorio: Tu cita es en ${daysUntil} días — ${clinicName}`;
 
-        const html = buildReminderHTML({ patientName, apptDate, apptTime, clinicName, daysUntil });
+        let unsubscribeUrl = '';
+        try {
+            const token = await signUnsubscribeToken(String(d.patient_id), appt.admin_email);
+            unsubscribeUrl = `${SUPABASE_URL}/functions/v1/communication-unsubscribe?token=${encodeURIComponent(token)}`;
+        } catch {
+            // Sin UNSUBSCRIBE_SECRET no se inventa un link inválido; dejar traza para configurarlo.
+            console.error('[send-reminders] UNSUBSCRIBE_SECRET no configurado; email sin link de baja');
+        }
+        const html = buildReminderHTML({ patientName, apptDate, apptTime, clinicName, daysUntil, unsubscribeUrl });
 
         try {
             const res = await fetch("https://api.resend.com/emails", {
@@ -170,12 +179,13 @@ serve(async (req) => {
     );
 });
 
-function buildReminderHTML({ patientName, apptDate, apptTime, clinicName, daysUntil }: {
+function buildReminderHTML({ patientName, apptDate, apptTime, clinicName, daysUntil, unsubscribeUrl }: {
     patientName: string;
     apptDate: string;
     apptTime: string;
     clinicName: string;
     daysUntil: number;
+    unsubscribeUrl?: string;
 }): string {
     const firstName = patientName.split(' ')[0];
     const dateFormatted = new Date(apptDate + 'T12:00:00').toLocaleDateString('es-CL', {
@@ -220,6 +230,6 @@ body{margin:0;padding:0;background:#FDFBF7;font-family:-apple-system,BlinkMacSys
 <p class="text" style="font-size:12px">¿Necesitas reagendar? Contáctanos directamente respondiendo este correo.</p>
 </div>
 <div class="footer"><p>Enviado por <strong>${clinicName}</strong> a través de Chronoa Solutions<br>
-<a href="https://chronoasolutions.cl">chronoasolutions.cl</a></p></div>
+<a href="https://chronoasolutions.cl">chronoasolutions.cl</a>${unsubscribeUrl ? `<br><a href="${unsubscribeUrl}">Darse de baja de estos recordatorios</a>` : ''}</p></div>
 </div></body></html>`;
 }
