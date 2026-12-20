@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FileSignature, Printer, FileText, CheckCircle2, FileX, PenTool, ShieldCheck } from 'lucide-react';
 import { SignaturePad } from './UIComponents';
 import { CONSENT_TEMPLATES } from '../constants';
+import { getCommunicationPrefs, DEFAULT_COMMUNICATION_PREFS } from '../utils/communicationPrefs';
 
 export default function PatientConsentTab({
     getPatient, selectedPatientId, savePatientData,
@@ -10,6 +11,7 @@ export default function PatientConsentTab({
 }) {
     const patient = getPatient(selectedPatientId);
     const signedConsents = patient?.consents || [];
+    const commPrefs = getCommunicationPrefs(patient);
     const [hasSignature, setHasSignature] = useState(false);
     const [isSigning, setIsSigning] = useState(false);
 
@@ -68,6 +70,19 @@ export default function PatientConsentTab({
         }
     };
 
+    const setCommPref = (key, value) => {
+        savePatientData(selectedPatientId, {
+            ...patient,
+            communicationPrefs: {
+                ...commPrefs,
+                [key]: value,
+                updatedAt: new Date().toISOString(),
+                source: 'patient_consent_tab',
+            },
+        });
+        notify?.(value ? 'Autorización de comunicación registrada' : 'Preferencia de comunicación desactivada');
+    };
+
     return (
         <div className="space-y-8 animate-in fade-in max-w-4xl mx-auto pb-10">
 
@@ -77,6 +92,38 @@ export default function PatientConsentTab({
                 <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter mt-1">Consentimientos informados</h2>
                 <p className="text-xs font-bold text-[#8A7F74] mt-2">Documentación legal y firmas, Ley 19.799.</p>
             </div>
+
+            {modal !== 'sign' && (
+                <div className="rounded-[3px] border border-[#D9D2C7]/70 bg-white p-6">
+                    <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Comunicaciones</p>
+                    <h3 className="font-black text-xl text-[#241F1B] mt-1">Autorizaciones de contacto</h3>
+                    <p className="text-xs font-bold text-[#8A7F74] mt-2 max-w-2xl">
+                        No vienen marcadas. Marca solo lo que el paciente autorizó expresamente; puedes pedirle que revoque en cualquier momento.
+                        Los recordatorios de cita y el marketing (recall, promociones) son autorizaciones separadas. Sin autorización, el envío automático se bloquea.
+                    </p>
+                    <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                        {[
+                            ['emailReminders', 'Recordatorios de cita por email'],
+                            ['marketingWhatsApp', 'Marketing / recall por WhatsApp'],
+                            ['marketingEmail', 'Marketing por email'],
+                        ].map(([key, label]) => (
+                            <label key={key} className="flex items-start gap-3 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] p-4 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={commPrefs[key] === true}
+                                    onChange={(e) => setCommPref(key, e.target.checked)}
+                                    className="mt-0.5 h-4 w-4 accent-[#46523C]"
+                                />
+                                <span className="text-xs font-bold text-[#241F1B] leading-snug">{label}</span>
+                            </label>
+                        ))}
+                    </div>
+                    <p className="text-[11px] font-bold text-[#8A7F74] mt-3">
+                        Registro: {commPrefs.updatedAt ? new Date(commPrefs.updatedAt).toLocaleString('es-CL') : 'sin registro'} · fuente: {commPrefs.source || 'sin especificar'}.
+                        El envío de marketing masivo por email y el link de baja en recordatorios aún están pendientes.
+                    </p>
+                </div>
+            )}
 
             {/* --- ÁREA PRINCIPAL --- */}
             {modal === 'sign' ? (

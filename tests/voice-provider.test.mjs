@@ -46,3 +46,22 @@ test('voice_usage no almacena audio ni transcripción y está aislada de anon/au
     assert.match(mig, /enable row level security/);
     assert.doesNotMatch(mig, /^\s*(audio|text|transcript|transcription)\s+/im);
 });
+
+test('opt-in de comunicaciones: CRM y recordatorios bloquean sin autorización; separados por finalidad', () => {
+    const prefs = read('src/utils/communicationPrefs.js');
+    assert.match(prefs, /emailReminders: false/);
+    assert.match(prefs, /marketingWhatsApp: false/);
+    assert.match(prefs, /marketingEmail: false/);
+    const crm = read('src/components/CRMView.jsx');
+    assert.match(crm, /communicationPrefs\?\.marketingWhatsApp !== true/);
+    assert.match(crm, /Sin autorización de marketing por WhatsApp/);
+    const reminders = read('supabase/functions/send-reminders/index.ts');
+    assert.match(reminders, /prefs\.emailReminders !== true/);
+    assert.match(reminders, /autorizaciones; no se enviaron recordatorios/);
+    assert.match(reminders, /pt\.data\?\.communicationPrefs/);
+    const consent = read('src/components/PatientConsentTab.jsx');
+    assert.match(consent, /Autorizaciones de contacto/);
+    assert.match(consent, /marketingWhatsApp/);
+    assert.match(consent, /emailReminders/);
+    assert.match(consent, /No vienen marcadas/);
+});

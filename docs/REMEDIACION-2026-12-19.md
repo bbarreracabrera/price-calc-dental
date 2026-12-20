@@ -773,6 +773,20 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 40. Opt-in/opt-out de comunicaciones: CRM y recordatorios (20-12-2026)
+
+- Nuevo `src/utils/communicationPrefs.js`: `emailReminders`, `marketingWhatsApp`, `marketingEmail`, todos **false por defecto**. `getCommunicationPrefs` mezcla defaults sin marcar nada.
+- `PatientConsentTab` agrega “Autorizaciones de contacto” (3 toggles, no premarcados, texto de separación operativo/marketing y revocación); guarda `patient.communicationPrefs` con `updatedAt` y `source='patient_consent_tab'`.
+- **CRM (recall WhatsApp):** el botón “Contactar por WhatsApp” ahora bloquea si `patientRecords[patientId].communicationPrefs.marketingWhatsApp !== true` y muestra aviso para registrar la autorización en la ficha.
+- **Recordatorios email (`send-reminders`, redesplegada):** tras obtener citas consulta los pacientes vinculados (`data.patient_id` + `admin_email`) y solo envía si `communicationPrefs.emailReminders === true`. Sin paciente vinculado o sin autorización → `skipped` (fail-closed). Si falla la consulta de autorizaciones → 500 y no envía. Se añadió el gate antes del envío.
+- **Pruebas:** `tests/voice-provider.test.mjs` incluye caso de opt-in (CRM, recordatorios, UI); `npm test` = **131 pruebas**.
+
+**Pendiente:** no hay aún link de baja/unsubscribe ni endpoint de revocación; el marketing masivo por email no existe; el opt-in se registra manualmente en la ficha (sin sello de servidor ni evidencia independiente); `send-reminders` usa correo con remitente antiguo hasta verificar Resend; revisar UX de que nuevos pacientes no reciben recordatorios hasta marcar la casilla. No se tocó `ApptModal`/recordatorios manuales por WhatsApp (mensaje de confirmación de cita) — definir si requieren su propio aviso/opt-in.
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **131/131**; `npm run build` → exit 0 (`✓ built in 50.51s`; PWA 117 entries / 7874.17 KiB); `send-reminders` redesplegada (`exit=0`); `tests/voice-provider.test.mjs` cubre opt-in (CRM, recordatorios, UI). Logs: `analysis/test-optin.txt`, `analysis/turn45-build.txt`. Sin E2E con pacientes reales de las casillas/bloqueo; sin link de baja.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
