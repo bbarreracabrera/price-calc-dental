@@ -5,6 +5,7 @@ import { ToothSVG } from './ToothSystem';
 import { PrivateImage } from './SystemModals'; 
 import DraftDictationButton from './DraftDictationButton';
 import RAOTooth from '../features/odontogram/anatomy/rao/RAOTooth';
+import { stampPerioTooth } from '../utils/perioData';
 
 export default function ToothModal({
     toothModalData, setToothModalData, setModal,
@@ -157,8 +158,8 @@ export default function ToothModal({
                                     <select className="w-full p-3 rounded-[3px] bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.mobility || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, mobility: parseInt(e.target.value) } }))}><option value={0}>Grado 0</option><option value={1}>Grado I</option><option value={2}>Grado II</option><option value={3}>Grado III</option></select>
                                 </div>
                                 <div className="space-y-1">
-                                    <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Furca</label>
-                                    <select className="w-full p-3 rounded-[3px] bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.furcation || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, furcation: parseInt(e.target.value) } }))}><option value={0}>Grado 0</option><option value={1}>Grado I</option><option value={2}>Grado II</option><option value={3}>Grado III</option></select>
+                                    <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Furca (Hamp)</label>
+                                    <select className="w-full p-3 rounded-[3px] bg-white border border-[#D9D2C7] text-xs font-black outline-none text-[#5E554E]" value={toothModalData.perio?.furcation || 0} onChange={(e) => setToothModalData(prev => ({ ...prev, perio: { ...prev.perio, furcation: parseInt(e.target.value) } }))}><option value={0}>Grado 0 — sin compromiso</option><option value={1}>Grado I &lt; 3 mm</option><option value={2}>Grado II &gt; 3 mm</option><option value={3}>Grado III through-and-through</option></select>
                                 </div>
                             </div>
                         </div>
@@ -260,8 +261,11 @@ export default function ToothModal({
                             
                             // P0: guardar desde odontograma (mode hallazgos/brush)
                             // NO debe borrar el periodontograma de la pieza.
+                            // E2: la pieza se sella con stampPerioTooth para
+                            // que la escritura del modal siempre lleve
+                            // schemaVersion y nunca degrade versiones futuras.
                             const updatedPerio = toothModalData.mode === 'perio'
-                                ? { ...(p.clinical?.perio || {}), [toothModalData.id]: toothModalData.perio || {} }
+                                ? { ...(p.clinical?.perio || {}), [toothModalData.id]: stampPerioTooth(toothModalData.perio || {}) }
                                 : { ...(p.clinical?.perio || {}) };
                             
                             savePatientData(selectedPatientId, {

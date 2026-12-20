@@ -55,6 +55,8 @@ import ResetPasswordPage from './components/ResetPasswordPage';
 // --- UTILS & HOOKS ---
 import { uploadLogo, uploadPatientImage } from './utils/uploadHandlers';
 import { diffPerioSnapshot } from './utils/diffSnapshots';
+import { computeBopStats, computeOlearyStats, buildPerioSnapshot, adjacentPerioTooth } from './utils/perioE2';
+import { editablePerioTooth, updatePatientPerioTooth } from './utils/perioData';
 import { useVoiceAssistant } from './hooks/useVoiceAssistant';
 import { useClinicData } from './hooks/useClinicData';
 import { getVaultItem, setVaultItem, clearVault } from './utils/cryptoVault';
@@ -683,53 +685,63 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
   };
 
   const getPerioStats = (dentition = odontogramType) => {
-    if (!selectedPatientId) return { bop: 0, plaque: 0, nic: 0, sitesEvaluated: 0 };
+    if (!selectedPatientId) return { bop: 0, plaque: 0, nic: 0, sitesEvaluated: 0, sitesProbed: 0, bleedingSites: 0 };
     const p = getPatient(selectedPatientId);
-    let sites=0, bop=0, faces=0, plaque=0, nicSum=0, nicCount=0;
-    // Denominador correcto: solo piezas presentes según el estado del
-    // odontograma (una pieza ausente no puede aportar BOP ni placa) y
-    // respetando la dentición activa: en pediátrico se cuentan las 20
-    // temporales (51-85), en mixto ambas; antes se contaban siempre las 32
-    // del adulto, distorsionando BOP/O'Leary/NIC en niños.
+    // Denominadores con fuente (docs/RESEARCH-PERIO-E2.md, Lang & Tonetti 2003
+    // y O'Leary 1972): BOP se calcula sobre SITIOS SONDADOS (con dato de PD,
+    // MG o marca BOP) y O'Leary sobre 4 superficies por pieza presente; en
+    // ambos casos las piezas ausentes quedan fuera. Vacío ≠ 0: los sitios sin
+    // dato no inflan ni el numerador ni el denominador.
     const piezasPerio = dentition === 'pediatrico'
         ? [...TEETH_UPPER_PED, ...TEETH_LOWER_PED]
         : dentition === 'mixto'
             ? [...TEETH_UPPER, ...TEETH_LOWER, ...TEETH_UPPER_PED, ...TEETH_LOWER_PED]
             : [...TEETH_UPPER, ...TEETH_LOWER];
+    const bopStats = computeBopStats(p, piezasPerio);
+    const olearyStats = computeOlearyStats(p, piezasPerio);
+    let nicSum=0, nicCount=0;
+    // NIC = PD + MG por sitio, solo sobre pares con dato real.
     piezasPerio.forEach(t => {
         const st = p.clinical?.teeth?.[t]?.status;
         const isMissing = Array.isArray(st) ? st.includes('missing') : st === 'missing';
-        if (!isMissing) {
-            sites+=6; faces+=4;
-            const perio = p.clinical.perio?.[t] || {}; const hygiene = p.clinical.hygiene?.[t] || {};
-            [...(perio.bop_v || []), ...(perio.bop_l || [])].forEach(v => { if (v) bop++; });
-            Object.values(hygiene).forEach(v=> {if(v) plaque++});
-            // NIC = PD + MG por sitio
-            const pdArr = [...(perio.pd_v || []), ...(perio.pd_l || [])];
-            const mgArr = [...(perio.mg_v || []), ...(perio.mg_l || [])];
-            pdArr.forEach((pd, i) => {
-                const mg = mgArr[i];
-                if (pd !== '' && pd !== undefined && pd !== '-' && mg !== '' && mg !== undefined && mg !== '-') {
-                    nicSum += parseInt(pd) + parseInt(mg);
-                    nicCount++;
-                }
-            });
-        }
+        if (isMissing) return;
+        const perio = p.clinical.perio?.[t] || {};
+        const pdArr = [...(perio.pd_v || []), ...(perio.pd_l || [])];
+        const mgArr = [...(perio.mg_v || []), ...(perio.mg_l || [])];
+        pdArr.forEach((pd, i) => {
+            const mg = mgArr[i];
+            if (pd !== '' && pd !== undefined && pd !== '-' && mg !== '' && mg !== undefined && mg !== '-') {
+                nicSum += parseInt(pd) + parseInt(mg);
+                nicCount++;
+            }
+        });
     });
     return {
-        bop: sites>0 ? Math.round((bop/sites)*100) : 0,
-        plaque: faces>0 ? Math.round((plaque/faces)*100) : 0,
+        bop: bopStats.pct,
+        plaque: olearyStats.pct,
         nic: nicCount>0 ? Math.round(nicSum/nicCount) : 0,
-        sitesEvaluated: sites
+        // sitesEvaluated ahora refleja los sitios realmente sondados (antes
+        // era presencia×6); se conservan ambos nombres por compatibilidad.
+        sitesEvaluated: bopStats.probed,
+        sitesProbed: bopStats.probed,
+        bleedingSites: bopStats.bleeding,
     };
   };
 
-  const savePerioSnapshot = (dentition = odontogramType) => {
+  const savePerioSnapshot = (dentition = odontogramType, examNote = '') => {
       const p = getPatient(selectedPatientId);
-      const dateStr = new Date().toLocaleDateString('es-CL') + ' a las ' + new Date().toLocaleTimeString('es-CL', {hour: '2-digit', minute:'2-digit'});
-      const newSnapshot = { id: Date.now().toString(), date: dateStr, perio: JSON.parse(JSON.stringify(p.clinical.perio || {})), hygiene: JSON.parse(JSON.stringify(p.clinical.hygiene || {})), stats: getPerioStats(dentition), perioDentition: dentition };
+      if (!p) return;
+      // Snapshot v2 (perioE2.js): agrega dateISO, examNote y schemaVersion:2
+      // sobre el formato previo; los snapshots antiguos siguen leyéndose.
+      const newSnapshot = buildPerioSnapshot({
+          patient: p,
+          dentition,
+          stats: getPerioStats(dentition),
+          examNote,
+          now: new Date(),
+      });
       savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, perioHistory: [...(p.clinical.perioHistory || []), newSnapshot] }});
-      notify(`Evolución Periodontal guardada con éxito (${dateStr})`);
+      notify(`Evolución Periodontal guardada con éxito (${newSnapshot.date})`);
   };
 
   const restoreSnapshot = async (snap) => {
@@ -768,20 +780,27 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
 
   const goToAdjacentTooth = (direction, explicitData = null) => {
       if (!toothModalData || !toothModalData.id) return;
-      const dataToSave = explicitData || perioData;
+      const currentId = toothModalData.id;
       const p = getPatient(selectedPatientId);
-      const updatedPerio = { ...p.clinical.perio, [toothModalData.id]: dataToSave };
-      savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, perio: updatedPerio } });
-
-      const PERIO_TOOTH_ORDER = [ '18','17','16','15','14','13','12','11', '21','22','23','24','25','26','27','28', '38','37','36','35','34','33','32','31', '41','42','43','44','45','46','47','48' ];
-      const currentIndex = PERIO_TOOTH_ORDER.indexOf(toothModalData.id.toString());
-      let nextIndex = currentIndex + direction;
-
-      if (nextIndex >= 0 && nextIndex < PERIO_TOOTH_ORDER.length) {
-          const nextId = PERIO_TOOTH_ORDER[nextIndex];
-          const nextData = p.clinical.perio?.[nextId] || {}; 
-          setToothModalData({ id: nextId, mode: toothModalData.mode, ...p.clinical.teeth[nextId], faces: p.clinical.teeth[nextId]?.faces || {v:null, l:null, m:null, d:null, o:null}, treatment: p.clinical.teeth[nextId]?.treatment || {name:'', status:'planned'} });
-          setPerioData({ pd: nextData.pd || {}, mg: nextData.mg || {}, bop: nextData.bop || {}, pus: nextData.pus || false, mobility: nextData.mobility || 0, furcation: nextData.furcation || 0 });
+      if (!p) return;
+      const dataToSave = explicitData || perioData;
+      // FIX E2 (bug del informe E1, restauración de estado): la pieza origen
+      // se guarda por el adaptador (preserva claves desconocidas/legadas y
+      // sella schemaVersion) y la pieza destino se monta con
+      // editablePerioTooth. Antes el modal destino arrancaba con perio
+      // vacío: la UI mostraba blancos y "Guardar Clínica" escribía {}
+      // sobre la pieza destino, borrando su periodontograma.
+      let nextPatient = p;
+      if (dataToSave && typeof dataToSave === 'object') {
+          nextPatient = updatePatientPerioTooth(p, currentId, dataToSave);
+          savePatientData(selectedPatientId, nextPatient);
+      }
+      const nextId = adjacentPerioTooth(currentId, direction);
+      if (nextId) {
+          const nextTooth = nextPatient.clinical?.teeth?.[nextId] || {};
+          const nextPerio = editablePerioTooth(nextPatient.clinical?.perio?.[nextId]);
+          setToothModalData({ id: nextId, mode: toothModalData.mode, ...nextTooth, faces: nextTooth.faces || {v:null, l:null, m:null, d:null, o:null}, treatment: nextTooth.treatment || {name:'', status:'planned'}, perio: nextPerio });
+          setPerioData(nextPerio);
           notify(`Avanzando a pieza ${nextId}`);
       }
   };
@@ -798,7 +817,9 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
               ...tData,
               faces: tData.faces || {v:null, l:null, m:null, d:null, o:null},
               treatment: tData.treatment || {name: '', status: 'planned'},
-              perio: pData 
+              // Base de edición normalizada: vacío ≠ 0, claves legadas y
+              // desconocidas preservadas; nunca se monta perio crudo.
+              perio: editablePerioTooth(pData) 
           });
           setModal('tooth');
       } else {
