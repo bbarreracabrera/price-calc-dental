@@ -77,3 +77,10 @@
 - **Funciones redesplegadas con JWT:** `create-cxc-payment`, `invite-lab`, `mp-oauth-exchange`, `mp-proxy` (defaults/footers/redirect a `.cl`). `saas-subscribe` lee el secreto nuevo; `create-payment` y `send-reminders` aún tienen fallback/footer con la URL vieja y no se redesplegaron (revisar flags públicos antes). `RESEND_FROM_EMAIL` y verificación de dominio en Resend siguen pendientes (correos aún con remitente anterior).
 - **⚠️ Producción:** Vercel sirve en el dominio la rama `main` (deployment antiguo `8ee1aca`), no la rama `fix/seguridad-critica`. El dominio agregado apuntaría a la app **antigua** hasta fusionar PR #2 o publicar la rama en producción. No se fusionó sin autorización del dueño.
 - **Pendiente:** propagación DNS; agregar redirect MP; verificar dominio en Resend y actualizar `RESEND_FROM_EMAIL`; deploy de producción; probar login/OAuth/booking con el dominio nuevo.
+
+### Actualización 01:05–01:10 (DNS ya delega)
+
+- `Resolve-DnsName chronoasolutions.cl NS` → **`ns1.vercel-dns.com`, `ns2.vercel-dns.com`**; `A` → `216.198.79.1` y `216.198.79.65`; `www` también resuelve.
+- `http://chronoasolutions.cl` responde **200** desde Vercel. **HTTPS aún falla el handshake TLS** (certificado en provisión; `vercel domains inspect` seguía mostrando nameservers `-` por caché). Reintentar en unos minutos; no es necesario tocar NIC de nuevo.
+- El dominio sigue apuntando a **producción (`main` antigua)** hasta fusionar PR #2. Confirmar autorización del dueño antes de fusionar.
+- `create-booking` redeployado con `--no-verify-jwt` usando la RPC de conflictos (commit `c1eaca5`; CI #45 verde).
