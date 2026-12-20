@@ -4,6 +4,7 @@ import { Card } from './UIComponents';
 import { ToothSVG } from './ToothSystem';
 import { PrivateImage } from './SystemModals'; 
 import DraftDictationButton from './DraftDictationButton';
+import RAOTooth from '../features/odontogram/anatomy/rao/RAOTooth';
 
 export default function ToothModal({
     toothModalData, setToothModalData, setModal,
@@ -174,7 +175,18 @@ export default function ToothModal({
                             {toothModalData.mode === 'hallazgos' ? (
                                 <div className="space-y-6 animate-in fade-in">
                                     <div className={`flex flex-col items-center py-8 rounded-[3px] border border-[#D9D2C7]/50 bg-[#FBFAF8] shadow-sm`}>
-                                        <ToothSVG number={toothModalData.id} faces={toothModalData.faces} status={toothModalData.status} size={140} interactive={true} activeFace={toothModalData.activeFace || 'o'} onFaceClick={(face) => setToothModalData({...toothModalData, activeFace: face})} showNumber={false} />
+                                            <ToothSVG number={toothModalData.id} faces={toothModalData.faces} status={toothModalData.status} size={140} interactive={true} activeFace={toothModalData.activeFace || 'o'} onFaceClick={(face) => setToothModalData({...toothModalData, activeFace: face})} showNumber={false} />
+                                            {import.meta.env.VITE_ODONTOGRAM_ANATOMY === 'true' && (
+                                                <details className="mt-4 w-full max-w-[320px] text-left">
+                                                    <summary className="cursor-pointer text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Vista anatómica (beta)</summary>
+                                                    <div className="mt-3 flex items-start justify-center rounded-[3px] border border-[#D9D2C7]/60 bg-white p-3">
+                                                        <RAOTooth fdi={toothModalData.id} view="lateral" size={150} />
+                                                    </div>
+                                                    <p className="mt-2 text-[10px] font-bold leading-relaxed text-[#8A7F74]">
+                                                        Arte RAO MIT (Zoltán Dul). Es una referencia visual no interactiva; la edición de caras continúa arriba.
+                                                    </p>
+                                                </details>
+                                            )}
                                         <div className="mt-6 bg-white px-6 py-2 rounded-full border border-[#D9D2C7] shadow-sm">
                                             <p className="text-[11px] font-black text-[#5E554E] uppercase tracking-[0.2em]">Cara: <span className="text-[#46523C] ml-2">{toothModalData.activeFace === 'v' ? 'Vestibular' : toothModalData.activeFace === 'l' ? 'Lingual/Palatino' : toothModalData.activeFace === 'm' ? 'Mesial' : toothModalData.activeFace === 'd' ? 'Distal' : 'Oclusal'}</span></p>
                                         </div>

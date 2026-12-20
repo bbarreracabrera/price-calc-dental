@@ -1,6 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
 import { resolveRaoTemplate } from '../src/features/odontogram/anatomy/rao/mapping.js';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => readFileSync(join(root, p), 'utf8');
 
 test('RAO: permanentes por cuadrante, espejo y oclusal', () => {
     assert.deepEqual(resolveRaoTemplate(11), { fdi: 11, template: '11', occlusalTemplate: null, mirror: false, dentition: 'permanente' });
@@ -32,4 +38,18 @@ test('RAO: temporales y piezas inválidas', () => {
     for (const bad of [19, 20, 29, 39, 40, 56, 60, 86, 99, 'x', null]) {
         assert.equal(resolveRaoTemplate(bad), null, String(bad));
     }
+});
+
+test('RAO: componente raw y vista beta en ToothModal detrás de flag', () => {
+    const adapter = read('src/features/odontogram/anatomy/rao/adapter.js');
+    assert.match(adapter, /import\.meta\.glob\('\.\/measured\/\*\.svg', \{ eager: true, query: '\?raw'/);
+    assert.match(adapter, /raw\.replace\(\/<\\\?xml/);
+    const comp = read('src/features/odontogram/anatomy/rao/RAOTooth.jsx');
+    assert.match(comp, /dangerouslySetInnerHTML=\{\{ __html: result\.svg \}\}/);
+    assert.match(comp, /scaleX\(-1\)/);
+    const modal = read('src/components/ToothModal.jsx');
+    assert.match(modal, /import RAOTooth/);
+    assert.match(modal, /import\.meta\.env\.VITE_ODONTOGRAM_ANATOMY === 'true'/);
+    assert.match(modal, /<RAOTooth fdi=\{toothModalData\.id\}/);
+    assert.match(modal, /Arte RAO MIT \(Zoltán Dul\)/);
 });

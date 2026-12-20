@@ -865,6 +865,19 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 48. Vista anatómica RAO beta en el detalle de pieza (20-12-2026)
+
+- Nuevo `adapter.js` (`getRaoSvg`) carga los SVG `measured` con `import.meta.glob(..., { eager: true, query: '?raw', import: 'default' })`, quita la declaración XML y devuelve `{ svg, mirror, view, template }`.
+- Nuevo `RAOTooth.jsx`: render no interactivo con `dangerouslySetInnerHTML`, espejo horizontal por cuadrante, tamaño configurable y fallback “Sin vista anatómica”. No se usa el motor RAO ni se modifican los SVG.
+- `ToothModal` muestra un `<details>` “Vista anatómica (beta)” bajo el editor actual **solo si `VITE_ODONTOGRAM_ANATOMY === 'true'`**; por defecto está oculto. El editor de caras (`ToothSVG`) sigue siendo el único interactivo.
+- `tests/rao-adapter.test.mjs` ampliado a 3 casos; `npm test` = **139 pruebas**.
+
+**Pendiente:** habilitar el flag y revisar visualmente (no se vio en navegador); el SVG es referencia sin clics por cara; el odontograma completo y el periodontograma siguen con el render anterior. La vista anatómica no reemplaza todavía al editor; créditos visibles en “Acerca de” y abogado de PI pendientes.
+
+**Verificación:** ESLint 0E/0W; `npm test` → **138/138**; `npm run build` → exit 0 (`✓ built in 39.41s`; 4.259 módulos; PWA 117 entries / 7875.71 KiB); logs `analysis/test-rao-beta.txt`, `analysis/turn50-build.txt`. El build confirma que `?raw` con los 40 SVG compila; **no se activó el flag** ni se revisó la estética en navegador. `VITE_ODONTOGRAM_ANATOMY=true` en Vercel es necesario para ver el `<details>` beta.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
