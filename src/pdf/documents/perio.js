@@ -3,6 +3,7 @@ import autoTable from 'jspdf-autotable';
 import { C, T, FUENTE } from '../theme.js';
 import { crearDocumento, dibujarMembrete, dibujarCajaPaciente, texto, fecha } from '../layout.js';
 import { getSnapshotNoteSummary, listPerioNotes } from '../../utils/perioData.js';
+import { comparePerioSnapshots } from '../../utils/perioE2.js';
 
 // ============================================================================
 // PERIODONTOGRAMA
@@ -29,7 +30,7 @@ import { getSnapshotNoteSummary, listPerioNotes } from '../../utils/perioData.js
 // impresión a color no hay pérdida de información.
 // ============================================================================
 
-export function construirPeriodontograma({ doc, g, paciente, stats = {}, config, folio, capturas = [] }) {
+export function construirPeriodontograma({ doc, g, paciente, stats = {}, config, folio, examNote = '', capturas = [] }) {
   const pronosticoLabel = (valor) => ({
     favorable: 'Favorable',
     reservado: 'Reservado',
@@ -41,7 +42,9 @@ export function construirPeriodontograma({ doc, g, paciente, stats = {}, config,
   y = dibujarCajaPaciente(doc, g, paciente, y);
 
   const indices = [
-    ['Sangrado al sondaje (BOP)', stats.bop != null ? `${stats.bop}%` : '—', 'Objetivo terapéutico: menos de 10%'],
+    // Umbrales con fuente (docs/RESEARCH-PERIO-E2.md): BOP <10% riesgo bajo
+    // y >25% alto (Lang & Tonetti 2003); O'Leary objetivo <20% (O'Leary 1972).
+    ['Sangrado al sondaje (BOP)', stats.bop != null ? `${stats.bop}%` : '—', 'Riesgo bajo < 10% · alto > 25%'],
     ["Índice de placa (O'Leary)", stats.plaque != null ? `${stats.plaque}%` : '—', 'Objetivo terapéutico: menos de 20%'],
     ['Nivel de inserción clínico promedio', stats.nic != null ? `${stats.nic} mm` : '—', 'Referencia de severidad'],
   ];
@@ -82,6 +85,20 @@ export function construirPeriodontograma({ doc, g, paciente, stats = {}, config,
     texto(doc, 'No se pudo capturar el periodontograma en pantalla.', g.izq, y + 4, { size: T.cuerpo, color: C.danger });
   }
 
+  // --- Nota del examen (examNote, snapshot v2/E2) ---
+  // Nota global del examen escrita al cerrar la ficha; aditiva: si no hay
+  // nota no se dibuja nada.
+  if (typeof examNote === 'string' && examNote.trim()) {
+    const altoNota = 16;
+    doc.setFillColor(...C.canvas);
+    doc.setDrawColor(...C.line);
+    doc.setLineWidth(0.3);
+    doc.roundedRect(g.izq, y, g.util, altoNota, 2, 2, 'FD');
+    texto(doc, 'Nota del examen', g.izq + 4, y + 5.5, { size: T.etiqueta, estilo: 'bold' });
+    texto(doc, examNote.trim(), g.izq + 4, y + 11, { size: T.pie, color: C.muted, maxWidth: g.util - 8 });
+    y += altoNota + 6;
+  }
+
   // --- Una arcada por página, ajustada al ancho disponible ---
   const yInicioImagen = g.margen.arriba + 6;
   const altoDisponible = g.pieY - yInicioImagen - 4;
@@ -120,22 +137,29 @@ export function construirPeriodontograma({ doc, g, paciente, stats = {}, config,
     texto(doc, 'Evolución entre sesiones', g.izq, yh, { size: T.subtitulo, estilo: 'bold' });
     yh += 6;
 
-    const orden = [...historial].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const orden = [...historial].sort((a, b) => {
+      const keyA = a.dateISO || a.date || '';
+      const keyB = b.dateISO || b.date || '';
+      return String(keyA).localeCompare(String(keyB));
+    });
 
     autoTable(doc, {
       startY: yh,
       margin: { left: g.izq, right: g.izq },
-      head: [['Fecha', 'BOP', 'Placa', 'NIC', 'Variación BOP', 'Observaciones']],
+      head: [['Fecha', 'BOP', 'Placa', 'NIC', 'Variación BOP', 'Δ Sitios', 'Observaciones']],
       body: orden.map((s, i) => {
         const bop = s.stats?.bop;
         const prev = i > 0 ? orden[i - 1].stats?.bop : null;
         const delta = (bop != null && prev != null) ? bop - prev : null;
+        // Δ Sitios (E2): sitios que cambiaron respecto del snapshot anterior.
+        const sitioDelta = i > 0 ? comparePerioSnapshots(orden[i - 1], s).sitesChanged : null;
         return [
           s.date ? fecha(s.date) : '—',
           bop != null ? `${bop}%` : '—',
           s.stats?.plaque != null ? `${s.stats.plaque}%` : '—',
           s.stats?.nic != null ? `${s.stats.nic} mm` : '—',
           delta == null ? '—' : `${delta > 0 ? '+' : ''}${delta.toFixed(1)} pts`,
+          sitioDelta == null ? '—' : `${sitioDelta}`,
           getSnapshotNoteSummary(s) || '—',
         ];
       }),
@@ -144,7 +168,7 @@ export function construirPeriodontograma({ doc, g, paciente, stats = {}, config,
       headStyles: { fillColor: C.accent, textColor: C.white, fontSize: T.etiqueta, fontStyle: 'bold' },
       columnStyles: {
         0: { cellWidth: 24 }, 1: { cellWidth: 18, halign: 'center' }, 2: { cellWidth: 18, halign: 'center' },
-        3: { cellWidth: 20, halign: 'center' }, 4: { cellWidth: 26, halign: 'center' }, 5: { cellWidth: 'auto' },
+        3: { cellWidth: 20, halign: 'center' }, 4: { cellWidth: 26, halign: 'center' }, 5: { cellWidth: 16, halign: 'center' }, 6: { cellWidth: 'auto' },
       },
       didParseCell: (d) => {
         if (d.section === 'body' && d.column.index === 4) {

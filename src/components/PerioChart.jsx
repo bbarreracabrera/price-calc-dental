@@ -1,6 +1,7 @@
 import React from 'react';
 import { getDetailedAnatomy } from './ToothSystem';
 import { fdiLabel } from '../constants';
+import { furcationGradeColor, furcationGradeLabel, computeBopStats, bopRiskBand, olearyRiskBand } from '../utils/perioE2';
 import {
     getToothPerio,
     getToothStatusFlags,
@@ -306,13 +307,13 @@ function PerioLineOverlay({ teeth, patient, face }) {
 // ============================================================================
 // FILAS: sitio (3 sub-celdas Distal/Centro/Mesial) vs. solo (1 celda x diente)
 // ============================================================================
-const SITE_ROWS = ['mg', 'pd', 'sangrado', 'supuracion'];
+const SITE_ROWS = ['mg', 'pd', 'sangrado', 'supuracion', 'recesion'];
 const isSiteRow = (rt) => SITE_ROWS.includes(rt);
 
 const ROW_LABELS = {
     implante: 'Implante', movilidad: 'Movilidad', furca: 'Furca',
     sangrado: 'Sangrado', supuracion: 'Supuración',
-    mg: 'Margen ging.', pd: 'Prof. sondaje', nota: 'Nota',
+    mg: 'Margen ging.', pd: 'Prof. sondaje', recesion: 'Recesión', nota: 'Nota',
 };
 
 function severityClass(v) {
@@ -384,7 +385,7 @@ function toggleImplant(patient, savePatientData, selectedPatientId, n) {
 }
 
 // --- Celda numérica editable (PD / MG) ---
-function SiteNumberCell({ value, colorClass, onCommit }) {
+function SiteNumberCell({ value, colorClass, bgClass = '', onCommit }) {
     const [local, setLocal] = React.useState(value ?? '');
     React.useEffect(() => { setLocal(value ?? ''); }, [value]);
     const commit = () => {
@@ -399,7 +400,7 @@ function SiteNumberCell({ value, colorClass, onCommit }) {
             onChange={e => setLocal(e.target.value)}
             onBlur={commit}
             onKeyDown={e => { if (e.key === 'Enter') e.target.blur(); if (e.key === 'Escape') { setLocal(value ?? ''); e.target.blur(); } }}
-            className={`block w-full text-center text-[10px] leading-[17px] font-bold bg-transparent outline-none focus:bg-white focus:ring-1 focus:ring-[#46523C] rounded-sm ${colorClass}`}
+            className={`block w-full text-center text-[10px] leading-[17px] font-bold bg-transparent outline-none focus:bg-white focus:ring-1 focus:ring-[#46523C] rounded-sm ${colorClass} ${bgClass}`}
             style={{ minWidth: 0 }}
         />
     );
@@ -419,8 +420,15 @@ function siteCell(rowType, patient, n, face, idx, keyPrefix, onUpdateTooth) {
     const perio = getToothPerio(patient.clinical.perio, n);
     if (rowType === 'pd') {
         const raw = (perio[`pd_${face}`] || ['', '', ''])[idx];
+        // Colores por profundidad (paleta boutique): >=6mm fondo rojo suave,
+        // 4–5mm ámbar suave, sin dato fondo base. Mismo criterio que los
+        // marcadores de severidad del gráfico.
+        const pdNum = parseFloat(raw);
+        const pdBg = (raw !== '' && raw !== undefined && raw !== '-' && !isNaN(pdNum))
+            ? (pdNum >= 6 ? 'bg-red-100/80' : pdNum >= 4 ? 'bg-[#D9A86C]/25' : 'bg-[#5F7A61]/10')
+            : '';
         return (
-            <SiteNumberCell key={keyPrefix} value={raw} colorClass={severityClass(raw)}
+            <SiteNumberCell key={keyPrefix} value={raw} colorClass={severityClass(raw)} bgClass={pdBg}
                 onCommit={(v) => onUpdateTooth(n, d => { const arr = [...(d[`pd_${face}`] || ['', '', ''])]; arr[idx] = v; return { ...d, [`pd_${face}`]: arr }; })}
             />
         );
@@ -446,6 +454,18 @@ function siteCell(rowType, patient, n, face, idx, keyPrefix, onUpdateTooth) {
                     return { ...d, [`bop_${face}`]: arr };
                 })}
             />
+        );
+    }
+    if (rowType === 'recesion') {
+        // Fila derivada de SOLO LECTURA (sin campo nuevo): MG negativo = margen
+        // apical al CEJ, es decir recesión |MG|. Vacío ≠ 0: sin dato no se
+        // muestra número y un MG 0 o positivo no es recesión.
+        const raw = (perio[`mg_${face}`] || ['', '', ''])[idx];
+        const num = parseFloat(raw);
+        const rec = (raw !== '' && raw !== undefined && raw !== null && raw !== '-' && !isNaN(num) && num < 0) ? Math.abs(num) : null;
+        const recClass = rec >= 5 ? 'text-red-600 font-extrabold' : rec >= 3 ? 'text-[#9A6E2C] font-bold' : 'text-[#5E554E] font-bold';
+        return (
+            <span title="Recesión: margen gingival apical al CEJ (MG negativo)" className={`text-[10px] ${rec ? recClass : 'text-[#D9D2C7]'}`}>{rec === null ? '·' : rec}</span>
         );
     }
     if (rowType === 'supuracion') {
@@ -484,14 +504,21 @@ function soloCell(rowType, patient, n, onUpdateTooth, onToggleImplant) {
         );
     }
     if (rowType === 'furca') {
+        // Furca POR GRADO (Hamp 1975, 0–3, por pieza): decisión del dueño,
+        // fuentes en docs/RESEARCH-PERIO-E2.md §1. Ciclo 0→3→0 y color de la
+        // paleta boutique por grado.
         const v = perio.furcation || 0;
+        const color = furcationGradeColor(v);
         return (
-            <button onClick={() => onUpdateTooth(n, d => ({ ...d, furcation: v >= 3 ? 0 : v + 1 }))} title={`Furca grado ${v} — click para cambiar`} className="w-full h-full flex items-center justify-center">
-                <span style={{
-                    width: 0, height: 0, display: 'inline-block',
-                    borderLeft: '5px solid transparent', borderRight: '5px solid transparent',
-                    borderBottom: `8px solid ${v > 0 ? '#8b7aa8' : '#D9D1E6'}`,
-                }} />
+            <button onClick={() => onUpdateTooth(n, d => ({ ...d, furcation: v >= 3 ? 0 : v + 1 }))} title={`${furcationGradeLabel(v)} — click para cambiar`} className="w-full h-full flex items-center justify-center">
+                <span className="inline-flex items-center gap-1">
+                    <span style={{
+                        width: 0, height: 0, display: 'inline-block',
+                        borderLeft: '5px solid transparent', borderRight: '5px solid transparent',
+                        borderBottom: `8px solid ${color}`,
+                    }} />
+                    {v > 0 && <span className="text-[9px] font-black leading-none" style={{ color }}>{v}</span>}
+                </span>
             </button>
         );
     }
@@ -508,6 +535,16 @@ function soloCell(rowType, patient, n, onUpdateTooth, onToggleImplant) {
 export function PerioArchGrid({ teeth, patient, onToothClick, savePatientData, selectedPatientId, topFace, topRows, topLabel, bottomFace, bottomRows, bottomLabel }) {
     const onUpdateTooth = (n, updateFn) => updatePerio(patient, savePatientData, selectedPatientId, n, updateFn);
     const onToggleImplant = (n) => toggleImplant(patient, savePatientData, selectedPatientId, n);
+
+    // Layout SEPA: encabezado por cuadrantes FDI (1-3 / 2-4 en adulto; 5/6 y
+    // 8/7 en temporal). Se deriva de la decena del FDI, sin estado.
+    const quadrantGroups = [];
+    for (const n of teeth) {
+        const q = Math.floor(Number(n) / 10);
+        const last = quadrantGroups[quadrantGroups.length - 1];
+        if (last && last.q === q) last.count += 1;
+        else quadrantGroups.push({ q, count: 1 });
+    }
 
     const dataRow = (rt, face) => (
         <tr key={rt}>
@@ -576,6 +613,14 @@ export function PerioArchGrid({ teeth, patient, onToothClick, savePatientData, s
             <tbody>
                 <tr>
                     <td className="bg-white sticky left-0" />
+                    {quadrantGroups.map((g) => (
+                        <td key={`q-${g.q}`} colSpan={g.count * 3} className="h-4 text-center text-[9px] font-black uppercase tracking-[0.25em] text-[#8A7F74] border-r border-r-[#C7BBA8]">
+                            Cuadrante {g.q}
+                        </td>
+                    ))}
+                </tr>
+                <tr>
+                    <td className="bg-white sticky left-0" />
                     {teeth.map(n => (
                         <td key={n} colSpan={3} className="h-4 text-center text-[11px] font-black text-[#46523C] border-r border-r-[#C7BBA8]">
                             {fdiLabel(n)}
@@ -611,27 +656,39 @@ export function PerioSummaryPanel({ stats, patient, teeth }) {
         });
     });
     const bolsasPct = sitios > 0 ? Math.round((bolsas / sitios) * 100) : 0;
+    // E2: BOP y O'Leary se recalculan aquí con los denominadores con fuente
+    // (sitios sondados y 4 superficies por pieza presente); si `patient` no
+    // está disponible se cae a los stats heredados.
+    const bopStats = patient ? computeBopStats(patient, teeth || []) : null;
+    const bopPct = bopStats ? bopStats.pct : (stats?.bop ?? 0);
+    const bopBand = bopRiskBand(bopPct);
     const oLeary = stats?.plaque ?? 0;
+    const oLearyBand = olearyRiskBand(oLeary);
 
     const bolsasColor = bolsas === 0 ? 'text-[#5F7A61]' : bolsasPct <= 15 ? 'text-[#9A6E2C]' : 'text-red-600';
-    const olearyColor = oLeary < 15 ? 'text-[#5F7A61]' : oLeary <= 25 ? 'text-[#9A6E2C]' : 'text-red-600';
+    const olearyColor = oLearyBand === 'excelente' ? 'text-[#5F7A61]' : oLearyBand === 'aceptable' ? 'text-[#9A6E2C]' : 'text-red-600';
+    const bopColorClass = bopBand === 'bajo' ? 'text-[#5F7A61]' : bopBand === 'moderado' ? 'text-[#9A6E2C]' : 'text-red-600';
+    const bopBarClass = bopBand === 'bajo' ? 'bg-[#5F7A61]' : bopBand === 'moderado' ? 'bg-[#D9A86C]' : 'bg-red-500';
 
     return (
         <div className="flex flex-col items-stretch gap-3 bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-md p-4 shadow-sm">
-            {/* 1) BOP %: indicador principal de actividad inflamatoria */}
+            {/* 1) BOP %: indicador principal de actividad inflamatoria.
+                Denominador con fuente: sitios sondados (Lang & Tonetti 2003). */}
             <div className="flex items-center justify-between gap-4">
                 <div>
                     <p className="text-[10px] font-black uppercase tracking-widest text-[#5E554E]">Sangrado (BOP)</p>
-                    <p className="text-[10px] text-[#8A7F74] font-bold">Riesgo {'<'}10% bajo · 10–25% moderado · {'>'}25% alto</p>
+                    <p className="text-[10px] text-[#8A7F74] font-bold">
+                        {bopStats ? `${bopStats.bleeding}/${bopStats.probed} sitios sondados · ` : ''}{'<'}10% bajo · 10–25% moderado · {'>'}25% alto
+                    </p>
                 </div>
-                <p className={`text-3xl font-black ${stats.bop < 10 ? 'text-[#5F7A61]' : stats.bop <= 25 ? 'text-[#9A6E2C]' : 'text-red-600'}`}>
-                    {stats.bop}%
+                <p className={`text-3xl font-black ${bopColorClass}`}>
+                    {bopPct}%
                 </p>
             </div>
             <div className="w-full h-1.5 bg-[#EDE6DB] rounded-full overflow-hidden">
                 <div
-                    className={`h-full rounded-full ${stats.bop < 10 ? 'bg-[#5F7A61]' : stats.bop <= 25 ? 'bg-[#D9A86C]' : 'bg-red-500'}`}
-                    style={{ width: `${Math.min(100, stats.bop)}%` }}
+                    className={`h-full rounded-full ${bopBarClass}`}
+                    style={{ width: `${Math.min(100, bopPct)}%` }}
                 />
             </div>
 
