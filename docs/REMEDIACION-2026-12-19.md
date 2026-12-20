@@ -524,6 +524,22 @@ Se siguió el informe de investigación (`analysis/research-mercadopago-cxc.md`)
 
 ---
 
+## 24. Validación viva de create-cxc-payment (20-12-2026)
+
+Se validó la función desplegada contra el proyecto real usando una sesión temporal de admin generada server-side (sin enviar correo) y luego eliminada; no se compartió ningún link ni se hizo ningún cobro. Evidencia en `analysis/test-cxc-payment.mjs` (sin secretos; el `.env` temporal usado se eliminó):
+
+- Sin Authorization → **401** (`Missing authorization header`).
+- `financial_id` inexistente → **404** `cuenta_no_encontrada`.
+- Monto mayor al saldo (999.999.999 sobre saldo 350.000) → **422** `monto_invalido` con `balance: 350000`.
+- Monto 0 → **422**; `idempotency_key` vacía → **400**.
+- **Creación real de preferencia de prueba por $1 CLP → 200**, con `init_point` presente y `link_id`.
+- Reintento con la misma `idempotency_key` → **200 `reused: true`**, mismo `link_id` e `init_point`.
+- El registro de prueba en `cxc_payment_links` se eliminó al terminar (DELETE 204). La preferencia de $1 CLP no se compartió; queda sin pagar y expira según MercadoPago.
+
+**Validado:** autenticación/roles básicos, validación de monto, token OAuth de la clínica, creación de preferencia Checkout Pro e idempotencia de creación. **No validado aún:** pago aprobado real, entrega/firma del webhook, refresh OAuth en vivo y acreditación del abono tras pago; requiere que el usuario pague un link de prueba (idealmente monto bajo) o credenciales sandbox. `cxc_register_mp_payment` ya se validó por SQL con rollback en la fase 1.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
