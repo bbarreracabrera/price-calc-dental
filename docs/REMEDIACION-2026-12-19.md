@@ -832,6 +832,18 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 45. Consentimientos: retirada la sobreafirmación “Verificado” (20-12-2026)
+
+- En el archivo legal de `PatientConsentTab`, la insignia verde “Verificado” pasó a **“Registro con hash (no verificado)”** (ámbar), con tooltip explicando que el hash se calcula en el navegador sobre texto+firma.
+- Se agregó un aviso antes del archivo: “Registro con hash” no acredita autenticidad ni sustituye firma electrónica avanzada; el texto/hash viven en la ficha editable y no hay sello de servidor ni registro inmutable; se requiere revisión del abogado y endurecer el registro antes de usarlo como prueba legal.
+- `tests/voice-provider.test.mjs` ampliado; `npm test` = **136 pruebas**.
+
+**Pendiente (no resuelto por este cambio):** tabla append-only de consentimientos con sello de servidor, versión/profesional/representante de menores, firma avanzada o atestación, y texto revisado por abogado. Es solo corrección de comunicación; no cierra el gate legal.
+
+**Verificación:** ESLint 0E/0W; `npm test` → **136/136**; `npm run build` → exit 0 (`✓ built in 45.14s`; PWA 117 entries / 7875.66 KiB); logs `analysis/test-consent-hash.txt`, `analysis/turn48-build.txt`. Sin revisión visual ni prueba de consentimientos en navegador.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

@@ -207,6 +207,11 @@ export default function PatientConsentTab({
                     <h3 className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] border-b border-[#D9D2C7]/50 pb-2 mb-6 flex items-center gap-2">
                         <CheckCircle2 size={14}/> Archivo Legal (Firmados)
                     </h3>
+                    <p className="mb-5 -mt-2 text-[11px] font-bold leading-relaxed text-[#8A7F74]">
+                        “Registro con hash” significa que el navegador calculó un SHA-256 del texto y la firma en el momento de firmar.
+                        No acredita autenticidad ni sustituye una firma electrónica avanzada: el texto y el hash viven en la ficha editable y no hay sello de servidor ni registro inmutable.
+                        Antes de usar estos consentimientos como prueba legal se requiere revisión del abogado y endurecer el registro.
+                    </p>
 
                     {signedConsents.length === 0 ? (
                         <div className="text-center py-16 border border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] flex flex-col items-center gap-4">
@@ -234,8 +239,8 @@ export default function PatientConsentTab({
                                             </div>
                                         </div>
                                         {c.hash && (
-                                            <div className="flex items-center gap-1.5 text-[#46523C] text-[11px] font-black bg-[#46523C]/10 px-2.5 py-1 rounded-[3px] border border-[#46523C]/20 shrink-0">
-                                                <ShieldCheck size={11}/> Verificado
+                                            <div className="flex items-center gap-1.5 text-amber-800 text-[11px] font-black bg-amber-50 px-2.5 py-1 rounded-[3px] border border-amber-300 shrink-0" title="El hash se calcula en el navegador sobre texto y firma; no es firma electrónica avanzada ni prueba de autenticidad.">
+                                                <ShieldCheck size={11}/> Registro con hash (no verificado)
                                             </div>
                                         )}
                                     </div>

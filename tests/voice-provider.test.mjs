@@ -80,3 +80,11 @@ test('dictado de borrador extendido a Anamnesis (InputField) e indicaciones de r
     assert.match(rx, /field="rx_indications"/);
     assert.match(rx, /setMedInput\(prev => \(\{ \.\.\.prev, dosage:/);
 });
+
+test('consentimientos: no se afirma Verificado; se declara registro con hash y sus límites', () => {
+    const c = read('src/components/PatientConsentTab.jsx');
+    assert.match(c, /Registro con hash \(no verificado\)/);
+    assert.match(c, /No acredita autenticidad ni sustituye una firma electrónica avanzada/);
+    assert.match(c, /no hay sello de servidor ni registro inmutable/);
+    assert.doesNotMatch(c, />\s*Verificado\s*</);
+});
