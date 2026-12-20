@@ -92,13 +92,12 @@ export default function LabSubscriptionBanner({ supabase, labEmail }) {
                         <Lock size={14} className="text-[#D3A9A0]" />
                         <span className="text-[11px] font-black uppercase tracking-widest text-[#D3A9A0]">Plan Gratuito</span>
                     </div>
-                    <h3 className="text-lg font-black">Desbloquea Lab Pro por $12.990/mes</h3>
+                    <h3 className="text-lg font-black">Lab Pro — $14.990/mes (funciones Pro en preparación)</h3>
                     <div className="flex flex-wrap gap-x-6 gap-y-2">
                         {[
-                            'Trabajos externos (sin clínica conectada)',
-                            'Facturación SII',
-                            'Análisis de revenue',
-                            'Multi-técnico',
+                            'Onboarding personalizado',
+                            'Soporte prioritario por WhatsApp',
+                            'Trabajos externos, multi-técnico y materiales: en preparación',
                         ].map((f, i) => (
                             <div key={i} className="flex items-center gap-1.5 text-[11px] font-bold text-white/60">
                                 <CheckCircle2 size={10} className="text-[#D3A9A0]" /> {f}

@@ -65,5 +65,5 @@ test('borrado de imagen queda auditado y la política cubre imágenes/EXIF/reten
     assert.match(policy, /Imágenes clínicas, consentimiento y eliminación/);
     assert.match(policy, /metadatos EXIF\/GPS/);
     assert.match(policy, /bucket privado/);
-    assert.match(policy, /borrador de trabajo/);
+    assert.match(policy, /versión de trabajo pendiente de validación/);
 });

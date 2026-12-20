@@ -191,7 +191,7 @@ export const PatientSelect = ({ patients, onSelect, placeholder = "Buscar por no
         }, 500);
 
         return () => clearTimeout(delayDebounceFn);
-    }, [query]);
+    }, [query, adminEmail]);
 
     const combinedResults = useMemo(() => {
         if (!query || query.length < 2) return [];
@@ -377,7 +377,7 @@ export const AuthScreen = () => {
                         <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#D9D2C7] to-[#D3A9A0]">bóveda digital.</span>
                     </h1>
                     <p className="text-[#D9D2C7] font-medium text-lg leading-relaxed">
-                        Encriptación de grado bancario y trazabilidad absoluta. Todo lo que necesitas para dirigir tu ecosistema médico, protegido bajo los estándares más estrictos.
+                        Cifrado en tránsito y controles de acceso por rol. La trazabilidad de acciones está en ampliación; no afirmamos certificaciones no acreditadas.
                     </p>
                 </div>
 
