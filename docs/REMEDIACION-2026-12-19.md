@@ -403,6 +403,40 @@ Con el usuario confirmado que **DSD 2D es suficiente para enero**, se corrigió 
 
 ---
 
+## 20. Ajustes de capacidad y verificaciones (19-12-2026)
+
+### 20.1 Tope DICOM/CBCT: 400 MB
+
+- Cliente: `MAX_DICOM_SIZE` pasa de 200 MB a **400 MB** en `uploadHandlers.js`.
+- Migración `20261219233000_patient_dicom_400mb.sql`: `patient-images` pasa a **400 MB** (`GREATEST` evita bajar un tope mayor; no toca `lab-work-files`/`lab_works`, que siguen en 50 MB).
+- Aplicada y verificada en remoto: `patient-images.file_size_limit = 419430400`; los demás buckets mantienen sus topes (logos 5 MB, lab 50 MB).
+- Aclaración de las alertas ámbar: son **de la app**, no de Supabase. La barra “Almacenamiento de la ficha” pasa a ámbar al 80% del cupo de 1 GB por paciente y a rojo al 100%; no indican cobro ni exceso de límite de Supabase. Con 400 MB por CBCT y 1 GB por paciente caben ~2 CBCT grandes; si el uso real es mayor, hay que ampliar el cupo o el add-on.
+- Prueba estática nueva; `npm test` = **84 pruebas**.
+
+### 20.2 Disponibilidad y costo de dominio (consulta NIC Chile)
+
+Consulté Whois de NIC Chile el 19-12-2026 ~21:53 CLST:
+
+- `chronoa.cl` → “Nombre de dominio no existe” (disponible para inscripción).
+- `chronoadental.cl` → “Nombre de dominio no existe” (disponible).
+- `chronoasolutions.cl` → “Nombre de dominio no existe” (disponible).
+
+Tarifa de referencia publicada por NIC Chile: **$9.990 CLP/año** para `.cl` (tarifas vigentes desde nov-2023; confirmar el valor al momento de comprar). La consulta no reserva el dominio; si se decide, conviene inscribirlo pronto. No se cambió el nombre del código; se mantiene ShiningCloud hasta decisión definitiva. La disponibilidad de marca/registro no se verificó.
+
+### 20.3 Formato de exportación Dentalink
+
+La ayuda oficial de Dentalink documenta **Reportes → Reportes Excel** (más de 50 reportes; requiere plan Pro/Titanium), con categorías como Agenda, Arancel, Convenios, CRM, Finanzas, Inventarios, Laboratorios, Liquidaciones, **Pacientes** y Tratamientos. No publica un archivo de ejemplo ni un esquema fijo de columnas en ese artículo; el export real depende de los filtros/permisos del plan. El importador actual debe validarse cuando haya un export real o una muestra del formato; no se modificó a ciegas.
+
+### 20.4 Decisiones de cobro y bot confirmadas
+
+- Cobro: **link/QR MercadoPago por admin + registro manual**; las cuotas propias se anotan como abonos parciales.
+- Planes: los tres niveles + add-on de almacenamiento les parecen bien; los precios finos y qué queda en Pro se definen al agregar funciones.
+- Bot: prefieren WhatsApp, pero **empezar por el canal más sencillo**; el usuario puede crear una API key específica de DeepSeek; el tope de **$5.000 CLP/mes es por clínica**.
+
+**Verificación:** ESLint de archivos tocados → exit 0; `npm test` → 84/84; `npm run build` → exit 0 (`✓ built in 34.93s`; PWA 122 entries / 7872.83 KiB); `git diff --check` limpio. Migración aplicada y bucket verificado en remoto (`patient-images = 419430400`). Log de build en `analysis/turn21-build.txt`.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

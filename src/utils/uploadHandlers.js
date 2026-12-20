@@ -4,7 +4,7 @@ import { canStoreFile, DEFAULT_PATIENT_STORAGE_MB } from './storageQuota';
 
 const MAX_LOGO_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_PATIENT_SIZE = 25 * 1024 * 1024; // 25MB (imágenes y PDF clínicos)
-const MAX_DICOM_SIZE = 200 * 1024 * 1024; // 200MB (estudios DICOM/CBCT)
+const MAX_DICOM_SIZE = 400 * 1024 * 1024; // 400MB (estudios DICOM/CBCT)
 const MAX_LAB_SIZE = 50 * 1024 * 1024; // 50MB para archivos de lab
 const DICOM_EXTENSIONS = ['dcm', 'dicom'];
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];

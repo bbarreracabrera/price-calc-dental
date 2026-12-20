@@ -136,3 +136,12 @@ test('advisor hardening: vistas solo con SELECT, helpers no expuestos y search_p
     assert.match(migration, /ALTER FUNCTION public\.get_lab_work_file_signed_url\(text, integer\) SET search_path = public, pg_temp;/);
     assert.match(migration, /DROP INDEX IF EXISTS public\.idx_lab_works_admin_email;/);
 });
+
+test('DICOM/CBCT: cliente y bucket patient-images permiten 400 MB', () => {
+    const migration = read('../supabase/migrations/20261219233000_patient_dicom_400mb.sql');
+    assert.match(migration, /UPDATE storage\.buckets/);
+    assert.match(migration, /WHERE id = 'patient-images'/);
+    assert.match(migration, /419430400/);
+    const uploadHandlers = read('../src/utils/uploadHandlers.js');
+    assert.match(uploadHandlers, /const MAX_DICOM_SIZE = 400 \* 1024 \* 1024;/);
+});
