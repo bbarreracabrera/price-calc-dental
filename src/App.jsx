@@ -153,7 +153,9 @@ export default function App() {
   const [medInput, setMedInput] = useState({ name: '', dosage: '' });
   const [newAppt, setNewAppt] = useState({ name: '', treatment: '', date: '', time: '', duration: 60, status: 'agendado', id: null }); 
   const [odontogramMode, setOdontogramMode] = useState('hallazgos');
-  const [odontogramType, setOdontogramType] = useState('adulto');
+  // Dentición única por paciente (clinical.dentition). Antes era un estado
+  // global de la app y odontograma, periodontograma y voz podían discrepar.
+  const odontogramType = (selectedPatientId && patientRecords[selectedPatientId]?.clinical?.dentition) || 'adulto';
   const [toothModalData, setToothModalData] = useState({ id: null, status: null, faces: { v: null, l: null, m: null, d: null, o: null }, notes: '', treatment: {name: '', status: 'planned'}, mode: 'hallazgos' });
   const [perioData, setPerioData] = useState({});
   const [consentTemplate, setConsentTemplate] = useState('general');
@@ -171,6 +173,13 @@ export default function App() {
   const [financeTab, setFinanceTab] = useState('resumen');
   const [newLabWork, setNewLabWork] = useState({ patientId: '', patientName: '', workType: '', tooth: '', labName: '', sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null });
   const logoInputRef = useRef(null);
+
+  // Al cambiar de paciente, la pieza/perio del modal anterior no debe seguir
+  // viva (la voz y el modal podrían escribir en la ficha equivocada).
+  useEffect(() => {
+      setToothModalData(prev => ({ ...prev, id: null, perio: undefined, mode: 'hallazgos' }));
+      setPerioData({});
+  }, [selectedPatientId]);
 
   // ==========================================
   // 2. INICIALIZACIÓN Y HOOKS GLOBALES
@@ -602,6 +611,13 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
           logAction('UPDATE_PATIENT', { patientName: d.personal?.legalName }, id);
       }
   }, [logAction, saveToSupabase]);
+
+  const setOdontogramType = useCallback((type) => {
+      if (!selectedPatientId || !['adulto', 'pediatrico', 'mixto'].includes(type)) return;
+      const p = getPatient(selectedPatientId);
+      if (p.clinical?.dentition === type) return;
+      savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, dentition: type } });
+  }, [selectedPatientId, getPatient, savePatientData]);
 
   // ==========================================
   // 4. HANDLERS CLÍNICOS Y CEREBRO DE VOZ

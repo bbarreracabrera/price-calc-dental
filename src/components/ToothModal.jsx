@@ -236,10 +236,11 @@ export default function ToothModal({
                                 treatment: toothModalData.treatment 
                             }}; 
                             
-                            const updatedPerio = {
-                                ...p.clinical?.perio, 
-                                [toothModalData.id]: toothModalData.perio || {}
-                            };
+                            // P0: guardar desde odontograma (mode hallazgos/brush)
+                            // NO debe borrar el periodontograma de la pieza.
+                            const updatedPerio = toothModalData.mode === 'perio'
+                                ? { ...(p.clinical?.perio || {}), [toothModalData.id]: toothModalData.perio || {} }
+                                : { ...(p.clinical?.perio || {}) };
                             
                             savePatientData(selectedPatientId, {
                                 ...p, 

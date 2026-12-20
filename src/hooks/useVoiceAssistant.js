@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { isValidFdiTooth } from '../utils/dentalFdi';
 
 // ============================================================================
 // DICTADO POR VOZ — TANDA 1 (fix(voz))
@@ -92,11 +93,7 @@ function puntajeLexicon(texto) {
 
 // Validación FDI por dentición
 function esPiezaValida(n, tipoDenticion) {
-    const adulto = n >= 11 && n <= 48;
-    const temporal = (n >= 51 && n <= 55) || (n >= 61 && n <= 65) || (n >= 71 && n <= 75) || (n >= 81 && n <= 85);
-    if (tipoDenticion === 'pediatrico') return temporal;
-    if (tipoDenticion === 'adulto') return adulto;
-    return adulto || temporal; // mixto
+    return isValidFdiTooth(n, tipoDenticion);
 }
 
 const MIC_ERROR_MSG = {
@@ -108,7 +105,7 @@ const MIC_ERROR_MSG = {
 };
 
 export function useVoiceAssistant(props) {
-    const { patientTab, activeTab } = props;
+    const { patientTab, activeTab, selectedPatientId } = props;
     const latestProps = useRef(props);
     useEffect(() => { latestProps.current = props; }, [props]);
 
@@ -811,6 +808,27 @@ export function useVoiceAssistant(props) {
             isListeningRef.current = false;
         }
     }, [patientTab, activeTab]);
+
+    // P0: al cambiar de paciente no se hereda pieza activa, confirmación,
+    // buffer de notas ni undo del paciente anterior. Antes la voz podía
+    // escribir un hallazgo en la última pieza del paciente previo.
+    useEffect(() => {
+        activeToothRef.current = null;
+        activeFaceRef.current = 'v';
+        pendingConfirmRef.current = null;
+        undoStackRef.current = [];
+        const timer = setTimeout(() => {
+            setVoiceBuffer([]);
+            if (latestProps.current.setSelectedToothId) latestProps.current.setSelectedToothId(null);
+            if (recognitionRef.current && isListeningRef.current) {
+                try { recognitionRef.current.stop(); } catch { /* noop */ }
+                isListeningRef.current = false;
+                setIsListening(false);
+                setMicState('idle');
+            }
+        }, 0);
+        return () => clearTimeout(timer);
+    }, [selectedPatientId]);
 
     useEffect(() => {
         return () => {

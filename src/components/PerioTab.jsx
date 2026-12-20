@@ -22,9 +22,12 @@ const INFERIOR_BOTTOM = ['pd', 'mg', 'sangrado', 'supuracion', 'furca', 'movilid
 export default function PerioTab({
     config, logAction, session, notify,
     getPatient, selectedPatientId, savePatientData,
-    savePerioSnapshot, getPerioStats, setToothModalData, setPerioData, setModal, restoreSnapshot
+    savePerioSnapshot, getPerioStats, setToothModalData, setPerioData, setModal, restoreSnapshot,
+    odontogramType, setOdontogramType
 }) {
-    const [perioDentition, setPerioDentition] = useState('adulto');
+    // La dentición es una sola por paciente (clinical.dentition) y la comparte
+    // con odontograma y voz. Antes era un estado local que podía discrepar.
+    const perioDentition = odontogramType || 'adulto';
     const [exportando, setExportando] = useState(false);
     const p = getPatient(selectedPatientId);
 
@@ -140,7 +143,7 @@ export default function PerioTab({
                 <div className="flex flex-col sm:flex-row gap-4 items-center w-full md:w-auto">
                     <div className="flex bg-white p-1.5 rounded-md border border-[#D9D2C7]/60 shadow-sm">
                         {['adulto', 'pediatrico', 'mixto'].map((type) => (
-                            <button key={type} onClick={() => setPerioDentition(type)} className={`flex-1 px-5 py-2.5 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${perioDentition === type ? 'bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>{type}</button>
+                            <button key={type} onClick={() => setOdontogramType?.(type)} className={`flex-1 px-5 py-2.5 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${perioDentition === type ? 'bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>{type}</button>
                         ))}
                     </div>
                 <button onClick={() => savePerioSnapshot(perioDentition)} className="px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-md  shadow-sm flex items-center gap-2 transition-all">
@@ -294,7 +297,7 @@ export default function PerioTab({
                         {p.clinical.perioHistory.map((snap, idx) => (
                             <Card key={idx} className="p-5 hover:border-[#46523C] transition-all cursor-pointer group" onClick={async () => {
                                 const restaurado = await restoreSnapshot(snap);
-                                if (restaurado) setPerioDentition(snap.perioDentition || perioDentition);
+        if (restaurado) setOdontogramType?.(snap.perioDentition || perioDentition);
                             }}>
                                 <div className="flex justify-between items-start mb-3">
                                     <div className="flex items-center gap-2">

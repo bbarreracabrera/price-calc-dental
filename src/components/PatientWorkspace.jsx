@@ -346,6 +346,7 @@ export default function PatientWorkspace({
         setPerioData={setPerioData} setModal={setModal} setToothModalData={setToothModalData}
         restoreSnapshot={restoreSnapshot} savePerioSnapshot={savePerioSnapshot}
         getPerioStats={getPerioStats}
+        odontogramType={odontogramType} setOdontogramType={setOdontogramType}
         config={config} logAction={logAction}
       />
     ),

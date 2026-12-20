@@ -580,6 +580,22 @@ Primera tanda de los P0 que levantó la investigación DSD, sin tocar aún calib
 
 ---
 
+## 28. P0 de datos clínicos: perio, dentición por paciente y voz (20-12-2026)
+
+Primera tanda de los P0 del plan de experiencia:
+
+- **Guardar una pieza desde odontograma ya no borra su periodontograma:** `ToothModal` solo reemplaza `clinical.perio[id]` cuando `mode === 'perio'`; en modo hallazgos/brush conserva el perio existente. Antes guardaba `toothModalData.perio || {}` y lo dejaba vacío.
+- **Dentición única por paciente:** `App` deriva `odontogramType` de `patient.clinical.dentition` (fallback `adulto` para fichas antiguas) y `setOdontogramType` persiste el cambio en la ficha. `PerioTab` ya no tiene estado local: recibe `odontogramType`/`setOdontogramType`; el selector de perio, `getPerioStats`, snapshots y voz usan la misma dentición. Restaurar un snapshot de perio aplica también su dentición.
+- **Voz aislada por paciente:** `useVoiceAssistant` limpia `activeToothRef`, `activeFaceRef`, confirmación pendiente, undo y buffer al cambiar `selectedPatientId`, y detiene la escucha; `App` limpia `toothModalData`/`perioData` al cambiar de paciente. Antes la voz podía escribir un hallazgo en la última pieza del paciente anterior.
+- **FDI real:** nuevo `src/utils/dentalFdi.js` con 32 piezas adultas y 20 temporales; la voz ya no acepta 19, 20, 29, 30, 39, 40, etc. (antes usaba rango 11–48).
+- **Pruebas:** `tests/clinical-data-safety.test.mjs` (4) cubren FDI, preservación de perio, dentición única y reset de voz. `npm test` = **103 pruebas**.
+
+**Pendiente de esta área:** undo de voz aún restaura una copia completa de la ficha (puede pisar cambios concurrentes); el buffer podría incluir palabras de comando en frases mixtas; borradores de evolución/presupuesto aún no son por paciente; falta prueba E2E manual de los flujos (cambiar paciente a mitad de dictado, guardar pieza con perio, snapshot pediátrico).
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **103/103**; `npm run build` → exit 0 (`✓ built in 38.16s`; PWA 122 entries / 7908.53 KiB); `git diff --check` limpio. Logs: `analysis/test-clinical-safety.txt`, `analysis/turn28-build.txt`. Sin E2E manual todavía: los fixes están cubiertos por estáticas y unitarios FDI; conviene probar en el preview los tres flujos críticos.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
