@@ -370,20 +370,26 @@ export default function App() {
   }, [session, notify]);
 
   // Marca el lab como aceptado la primera vez que inicia sesión
-  const markLabAsAccepted = async (labEmail) => {
+  const markLabAsAccepted = async (labEmail, contextAdminEmail) => {
       try {
-          // settings es multi-tenant (PK id, admin_email) desde 2026-12-20:
-          // filtrar id='general' y acotar a una fila evita que `maybeSingle`
-          // falle (PGRST116) si el lab aparece en más de una clínica.
-          const { data: settingsRows, error: settingsReadError } = await supabase
+          // P1-7c: si el lab está enlazado a varias clínicas, la fila a
+          // marcar se resuelve por el tenant del CONTEXTO de la UI
+          // (admin_email actual, clinicOwner), no por "primera fila"
+          // (antes: order admin_email + limit 1 => podía marcar la
+          // aceptación en una clínica que el usuario ni está viendo).
+          // Sin contexto no se adivina: no se escribe a ningún tenant.
+          if (!contextAdminEmail) {
+              console.warn('markLabAsAccepted: sin admin_email de contexto; no se marca aceptación.');
+              return;
+          }
+          const { data: settingsRow, error: settingsReadError } = await supabase
               .from('settings')
               .select('admin_email, data')
               .eq('id', 'general')
+              .eq('admin_email', contextAdminEmail)
               .filter('data->laboratories', 'cs', `[{"email":"${labEmail}"}]`)
-              .order('admin_email', { ascending: true })
-              .limit(1);
+              .maybeSingle();
           if (settingsReadError) throw settingsReadError;
-          const settingsRow = settingsRows?.[0];
           if (!settingsRow) return;
           const labs = settingsRow.data?.laboratories || [];
           const labIndex = labs.findIndex(l => l.email === labEmail);
@@ -403,11 +409,14 @@ export default function App() {
   };
 
   useEffect(() => {
-      if (!session || !userRole) return;
+      // clinicOwner es el admin_email cargado por useClinicData (equipo/
+      // team o sesión): el tenant que la UI está mostrando. Esperarlo
+      // evita resolver la fila por orden alfabético.
+      if (!session || !userRole || !clinicOwner) return;
       if (userRole === 'lab' && session.user?.email) {
-          markLabAsAccepted(session.user.email);
+          markLabAsAccepted(session.user.email, clinicOwner);
       }
-  }, [session, userRole]);
+  }, [session, userRole, clinicOwner]);
 
   // TANDA 1 SHINING CLOUD LABS: detección del tenant de laboratorio.
   // Si el email de la sesión tiene fila en public.labs, el usuario es un lab
@@ -565,9 +574,19 @@ const saveToOfflineVault = useCallback(async (table, id, data) => {
     if (!userId) return;
     console.warn(`Modo Offline: Guardando en bóveda cifrada [Tabla: ${table}]`);
     const queue = await getVaultItem('offline_queue', userId) || [];
-    queue.push({ table, id, data, timestamp: new Date().toISOString() });
+    // P1-7d: estampar el tenant del dato al encolar (mismo email que usa
+    // saveToSupabase). El replay NO debe usar el email global de la sesión:
+    // si el contexto cambió entre encolar y sincronizar, el upsert golpearía
+    // la fila de otro tenant (o fallaría por RLS).
+    queue.push({
+        table,
+        id,
+        data,
+        admin_email: clinicOwner || session?.user?.email,
+        timestamp: new Date().toISOString(),
+    });
     await setVaultItem('offline_queue', queue, userId);
-}, [session]);
+}, [session, clinicOwner]);
 
 const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
     if (navigator.onLine) {
