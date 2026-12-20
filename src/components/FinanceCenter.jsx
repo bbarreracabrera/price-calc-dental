@@ -509,11 +509,11 @@ export default function FinanceCenter({
                                     const paciente = Object.values(patientRecords).find(p => p?.personal?.legalName === h.patientName);
                                     let pm;
                                     if (pendientes.length === 1) {
-                                        pm = { ...h, montoBoleta: Number(pendientes[0].p.amount) || 0, abonosIdx: [pendientes[0].idx] };
+                                        pm = { ...h, montoBoleta: Number(pendientes[0].p.amount) || 0, abonosIdx: [pendientes[0].idx], abonoIds: pendientes[0].p.id ? [pendientes[0].p.id] : [] };
                                     } else if (pendientes.length > 1) {
-                                        pm = { ...h, montoBoleta: montoPendiente, abonosIdx: pendientes.map(x => x.idx), esGrupo: true, nAbonos: pendientes.length };
+                                        pm = { ...h, montoBoleta: montoPendiente, abonosIdx: pendientes.map(x => x.idx), abonoIds: pendientes.map(x => x.p.id).filter(Boolean), esGrupo: true, nAbonos: pendientes.length };
                                     } else {
-                                        pm = { ...h, montoBoleta: Number(h.total || h.amount) || 0, abonosIdx: [] };
+                                        pm = { ...h, montoBoleta: Number(h.total || h.amount) || 0, abonosIdx: [], abonoIds: [] };
                                     }
                                     setBoletaModal({ open: true, payment: pm, patient: paciente || null });
                                 };

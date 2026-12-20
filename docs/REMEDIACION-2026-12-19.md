@@ -471,6 +471,28 @@ No se implementó ninguna de estas dos features complejas: primero queda la revi
 
 ---
 
+## 22. Cobro CxC MercadoPago — fase 1: base atómica (20-12-2026)
+
+Se siguió el informe de investigación (`analysis/research-mercadopago-cxc.md`). Antes de crear el link/QR se cerró el riesgo de concurrencia detectado:
+
+- Migración `20261220003000_cxc_atomic_ledger.sql` (aplicada): tablas `cxc_payment_links` y `cxc_mp_payments` (ledger con PK `mp_payment_id`), RLS de solo lectura para el equipo de la clínica (`admin_email = my_clinic_admin()`), grants mínimos y tres RPC `SECURITY DEFINER` con `FOR UPDATE`:
+  - `cxc_append_manual_abono(text, jsonb)`: agrega un abono manual con id estable, migra el `paid` legacy a pago “Histórico”, recalcula `paid`, marca boleta pendiente. Sin upsert del JSONB desde el cliente.
+  - `cxc_mark_abonos_boleta(text, text[], integer[], timestamptz)`: marca por id de abono (índice solo como fallback legacy) y actualiza `boleta_emitida`/`boleta_fecha` del registro.
+  - `cxc_register_mp_payment(...)`: solo `service_role`; registra/actualiza el ledger por `mp_payment_id`, crea o ajusta el abono `mp_<payment_id>` con `quote_id` heredado, `method: 'Mercado Pago'`, neto = monto − reembolsado, deduplica reintentos y actualiza el link.
+- Migración `20261220004500_cxc_boleta_legacy_fix.sql` (aplicada): corrige el caso de un registro sin abonos en `payments[]` (pago legacy o boleta a nivel de registro), que debe poder quedar como boleta emitida.
+- `AbonoModal` ahora llama a `cxc_append_manual_abono`, bloquea doble clic mientras registra y actualiza el estado solo con el resultado de la RPC. `BoletaAssistantModal` llama a `cxc_mark_abonos_boleta` y muestra error si falla; `FinanceCenter` envía los `abonoIds` (con fallback de índice para abonos antiguos).
+- **Pruebas SQL contra la base real, con ROLLBACK** (`analysis/sql-cxc-*.sql`):
+  - Abono manual + boleta sobre un ingreso sin pagos: `paid=50000`, abono con id, `boleta_emitida=true`, `boleta_fecha` persistida.
+  - Pago MP aprobado 100.000: `paid=100000`, un solo abono `mp_<id>`; reintento del mismo `payment_id`: `duplicate=true` sin duplicar; reembolso total: `applied=0`, `paid=0`, ledger `refunded` y abono en 0.
+  - `analysis/sql-cxc-mp-test2.sql` confirma el estado final dentro de la transacción.
+- Pruebas nuevas `tests/cxc-rpc-static.test.mjs` (3): tablas/grants/locks y ausencia de upsert JSONB en abonos/boletas. `npm test` = **87 pruebas**.
+
+**Aún no implementado (siguiente fase):** Edge Function `create-cxc-payment`, rama `cxc:` en `mercadopago-webhook`, UI de “Cobrar con MercadoPago” (link/QR), OAuth `offline_access`/`state` y refresh de token, job de reconciliación y pruebas sandbox reales. El estado del link tras un reembolso total queda `partial` en vez de `refunded`/`pending` (corregir en la migración de links/UI). No se ha probado el flujo con MercadoPago sandbox todavía.
+
+**Verificación:** ESLint de archivos tocados → exit 0; `npm test` → 87/87; `npm run build` → exit 0 (`✓ built in 37.53s`; PWA 122 entries / 7873.04 KiB); `git diff --check` limpio. Migraciones aplicadas y RPCs probadas con ROLLBACK contra la base real (no quedaron datos de prueba). Logs en `analysis/test-cxc-atomico.txt`, `analysis/sql-cxc-*.sql` y `analysis/turn22-build.txt`.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
