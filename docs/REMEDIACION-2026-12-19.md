@@ -907,6 +907,8 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 **Prueba real en Supabase (transacción con rollback, `analysis/test-consent-rpc.sql`):** con un paciente de prueba y JWT simulado de su clínica, `record_patient_consent` insertó 1 fila con `signed_at` no nulo y `admin_email` correcto; una **segunda clínica fue rechazada**; con rol `authenticated` el **UPDATE y DELETE fueron bloqueados**. Resultado: `ok: RPC registra consentimiento con sello y bloquea otra clínica`. No se probó aún desde la UI/consola del navegador ni lectura del registro por la clínica.
 
+**Verificación de producción (20-12-2026, `chronoasolutions.cl`):** `/`, `/laboratorios` y `/mp-oauth-callback` → 200, HTML de la SPA con título “Chronoa Solutions | Software Dental”. Se inspeccionaron 73 bundles referenciados: `SettingsView-Di408u5C.js` contiene `chronoasolutions.cl/mp-oauth-callback` (la URL nueva de OAuth está en el build de producción). No se probó el inicio de sesión ni el OAuth real con una cuenta de MercadoPago. `analysis/verify-production.mjs`.
+
 ---
 
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
