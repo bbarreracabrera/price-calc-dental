@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { Mail, Phone, MapPin, MessageCircle, User, Briefcase, FileText, HeartPulse, Save, CheckCircle2 } from 'lucide-react';
+import { Mail, Phone, MapPin, MessageCircle, User, Briefcase, FileText, HeartPulse, Save, CheckCircle2, Download } from 'lucide-react';
 import { InputField } from './UIComponents';
 import { formatRUT } from '../constants';
 import { validateRUT } from '../utils/rutValidator';
+import { supabase } from '../supabase';
 
 export default function PatientPersonalTab({ 
     getPatient, selectedPatientId, savePatientData, sendWhatsApp, config 
@@ -97,6 +98,33 @@ export default function PatientPersonalTab({
         });
     }, [selectedPatientId, savePatientData]);
 
+    // C3: export ARCO de datos del paciente (Ley 19.628 acceso; 21.719
+    // portabilidad desde 2027). La reunión del dato la hace la Edge
+    // Function patient-data-export (valida tenant/paciente y registra el
+    // ejercicio en audit_logs); acá solo se descarga el JSON.
+    const [arcoStatus, setArcoStatus] = useState('idle');
+    const handleArcoExport = async () => {
+        setArcoStatus('exporting');
+        try {
+            const { data, error } = await supabase.functions.invoke('patient-data-export', {
+                body: { patient_id: selectedPatientId },
+            });
+            if (error || !data) throw error || new Error('sin datos de exportación');
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `arco_${selectedPatientId}_${new Date().toISOString().slice(0, 10)}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            setArcoStatus('done');
+        } catch {
+            setArcoStatus('error');
+        }
+    };
+
     return (
         <div className="space-y-10 animate-in fade-in max-w-5xl mx-auto py-4">
             
@@ -105,6 +133,30 @@ export default function PatientPersonalTab({
                 {saveStatus === 'saving' && <span className="text-[11px] font-bold text-[#9A6E2C] uppercase tracking-widest flex items-center gap-1 animate-pulse"><Save size={14}/> Guardando...</span>}
                 {saveStatus === 'saved' && <span className="text-[11px] font-bold text-[#5F7A61] uppercase tracking-widest flex items-center gap-1"><CheckCircle2 size={14}/> Sincronizado</span>}
             </div>
+
+            {/* --- EXPORTACIÓN ARCO (C3) --- */}
+            <section>
+                <h3 className="text-[11px] font-black text-[#5E554E] uppercase tracking-[0.2em] border-b border-[#D9D2C7]/50 pb-2 mb-4">
+                    Datos del Paciente (ARCO)
+                </h3>
+                <p className="text-xs font-bold text-[#8A7F74] mb-4 max-w-2xl">
+                    Descarga en JSON de todo el dato del paciente registrado en la plataforma: ficha, consentimientos, citas,
+                    movimientos financieros, trabajos de laboratorio y listado de archivos. El ejercicio del derecho queda
+                    registrado en la pista de auditoría. Texto legal definitivo pendiente de redline del abogado.
+                </p>
+                <div className="flex items-center gap-3">
+                    <button
+                        onClick={handleArcoExport}
+                        disabled={arcoStatus === 'exporting'}
+                        className="flex items-center gap-2 px-4 py-2 bg-white border border-[#D9D2C7] text-[#241F1B] font-black text-xs rounded-md hover:border-[#46523C] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                    >
+                        <Download size={14}/>
+                        {arcoStatus === 'exporting' ? 'Generando export…' : 'Exportar datos (ARCO)'}
+                    </button>
+                    {arcoStatus === 'done' && <span className="text-[11px] font-bold text-[#5F7A61] uppercase tracking-widest flex items-center gap-1"><CheckCircle2 size={14}/> Exportado</span>}
+                    {arcoStatus === 'error' && <span className="text-[11px] font-bold text-[#9A3C3C] uppercase tracking-widest">No se pudo exportar; reintenta</span>}
+                </div>
+            </section>
 
             {/* --- SECCIÓN: IDENTIFICACIÓN --- */}
             <section>
