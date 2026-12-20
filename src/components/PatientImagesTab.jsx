@@ -87,6 +87,7 @@ export default function PatientImagesTab({
         { id: 'Radiografías', icon: ImageIcon },
         { id: 'Fotos Clínicas', icon: Camera },
         { id: 'Documentos', icon: FileText },
+        { id: 'Diseños Sonrisa', icon: Palette },
         { id: 'Otros', icon: FolderOpen }
     ];
 
@@ -96,6 +97,8 @@ export default function PatientImagesTab({
     const getCategory = (img) => {
         if (img.category && IMAGE_CATEGORIES.includes(img.category)) return img.category;
         const folder = img.folder || 'Otros';
+        // Los diseños guardados en su carpeta propia se muestran en la categoría DSD.
+        if (folder === 'Diseños Sonrisa') return 'DSD/Estética';
         return IMAGE_CATEGORIES.includes(folder) ? folder : 'Otros';
     };
 

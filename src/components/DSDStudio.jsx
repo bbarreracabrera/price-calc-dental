@@ -35,7 +35,8 @@ export default function DSDStudio({
     onSave,
     onDownload,
     patientName,
-    supabase
+    supabase,
+    notify: notifyProp
 }) {
     // --- REFERENCIAS ---
     const canvasRef = useRef(null);
@@ -108,7 +109,8 @@ export default function DSDStudio({
 
     // --- NOTIFICACIÓN ---
     const notify = (msg, type = 'info') => {
-        if (window.notify) window.notify(msg, type);
+        if (typeof notifyProp === 'function') notifyProp(msg, type);
+        else if (window.notify) window.notify(msg, type);
         else alert(msg);
     };
 
@@ -164,11 +166,13 @@ export default function DSDStudio({
         };
 
         loadImage();
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- incluir drawCanvas/notify reiniciaría la carga de la imagen en cada render
     }, [imageUrl, supabase]);
 
     // --- REDIBUJAR ---
     useEffect(() => {
         if (imageLoaded) drawCanvas();
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- drawCanvas usa exactamente estos estados; agregarlo re-dispara el render
     }, [
         imageLoaded,
         brightness, contrast, saturation, rotation, scale, pan,
@@ -257,6 +261,7 @@ export default function DSDStudio({
             drawShape(ctx, currentDrawing);
             ctx.restore();
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- drawOverlays/drawToothShapes se definen después y dependen de estos mismos estados
     }, [imageLoaded, brightness, contrast, saturation, rotation, scale, pan,
         overlays, overlayOpacity, overlayPositions,
         proportionTheory, referenceWidth, pixelPerMM,

@@ -1,11 +1,12 @@
 // src/components/DSDTab.jsx
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
     Palette, Upload, ImageIcon, Loader, FolderOpen,
     X, Plus, Tag, Check, AlertCircle
 } from 'lucide-react';
 import { PrivateImage } from './SystemModals';
 import DSDStudio from './DSDStudio';
+import { normalizeDsdProject, buildDsdProject } from '../utils/dsdProject';
 
 const STORAGE_BUCKET = 'patient-images';
 
@@ -37,12 +38,34 @@ export default function DSDTab({
     const [labels, setLabels] = useState(DEFAULT_LABELS);
     const [newLabel, setNewLabel] = useState('');
     const [showLabelEditor, setShowLabelEditor] = useState(false);
+    const [hydratedPatient, setHydratedPatient] = useState(null);
+
+    // Recupera el proyecto DSD guardado en la ficha al abrir/otro paciente.
+    useEffect(() => {
+        if (!selectedPatientId || hydratedPatient === selectedPatientId) return;
+        const saved = normalizeDsdProject(p?.dsdProject, DEFAULT_LABELS);
+        setProjectImages(saved.projectImages);
+        setCurrentImageId(saved.currentImageId);
+        setLabels(saved.labels);
+        setDsdModalOpen(false);
+        setHydratedPatient(selectedPatientId);
+    }, [p, selectedPatientId, hydratedPatient]);
+
+    const persistDsdProject = async (overrides = {}) => {
+        if (!selectedPatientId || !savePatientData) return;
+        const project = buildDsdProject({
+            projectImages: overrides.projectImages ?? projectImages,
+            currentImageId: overrides.currentImageId !== undefined ? overrides.currentImageId : currentImageId,
+            labels: overrides.labels ?? labels,
+        });
+        await savePatientData(selectedPatientId, { ...p, dsdProject: project });
+    };
 
     // --- Obtener imágenes de la carpeta activa ---
     const folderImages = p.images?.filter(img => (img.folder || 'Otros') === activeFolder) || [];
 
     // --- Funciones ---
-    const handleAddToProject = (img) => {
+    const handleAddToProject = async (img) => {
         if (!img || !img.url) {
             notify('La imagen no tiene URL válida', 'error');
             return;
@@ -53,47 +76,56 @@ export default function DSDTab({
         }
         const defaultLabel = labels[0] || 'Sin etiquetar';
         const newImage = { ...img, label: defaultLabel };
-        setProjectImages([...projectImages, newImage]);
-        if (!currentImageId) {
-            setCurrentImageId(newImage.id);
-        }
+        const nextImages = [...projectImages, newImage];
+        const nextCurrentId = currentImageId || newImage.id;
+        setProjectImages(nextImages);
+        setCurrentImageId(nextCurrentId);
+        await persistDsdProject({ projectImages: nextImages, currentImageId: nextCurrentId });
         notify('Imagen agregada al proyecto DSD');
     };
 
-    const handleRemoveFromProject = (imgId) => {
-        setProjectImages(projectImages.filter(img => img.id !== imgId));
-        if (currentImageId === imgId) {
-            const next = projectImages.find(img => img.id !== imgId);
-            setCurrentImageId(next ? next.id : null);
-        }
+    const handleRemoveFromProject = async (imgId) => {
+        const nextImages = projectImages.filter(img => img.id !== imgId);
+        const nextCurrentId = currentImageId === imgId ? (nextImages[0]?.id ?? null) : currentImageId;
+        setProjectImages(nextImages);
+        setCurrentImageId(nextCurrentId);
+        await persistDsdProject({ projectImages: nextImages, currentImageId: nextCurrentId });
     };
 
-    const handleSelectImage = (imgId) => {
+    const handleSelectImage = async (imgId) => {
         const img = projectImages.find(i => i.id === imgId);
         if (img) {
             setCurrentImageId(imgId);
             setDsdModalOpen(true);
+            await persistDsdProject({ currentImageId: imgId });
         }
     };
 
-    const handleLabelChange = (imgId, newLabel) => {
-        setProjectImages(projectImages.map(img =>
+    const handleLabelChange = async (imgId, newLabel) => {
+        const nextImages = projectImages.map(img =>
             img.id === imgId ? { ...img, label: newLabel } : img
-        ));
+        );
+        setProjectImages(nextImages);
+        await persistDsdProject({ projectImages: nextImages });
     };
 
-    const handleAddLabel = () => {
+    const handleAddLabel = async () => {
         if (newLabel.trim() && !labels.includes(newLabel.trim())) {
-            setLabels([...labels, newLabel.trim()]);
+            const nextLabels = [...labels, newLabel.trim()];
+            setLabels(nextLabels);
             setNewLabel('');
+            await persistDsdProject({ labels: nextLabels });
         }
     };
 
-    const handleRemoveLabel = (label) => {
-        setLabels(labels.filter(l => l !== label));
-        setProjectImages(projectImages.map(img =>
-            img.label === label ? { ...img, label: labels[0] || 'Sin etiquetar' } : img
-        ));
+    const handleRemoveLabel = async (label) => {
+        const nextLabels = labels.filter(l => l !== label);
+        const nextImages = projectImages.map(img =>
+            img.label === label ? { ...img, label: nextLabels[0] || 'Sin etiquetar' } : img
+        );
+        setLabels(nextLabels);
+        setProjectImages(nextImages);
+        await persistDsdProject({ labels: nextLabels, projectImages: nextImages });
     };
 
     const handleUpload = (file) => {
@@ -155,12 +187,23 @@ export default function DSDTab({
                 name: fileName,
                 date: new Date().toISOString(),
                 folder: 'Diseños Sonrisa',
+                category: 'DSD/Estética',
+                path: filePath,
+                size: blob.size,
+                mimeType: 'image/png',
                 is_dsd: true,
                 is_sync: false
             };
 
             const updatedImages = [newImage, ...(p.images || [])];
-            await savePatientData(selectedPatientId, { ...p, images: updatedImages });
+            const updatedFiles = [newImage, ...(p.files || [])];
+            const project = buildDsdProject({ projectImages, currentImageId, labels });
+            await savePatientData(selectedPatientId, {
+                ...p,
+                images: updatedImages,
+                files: updatedFiles,
+                dsdProject: project,
+            });
 
             setActiveFolder('Diseños Sonrisa');
             notify('Diseño guardado exitosamente en la galería del paciente.');
@@ -359,6 +402,7 @@ export default function DSDTab({
                     }}
                     onSave={handleSaveDesign}
                     onDownload={handleDownload}
+                    notify={notify}
                     projectImages={projectImages}
                     onSwitchImage={(imgId) => {
                         const img = projectImages.find(i => i.id === imgId);

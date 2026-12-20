@@ -387,6 +387,22 @@ Sin precios definitivos del usuario; propuesta base con los antecedentes de `PEN
 
 ---
 
+## 19. Décima primera tanda: DSD 2D persistente y clasificado (19-12-2026)
+
+Con el usuario confirmado que **DSD 2D es suficiente para enero**, se corrigió lo que rompía la continuidad entre sesiones:
+
+- **Proyecto DSD persistente en la ficha:** `patient.dsdProject` guarda `projectImages` (referencias con etiqueta), `currentImageId`, `labels` y `updatedAt` mediante `src/utils/dsdProject.js`. Al abrir la pestaña o cambiar de paciente se recupera el proyecto; agregar/quitar imágenes, seleccionar la actual, editar/agregar/quitar etiquetas persiste el estado. La imagen final se guarda además en `patient.images` y `patient.files`.
+- **Diseño final bien clasificado:** se guarda con `folder: 'Diseños Sonrisa'`, `category: 'DSD/Estética'`, `path`, `size`, `mimeType` y `is_dsd: true` (antes quedaba sin categoría y la galería lo mandaba a “Otros”). La Galería Clínica incorpora la carpeta **Diseños Sonrisa** y `getCategory` mapea también antiguos diseños de esa carpeta a `DSD/Estética`.
+- **Avisos internos conectados:** `DSDStudio` recibe `notify` desde `DSDTab` y lo usa antes del fallback; antes usaba `window.notify` (no definido) o `alert()`.
+- Se justificaron localmente 3 `eslint-disable` preexistentes de dependencias de efectos de dibujo en DSDStudio (3 avisos menos en lint); no se cambió la lógica de dibujo.
+- **Pruebas:** `tests/dsd-project.test.mjs` (3) → `npm test` = **83 pruebas**.
+
+**Límites:** se persiste el proyecto de imágenes/etiquetas y el PNG final, no el estado interno completo del lienzo (paso, estilo seleccionado, trazos/overlays); hay un proyecto DSD por paciente; no hay 3D/CAD. Sin prueba E2E del lienzo.
+
+**Verificación:** ESLint de archivos DSD/galería con `--max-warnings=0` → exit 0; `npm test` → 83/83; `npm run build` → exit 0 (`✓ built in 28.36s`; PWA 122 entries / 7872.83 KiB); `git diff --check` limpio. Log en `analysis/turn20-build.txt`.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
