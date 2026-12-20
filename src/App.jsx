@@ -35,6 +35,7 @@ const LandingPRA = lazy(() => import('./components/public/LandingPRA'));
 const LandingCariogram = lazy(() => import('./components/public/LandingCariogram'));
 const LandingLaboratorios = lazy(() => import('./components/LandingLaboratorios'));
 const PrivacyPolicy = lazy(() => import('./components/PrivacyPolicy'));
+const TermsPage = lazy(() => import('./components/TermsPage'));
 const WelcomeTour = lazy(() => import('./components/WelcomeTour'));
 const ImportPatientsModal = lazy(() => import('./components/ImportPatientsModal'));
 const AddItemModal = lazy(() => import('./components/AddItemModal'));
@@ -1194,6 +1195,11 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
 
   if (window.location.pathname === '/privacidad') {
     return <Suspense fallback={null}><PrivacyPolicy /></Suspense>;
+  }
+
+  // C6: ruta de Términos y Condiciones (esqueleto borrador), junto a /privacidad.
+  if (window.location.pathname === '/terminos') {
+    return <Suspense fallback={null}><TermsPage /></Suspense>;
   }
 
   // F-A: la ruta /laboratorios solo renderizaba la landing: onLoginClick

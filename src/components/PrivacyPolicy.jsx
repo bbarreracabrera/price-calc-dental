@@ -1,6 +1,11 @@
 import React from 'react';
 import { Shield, ArrowLeft } from 'lucide-react';
 
+// C6: versión del documento y fecha de actualización. Es un BORRADOR: el
+// texto legal definitivo requiere redline del abogado (gate legal P0).
+const PRIVACY_VERSION = 'v0.2';
+const PRIVACY_UPDATED = '2026-12-21';
+
 export default function PrivacyPolicy() {
     return (
         <div className="min-h-screen bg-[#FBFAF8] text-[#241F1B] font-sans">
@@ -19,6 +24,10 @@ export default function PrivacyPolicy() {
                     <div>
                         <h1 className="text-2xl font-black tracking-tighter">Política de Privacidad</h1>
                     <p className="text-[11px] font-bold uppercase tracking-widest text-[#5E554E] mt-0.5">Chronoa Solutions · Vigente desde Diciembre 2026</p>
+                        <p className="mt-2 flex flex-wrap items-center gap-2">
+                            <span className="text-[10px] font-black uppercase tracking-widest bg-amber-100 text-amber-900 border border-amber-300 rounded px-2 py-0.5">Borrador {PRIVACY_VERSION} · pendiente de redline del abogado</span>
+                            <span className="text-[10px] font-bold text-[#8A7F74]">Actualizado: {PRIVACY_UPDATED}</span>
+                        </p>
                     </div>
                 </div>
 
@@ -63,8 +72,9 @@ export default function PrivacyPolicy() {
                     <section>
                         <h2 className="font-black text-[#241F1B] text-base mb-2">5. Conservación de Datos</h2>
                         <p>
-                            Los registros clínicos se conservan por un mínimo de <strong>15 años</strong> desde la última atención,
-                            según lo exigido por la Ley N° 20.584. Los datos de contacto se mantienen mientras exista una relación
+                            Los registros clínicos se conservan por un mínimo de <strong>15 años</strong> contados desde el
+                            último ingreso de información de la ficha (Decreto N° 41/2012, art. 11; Ley N° 20.584, art. 13),
+                            no desde el egreso del paciente. Los datos de contacto se mantienen mientras exista una relación
                             activa de atención o hasta que usted solicite su eliminación.
                         </p>
                     </section>
@@ -84,8 +94,8 @@ export default function PrivacyPolicy() {
                     <section>
                         <h2 className="font-black text-[#241F1B] text-base mb-2">7. Seguridad</h2>
                         <p>
-                            Sus datos se almacenan en servidores con cifrado en tránsito (TLS) y en reposo. Los datos clínicos
-                            guardados localmente en su dispositivo están protegidos con cifrado AES-256. Implementamos controles
+                            Sus datos se almacenan en servidores con cifrado en tránsito (TLS) y cifrado en reposo según la
+                            configuración del proveedor de infraestructura (por confirmar con el proveedor). Implementamos controles
                             de acceso por rol para que solo el personal autorizado de su clínica pueda ver su información.
                         </p>
                     </section>
@@ -106,8 +116,9 @@ export default function PrivacyPolicy() {
                         </p>
                         <p className="mb-2">
                             El responsable del tratamiento es la clínica usuaria; Chronoa Solutions provee la plataforma.
-                            Los registros clínicos se conservan por el plazo legal aplicable (mínimo 15 años desde la última
-                            atención, Ley 20.584) y las imágenes siguen la misma política de la ficha. Las imágenes antiguas
+                            Los registros clínicos se conservan por el plazo legal aplicable (mínimo 15 años desde el
+                            último ingreso de información, Decreto N° 41/2012 art. 11; Ley N° 20.584 art. 13) y las imágenes
+                            siguen la misma política de la ficha. Las imágenes antiguas
                             sin consentimiento específico no se consideran autorizadas retroactivamente.
                         </p>
                         <p>
@@ -117,11 +128,31 @@ export default function PrivacyPolicy() {
                         </p>
                     </section>
 
+                    <section>
+                        <h2 className="font-black text-[#241F1B] text-base mb-2">9. Encargados y subencargados [BORRADOR]</h2>
+                        <p className="mb-2">
+                            [BORRADOR] Listado preliminar de prestadores que procesan datos por cuenta de la plataforma,
+                            pendiente de redline del abogado y de contratos de encargo (DPA) con cada proveedor y con cada
+                            clínica. No constituye una declaración contractual definitiva.
+                        </p>
+                        <ul className="list-disc list-inside space-y-1 text-[#5a4f48]">
+                            <li><strong>Vercel</strong> (hosting del frontend; los datos de pacientes no se almacenan en este servicio)</li>
+                            <li><strong>Supabase</strong> (base de datos, autenticación y almacenamiento de archivos; infraestructura AWS, región us-east-1)</li>
+                            <li><strong>Resend</strong> (envío de correos transaccionales: confirmaciones y recordatorios)</li>
+                            <li><strong>MercadoPago</strong> (procesamiento de pagos de citas y suscripciones)</li>
+                        </ul>
+                        <p className="mt-2">
+                            [BORRADOR] La región actual de hospedaje de la base de datos (AWS us-east-1) y las transferencias
+                            internacionales asociadas requieren evaluación legal (art. 3 y 12 de la Ley 19.628 vigente hoy;
+                            régimen de transferencias bajo la Ley 21.719, que rige desde el 15-10-2027).
+                        </p>
+                    </section>
+
 
                 </div>
 
                 <div className="mt-12 pt-6 border-t border-[#D9D2C7]/50 text-[11px] font-bold text-[#5E554E] uppercase tracking-widest">
-                    Chronoa Solutions · Chile · Ley 19.628 · Ley 20.584
+                    Chronoa Solutions · Chile · Ley 19.628 · Ley 20.584 · Borrador {PRIVACY_VERSION} ({PRIVACY_UPDATED})
                 </div>
             </div>
         </div>
