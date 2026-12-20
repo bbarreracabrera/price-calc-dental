@@ -638,6 +638,18 @@ Primera tanda de los P0 del plan de experiencia:
 
 ---
 
+## 32. Inventario: edición funcional y retiro del falso reabastecimiento (20-12-2026)
+
+- **Editar insumo ahora funciona:** `App` renderiza `AddItemModal` para `modal === 'editItem'` (antes solo `addItem`); el lápiz de `InventoryView` ya abría `editItem`, pero no había modal. El componente ya soportaba actualizar por `newItem.id` (`inventory.map(...)`) y mostraba “Editar Insumo”.
+- **Retirado “Reabastecer con Supply”:** el botón creaba una fila en `supply_orders` sin proveedor/flujo real y con un formato cuestionado por el plan de experiencia. Se eliminó el botón y `handleQuickOrder` (y el prompt de teléfono); quedan edición, lotes, descuento de stock y filtros de inventario.
+- **Pruebas:** `tests/inventory-safety.test.mjs` (2): modal de edición + actualización por id; ausencia del botón/insert de Supply. `npm test` = **115 pruebas**.
+
+**Pendiente de inventario:** SupplyView y el estado `supplyOrders`/`handleOrderCreate` siguen como código legado no alcanzable (conviene retirarlos en una limpieza); no hay proveedor real ni historial de movimientos; los ids de lote usan `Date.now()`; falta E2E manual de editar un insumo y recargar para confirmar persistencia.
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **115/115**; `npm run build` → exit 0 (`✓ built in 38.17s`; PWA 121 entries / 7911.23 KiB); `git diff --check` limpio. Logs: `analysis/test-inventory.txt`, `analysis/turn32-build.txt`. Sin E2E manual de editar/guardar/recargar inventario.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
