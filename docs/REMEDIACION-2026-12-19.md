@@ -811,6 +811,17 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 43. Vendorización del arte anatómico RAO MIT `measured` (20-12-2026)
+
+- Paquete npm fijado `react-advanced-odontogram@2.9.0` verificado: tarball SHA-256 `FE64BD83143775BDC4759F587F733838173D53D4B1F1A4E9B42CE62ADC0ABD24` (coincide con el informe). El npm empaqueta los SVG en `measured-*.js`; para arte auditable se usó el commit fijado `93b774b11b37ce0a7621643d093325525e197c37` (2.9.1) vía API de GitHub.
+- **Vendorizado:** 40 SVG medidos (26 laterales + 14 oclusales), 3.888.501 bytes; cada uno con aviso in-file “free to use with MIT license”. Se copiaron sin modificar, junto con `LICENSE` (MIT © 2026 Zoltán Dul), `THIRD-PARTY-NOTICES.md`, `manifest.json` (SHA-256 y bytes por archivo) y `NOTICE.md` propio con fuente, commit, licencia, alcance y no-endoso.
+- Ubicación aislada: `src/features/odontogram/anatomy/rao/`. **No se importó aún** en `ToothSVG`/`PerioChart`; no cambia el render, datos ni tests de UI. No se adoptó el motor RAO ni fuentes/estilos.
+- **Pruebas:** `tests/anatomy-license.test.mjs` verifica 40 archivos, licencia MIT, aviso in-file, hashes, tamaño y NOTICE. `npm test` = **134 pruebas**.
+
+**Pendiente F1–F4:** adaptador FDI→plantilla, espejo por cuadrante, roseta de 5 caras propia, CEJ medido para perio (re-anclar overlay/regla), flags `odontogram_v3`/`perio_v2`, QA visual/clínica, créditos visibles (“Acerca de”) y validación de abogado de PI. No se ha revisado visualmente el arte dentro de Chronoa.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
