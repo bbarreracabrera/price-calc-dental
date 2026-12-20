@@ -428,8 +428,12 @@ test('Chat bidireccional: la clínica lee/escribe (LabView + modal) y el lab usa
     assert.doesNotMatch(detalle, /buildChatMessage/, 'ya no hay helper local duplicado');
 
     const servicio = read('src/components/lab/labChatService.js');
-    assert.match(servicio, /\.from\('lab_works'\)[\s\S]{0,160}\.select\('id, data'\)/, 'relee la fila fresca antes de escribir');
+    assert.match(servicio, /\.from\('lab_messages'\)/, 'el hilo vive en la tabla lab_messages (P2-2)');
+    assert.match(servicio, /lab_chat_mark_read/, 'marcar-leído por RPC acotada');
+    assert.match(servicio, /aggregateUnreadByWork/, 'badge agregado de no leídos');
+    assert.match(servicio, /subscribeLabMessages/, 'suscripción realtime postgres_changes');
     assert.match(servicio, /from: 'clinic' \| 'lab'/);
+    assert.match(servicio, /fetchLegacyThread/, 'fallback de lectura al JSONB legacy');
 });
 
 test('Kanban: filtros por fecha/estado/clínica + heartbeat de presencia en LabDashboard', () => {
