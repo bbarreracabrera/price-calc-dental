@@ -415,8 +415,8 @@ test('SystemModals: selector Solo/Pro, plan_type al servidor, sin plan ID muerto
     const src = read('src/components/SystemModals.jsx');
     assert.doesNotMatch(src, /f46b2675174844d09cb9f59000fadd5d/);
     assert.doesNotMatch(src, /MP_SUBSCRIPTION_LINK/);
-    assert.match(src, /const \[subscribePlan, setSubscribePlan\] = useState\(''\)/);
-    assert.match(src, /setSubscribePlan\(''\)/);
+    assert.match(src, /const \[subscribePlan, setSubscribePlan\] = useState\(initialSubscribePlan\)/);
+    assert.match(src, /setSubscribePlan\(initialSubscribePlan\)/);
     assert.match(src, /plan_type:\s*subscribePlan/);
     assert.match(src, /setSubscribePlan\(p\.id\)/);
     assert.match(src, /role="radio"/);
@@ -485,4 +485,23 @@ test('billing_not_enabled se diferencia en renovación y suscripción (no error 
         assert.match(src, /BILLING_DISABLED_MESSAGE/, `${file} debe mostrar el mensaje específico`);
         assert.match(src, /isBillingNotEnabled/, `${file} debe detectar billing_not_enabled`);
     }
+});
+
+test('preselección de plan: CTAs de landing pasan ?plan= y el modal lo preselecciona', () => {
+    const landing = read('src/components/LandingPage.jsx');
+    // Los CTA "Suscribirme" (solo/pro) fijan ?plan=<id> sin recargar la página.
+    assert.match(landing, /openSignupWithPlan/);
+    assert.match(landing, /openSignupWithPlan\(plan\.id\)/);
+    assert.match(landing, /replaceState\(\{\}, '', `\/\?plan=\$\{planId\}`\)/);
+    assert.match(landing, /onLoginClick\?\.\(\)/);
+
+    const modal = read('src/components/SystemModals.jsx');
+    // El modal preselecciona el plan del parámetro; sin param (o inválido),
+    // default 'solo'.
+    assert.match(modal, /urlParams\.get\('plan'\)/);
+    assert.match(modal, /planParam === 'solo' \|\| planParam === 'pro' \? planParam : 'solo'/);
+    assert.doesNotMatch(modal, /location\.(href|replace|assign)[^\n]*plan/); // el modal no fija la URL
+    // La pantalla de labs no tiene CTA de suscripción (Lab Pro sin cobro).
+    const labs = read('src/components/LandingLaboratorios.jsx');
+    assert.doesNotMatch(labs, /Suscribirme|saas-subscribe/);
 });

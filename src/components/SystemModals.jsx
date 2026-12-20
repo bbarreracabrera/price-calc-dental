@@ -278,7 +278,7 @@ export const AuthScreen = () => {
     const [msg, setMsg] = useState('');
     const [showSubscribeModal, setShowSubscribeModal] = useState(false);
     const [subscribeEmail, setSubscribeEmail] = useState('');
-    const [subscribePlan, setSubscribePlan] = useState('');
+    const [subscribePlan, setSubscribePlan] = useState(initialSubscribePlan);
     const [subscribeHoneypot, setSubscribeHoneypot] = useState('');
     const [subscribing, setSubscribing] = useState(false);
     const [subscribeMsg, setSubscribeMsg] = useState('');
@@ -288,6 +288,12 @@ export const AuthScreen = () => {
     const urlParams = new URLSearchParams(window.location.search);
     const vieneDePago = urlParams.get('pago') === 'exitoso';
     const [isSignUp, setIsSignUp] = useState(vieneDePago);
+
+    // Preselección de plan desde la landing: los CTA "Suscribirme" llegan con
+    // ?plan=solo|pro. Si no hay parámetro (o no es válido), se preselecciona
+    // el plan base Solo; el usuario siempre puede cambiarlo en el modal.
+    const planParam = (urlParams.get('plan') || '').trim().toLowerCase();
+    const initialSubscribePlan = planParam === 'solo' || planParam === 'pro' ? planParam : 'solo';
   
     const handleAuth = async (e) => { 
         e.preventDefault(); 
@@ -560,7 +566,7 @@ export const AuthScreen = () => {
                                 ¿Aún no tienes tu clínica en la nube?
                             </p>
                             <button 
-                                onClick={(e) => { e.preventDefault(); setSubscribeMsg(''); setSubscribeEmail(''); setSubscribePlan(''); setShowSubscribeModal(true); }}
+                                onClick={(e) => { e.preventDefault(); setSubscribeMsg(''); setSubscribeEmail(''); setSubscribePlan(initialSubscribePlan); setShowSubscribeModal(true); }}
                                 className="w-full px-6 py-3.5 rounded-[3px] border border-[#D9D2C7] text-[#5E554E] hover:text-[#241F1B] hover:border-[#241F1B]/40 transition-colors text-xs font-black uppercase tracking-widest bg-[#FBFAF8]"
                             >
                                 Suscribirse
