@@ -844,6 +844,18 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 46. Periodontograma: `updatePerio` preserva campos futuros (20-12-2026)
+
+- `src/components/PerioChart.jsx` `updatePerio` ahora parte de `{ ...existing, ... }` antes de normalizar PD/MG/BOP/PUS/movilidad/furca, y agrega `note` y `prognosis` con default vacío. Antes reconstruía un objeto cerrado y **descartaba** cualquier campo nuevo (nota, pronóstico, `furcationSites`, versión) al editar una celda.
+- Esto habilita el modelo del rediseño SEPA sin romper datos existentes; la UI todavía no muestra nota/prognóstico ni cambia el layout.
+- `tests/perio-future-fields.test.mjs` (1); `npm test` = **137 pruebas**.
+
+**Pendiente:** `useVoiceAssistant`/`handlePerioChange`/`PerioTab` pueden seguir construyendo objetos parciales al guardar dictado o al abrir el modal; revisar antes de exponer esos campos en UI. Falta la migración/UI SEPA completa (arcadas, gráfico por diente, pronóstico, furca, BOP, totales) y decisión de furca por sitio/BOP/denominador; no se agregó fila de placa (decisión del dueño).
+
+**Verificación:** ESLint 0E/0W; `npm test` → **137/137**; `npm run build` → exit 0 (`✓ built in 44.10s`; PWA 117 entries / 7875.71 KiB); logs `analysis/test-perio-future.txt`, `analysis/turn49-build.txt`. Sin prueba en navegador de edición de perio ni del modal.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
