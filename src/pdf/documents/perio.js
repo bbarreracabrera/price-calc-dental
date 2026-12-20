@@ -2,6 +2,7 @@
 import autoTable from 'jspdf-autotable';
 import { C, T, FUENTE } from '../theme.js';
 import { crearDocumento, dibujarMembrete, dibujarCajaPaciente, texto, fecha } from '../layout.js';
+import { getSnapshotNoteSummary, listPerioNotes } from '../../utils/perioData.js';
 
 // ============================================================================
 // PERIODONTOGRAMA
@@ -14,7 +15,7 @@ import { crearDocumento, dibujarMembrete, dibujarCajaPaciente, texto, fecha } fr
 // severidad, líneas de margen/sondaje calculadas en vivo).
 //
 // Ahora este archivo no dibuja el periodontograma: lo recibe ya capturado.
-// PerioTab.jsx usa html2canvas sobre cada arcada tal como está en pantalla en
+// PerioTab.jsx usa html-to-image sobre cada arcada tal como está en pantalla en
 // ese momento (con la denticion, las notas y los valores que el dentista ve),
 // y aquí cada captura se inserta como imagen, una por página, ajustada al
 // ancho de la hoja. Lo único que este módulo sigue construyendo él mismo es
@@ -29,6 +30,12 @@ import { crearDocumento, dibujarMembrete, dibujarCajaPaciente, texto, fecha } fr
 // ============================================================================
 
 export function construirPeriodontograma({ doc, g, paciente, stats = {}, config, folio, capturas = [] }) {
+  const pronosticoLabel = (valor) => ({
+    favorable: 'Favorable',
+    reservado: 'Reservado',
+    desfavorable: 'Desfavorable',
+  }[valor] || valor || '—');
+
   // --- Portada: identificación e índices ---
   let y = dibujarMembrete(doc, g, config, { titulo: 'Periodontograma', folio });
   y = dibujarCajaPaciente(doc, g, paciente, y);
@@ -129,7 +136,7 @@ export function construirPeriodontograma({ doc, g, paciente, stats = {}, config,
           s.stats?.plaque != null ? `${s.stats.plaque}%` : '—',
           s.stats?.nic != null ? `${s.stats.nic} mm` : '—',
           delta == null ? '—' : `${delta > 0 ? '+' : ''}${delta.toFixed(1)} pts`,
-          s.notes || '—',
+          getSnapshotNoteSummary(s) || '—',
         ];
       }),
       theme: 'grid',
@@ -145,6 +152,35 @@ export function construirPeriodontograma({ doc, g, paciente, stats = {}, config,
           if (v.startsWith('+')) { d.cell.styles.textColor = C.danger; d.cell.styles.fontStyle = 'bold'; }
           else if (v.startsWith('-')) { d.cell.styles.textColor = C.ok; d.cell.styles.fontStyle = 'bold'; }
         }
+      },
+    });
+  }
+
+  // --- Notas y pronóstico por pieza (aditivo; solo si hay datos) ---
+  // Las notas por pieza se guardan en clinical.perio[pieza].note desde Ola 1;
+  // antes no se imprimían. Se leen con el adaptador (tolera formatos previos)
+  // y no se inventa nada si están vacías: en ese caso no se agrega la página.
+  const notas = listPerioNotes(paciente?.clinical?.perio);
+  if (notas.length) {
+    doc.addPage();
+    doc.setFillColor(...C.accent);
+    doc.rect(0, 0, g.ancho, 2.4, 'F');
+    let yn = g.margen.arriba + 8;
+    texto(doc, 'Notas y pronóstico por pieza', g.izq, yn, { size: T.subtitulo, estilo: 'bold' });
+    yn += 6;
+
+    autoTable(doc, {
+      startY: yn,
+      margin: { left: g.izq, right: g.izq },
+      head: [['Pieza', 'Nota', 'Pronóstico']],
+      body: notas.map((n) => [n.toothLabel, n.note || '—', pronosticoLabel(n.prognosis)]),
+      theme: 'grid',
+      styles: { font: FUENTE, fontSize: T.dato, cellPadding: 2.2, lineColor: C.line, lineWidth: 0.2, textColor: C.ink },
+      headStyles: { fillColor: C.accent, textColor: C.white, fontSize: T.etiqueta, fontStyle: 'bold' },
+      columnStyles: {
+        0: { cellWidth: 18, halign: 'center', fontStyle: 'bold' },
+        1: { cellWidth: 'auto' },
+        2: { cellWidth: 34 },
       },
     });
   }

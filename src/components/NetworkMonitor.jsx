@@ -86,7 +86,13 @@ export default function NetworkMonitor() {
                     if (currentEmail) payload.admin_email = currentEmail;
                 }
 
-                const { error } = await supabase.from(item.table).upsert([payload]);
+                // settings multi-tenant: PK (id, admin_email). En replay offline
+                // hay que declarar la PK completa igual que en saveToSupabase;
+                // el resto de tablas mantiene el upsert por PK por defecto.
+                const upsertOptions = item.table === 'settings'
+                    ? { onConflict: 'id,admin_email' }
+                    : undefined;
+                const { error } = await supabase.from(item.table).upsert([payload], upsertOptions);
                 if (error) throw error;
             } catch (err) {
                 console.error("Error sincronizando ítem:", err);

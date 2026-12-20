@@ -20,8 +20,10 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyMercadoPagoSignature } from "../_shared/mp-signature.ts";
 import { corsHeaders } from "../_shared/cors.ts";
-
-const SAAS_MONTHLY_FEE = 12990; // CLP
+import {
+    getClinicPlanIds,
+    resolveClinicPlanForLedger,
+} from "../_shared/saas-plans.ts";
 
 serve(async (req) => {
     if (req.method === "OPTIONS") {
@@ -63,8 +65,10 @@ serve(async (req) => {
             });
         }
 
-        // Solo procesamos eventos de preapproval (suscripciones)
-        if (type !== "preapproval") {
+        // Solo procesamos eventos de suscripción (preapproval). MercadoPago
+        // documenta el tópico nuevo como `subscription_preapproval`; se acepta
+        // también el `preapproval` legado para no romper configuraciones previas.
+        if (type !== "preapproval" && type !== "subscription_preapproval") {
             return new Response(JSON.stringify({ skipped: true, type }), {
                 headers: { ...corsHeaders, "Content-Type": "application/json" }
             });
@@ -92,7 +96,6 @@ serve(async (req) => {
             status: mpStatus,          // authorized | paused | cancelled
             payer_email,
             external_reference,        // clinic_email de la clínica
-            next_payment_date,
         } = preapproval;
 
         const clinicEmail = external_reference || payer_email;
@@ -111,23 +114,63 @@ serve(async (req) => {
         };
         const internalStatus = statusMap[mpStatus] || 'past_due';
 
+        // Derivar plan y monto desde la respuesta REAL de MercadoPago. Si no
+        // alcanza, se preserva la fila existente; el fallback legacy (Pro
+        // 12.990) queda sólo para filas sin datos. Nunca se pisa un plan
+        // existente con un valor por defecto.
+        const { data: existingSub, error: existingSubError } = await supabase
+            .from('saas_subscriptions')
+            .select('plan_type, monthly_fee, clinic_name, next_billing_date')
+            .eq('clinic_email', clinicEmail)
+            .maybeSingle();
+        if (existingSubError) throw existingSubError;
+
+        const pricing = resolveClinicPlanForLedger({
+            preapproval,
+            existing: existingSub || null,
+            planIds: getClinicPlanIds({
+                MP_PLAN_SOLO_ID: Deno.env.get('MP_PLAN_SOLO_ID'),
+                MP_PLAN_PRO_ID: Deno.env.get('MP_PLAN_PRO_ID'),
+            }),
+        });
+        if (pricing.warning) {
+            console.warn(`[saas-webhook] pricing ${pricing.source} (${pricing.planType} ${pricing.monthlyFee}): ${pricing.warning}`);
+        }
+        if (pricing.source === 'legacy_fallback') {
+            console.warn('[saas-webhook] sin datos de plan/monto en MP ni fila previa; se usa fallback legacy Pro 12.990');
+        }
+
+        const nextBillingDate = preapproval.next_payment_date
+            ? new Date(preapproval.next_payment_date).toISOString().split('T')[0]
+            : (existingSub?.next_billing_date ?? null);
+        const clinicName = (typeof existingSub?.clinic_name === 'string' && existingSub.clinic_name.trim())
+            ? existingSub.clinic_name
+            : clinicEmail; // NOT NULL; el nombre real se completa al registrar
+
         // Upsert en saas_subscriptions (columnas exactas de base_schema.sql)
         const { error: upsertError } = await supabase
             .from('saas_subscriptions')
             .upsert({
                 clinic_email: clinicEmail,
-                clinic_name: clinicEmail, // NOT NULL; el nombre real se completa al registrar la clínica
-                plan_type: 'pro',
-                monthly_fee: SAAS_MONTHLY_FEE,
+                clinic_name: clinicName,
+                plan_type: pricing.planType,
+                monthly_fee: pricing.monthlyFee,
                 status: internalStatus,
-                next_billing_date: next_payment_date ? new Date(next_payment_date).toISOString().split('T')[0] : null,
+                next_billing_date: nextBillingDate,
                 mp_preapproval_id: preapprovalId,
             }, { onConflict: 'clinic_email' });
 
         if (upsertError) throw upsertError;
 
         return new Response(
-            JSON.stringify({ success: true, clinic_email: clinicEmail, status: internalStatus }),
+            JSON.stringify({
+                success: true,
+                clinic_email: clinicEmail,
+                status: internalStatus,
+                plan_type: pricing.planType,
+                monthly_fee: pricing.monthlyFee,
+                pricing_source: pricing.source,
+            }),
             { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
 

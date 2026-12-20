@@ -976,6 +976,28 @@ Trabajo coordinado por 10 agentes (arquitecto + 9) sobre `feat/equipo-2026-12-20
 
 ---
 
+## 54. Ola 2 (20-12-2026): P0 DSD, settings multi-tenant, bot RPC, precios SaaS, perio E1
+
+### Correcciones de la ola
+- **P0 DSD `Trash2`:** `DSDStudio` usaba `<Trash2>` sin importarlo; al pasar a “Ajuste Fino” lanzaba `ReferenceError` y dejaba pantalla blanca, haciendo inalcanzable “Presentación” (Guardar/Descargar). Corregido el import y agregado `tests/jsx-imports.test.mjs` (escanea íconos de lucide usados sin importar; ESLint/Vite no lo detectaban).
+- **PRA:** leía `clinical.odontogram` en vez de `clinical.teeth`; ahora soporta `status` string/array y fallback legado. `tests/pra-data.test.mjs`.
+- **`www`:** redirect 308 → `chronoasolutions.cl` configurado en Vercel; certificado válido.
+- **Resend real:** función temporal envió desde `hola@chronoasolutions.cl` a `delivered@resend.dev`; Resend devolvió `last_event: delivered`. Función y archivo eliminados. (Baja por correo con clic real sigue pendiente.)
+- **settings multi-tenant (D6):** QA E2E confirmó 403 en clínica nueva porque PK era solo `id` ('general'). Migración `20261220234500_settings_multitenant.sql` → PK `(id, admin_email)` + índice; `saveToSupabase` con `onConflict:'id,admin_email'` solo settings; `markLabAsAccepted`/`MasterPanel`/`NetworkMonitor` acotados a `id='general'`; migración aplicada y verificada (1 fila real preservada; `data` 1691 bytes); SQL real con rollback 19/19. QA retest E2E pendiente de deploy.
+- **DSD/E2E real (QA):** login real con cuenta sintética en producción; consentimiento de imágenes firmado por UI → RPC `record_patient_consent` + `server_record_id`; DSD 3 slots subidos por UI (Storage/files/images/dsdProject); negativos (oscura, baja resolución, HEIC, >25MB) bloquean correctamente. Guardado PNG/reload/borrado pendientes de retest tras deploy del fix `Trash2`.
+
+### Base server-side del bot (sin Meta)
+- Migración `20261220230000_bot_availability_booking.sql` **aplicada a producción**: `get_bot_availability`, `book_appointment_from_bot`, `cancel_appointment_from_bot` (`SECURITY DEFINER`, `EXECUTE` solo `service_role`; verificado por SQL), `bot_action_idempotency`, advisory locks e idempotencia, paciente existente del tenant; nuevo paciente → `patient_not_found` para que el caller derive a solicitud. `cancel` solo `agendado` (política conservadora). **73/73 checks reales** con rollback; 8/8 tests (SQL real opt-in). Sin horario por profesional/sede/feriados; settings sigue una fila por clínica (D6 resuelto con PK compuesta). No hay webhook/UI Meta aún.
+
+### Precios/checkout SaaS (cobro apagado)
+- `_shared/saas-plans.ts` catálogo server-side Solo 11990 / Pro 29990; `saas-subscribe` valida `plan_type` y monto solo servidor, crea preapproval con `auto_recurring`; webhooks derivan plan/monto de `GET /preapproval`; modal con selector Solo/Pro. Se eliminó `MP_SUBSCRIPTION_LINK` muerto. **`SAAS_BILLING_ENABLED` ausente → 503 `billing_not_enabled`** (no se llama a MP). MP no verificado (tokens 403/401/400; no existen plan IDs); no se afirma “+ IVA” en modal; preselección desde CTA de landing = follow-up P2. No tocar `mp-lab-webhook` (14990) ni CxC.
+
+### Perio E1
+- Nuevo `src/utils/perioData.js`: lectura tolerante (arrays/legado `pd/mg/bop`, vacío ≠ 0), preservación de claves desconocidas/legado/histórico/notas, escritura por sitio, `schemaVersion:2` por pieza (no como hermana de `perio`), implante sin `missing+implant`; integración en `PerioChart`/`PerioTab`/PDF (nota/pronóstico con paciente fresco; página aditiva). `tests/perio-e1.test.mjs` 23 tests (31 con regresión); sin fila de placa, sin O'Leary modificado, sin decisiones clínicas nuevas. E2 (layout SEPA, furca sitio, BOP/denominadores, snapshot v2/diff) pendiente.
+- **Limitaciones:** `create-booking` busca settings por slug sin admin (slug duplicado → PGRST116; follow-up); team member sigue bloqueado por RLS de settings (preexistente); `markLabAsAccepted` elige primera clínica si un lab está en varias; replay offline usa `currentEmail`.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
