@@ -25,3 +25,14 @@ test('el conflicto de cliente ya compara por profesional y solapamiento', () => 
     assert.match(auto, /a\.dentist_email === newAppt\.dentist_email/);
     assert.match(auto, /start < toMin\(a\.time\) \+ \(Number\(a\.duration\) \|\| 60\)/);
 });
+
+test('RPC server-side de conflictos: profesional, solapamiento parcial y acceso solo service_role', () => {
+    const mig = read('supabase/migrations/20261220140000_appointment_conflict_rpc.sql');
+    assert.match(mig, /create or replace function public\.find_appointment_conflicts/);
+    assert.match(mig, /p_match_all_dentists boolean default false/);
+    assert.match(mig, /coalesce\(a\.data->>'dentist_email', ''\) = coalesce\(p_dentist_email, ''\)/);
+    assert.match(mig, /public\.appointment_minutes\(p_time\)\s*< public\.appointment_minutes\(a\.data->>'time'\)/);
+    assert.match(mig, /greatest\(coalesce\(p_duration, 60\), 1\)/);
+    assert.match(mig, /revoke all on function public\.find_appointment_conflicts[\s\S]{0,300}from anon, authenticated/);
+    assert.match(mig, /grant execute on function public\.find_appointment_conflicts[\s\S]{0,200}to service_role/);
+});

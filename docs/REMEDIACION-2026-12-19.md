@@ -799,6 +799,18 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 42. RPC server-side de conflictos de agenda para el bot (20-12-2026)
+
+- Migración aplicada `20261220140000_appointment_conflict_rpc.sql`: `public.appointment_minutes(text)` y `public.find_appointment_conflicts(p_admin_email, p_date, p_time, p_duration, p_dentist_email, p_match_all_dentists, p_exclude_id)`.
+- Detecta **solapamientos de rangos** (no solo hora exacta), por profesional; `p_match_all_dentists=true` sirve para la reserva pública que no elige dentista; excluye canceladas/rechazadas/soft-deleted y la propia cita (`p_exclude_id`). Devuelve solo `appt_id`, `appt_time`, `appt_duration`, `appt_dentist_email` (sin datos de paciente).
+- Seguridad: `SECURITY DEFINER`, `REVOKE ALL` de public/anon/authenticated y `GRANT EXECUTE` solo a **service_role** (no se puede invocar desde el navegador).
+- **Prueba real en Supabase** (transacción con rollback, `analysis/test-conflict-rpc.sql`): dentista A 09:15 → 1 conflicto (su cita 09:00–09:30); dentista C 09:15 → 0; `match_all` 09:15 → 2; 09:30 (fin exclusivo) → 0. Resultado `ok`.
+- `tests/appointment-index.test.mjs` ampliado; `npm test` = **133 pruebas**. Migración aplicada (`supabase db push`, exit 0).
+
+**Pendiente:** `create-booking` y el cliente aún no consumen esta RPC (sigue su lógica propia); el bot debe llamarla vía Edge Function con `service_role`; faltan `get_bot_availability` (slots reales según `schedule`/team/duración) y la RPC atómica de reserva con idempotencia. No se tocó UI de agenda.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
