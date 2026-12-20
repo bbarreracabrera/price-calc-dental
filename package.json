@@ -11,7 +11,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node tests/smoke.mjs && node tests/mp-signature.test.mjs && node tests/security-static.test.mjs && node tests/appointment-payment-state.test.mjs && node tests/notify-policy.test.mjs && node tests/file-validation.test.mjs && node tests/quote-balances.test.mjs && node tests/cxc.test.mjs && node tests/storage-quota.test.mjs && node tests/dsd-project.test.mjs && node tests/cxc-rpc-static.test.mjs"
+    "test": "node tests/smoke.mjs && node tests/mp-signature.test.mjs && node tests/security-static.test.mjs && node tests/appointment-payment-state.test.mjs && node tests/notify-policy.test.mjs && node tests/file-validation.test.mjs && node tests/quote-balances.test.mjs && node tests/cxc.test.mjs && node tests/storage-quota.test.mjs && node tests/dsd-project.test.mjs && node tests/cxc-rpc-static.test.mjs && node tests/cxc-mp-static.test.mjs"
   },
   "dependencies": {
     "@cornerstonejs/core": "^5.19.4",
@@ -25,6 +25,7 @@
     "jspdf": "^4.1.0",
     "jspdf-autotable": "^5.0.7",
     "lucide-react": "^0.563.0",
+    "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hot-toast": "^2.6.0",

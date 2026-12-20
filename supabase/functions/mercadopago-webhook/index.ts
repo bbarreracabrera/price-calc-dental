@@ -2,6 +2,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyMercadoPagoSignature } from "../_shared/mp-signature.ts";
+import { readMpToken, mpFetchWithRefresh } from "../_shared/mp-token.ts";
 import { sendBookingNotificationToAdmin } from "../_shared/notify.ts";
 import {
     buildMergedAppointmentData,
@@ -331,18 +332,10 @@ serve(async (req) => {
         // tabla) y el fallback al token de plataforma aplica SOLO si la
         // clínica no tiene conexión OAuth guardada.
         let MP_ACCESS_TOKEN: string | undefined;
+        let clinicTokenState: Awaited<ReturnType<typeof readMpToken>> = null;
         if (clinicEmail) {
-            const { data: secureRow, error: secureError } = await supabase
-                .from("secure_settings")
-                .select("data")
-                .eq("admin_email", clinicEmail)
-                .maybeSingle();
-            if (secureError) {
-                console.error("[mercadopago-webhook] error leyendo secure_settings:", secureError.message);
-            }
-            if (secureRow?.data?.mp_access_token) {
-                MP_ACCESS_TOKEN = secureRow.data.mp_access_token as string;
-            }
+            clinicTokenState = await readMpToken(supabase, clinicEmail);
+            if (clinicTokenState?.accessToken) MP_ACCESS_TOKEN = clinicTokenState.accessToken;
         }
         if (!MP_ACCESS_TOKEN) {
             MP_ACCESS_TOKEN = LEGACY_MP_ACCESS_TOKEN;
@@ -355,10 +348,12 @@ serve(async (req) => {
             });
         }
 
-        // Consultar detalles del pago en MercadoPago
-        const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
-            headers: { "Authorization": `Bearer ${MP_ACCESS_TOKEN}` }
-        });
+        // Consultar detalles del pago en MercadoPago. Si el token OAuth de la
+        // clínica venció, el helper intenta refresh una vez y reintenta.
+        const mpPaymentUrl = `https://api.mercadopago.com/v1/payments/${paymentId}`;
+        const mpRes = clinicEmail && clinicTokenState?.accessToken
+            ? await mpFetchWithRefresh(mpPaymentUrl, { headers: {} }, supabase, clinicEmail, clinicTokenState)
+            : await fetch(mpPaymentUrl, { headers: { "Authorization": `Bearer ${MP_ACCESS_TOKEN}` } });
 
         if (!mpRes.ok) {
             throw new Error(`MP API error: ${await mpRes.text()}`);
@@ -369,6 +364,61 @@ serve(async (req) => {
             status: mpStatus,          // approved | rejected | cancelled
             external_reference,
         } = payment;
+
+        // --- Cobro de cuentas por cobrar (CxC) con link/QR MercadoPago ---
+        // Las preferencias CxC usan external_reference = "cxc:<financial_id>".
+        // La firma del webhook ya se validó; el pago se consultó con el token
+        // de la clínica indicada en ?clinic= y la RPC verifica que la cuenta
+        // pertenezca a esa misma clínica antes de acreditar.
+        if (typeof external_reference === "string" && external_reference.startsWith("cxc:")) {
+            if (!clinicEmail) {
+                return new Response(JSON.stringify({ error: "Missing clinic for cxc payment" }), {
+                    status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+                });
+            }
+            const cxcFinancialId = external_reference.slice(4).trim();
+            if (!cxcFinancialId || cxcFinancialId.length > 200) {
+                return new Response(JSON.stringify({ error: "Invalid cxc financial_id" }), {
+                    status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+                });
+            }
+            const { data: cxcAccount, error: cxcLookupError } = await supabase
+                .from("financials")
+                .select("admin_email")
+                .eq("id", cxcFinancialId)
+                .eq("admin_email", clinicEmail)
+                .is("deleted_at", null)
+                .maybeSingle();
+            if (cxcLookupError) throw cxcLookupError;
+            if (!cxcAccount) {
+                console.warn(`[mercadopago-webhook] cxc ${cxcFinancialId} no pertenece a ${clinicEmail}; se ignora`);
+                return new Response(JSON.stringify({ success: true, kind: "cxc", skipped: "account_mismatch" }), {
+                    headers: { ...corsHeaders, "Content-Type": "application/json" }
+                });
+            }
+            const cxcLinkId = payment?.metadata?.cxc_link_id ? String(payment.metadata.cxc_link_id) : null;
+            const { data: cxcResult, error: cxcRpcError } = await supabase.rpc("cxc_register_mp_payment", {
+                p_financial_id: cxcFinancialId,
+                p_clinic_email: clinicEmail,
+                p_mp_payment_id: String(payment.id ?? paymentId),
+                p_status: String(mpStatus ?? ""),
+                p_transaction_amount: Math.round(Number(payment.transaction_amount) || 0),
+                p_refunded_amount: Math.round(Number(payment.transaction_amount_refunded) || 0),
+                p_date_approved: payment.date_approved ? new Date(payment.date_approved).toISOString() : null,
+                p_link_id: cxcLinkId,
+                p_external_reference: external_reference,
+            });
+            if (cxcRpcError) throw cxcRpcError;
+            if (!cxcResult?.ok) {
+                console.warn("[mercadopago-webhook] cxc no aplicado:", cxcResult);
+                return new Response(JSON.stringify({ success: true, kind: "cxc", skipped: cxcResult?.error ?? "not_applied" }), {
+                    headers: { ...corsHeaders, "Content-Type": "application/json" }
+                });
+            }
+            return new Response(JSON.stringify({ success: true, kind: "cxc", ...cxcResult }), {
+                headers: { ...corsHeaders, "Content-Type": "application/json" }
+            });
+        }
 
         const appointmentId = external_reference;
 

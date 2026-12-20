@@ -493,6 +493,37 @@ Se siguió el informe de investigación (`analysis/research-mercadopago-cxc.md`)
 
 ---
 
+## 23. Cobro CxC MercadoPago — fase 2: link/QR backend y UI (20-12-2026)
+
+### 23.1 Backend desplegado
+
+- Nueva Edge Function **`create-cxc-payment`** (JWT obligatorio; desplegada v1, `verify_jwt=true`):
+  - Autoriza solo al dueño o a miembros `admin`/`assistant` de la clínica de la cuenta; nunca confía en `admin_email` del body.
+  - Recalcula el saldo server-side (total − abonos − `paid` legacy); acepta monto total o parcial entero CLP; rechaza monto inválido/excedido; soporta cuota `{n,total}`.
+  - Lee el token OAuth del **admin dueño** en `secure_settings`; crea una preferencia Checkout Pro por cada cobro, con `external_reference = "cxc:<financial_id>"`, `metadata.cxc_link_id`, `notification_url` a `mercadopago-webhook?clinic=<admin>`, `back_urls` a `/?cxc=<link_token>&result=…`, `auto_return` y vencimiento a 7 días.
+  - Idempotencia propia en `cxc_payment_links (admin_email, idempotency_key)`; devuelve `init_point`, `link_id`, monto, vencimiento y `link_token`; nunca devuelve tokens MP.
+  - Si MP falla, borra el link fallido y devuelve error genérico; no expone el detalle.
+- **`mercadopago-webhook`** actualizado (v28, público con firma): rama nueva cuando `external_reference` empieza con `cxc:`; valida que la cuenta pertenezca a la clínica del token; llama a `cxc_register_mp_payment` y responde 200 idempotente; el flujo de citas/preapproval queda antes/después sin cambios.
+- **`_shared/mp-token.ts`**: lectura del token OAuth por admin, refresh con rotación y CAS (`data->>mp_refresh_token`) y reintento único ante 401, usado por `create-cxc-payment` y por la rama de pago del webhook.
+- **OAuth:** `SettingsView` agrega `state` aleatorio (guardado en `sessionStorage`) y `scope=offline_access`; `MPOAuthCallback` rechaza un callback cuyo `state` no coincida. Las conexiones ya existentes pueden requerir reconectar para obtener refresh_token.
+
+### 23.2 UI
+
+- Nuevo `CxcPaymentModal`: desde **Deudores → “Cobrar MP”** permite elegir monto (saldo total o parcial/cuota propia), genera link Checkout Pro y muestra **QR local** (`qrcode`), monto, vencimiento, copiar link, abrir link y enviar por WhatsApp con el texto actual.
+- Estados de carga/error y mensajes para `mp_not_connected`, `sin_saldo`, monto inválido y error MP. El abono se refleja tras la aprobación del webhook; la UI no hace polling todavía.
+- `qrcode@1.5.4` añadido a dependencias (genera el QR localmente; no se envía el link a un servicio de QR).
+
+### 23.3 Verificación y límites
+
+- `npm test` = **91 pruebas** (nuevas estáticas para función, webhook, helper OAuth y UI); lint de archivos tocados 0E/0W; build en `analysis/turn23-build.txt`.
+- Verificado en remoto: `create-cxc-payment` v1 activa y sin Authorization responde **401** (`UNAUTHORIZED_NO_AUTH_HEADER`); `mercadopago-webhook` v28 pública llega a la función y sin firma responde **401 Firma inválida** (no bloqueada por JWT).
+- **No se hizo todavía una prueba real/sandbox de punta a punta** (crear preferencia con un JWT real, pagar con tarjeta de prueba, recibir webhook). No hay pagos reales activos hasta validar eso. La rama CxC del webhook, el refresh OAuth y `create-cxc-payment` no tienen prueba de integración ejecutada; solo la RPC SQL fue probada con rollback.
+- Pendiente: suscribir/registrar webhook en el panel MP si corresponde, probar sandbox con link/QR, polling/actualización de Deudores, estado de link `refunded`, job de reconciliación y prueba de concurrencia webhook+abono manual en vivo.
+
+**Verificación de cierre:** `npm test` → 91/91; ESLint de archivos tocados → 0E/0W; `npm run build` → exit 0 (`✓ built in 39.48s`; PWA 122 entries / 7905.68 KiB); `git diff --check` limpio. `create-cxc-payment` desplegada (v1) y `mercadopago-webhook` v28; smoke remoto: 401 sin JWT en create-cxc-payment, 401 “Firma inválida” sin firma en webhook (público). Logs: `analysis/test-cxc-mp-ui.txt`, `analysis/turn23-build.txt`.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

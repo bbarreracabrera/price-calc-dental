@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import * as XLSX from 'xlsx';
-import { Wallet, FileSpreadsheet, TrendingDown, MessageCircle, Box, Plus, Trash2, ArrowUpRight, ArrowDownRight, User, Calculator, CheckCircle2, Banknote, ArrowRightLeft, CreditCard, Smartphone, MoreHorizontal, FileText, Check, Loader, Search, X } from 'lucide-react';
+import { Wallet, FileSpreadsheet, TrendingDown, MessageCircle, Box, Plus, Trash2, ArrowUpRight, ArrowDownRight, User, Calculator, CheckCircle2, Banknote, ArrowRightLeft, CreditCard, Smartphone, MoreHorizontal, FileText, Check, Loader, Search, X, QrCode } from 'lucide-react';
 import { Card, Button, InputField } from './UIComponents';
 import { PatientSelect } from './SystemModals';
 import { getLocalDate } from '../constants';
@@ -8,6 +8,7 @@ import { supabase } from '../supabase';
 import { useDialog } from './DialogProvider';
 import { PAYMENT_METHODS as METODOS_PAGO } from '../utils/paymentMethods';
 import BoletaAssistantModal from './BoletaAssistantModal';
+import CxcPaymentModal from './CxcPaymentModal';
 import { saldoPendienteRegistro } from '../utils/quoteBalances';
 
 const FINANCE_PRESETS = [
@@ -30,6 +31,7 @@ export default function FinanceCenter({
     const [newExpense, setNewExpense] = useState({ description: '', amount: '', category: 'Insumos', date: getLocalDate(), patientRef: '', doctor_email: '' });
     const [showProfitability, setShowProfitability] = useState(false);
     const [boletaModal, setBoletaModal] = useState({ open: false, payment: null, patient: null });
+    const [cxcRecord, setCxcRecord] = useState(null);
     const [expenseSearch, setExpenseSearch] = useState('');
 
     // B3: honorarios sobre el histórico completo. Los incomeRecords llegan
@@ -636,6 +638,12 @@ export default function FinanceCenter({
                                             >
                                                 <CreditCard size={16}/> Registrar pago
                                             </button>
+                                            <button
+                                                onClick={() => setCxcRecord(h)}
+                                                className="flex items-center gap-2 px-5 py-3 bg-[#5F7A61] hover:bg-[#46523C] text-white text-[11px] font-black uppercase tracking-widest rounded-[3px] transition-all"
+                                            >
+                                                <QrCode size={16}/> Cobrar MP
+                                            </button>
                                             <button 
                                                 onClick={()=>{
                                                     const patientId = h.patientId || Object.keys(patientRecords).find(k => patientRecords[k]?.personal?.legalName === h.patientName);
@@ -956,6 +964,14 @@ export default function FinanceCenter({
                         };
                     }));
                 }}
+            />
+            <CxcPaymentModal
+                record={cxcRecord}
+                onClose={() => setCxcRecord(null)}
+                notify={notify}
+                sendWhatsApp={sendWhatsApp}
+                getPatientPhone={getPatientPhone}
+                patientRecords={patientRecords}
             />
         </div>
     );
