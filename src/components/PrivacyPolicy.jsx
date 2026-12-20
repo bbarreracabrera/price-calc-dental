@@ -90,6 +90,34 @@ export default function PrivacyPolicy() {
                         </p>
                     </section>
 
+                    <section>
+                        <h2 className="font-black text-[#241F1B] text-base mb-2">8. Imágenes clínicas, consentimiento y eliminación</h2>
+                        <p className="mb-2">
+                            Las fotografías intraorales y faciales, radiografías y estudios de imagen son datos sensibles.
+                            Se almacenan en un bucket privado con acceso mediante URLs firmadas temporales y se exige un
+                            consentimiento específico de imágenes clínicas y faciales antes de subirlas. Ese consentimiento
+                            no autoriza redes sociales, publicidad, docencia ni investigación sin una autorización aparte.
+                        </p>
+                        <p className="mb-2">
+                            Antes de subir fotografías JPG, PNG o WebP se re-codifican para retirar metadatos EXIF/GPS.
+                            Los DICOM, PDF y STL no se re-codifican porque contienen información clínica propia. Al eliminar
+                            una imagen se intenta borrar el objeto de Storage y sus copias en la ficha; si Storage falla,
+                            la ficha no se modifica y se pide reintentar.
+                        </p>
+                        <p className="mb-2">
+                            El responsable del tratamiento es la clínica usuaria; Chronoa Solutions provee la plataforma.
+                            Los registros clínicos se conservan por el plazo legal aplicable (mínimo 15 años desde la última
+                            atención, Ley 20.584) y las imágenes siguen la misma política de la ficha. Las imágenes antiguas
+                            sin consentimiento específico no se consideran autorizadas retroactivamente.
+                        </p>
+                        <p>
+                            Este texto y el consentimiento de imágenes son un borrador de trabajo y deben ser revisados por
+                            un abogado o delegado de protección de datos antes del lanzamiento público. La firma en pantalla
+                            es un registro de consentimiento, no una firma electrónica avanzada certificada.
+                        </p>
+                    </section>
+
+
                 </div>
 
                 <div className="mt-12 pt-6 border-t border-[#D9D2C7]/50 text-[11px] font-bold text-[#5E554E] uppercase tracking-widest">

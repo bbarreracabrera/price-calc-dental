@@ -2,6 +2,7 @@ import { supabase } from '../supabase';
 import { hasSafeFileSignature, isBlockedUpload, MAGIC_CHECK_MIME_TYPES } from './fileSignatures';
 import { canStoreFile, DEFAULT_PATIENT_STORAGE_MB } from './storageQuota';
 import { hasImageConsent } from './consent';
+import { stripImageMetadata } from './imagePrivacy';
 
 const MAX_LOGO_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_PATIENT_SIZE = 25 * 1024 * 1024; // 25MB (imágenes y PDF clínicos)
@@ -138,15 +139,25 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
         }
     }
 
+    // EXIF/GPS: las fotos se re-codifican antes de subir. DICOM/PDF/STL no.
+    let uploadFile = file;
+    if (fileType !== 'lab' && file.type?.startsWith('image/')) {
+        uploadFile = await stripImageMetadata(file);
+        if (!canStoreFile(p, Number(uploadFile.size) || 0)) {
+            notify(`La ficha alcanzó el cupo de almacenamiento (${DEFAULT_PATIENT_STORAGE_MB / 1024} GB). Elimina archivos o solicita ampliación de espacio.`);
+            return;
+        }
+    }
+
     setUploading(true);
     notify('Subiendo archivo...');
 
     try {
-        const fileName = `${selectedPatientId}_${Date.now()}.${file.name.split('.').pop()}`;
+        const fileName = `${selectedPatientId}_${Date.now()}.${(uploadFile.name || file.name).split('.').pop()}`;
         const bucketName = fileType === 'lab' ? 'lab_works' : 'patient-images';
         const { error: uploadError } = await supabase.storage
             .from(bucketName)
-            .upload(fileName, file);
+            .upload(fileName, uploadFile);
         if (uploadError) throw uploadError;
 
         let fileUrl = fileName;
@@ -178,13 +189,13 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
             id: Date.now(),
             path: fileName,
             url: fileUrl,
-            name: file.name,
+            name: uploadFile.name || file.name,
             date: new Date().toISOString(),
             folder: activeFolder,
             category: inferCategory(),
             type: fileType,
-            size: Number(file.size) || 0,
-            mimeType: file.type || '',
+            size: Number(uploadFile.size) || 0,
+            mimeType: uploadFile.type || file.type || '',
         };
 
         const updatedFiles = [...(p.files || []), newFileEntry];

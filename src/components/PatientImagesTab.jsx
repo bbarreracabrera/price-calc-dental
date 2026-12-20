@@ -18,7 +18,7 @@ import {
 } from '../utils/storageQuota';
 
 export default function PatientImagesTab({
-    getPatient, selectedPatientId, savePatientData,
+    getPatient, selectedPatientId, savePatientData, logAction,
     activeFolder, setActiveFolder, handleImageUpload, uploading, notify,
     config, saveToSupabase
 }) {
@@ -290,6 +290,7 @@ export default function PatientImagesTab({
         const updatedImages = (patient.images || []).filter(img => img.id !== imgId);
         const updatedFiles = (patient.files || []).filter(f => f.id !== imgId && !(primaryPath && f.path === primaryPath));
         await savePatientData(selectedPatientId, { ...patient, images: updatedImages, files: updatedFiles });
+        logAction?.('DELETE_PATIENT_IMAGE', { imageId: imgId, imageName: target?.name || null, paths }, selectedPatientId);
         notify("Imagen eliminada");
     };
 

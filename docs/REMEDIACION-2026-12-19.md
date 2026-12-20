@@ -663,6 +663,19 @@ Primera tanda de los P0 del plan de experiencia:
 
 ---
 
+## 34. Gate de privacidad: EXIF, auditoría de borrado y política de imágenes (20-12-2026)
+
+- **EXIF/GPS fuera de las fotos:** nuevo `src/utils/imagePrivacy.js` (`stripImageMetadata`). Antes de subir una foto JPG/PNG/WebP se decodifica con `createImageBitmap` y se re-codifica en canvas; se sube el archivo procesado (sin metadatos), con su nuevo tamaño/mime. GIF, DICOM, PDF y STL no se re-codifican. Si el navegador no puede decodificar, se conserva el original y siguen aplicando validación de magic bytes, consentimiento y bucket privado.
+- **Auditoría de borrado:** `PatientImagesTab` registra `DELETE_PATIENT_IMAGE` con imageId, nombre y paths mediante `logAction` (ahora pasado desde `PatientWorkspace`). El borrado de Storage ya era real desde la tanda anterior.
+- **Política de privacidad:** nueva sección 8 “Imágenes clínicas, consentimiento y eliminación”: bucket privado/URLs firmadas, consentimiento específico, EXIF, borrado real, responsable clínica vs Chronoa, retención 15 años, imágenes antiguas y límites del texto (borrador sujeto a abogado/DPO; firma en pantalla no es firma electrónica avanzada).
+- **Pruebas:** `tests/privacy-images.test.mjs` ampliado (6); `npm test` = **120 pruebas**.
+
+**Aún pendiente para cerrar el gate:** revisión legal formal del consentimiento/política; probar restore de backup/PITR; imágenes antiguas sin consentimiento específico; auditoría de accesos/exportaciones/descargas (hoy solo hay log de subida y borrado); DSD sin versionado JSON; E2E del stripping EXIF en navegador real y del borrado con Storage. **No dar por cerrado el gate hasta validar esto.**
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **120/120**; `npm run build` → exit 0 (`✓ built in 35.74s`; PWA 117 entries / 7886.79 KiB); `git diff --check` limpio. Logs: `analysis/test-privacy-gate.txt`, `analysis/turn37-build.txt`. Sin prueba en navegador real del re-codificado EXIF ni del flujo completo de consentimiento/borrado.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

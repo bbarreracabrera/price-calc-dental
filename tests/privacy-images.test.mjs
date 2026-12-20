@@ -42,3 +42,28 @@ test('DSD usa URL firmada por path en bucket privado (no getPublicUrl)', () => {
     const tab = read('src/components/DSDTab.jsx');
     assert.match(tab, /imagePath=\{currentImage\.path \|\| null\}/);
 });
+
+test('EXIF/GPS se retira de fotos antes de subir y el archivo procesado es el que llega a Storage', () => {
+    const helper = read('src/utils/imagePrivacy.js');
+    assert.match(helper, /export async function stripImageMetadata/);
+    assert.match(helper, /createImageBitmap\(file/);
+    assert.match(helper, /canvas\.toBlob/);
+    assert.match(helper, /image\/gif/);
+    const upload = read('src/utils/uploadHandlers.js');
+    assert.match(upload, /import \{ stripImageMetadata \} from '\.\/imagePrivacy'/);
+    assert.match(upload, /uploadFile = await stripImageMetadata\(file\)/);
+    assert.match(upload, /\.upload\(fileName, uploadFile\)/);
+    assert.match(upload, /size: Number\(uploadFile\.size\)/);
+});
+
+test('borrado de imagen queda auditado y la política cubre imágenes/EXIF/retención', () => {
+    const tab = read('src/components/PatientImagesTab.jsx');
+    assert.match(tab, /logAction\?\.\('DELETE_PATIENT_IMAGE'/);
+    const workspace = read('src/components/PatientWorkspace.jsx');
+    assert.match(workspace, /<PatientImagesTab[\s\S]{0,600}logAction=\{logAction\}/);
+    const policy = read('src/components/PrivacyPolicy.jsx');
+    assert.match(policy, /Imágenes clínicas, consentimiento y eliminación/);
+    assert.match(policy, /metadatos EXIF\/GPS/);
+    assert.match(policy, /bucket privado/);
+    assert.match(policy, /borrador de trabajo/);
+});

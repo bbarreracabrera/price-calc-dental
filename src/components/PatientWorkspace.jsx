@@ -372,8 +372,9 @@ export default function PatientWorkspace({
       <PatientImagesTab
         {...propsBase}
         activeFolder={activeFolder} setActiveFolder={setActiveFolder}
-        uploading={uploading} handleImageUpload={handleImageUpload}
-        setSelectedImg={setSelectedImg} config={config} saveToSupabase={savePatientData}
+          uploading={uploading} handleImageUpload={handleImageUpload}
+          setSelectedImg={setSelectedImg} config={config} saveToSupabase={savePatientData}
+          logAction={logAction}
       />
     ),
     dsd: (
