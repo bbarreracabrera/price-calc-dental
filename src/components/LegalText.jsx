@@ -1,8 +1,9 @@
 import React from 'react';
 
-export default function LegalText() {
-    // Creamos un sub-componente interno para mantener el diseño consistente en cada bloque
-    const LegalSection = ({ num, title, children }) => (
+// Sub-componente a nivel de módulo para mantener el diseño consistente en cada
+// bloque sin recrear el componente en cada render (identidad estable).
+function LegalSection({ num, title, children }) {
+    return (
         <section className="relative pl-6 md:pl-8 border-l border-[#D9D2C7]/60 hover:border-[#8A7F74] transition-colors group">
             {/* Punto decorativo en la línea */}
             <div className="absolute -left-[5px] top-1.5 w-2 h-2 rounded-full bg-[#D9D2C7] group-hover:bg-[#D3A9A0] transition-colors"></div>
@@ -18,15 +19,17 @@ export default function LegalText() {
             </div>
         </section>
     );
+}
 
+export default function LegalText() {
     return (
         <div className="space-y-10 max-w-4xl mx-auto py-4">
             <LegalSection num="01" title="Aceptación de los Términos">
-                <p>Al suscribirse y utilizar ShiningCloud Dental, el Usuario acepta cumplir con estos términos. El servicio se presta "tal cual" y según disponibilidad, enfocado en optimizar la gestión administrativa y operativa de clínicas dentales en Chile y Latinoamérica.</p>
+                <p>Al suscribirse y utilizar Chronoa Solutions, el Usuario acepta cumplir con estos términos. El servicio se presta "tal cual" y según disponibilidad, enfocado en optimizar la gestión administrativa y operativa de clínicas dentales en Chile y Latinoamérica.</p>
             </LegalSection>
 
             <LegalSection num="02" title="Naturaleza del Servicio">
-                <p>ShiningCloud es una herramienta de apoyo administrativo y clínico. <strong className="text-[#241F1B] font-black">El Proveedor no practica la odontología.</strong> El diagnóstico, plan de tratamiento y las decisiones clínicas son responsabilidad exclusiva del profesional usuario.</p>
+                <p>Chronoa es una herramienta de apoyo administrativo y clínico. <strong className="text-[#241F1B] font-black">El Proveedor no practica la odontología.</strong> El diagnóstico, plan de tratamiento y las decisiones clínicas son responsabilidad exclusiva del profesional usuario.</p>
                 <div className="bg-[#FBFAF8] border border-[#D9D2C7]/50 p-4 rounded-2xl text-xs">
                     <span className="font-black text-[#8A7F74] uppercase tracking-widest block mb-1">Nota sobre IA:</span>
                     El software asistido por Inteligencia Artificial (como el periodontograma por voz) es una ayuda técnica diseñada para agilizar el registro, pero en ningún caso reemplaza el criterio, revisión y juicio clínico del dentista tratante.

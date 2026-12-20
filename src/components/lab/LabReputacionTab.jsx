@@ -3,7 +3,7 @@ import { Star, Building2, Loader2, MessageSquare } from 'lucide-react';
 import StarRating from '../StarRating';
 
 /**
- * Tanda 3 Shining Cloud Labs — Reputación del laboratorio (T3-4)
+ * Tanda 3 Chronoa Lab — Reputación del laboratorio (T3-4)
  * ==============================================================
  * Tab de LabShell: promedio grande, distribución por estrella (5 barras
  * horizontales) y lista de reseñas recibidas (clínica, estrellas,

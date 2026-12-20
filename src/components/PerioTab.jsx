@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { toPng, getFontEmbedCSS } from 'html-to-image';
 import { Card } from './UIComponents';
 import { HygieneCell } from './ToothSystem';
@@ -21,12 +21,40 @@ const INFERIOR_BOTTOM = ['pd', 'mg', 'sangrado', 'supuracion', 'furca', 'movilid
 
 export default function PerioTab({
     config, logAction, session, notify,
-    themeMode, getPatient, selectedPatientId, savePatientData,
-    savePerioSnapshot, getPerioStats, setToothModalData, setPerioData, setModal, restoreSnapshot
+    getPatient, selectedPatientId, savePatientData,
+    savePerioSnapshot, getPerioStats, setToothModalData, setPerioData, setModal, restoreSnapshot,
+    odontogramType, setOdontogramType
 }) {
-    const [perioDentition, setPerioDentition] = useState('adulto');
+    // La dentición es una sola por paciente (clinical.dentition) y la comparte
+    // con odontograma y voz. Antes era un estado local que podía discrepar.
+    const perioDentition = odontogramType || 'adulto';
     const [exportando, setExportando] = useState(false);
     const p = getPatient(selectedPatientId);
+    const perioNoteTeeth = perioDentition === 'pediatrico'
+        ? [...TEETH_UPPER_PED, ...TEETH_LOWER_PED]
+        : (perioDentition === 'mixto'
+            ? [...TEETH_UPPER, ...TEETH_LOWER, ...TEETH_UPPER_PED, ...TEETH_LOWER_PED]
+            : [...TEETH_UPPER, ...TEETH_LOWER]);
+    const [perioNoteTooth, setPerioNoteTooth] = useState(TEETH_UPPER[0]);
+    const [perioNote, setPerioNote] = useState('');
+    const [perioPrognosis, setPerioPrognosis] = useState('');
+    useEffect(() => {
+        const d = p?.clinical?.perio?.[perioNoteTooth] || {};
+        setPerioNote(d.note || '');
+        setPerioPrognosis(d.prognosis || '');
+    }, [perioNoteTooth, selectedPatientId, p?.clinical?.perio]);
+
+    const savePerioNote = () => {
+        const current = p.clinical.perio || {};
+        const existing = current[perioNoteTooth] || {};
+        const newPerio = {
+            ...current,
+            [perioNoteTooth]: { ...existing, note: perioNote.trim(), prognosis: perioPrognosis },
+        };
+        savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, perio: newPerio } });
+        logAction?.('PERIO_NOTE_SAVE', { tooth: perioNoteTooth, prognosis: perioPrognosis }, selectedPatientId);
+        notify?.('Nota y pronóstico de la pieza guardados');
+    };
 
     // Un ref por arcada posible. Solo se llenan los que están montados según
     // perioDentition — la captura toma exactamente lo que el dentista ve
@@ -81,7 +109,7 @@ export default function PerioTab({
             const capturas = await capturarArcadas();
             await generatePerioPDF({
                 patient: p,
-                stats: getPerioStats(),
+                stats: getPerioStats(perioDentition),
                 perioDentition,
                 capturas,
                 config, session, logAction, notify,
@@ -140,10 +168,10 @@ export default function PerioTab({
                 <div className="flex flex-col sm:flex-row gap-4 items-center w-full md:w-auto">
                     <div className="flex bg-white p-1.5 rounded-md border border-[#D9D2C7]/60 shadow-sm">
                         {['adulto', 'pediatrico', 'mixto'].map((type) => (
-                            <button key={type} onClick={() => setPerioDentition(type)} className={`flex-1 px-5 py-2.5 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${perioDentition === type ? 'bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>{type}</button>
+                            <button key={type} onClick={() => setOdontogramType?.(type)} className={`flex-1 px-5 py-2.5 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${perioDentition === type ? 'bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>{type}</button>
                         ))}
                     </div>
-                    <button onClick={savePerioSnapshot} className="px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-md  shadow-sm flex items-center gap-2 transition-all">
+                <button onClick={() => savePerioSnapshot(perioDentition)} className="px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-md  shadow-sm flex items-center gap-2 transition-all">
                         <Save size={16} /> Guardar Ficha
                     </button>
                     <button
@@ -159,7 +187,7 @@ export default function PerioTab({
 
             {/* --- TARJETAS DE ESTADÍSTICAS --- */}
             {(() => {
-                const stats = getPerioStats();
+            const stats = getPerioStats(perioDentition);
                 const bop = stats.bop;
                 const bopColor = bop < 10
                     ? { card: 'bg-[#5F7A61]/10 border-[#5F7A61]/30', title: 'text-[#5F7A61]', value: 'text-[#5F7A61]', sub: 'text-[#5F7A61]', label: 'Riesgo Bajo' }
@@ -275,6 +303,61 @@ export default function PerioTab({
                 </div>
             </Card>
 
+            {/* --- NOTA Y PRONÓSTICO POR PIEZA (base SEPA; sin fila de placa) --- */}
+            <Card className="p-4 md:p-6 bg-white border-[#D9D2C7]/40 shadow-sm">
+                <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-[#D9D2C7]/50 pb-4">
+                    <div>
+                        <h3 className="font-black text-xl text-[#241F1B] tracking-tight">Nota y pronóstico por pieza</h3>
+                        <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest mt-1">Registro individual · no reemplaza la evaluación clínica</p>
+                    </div>
+                    <label className="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-[#5E554E]">
+                        Pieza
+                        <select
+                            value={perioNoteTooth}
+                            onChange={(e) => setPerioNoteTooth(Number(e.target.value))}
+                            className="rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] px-3 py-2 text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0]"
+                        >
+                            {perioNoteTeeth.map(t => <option key={t} value={t}>{t}</option>)}
+                        </select>
+                    </label>
+                </div>
+                <div className="mt-4 grid gap-4 md:grid-cols-[1fr_220px]">
+                    <div>
+                        <label className="mb-1.5 block text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Nota de la pieza</label>
+                        <textarea
+                            rows={3}
+                            value={perioNote}
+                            onChange={(e) => setPerioNote(e.target.value)}
+                            placeholder="Hallazgos, observaciones o conducta para esta pieza…"
+                            className="w-full resize-none rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] p-4 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                        />
+                    </div>
+                    <div className="flex flex-col gap-3">
+                        <div>
+                            <label className="mb-1.5 block text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Pronóstico individual</label>
+                            <select
+                                value={perioPrognosis}
+                                onChange={(e) => setPerioPrognosis(e.target.value)}
+                                className="w-full rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] px-3 py-3 text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0]"
+                            >
+                                <option value="">Sin determinar</option>
+                                <option value="favorable">Favorable</option>
+                                <option value="reservado">Reservado</option>
+                                <option value="desfavorable">Desfavorable</option>
+                            </select>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={savePerioNote}
+                            className="rounded-[3px] bg-[#241F1B] px-5 py-3 text-[11px] font-black uppercase tracking-widest text-white transition-colors hover:bg-[#1a1512]"
+                        >
+                            Guardar nota y pronóstico
+                        </button>
+                    </div>
+                </div>
+                <p className="mt-3 text-[11px] font-bold text-[#8A7F74]">La evaluación de placa sigue en el Índice de O’Leary de arriba; no se agrega fila de placa.</p>
+            </Card>
+
             {/* --- HISTORIAL PERIO --- */}
             <div className="pt-4">
                 <div className="flex items-center gap-3 mb-6 border-b border-[#D9D2C7]/50 pb-4">
@@ -292,7 +375,10 @@ export default function PerioTab({
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                         {p.clinical.perioHistory.map((snap, idx) => (
-                            <Card key={idx} className="p-5 hover:border-[#46523C] transition-all cursor-pointer group" onClick={() => restoreSnapshot(snap)}>
+                            <Card key={idx} className="p-5 hover:border-[#46523C] transition-all cursor-pointer group" onClick={async () => {
+                                const restaurado = await restoreSnapshot(snap);
+        if (restaurado) setOdontogramType?.(snap.perioDentition || perioDentition);
+                            }}>
                                 <div className="flex justify-between items-start mb-3">
                                     <div className="flex items-center gap-2">
                                         <div className="w-8 h-8 bg-[#FBFAF8] rounded-md flex items-center justify-center border border-[#D9D2C7]/50 text-[#46523C]">

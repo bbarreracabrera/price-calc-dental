@@ -45,14 +45,13 @@ export default function DSDAssistant({
     imageUrl,
     onComplete,
     onClose,
-    selectedStyleId = 'oval',
     supabase = null
 }) {
     const [currentStep, setCurrentStep] = useState(0);
     const [points, setPoints] = useState({});
     const [tempPoints, setTempPoints] = useState([]);
     const [zoom, setZoom] = useState(1);
-    const [pan, setPan] = useState({ x: 0, y: 0 });
+    const [pan] = useState({ x: 0, y: 0 });
     const [imageLoaded, setImageLoaded] = useState(false);
     const [imageError, setImageError] = useState(false);
     const [imageLoading, setImageLoading] = useState(true);

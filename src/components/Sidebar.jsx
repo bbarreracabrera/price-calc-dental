@@ -56,7 +56,7 @@ export default function Sidebar({
                 
                 {/* Textos del Logo (Se ocultan si colapsa) */}
                 <div className={`text-center ${hideOnCollapse}`}>
-                    <h1 className="text-xl font-black tracking-tight text-[#241F1B]">ShiningCloud</h1>
+                    <h1 className="text-xl font-black tracking-tight text-[#241F1B]">Chronoa</h1>
                     <p className="text-[11px] uppercase font-bold tracking-[0.2em] text-[#D3A9A0] mt-1">Dental</p>
                 </div>
             </div>

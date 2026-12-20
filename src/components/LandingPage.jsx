@@ -21,7 +21,7 @@ import ScreenShot, { FichaMock, PerioMock, StlMock } from './ScreenShot';
 //   · Plan de tratamiento con piezas FDI, estados y abonos con saldo en PDF.
 //   · Caja: honorarios sobre histórico completo, boletas por abono, XLSX.
 //   · Pagos con Mercado Pago (pago previo opcional, reintentos, expiración).
-//   · Shining Cloud Labs: marketplace de laboratorios (ver /laboratorios).
+//   · Chronoa Lab: marketplace de laboratorios (ver /laboratorios).
 //
 // Se conserva la estructura y el sistema visual boutique-clínico: Fraunces
 // para titulares, un solo momento de animación en el hero, cero cifras
@@ -38,20 +38,20 @@ const NAV_LINKS = [
 
 const WHATSAPP_URL =
   'https://wa.me/56932745439?text=' +
-  encodeURIComponent('Hola, me interesa digitalizar mi clínica con ShiningCloud Dental');
+  encodeURIComponent('Hola, me interesa digitalizar mi clínica con Chronoa Solutions');
 
 const FAQS = [
   {
     q: '¿Es difícil migrar mis pacientes desde otro sistema?',
-    a: 'No. Hay un asistente de importación que trae tus pacientes desde Dentalink o Clinic Cloud, con mapeo inteligente de campos, detección de duplicados y un reporte de errores fila por fila. También acepta planillas Excel.',
+    a: 'Incluye un asistente de importación para planillas Excel y formatos tipo Dentalink / Clinic Cloud, con mapeo de campos y detección de duplicados. El mapeo específico de Dentalink está en validación con exports reales; no prometemos que cualquier archivo funcione sin revisión.',
   },
   {
     q: '¿El dictado por voz funciona de verdad?',
-    a: 'Sí, y está pensado para el consultorio: dictado en español chileno con lexicón dental local, comandos para el odontograma y el periodontograma, validación de numeración FDI, "deshacer" y un modo estricto que confirma antes de registrar.',
+    a: 'El dictado por voz ya permite registrar hallazgos en odontograma y periodontograma con lexicón dental, validación FDI y confirmación en modo estricto. Estamos ampliando el dictado de notas clínicas con IA para el soft launch; siempre podrás revisar y editar antes de guardar.',
   },
   {
     q: '¿Cumple con la normativa chilena?',
-    a: 'Sí. La ficha sigue la estructura del Decreto 41 de 2012, los consentimientos usan firma electrónica válida bajo la Ley 19.799, y los datos se manejan conforme a la Ley 19.628.',
+    a: 'La ficha se apoya en la estructura del Decreto 41 y en consentimientos firmados en pantalla; las imágenes clínicas se guardan en un bucket privado con URL firmadas y consentimiento específico. Es un apoyo de gestión, no asesoría legal: la boleta electrónica SII, la receta electrónica y la validación legal formal están pendientes. No sustituye tu evaluación clínica ni la asesoría de un abogado.',
   },
   {
     q: '¿Puedo usarlo en varios computadores a la vez?',
@@ -63,11 +63,60 @@ const FAQS = [
   },
 ];
 
+const PLANS = [
+  {
+    id: 'solo',
+    name: 'Chronoa Solo',
+    audience: 'Para el dentista que atiende solo',
+    price: '$11.990',
+    features: [
+      'Agenda, ficha clínica, odontograma y periodontograma',
+      'Presupuestos, cuentas por cobrar y registro de abonos',
+      'Importación desde planilla Excel',
+      '1 GB de documentos por paciente',
+      'Conexión MercadoPago de tu clínica',
+    ],
+    cta: 'Crear mi cuenta',
+    highlight: false,
+  },
+  {
+    id: 'pro',
+    name: 'Chronoa Pro',
+    audience: 'Para clínicas que quieren automatizar',
+    price: '$29.990',
+    features: [
+      'Todo lo de Chronoa Solo',
+      'DSD 2D: simulación de sonrisa (guía editable, no predicción)',
+      'Dictado por voz en evolución, odontograma y periodontograma',
+      'WhatsApp con tu propio número (en habilitación; cargos de Meta aparte)',
+      'Soporte prioritario por WhatsApp',
+    ],
+    cta: 'Crear mi cuenta',
+    highlight: true,
+  },
+  {
+    id: 'lab',
+    name: 'Chronoa Lab',
+    audience: 'Para laboratorios dentales',
+    price: '$14.990',
+    features: [
+      'Portal de trabajos y estados',
+      'Catálogo con precios y plazos',
+      'Archivos STL/DICOM por trabajo',
+      'Chat y evaluaciones de clínicas',
+      'Enlace con clínicas Chronoa',
+    ],
+    cta: 'Conocer Chronoa Lab',
+    href: '/laboratorios',
+    highlight: false,
+  },
+];
+
 /** Cuenta ascendente, una sola vez al montar. Respeta reduce-motion. */
 function useCountUp(target, { prefix = '', suffix = '', duration = 1400, reduceMotion }) {
   const [value, setValue] = useState(reduceMotion ? target : 0);
   useEffect(() => {
-    if (reduceMotion) { setValue(target); return undefined; }
+    if (reduceMotion) return undefined;
     let raf; let start = null;
     const step = (ts) => {
       if (start === null) start = ts;
@@ -79,7 +128,10 @@ function useCountUp(target, { prefix = '', suffix = '', duration = 1400, reduceM
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [target, duration, reduceMotion]);
-  return `${prefix}${value.toLocaleString('es-CL')}${suffix}`;
+  // Con reduce-motion se muestra el valor final sin necesidad de sincronizar
+  // estado dentro del efecto (evita un render en cascada).
+  const displayValue = reduceMotion ? target : value;
+  return `${prefix}${displayValue.toLocaleString('es-CL')}${suffix}`;
 }
 
 /* --- Visuales de las filas de funciones (mock estáticos, no imágenes) --- */
@@ -225,7 +277,7 @@ function CajaMock() {
           </div>
         ))}
       </div>
-      <p className="mt-3 text-[11px] leading-relaxed text-muted">Calculado sobre el histórico completo, con boleta emitida por abono.</p>
+                    <p className="mt-3 text-[11px] leading-relaxed text-muted">Calculado sobre el histórico completo, con abonos registrados por tratamiento.</p>
     </div>
   );
 }
@@ -274,15 +326,13 @@ export default function LandingPage({ onLoginClick }) {
   const [progress, setProgress] = useState(0);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [openFaq, setOpenFaq] = useState(null);
-  const [reduceMotion, setReduceMotion] = useState(false);
+  const [reduceMotion] = useState(
+    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 
   const heroRef = useRef(null);
   const tiltRef = useRef(null);
   const magneticRef = useRef(null);
-
-  useEffect(() => {
-    setReduceMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  }, []);
 
   useEffect(() => {
     const onScroll = () => {
@@ -352,7 +402,7 @@ export default function LandingPage({ onLoginClick }) {
             <span className="flex h-8.5 w-8.5 shrink-0 items-center justify-center rounded-[10px] bg-ink">
               <Cloud size={18} className="text-white" strokeWidth={2.4} />
             </span>
-            ShiningCloud <span className="text-accent">Dental</span>
+            Chronoa <span className="text-accent">Solutions</span>
           </div>
 
           <div className="hidden items-center gap-8 md:flex">
@@ -457,7 +507,7 @@ export default function LandingPage({ onLoginClick }) {
             </h1>
 
             <p className="mt-6 max-w-[46ch] animate-fade-up-in text-lg font-medium leading-relaxed text-muted opacity-0 [animation-delay:.5s]">
-              Ficha clínica con odontograma y periodontograma, dictado por voz, visores DICOM y STL, plan de tratamiento y caja. Un sistema completo que cumple la Ley 20.584 desde el primer paciente que registras.
+              Ficha clínica con odontograma y periodontograma, dictado por voz, visores DICOM y STL, plan de tratamiento y caja. Diseñada para resguardar la privacidad de tus pacientes y ordenar el trabajo diario de la consulta.
             </p>
 
             <div className="mt-9 flex flex-wrap items-center gap-7 animate-fade-up-in opacity-0 [animation-delay:.65s]">
@@ -468,7 +518,7 @@ export default function LandingPage({ onLoginClick }) {
                 onMouseLeave={handleMagneticLeave}
                 className="inline-flex items-center gap-2.5 rounded-2xl bg-ink px-7 py-4 text-[15px] font-bold tracking-tight text-white transition-[background-color] duration-200 hover:bg-black [&_span]:transition-transform [&_span]:duration-300 hover:[&_span]:translate-x-1"
               >
-                Empezar gratis <span className="inline-flex">→</span>
+                Ver planes <span className="inline-flex">→</span>
               </a>
               <a
                 href={WHATSAPP_URL}
@@ -480,7 +530,7 @@ export default function LandingPage({ onLoginClick }) {
             </div>
 
             <div className="mt-10 max-w-[42ch] animate-fade-up-in border-t border-line pt-6 text-[13.5px] leading-relaxed text-muted opacity-0 [animation-delay:.8s]">
-              <b className="font-bold text-muted">Estamos abriendo las primeras cuentas fundadoras.</b> Precio fijo de por vida para quienes se suman ahora, antes del lanzamiento público.
+              <b className="font-bold text-muted">Estamos abriendo las primeras cuentas fundadoras.</b> Precio de lista congelado por 12 meses para quienes se suman antes del lanzamiento público. Estamos en soft launch con un grupo reducido de dentistas.
             </div>
           </div>
 
@@ -541,7 +591,7 @@ export default function LandingPage({ onLoginClick }) {
 
               <div className="flex justify-between border-t border-line bg-canvas px-5.5 py-3.5 text-xs text-muted">
                 <span>Actualizado en tiempo real</span>
-                <span>shiningcloud.cl</span>
+                <span>chronoasolutions.cl</span>
               </div>
             </div>
           </div>
@@ -551,7 +601,7 @@ export default function LandingPage({ onLoginClick }) {
       {/* ===== Franja de confianza — honesta, sin logos inventados ===== */}
       <div className="border-y border-line py-7">
         <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-center gap-10 px-6 text-[13.5px] font-bold text-muted">
-          {['Ley 20.584 — Ficha clínica', 'Ley 19.628 — Protección de datos', 'Ley 19.799 — Firma electrónica'].map(t => (
+                {['Ficha clínica estructurada', 'Consentimiento de imágenes', 'Bucket privado y URL firmadas'].map(t => (
             <span key={t} className="flex items-center gap-2">
               <Check size={15} className="shrink-0 text-accent" /> {t}
             </span>
@@ -608,8 +658,8 @@ export default function LandingPage({ onLoginClick }) {
           {/* 5 — Caja */}
           <FeatureRow
             tag="Caja"
-            title="Honorarios y boletas, sin planilla paralela"
-            text="Los honorarios se calculan sobre el histórico completo de la clínica, cada abono genera su boleta y la liquidación sale como export XLSX lista para revisar o enviar."
+            title="Honorarios, abonos y caja en un solo lugar"
+            text="Los honorarios se calculan sobre el histórico de la clínica, cada abono queda registrado y la liquidación sale como export XLSX. La boleta tributaria se emite en el portal del SII y se marca en la ficha; aún no hay emisión automática ni integración SII."
             visual={<ScreenShot slot="dental-caja" fallback={<CajaMock />} />}
           />
 
@@ -649,7 +699,7 @@ export default function LandingPage({ onLoginClick }) {
             <div className="grid grid-cols-1 gap-10 p-10 sm:p-14 lg:grid-cols-[1.1fr_0.9fr] lg:items-center">
               <div>
                 <div className="mb-5 flex items-center gap-2.5 text-[12.5px] font-bold uppercase tracking-[0.18em] text-white/60">
-                  <FlaskConical size={16} /> Shining Cloud Labs
+                  <FlaskConical size={16} /> Chronoa Lab
                 </div>
                 <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[40px]">
                   El laboratorio, conectado a la clínica.
@@ -716,7 +766,7 @@ export default function LandingPage({ onLoginClick }) {
                   <th className="pb-4" />
                   <th className="pb-4 text-center text-[13.5px] font-bold text-muted">Cuaderno o Excel</th>
                   <th className="pb-4 text-center text-[13.5px] font-bold text-muted">Otro software</th>
-                  <th className="rounded-t-xl bg-accent-soft pb-4 text-center text-[13.5px] font-bold text-muted">ShiningCloud</th>
+                  <th className="rounded-t-xl bg-accent-soft pb-4 text-center text-[13.5px] font-bold text-muted">Chronoa</th>
                 </tr>
               </thead>
               <tbody>
@@ -728,7 +778,7 @@ export default function LandingPage({ onLoginClick }) {
                   ['Importación desde Dentalink y Clinic Cloud', 'no', 'a veces', 'si'],
                   ['Laboratorios conectados con chat por trabajo', 'no', 'no', 'si'],
                   ['Soporte en español, por WhatsApp', 'no', 'no', 'si'],
-                ].map(([label, a, b, c], i, arr) => (
+                ].map(([label, a, b], i, arr) => (
                   <tr key={label}>
                     <td className="border-t border-line px-4 py-4 text-[14.5px] font-semibold">{label}</td>
                     {[a, b].map((v, j) => (
@@ -758,60 +808,82 @@ export default function LandingPage({ onLoginClick }) {
         </div>
       </section>
 
-      {/* ===== PRECIO: estilo cotización real ===== */}
+      {/* ===== PRECIOS ===== */}
       <section id="precio" className="py-24 sm:py-28">
         <div className="mx-auto max-w-[1180px] px-6">
-          <div className="mx-auto mb-16 max-w-[640px] text-center">
+          <div className="mx-auto mb-14 max-w-[680px] text-center">
             <h2 className="font-serif text-[30px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[40px]">
-              Un plan. Sin letra chica.
+              Tres planes. Sin letra chica.
             </h2>
-            <p className="mx-auto mt-4 max-w-[52ch] text-base leading-relaxed text-muted sm:text-[16.5px]">
-              Precio fijo para las clínicas que se suman en esta primera etapa.
+            <p className="mx-auto mt-4 max-w-[56ch] text-base leading-relaxed text-muted sm:text-[16.5px]">
+              Elige cómo quieres trabajar. Precios netos en CLP + IVA; sin contrato de permanencia.
             </p>
           </div>
 
-          <div className="mx-auto max-w-[560px] overflow-hidden rounded-3xl border border-line-strong bg-surface shadow-[0_30px_70px_-30px_rgba(36,31,27,.22)]">
-            <div className="h-[5px] bg-gradient-to-r from-rose to-accent" />
-            <div className="flex items-start justify-between border-b border-dashed border-line-strong px-8 py-7">
-              <div>
-                <h3 className="text-xl font-semibold">Plan Fundador</h3>
-                <p className="mt-1 text-xs font-semibold text-muted">Válido para las primeras clínicas</p>
-              </div>
-              <div className="text-right text-xs font-bold text-muted">N.º 001<br />Sept. 2026</div>
-            </div>
-
-            <div className="space-y-0.5 px-8 pb-2.5 pt-6">
-              {[
-                'Ficha clínica legal con odontograma y periodontograma',
-                'Dictado por voz y visores DICOM / STL',
-                'Plan de tratamiento, caja y boletas',
-                'Agenda pública con pagos por Mercado Pago',
-                'Importación desde Dentalink y Clinic Cloud',
-                'Soporte por WhatsApp',
-              ].map(item => (
-                <div key={item} className="flex items-baseline gap-2 py-2 text-[14.5px] font-semibold text-muted">
-                  {item}
-                  <span className="mb-1 flex-1 border-b-[1.5px] border-dotted border-line-strong" />
-                  <span className="text-[13px] font-bold text-accent">Incluido</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="mx-8 mt-4.5 flex items-baseline justify-between rounded-2xl bg-canvas p-5">
-              <span className="text-[13px] font-bold text-muted">Total mensual</span>
-              <span className="font-serif text-4xl font-medium">$10.000<span className="text-[15px] font-semibold text-muted"> CLP</span></span>
-            </div>
-
-            <div className="px-8 pb-8 pt-6">
-              <button
-                onClick={onLoginClick}
-                className="w-full rounded-2xl bg-ink py-4 text-[14.5px] font-bold text-white transition-colors hover:bg-black"
+          <div className="grid gap-5 lg:grid-cols-3">
+            {PLANS.map(plan => (
+              <div
+                key={plan.id}
+                className={`flex flex-col rounded-3xl border bg-surface p-7 shadow-[0_20px_50px_-30px_rgba(36,31,27,.22)] ${plan.highlight ? 'border-accent ring-1 ring-accent/30' : 'border-line'}`}
               >
-                Empezar ahora, gratis por 30 días
-              </button>
-              <p className="mt-4 text-center text-xs leading-relaxed text-muted">Sin contrato de permanencia. Cancela cuando quieras.</p>
+                {plan.highlight && (
+                  <span className="mb-4 inline-flex w-fit rounded-full bg-accent/10 px-3 py-1 text-[11px] font-bold uppercase tracking-widest text-accent">
+                    Recomendado para clínicas
+                  </span>
+                )}
+                <h3 className="text-xl font-semibold text-ink">{plan.name}</h3>
+                <p className="mt-1 text-sm font-medium text-muted">{plan.audience}</p>
+                <div className="mt-6 flex items-baseline gap-2">
+                  <span className="font-serif text-4xl font-medium tracking-tight text-ink">{plan.price}</span>
+                  <span className="text-sm font-bold text-muted">+ IVA / mes</span>
+                </div>
+                <div className="mt-6 space-y-2.5 border-t border-dashed border-line-strong pt-5">
+                  {plan.features.map(item => (
+                    <p key={item} className="flex gap-2 text-[14px] font-semibold leading-snug text-muted">
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-accent" />
+                      {item}
+                    </p>
+                  ))}
+                </div>
+                <div className="mt-auto pt-7">
+                  {plan.href ? (
+                    <a
+                      href={plan.href}
+                      className="block w-full rounded-2xl border border-line-strong bg-canvas py-3.5 text-center text-[14px] font-bold text-ink transition-colors hover:bg-white"
+                    >
+                      {plan.cta}
+                    </a>
+                  ) : (
+                    <button
+                      onClick={onLoginClick}
+                      className={`w-full rounded-2xl py-3.5 text-[14px] font-bold transition-colors ${plan.highlight ? 'bg-ink text-white hover:bg-black' : 'bg-canvas text-ink border border-line-strong hover:bg-white'}`}
+                    >
+                      {plan.cta}
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-8 grid gap-4 rounded-2xl border border-line bg-canvas p-6 md:grid-cols-2">
+            <div>
+              <p className="text-[13px] font-bold text-ink">Add-on IA: $5.000 + IVA / mes por clínica</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted">
+                En piloto con cupos limitados para el soft launch: limpieza de notas y asistencia por voz, con tope de uso por clínica.
+              </p>
+            </div>
+            <div>
+              <p className="text-[13px] font-bold text-ink">WhatsApp con tu propio número</p>
+              <p className="mt-1 text-[13px] leading-relaxed text-muted">
+                Incluido en Pro cuando conectas tu cuenta de WhatsApp Business; los cargos de conversación de Meta se pagan directamente a Meta. Estamos habilitándolo para el soft launch.
+              </p>
             </div>
           </div>
+
+          <p className="mt-6 text-center text-xs leading-relaxed text-muted">
+            Los precios de lista pueden ajustarse antes del lanzamiento público. Las primeras cuentas fundadoras mantienen el precio congelado por 12 meses. La boleta tributaria SII y la receta electrónica aún no están integradas; se emiten fuera de la app.
+          </p>
         </div>
       </section>
 
@@ -866,13 +938,13 @@ export default function LandingPage({ onLoginClick }) {
             onClick={onLoginClick}
             className="inline-flex items-center gap-2.5 rounded-2xl bg-ink px-7 py-4 text-[15px] font-bold tracking-tight text-white transition-colors hover:bg-black"
           >
-            Empezar gratis <span>→</span>
+              Quiero mi cuenta <span>→</span>
           </button>
 
           <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-line pt-7 text-[12.5px] font-semibold text-muted">
-            <span>© 2026 ShiningCloud Dental</span>
+            <span>© 2026 Chronoa Solutions</span>
             <span className="flex items-center gap-4">
-              <a href="/laboratorios" className="transition-colors hover:text-ink">Shining Cloud Labs</a>
+              <a href="/laboratorios" className="transition-colors hover:text-ink">Chronoa Lab</a>
               <a href="/privacidad" className="transition-colors hover:text-ink">Privacidad</a>
               <span>Hecho en Valdivia, Chile</span>
             </span>

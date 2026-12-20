@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback, lazy, Suspense } from 'react';
 import { Toaster, toast } from 'react-hot-toast';
 import { supabase } from './supabase';
-import { getLocalDate, formatRUT, THEMES, TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED, ANAMNESIS_TAGS } from './constants';
+import { getLocalDate, THEMES, TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED, ANAMNESIS_TAGS } from './constants';
 
 // --- ICONS ---
 import { 
@@ -20,7 +20,7 @@ import NetworkMonitor from './components/NetworkMonitor';
 import LoadingScreen from './components/LoadingScreen';
 import MainViewManager from './components/MainViewManager';
 const LabDashboard     = lazy(() => import('./components/LabDashboard'));
-// Tanda 1 Shining Cloud Labs: shell del lab auto-registrado (modelo enlazado)
+// Tanda 1 Chronoa Lab: shell del lab auto-registrado (modelo enlazado)
 const LabShell         = lazy(() => import('./components/lab/LabShell'));
 // L6: pantalla de bloqueo por suscripción vencida (unificada clínicas/labs)
 const SubscriptionBlocked = lazy(() => import('./components/SubscriptionBlocked'));
@@ -57,9 +57,10 @@ import { diffPerioSnapshot } from './utils/diffSnapshots';
 import { useVoiceAssistant } from './hooks/useVoiceAssistant';
 import { useClinicData } from './hooks/useClinicData';
 import { getVaultItem, setVaultItem, clearVault } from './utils/cryptoVault';
+import { isCancelledAppointment } from './utils/appointmentStatus';
 
 export default function App() {
-  const { confirm, prompt } = useDialog();
+  const { confirm } = useDialog();
 
   // ==========================================
   // 1. ESTADOS GLOBALES (STATE)
@@ -90,7 +91,7 @@ export default function App() {
   const [team, setTeam] = useState([]); 
   const [userRole, setUserRole] = useState('admin');
   const [clinicOwner, setClinicOwner] = useState('');
-  // Tanda 1 Shining Cloud Labs: tenant del lab auto-registrado (public.labs).
+  // Tanda 1 Chronoa Lab: tenant del lab auto-registrado (public.labs).
   // null = usuario de clínica (o lab invitado, que va por userRole 'lab').
   const [labProfile, setLabProfile] = useState(null);
 
@@ -120,7 +121,7 @@ export default function App() {
   const normalizeSearch = (str) =>
     (str || '').toString().toLowerCase()
       .normalize('NFD').replace(/[̀-ͯ]/g, '')
-      .replace(/[\.\-\s]/g, '');
+      .replace(/[.\-\s]/g, '');
 
   const filteredPatientKeys = useMemo(() => {
     const keys = Object.keys(patientRecords);
@@ -144,7 +145,8 @@ export default function App() {
   const [activeFormType, setActiveFormType] = useState('general');
   const [viewingForm, setViewingForm] = useState(null);
   const [sessionData, setSessionData] = useState({ patientName: '', clinicalTime: 60, baseCost: 0, patientId: null });
-  const [quoteMode, setQuoteMode] = useState('calc');
+  // El valor de quoteMode no se consume aquí; se conserva el estado porque MainViewManager recibe setQuoteMode.
+  const [, setQuoteMode] = useState('calc');
   const [quoteItems, setQuoteItems] = useState([]);
   const [newQuoteItem, setNewQuoteItem] = useState({ name: '', price: '', tooth: '' });
   const [newCatalogItem, setNewCatalogItem] = useState({ name: '', price: '', id: null });
@@ -152,7 +154,9 @@ export default function App() {
   const [medInput, setMedInput] = useState({ name: '', dosage: '' });
   const [newAppt, setNewAppt] = useState({ name: '', treatment: '', date: '', time: '', duration: 60, status: 'agendado', id: null }); 
   const [odontogramMode, setOdontogramMode] = useState('hallazgos');
-  const [odontogramType, setOdontogramType] = useState('adulto');
+  // Dentición única por paciente (clinical.dentition). Antes era un estado
+  // global de la app y odontograma, periodontograma y voz podían discrepar.
+  const odontogramType = (selectedPatientId && patientRecords[selectedPatientId]?.clinical?.dentition) || 'adulto';
   const [toothModalData, setToothModalData] = useState({ id: null, status: null, faces: { v: null, l: null, m: null, d: null, o: null }, notes: '', treatment: {name: '', status: 'planned'}, mode: 'hallazgos' });
   const [perioData, setPerioData] = useState({});
   const [consentTemplate, setConsentTemplate] = useState('general');
@@ -171,10 +175,17 @@ export default function App() {
   const [newLabWork, setNewLabWork] = useState({ patientId: '', patientName: '', workType: '', tooth: '', labName: '', sendDate: getLocalDate(), expectedDate: '', status: 'sent', id: null });
   const logoInputRef = useRef(null);
 
+  // Al cambiar de paciente, la pieza/perio del modal anterior no debe seguir
+  // viva (la voz y el modal podrían escribir en la ficha equivocada).
+  useEffect(() => {
+      setToothModalData(prev => ({ ...prev, id: null, perio: undefined, mode: 'hallazgos' }));
+      setPerioData({});
+  }, [selectedPatientId]);
+
   // ==========================================
   // 2. INICIALIZACIÓN Y HOOKS GLOBALES
   // ==========================================
-  const notify = (m, variant = 'success') => {
+  const notify = useCallback((m, variant = 'success') => {
       const base = { duration: 3000, style: { padding: '12px 16px', borderRadius: '16px', fontWeight: 'bold', fontSize: '13px' } };
       if (variant === 'error') {
           toast.error(m, { ...base, duration: 4000,
@@ -191,9 +202,9 @@ export default function App() {
               iconTheme: { primary: '#fff', secondary: '#46523C' },
           });
       }
-  };
+  }, []);
 
-  useEffect(() => { document.title = "ShiningCloud | Dental"; }, []);
+  useEffect(() => { document.title = "Chronoa Solutions | Software Dental"; }, []);
 
   // Densidad visual: aplicamos el zoom reducido en <html> (no en un div
   // anidado) para que las unidades `vh` se recalculen de forma consistente
@@ -355,7 +366,7 @@ export default function App() {
       // LabShell recarga el tenant al montar y en visibilitychange.
       setSubRefreshTick(t => t + 1);
       notify('Pago registrado; si no se refleja, espera el webhook de Mercado Pago', 'info');
-  }, [session]);
+  }, [session, notify]);
 
   // Marca el lab como aceptado la primera vez que inicia sesión
   const markLabAsAccepted = async (labEmail) => {
@@ -408,11 +419,11 @@ export default function App() {
               setLabProfile(data || null);
           });
       return () => { mounted = false; };
-  }, [session?.user?.email]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session?.user?.email]);
 
   const {
       loadMorePatients, hasMorePatients, patientsLoading, totalPatients,
-      isLoadingFinancials, hasOlderData, dateRange, setDateRange, loadFinancials,
+      isLoadingFinancials, hasOlderData, dateRange, setDateRange,
   } = useClinicData({
       session, setTeam, setUserRole, setClinicOwner, setConfigLocal,
       setPatientRecords, setAppointments, setFinancialRecords,
@@ -474,7 +485,7 @@ export default function App() {
           }
       };
       run();
-  }, [appointments, patientRecords]);
+  }, [appointments, patientRecords, userRole, notify]);
 
   // --- CERRADURA DE SEGURIDAD PARA ROLES (Evita la Fuga de Rol) ---
   useEffect(() => {
@@ -537,13 +548,32 @@ export default function App() {
 
   const toggleTheme = () => { const modes = ['dark', 'light', 'blue']; const next = modes[(modes.indexOf(themeMode) + 1) % modes.length]; setThemeMode(next); localStorage.setItem('sc_theme_mode', next); };
   
-const saveToSupabase = async (tableName, id, dataObj) => {
+const saveToOfflineVault = useCallback(async (table, id, data) => {
+    const userId = session?.user?.id;
+    if (!userId) return;
+    console.warn(`Modo Offline: Guardando en bóveda cifrada [Tabla: ${table}]`);
+    const queue = await getVaultItem('offline_queue', userId) || [];
+    queue.push({ table, id, data, timestamp: new Date().toISOString() });
+    await setVaultItem('offline_queue', queue, userId);
+}, [session]);
+
+const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
     if (navigator.onLine) {
         try {
             let payload = { id: id };
             if (tableName === 'clinic_config') {
                 // Strip MP fields migrated to settings.data — they no longer exist as columns in clinic_config
-                const { mp_access_token, mp_refresh_token, mp_user_id, mp_public_key, mp_connected_at, appointment_price, require_payment_at_booking, ...safeData } = dataObj || {};
+                // Los alias con prefijo _ se extraen solo para excluirlos de safeData (no se usan).
+                const {
+                    mp_access_token: _mp_access_token,
+                    mp_refresh_token: _mp_refresh_token,
+                    mp_user_id: _mp_user_id,
+                    mp_public_key: _mp_public_key,
+                    mp_connected_at: _mp_connected_at,
+                    appointment_price: _appointment_price,
+                    require_payment_at_booking: _require_payment_at_booking,
+                    ...safeData
+                } = dataObj || {};
                 payload = { id: id, ...safeData };
             } else if (tableName === 'clinical_evolutions') {
                 payload = { id: id, ...dataObj };
@@ -565,16 +595,7 @@ const saveToSupabase = async (tableName, id, dataObj) => {
         await saveToOfflineVault(tableName, id, dataObj);
         return false;
     }
-};
-
-const saveToOfflineVault = async (table, id, data) => {
-    const userId = session?.user?.id;
-    if (!userId) return;
-    console.warn(`Modo Offline: Guardando en bóveda cifrada [Tabla: ${table}]`);
-    const queue = await getVaultItem('offline_queue', userId) || [];
-    queue.push({ table, id, data, timestamp: new Date().toISOString() });
-    await setVaultItem('offline_queue', queue, userId);
-};
+}, [clinicOwner, session, saveToOfflineVault]);
   
   const getPatient = useCallback((id) => {
       const base = { id, personal: { legalName: id }, anamnesis: { recent: '', remote: '', conditions: {} }, clinical: { teeth: {}, perio: {}, hygiene: {}, evolution: [] }, consents: [], images: [] };
@@ -590,7 +611,14 @@ const saveToOfflineVault = async (table, id, data) => {
       if (!skipLog) {
           logAction('UPDATE_PATIENT', { patientName: d.personal?.legalName }, id);
       }
-  }, [logAction, clinicOwner, session]);
+  }, [logAction, saveToSupabase]);
+
+  const setOdontogramType = useCallback((type) => {
+      if (!selectedPatientId || !['adulto', 'pediatrico', 'mixto'].includes(type)) return;
+      const p = getPatient(selectedPatientId);
+      if (p.clinical?.dentition === type) return;
+      savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, dentition: type } });
+  }, [selectedPatientId, getPatient, savePatientData]);
 
   // ==========================================
   // 4. HANDLERS CLÍNICOS Y CEREBRO DE VOZ
@@ -612,7 +640,7 @@ const saveToOfflineVault = async (table, id, data) => {
       return parseInt(pd) + parseInt(mg);
   };
 
-  const getPerioStats = () => {
+  const getPerioStats = (dentition = odontogramType) => {
     if (!selectedPatientId) return { bop: 0, plaque: 0, nic: 0, sitesEvaluated: 0 };
     const p = getPatient(selectedPatientId);
     let sites=0, bop=0, faces=0, plaque=0, nicSum=0, nicCount=0;
@@ -621,9 +649,9 @@ const saveToOfflineVault = async (table, id, data) => {
     // respetando la dentición activa: en pediátrico se cuentan las 20
     // temporales (51-85), en mixto ambas; antes se contaban siempre las 32
     // del adulto, distorsionando BOP/O'Leary/NIC en niños.
-    const piezasPerio = odontogramType === 'pediatrico'
+    const piezasPerio = dentition === 'pediatrico'
         ? [...TEETH_UPPER_PED, ...TEETH_LOWER_PED]
-        : odontogramType === 'mixto'
+        : dentition === 'mixto'
             ? [...TEETH_UPPER, ...TEETH_LOWER, ...TEETH_UPPER_PED, ...TEETH_LOWER_PED]
             : [...TEETH_UPPER, ...TEETH_LOWER];
     piezasPerio.forEach(t => {
@@ -654,10 +682,10 @@ const saveToOfflineVault = async (table, id, data) => {
     };
   };
 
-  const savePerioSnapshot = () => {
+  const savePerioSnapshot = (dentition = odontogramType) => {
       const p = getPatient(selectedPatientId);
       const dateStr = new Date().toLocaleDateString('es-CL') + ' a las ' + new Date().toLocaleTimeString('es-CL', {hour: '2-digit', minute:'2-digit'});
-      const newSnapshot = { id: Date.now().toString(), date: dateStr, perio: JSON.parse(JSON.stringify(p.clinical.perio || {})), hygiene: JSON.parse(JSON.stringify(p.clinical.hygiene || {})), stats: getPerioStats() };
+      const newSnapshot = { id: Date.now().toString(), date: dateStr, perio: JSON.parse(JSON.stringify(p.clinical.perio || {})), hygiene: JSON.parse(JSON.stringify(p.clinical.hygiene || {})), stats: getPerioStats(dentition), perioDentition: dentition };
       savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, perioHistory: [...(p.clinical.perioHistory || []), newSnapshot] }});
       notify(`Evolución Periodontal guardada con éxito (${dateStr})`);
   };
@@ -668,7 +696,9 @@ const saveToOfflineVault = async (table, id, data) => {
       if (await confirm(diff, { confirmText: 'Aplicar' })) {
           savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, perio: JSON.parse(JSON.stringify(snap.perio || {})), hygiene: JSON.parse(JSON.stringify(snap.hygiene || {})) }});
           notify(`Cargando evolución del ${snap.date}`);
+          return true;
       }
+      return false;
   };
 
   const sendWhatsApp = (phone, text) => {
@@ -743,10 +773,10 @@ const saveToOfflineVault = async (table, id, data) => {
 
   const { isListening, voiceStatus, isPerioVoiceActive, voiceFeedback, toggleVoice, startPerioDictation, voiceConfirmationEnabled, toggleVoiceConfirmation, micState, voiceBuffer, commitVoiceNotes, clearVoiceBuffer, undoLastVoice, strictMode, toggleStrictMode } = useVoiceAssistant({ notify, setToothModalData, setPerioData, goToAdjacentTooth, setSelectedToothId, odontogramType, getPatient, selectedPatientId, savePatientData, patientTab, activeTab, toothModalData, getToothModalState });
 
-  const handleLogoUploadWrapper = useCallback((e) => uploadLogo(e, { setUploading, notify, clinicOwner, session, config, setConfigLocal, saveToSupabase }), [clinicOwner, session, config]);
+  const handleLogoUploadWrapper = useCallback((e) => uploadLogo(e, { setUploading, notify, clinicOwner, session, config, setConfigLocal, saveToSupabase }), [clinicOwner, session, config, saveToSupabase, notify]);
   const handleImageUploadWrapper = useCallback((file, category) => {
       uploadPatientImage(file, { selectedPatientId, setUploading, getPatient, activeFolder, category, savePatientData, notify, logAction });
-  }, [selectedPatientId, getPatient, activeFolder, savePatientData, logAction]);
+  }, [selectedPatientId, getPatient, activeFolder, savePatientData, logAction, notify]);
 
   // Puente visor DICOM/STL -> ficha: los visores (DicomViewerModal/StlViewerModal) llaman
   // window.__scUploadBridge(dataUrl) con la captura PNG para guardarla como imagen de la
@@ -786,7 +816,7 @@ const saveToOfflineVault = async (table, id, data) => {
           return null;
       }
   }, [themeMode, config, selectedPatientId, getPatient, sessionData, patientRecords, prescription, notify, logAction, session]);
-  const saveToSupabaseWrapper = useCallback((t, id, d) => saveToSupabase(t, id, d), [clinicOwner, session]);
+  const saveToSupabaseWrapper = useCallback((t, id, d) => saveToSupabase(t, id, d), [saveToSupabase]);
 
   const handleOnboardingSave = async (form) => {
       // TANDA 1 SHINING CLOUD LABS: auto-registro del lab (modelo enlazado).
@@ -830,12 +860,22 @@ const saveToOfflineVault = async (table, id, data) => {
   // 5. DATOS DERIVADOS (UseMemo)
   // ==========================================
   const incomeRecords = useMemo(
-      () => financialRecords.filter(f => !f.type || f.type === 'income'),
-      [financialRecords]
+      () => financialRecords.filter(f => {
+          if (f.type && f.type !== 'income') return false;
+          // financialRecords puede incluir un registro antiguo agregado para
+          // registrarle un abono desde Deudores; los totales del rango no deben
+          // incluir ese registro completo por su fecha antigua.
+          if (!f.date || !dateRange?.start || !dateRange?.end) return true;
+          return f.date >= dateRange.start && f.date <= dateRange.end;
+      }),
+      [financialRecords, dateRange]
   );
   const expenseRecords = useMemo(
-      () => financialRecords.filter(f => f.type === 'expense'),
-      [financialRecords]
+      () => financialRecords.filter(f => f.type === 'expense' && (
+          !f.date || !dateRange?.start || !dateRange?.end
+          || (f.date >= dateRange.start && f.date <= dateRange.end)
+      )),
+      [financialRecords, dateRange]
   );
   const totalCollected = useMemo(
       () => incomeRecords.reduce((acc, rec) => {
@@ -861,13 +901,16 @@ const saveToOfflineVault = async (table, id, data) => {
       [incomeRecords]
   );
   
-  const todaysAppointments = appointments.filter(a => a.date === getLocalDate()).sort((a,b) => a.time.localeCompare(b.time));
+  const todaysAppointments = appointments
+      .filter(a => a.date === getLocalDate() && !isCancelledAppointment(a))
+      .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
 
   const openApptModal = useCallback((apptData = {}) => {
     const now = new Date();
     const hour = now.getHours();
     const smartHour = (hour >= 8 && hour <= 17) ? `${String(hour + 1).padStart(2, '0')}:00` : '09:00';
-    const patientName = selectedPatientId ? (getPatient(selectedPatientId)?.personal?.legalName || '') : '';
+    const targetPatientId = apptData.patient_id || selectedPatientId || null;
+    const patientName = targetPatientId ? (getPatient(targetPatientId)?.personal?.legalName || '') : '';
     setNewAppt({
         name: patientName,
         treatment: 'Consulta general',
@@ -876,10 +919,28 @@ const saveToOfflineVault = async (table, id, data) => {
         duration: 30,
         status: 'agendado',
         id: null,
+        patient_id: targetPatientId,
         ...apptData
     });
     setModal('appt');
   }, [selectedPatientId, getPatient]);
+
+  const updateAppointmentStatus = useCallback(async (appt, status) => {
+      if (!appt?.id) {
+          notify('La cita aún no está guardada. Ábrela para guardarla primero.', 'error');
+          return false;
+      }
+      const updated = { ...appt, status };
+      setAppointments(prev => prev.map(a => a.id === appt.id ? updated : a));
+      const ok = await saveToSupabase('appointments', appt.id, updated);
+      if (!ok) {
+          setAppointments(prev => prev.map(a => a.id === appt.id ? appt : a));
+          notify('No se pudo actualizar la cita. Revisa tu conexión e intenta de nuevo.', 'error');
+          return false;
+      }
+      notify(status === 'atendida' ? 'Cita marcada como atendida' : 'Cita marcada como no asistió');
+      return true;
+  }, [saveToSupabase, notify]);
 
   const handleOrderCreate = useCallback(async (newOrder) => {
     if (!newOrder) return;
@@ -984,6 +1045,15 @@ const saveToOfflineVault = async (table, id, data) => {
       return alerts;
   }, [inventory]);
 
+  // El temporizador del tour no debe reiniciarse si cambian otros campos de config:
+  // los refs guardan el config y el saveToSupabase vigentes para el callback diferido.
+  const tourConfigRef = useRef(config);
+  const tourSaveRef = useRef(saveToSupabase);
+  useEffect(() => {
+      tourConfigRef.current = config;
+      tourSaveRef.current = saveToSupabase;
+  }, [config, saveToSupabase]);
+
   // --- TOUR DE BIENVENIDA ---
   useEffect(() => {
       if (!session?.user?.id) return;
@@ -994,9 +1064,9 @@ const saveToOfflineVault = async (table, id, data) => {
       if (config?.tour_completed === true) return;
 
       const timer = setTimeout(async () => {
-          const updatedConfig = { ...config, tour_completed: true };
+          const updatedConfig = { ...tourConfigRef.current, tour_completed: true };
           setConfigLocal(updatedConfig);
-          await saveToSupabase('settings', 'general', updatedConfig);
+          await tourSaveRef.current('settings', 'general', updatedConfig);
           setRunTour(true);
       }, 2500);
       return () => clearTimeout(timer);
@@ -1253,6 +1323,7 @@ const saveToOfflineVault = async (table, id, data) => {
             setConfigLocal, logoInputRef, handleLogoUpload: handleLogoUploadWrapper, newMember, setNewMember,
             quoteItems, setQuoteItems, newQuoteItem, setNewQuoteItem, sessionData, setSessionData,
             getPatient, savePatientData, handleGeneratePDF, appointments, setAppointments, setNewAppt,
+            onUpdateAppointment: updateAppointmentStatus,
             setPatientRecords, rxPatient, setRxPatient, medInput, setMedInput, prescription,
             setPrescription, getRecalls, supplyOrders, handleOrderCreate, sterilizationItems,
             setSterilizationItems, saveToSupabaseWrapper, setShowImportModal, setPatientSearchQuery,
@@ -1278,7 +1349,7 @@ const saveToOfflineVault = async (table, id, data) => {
       {modal === 'abono' && selectedFinancialRecord && <AbonoModal themeMode={themeMode} selectedFinancialRecord={selectedFinancialRecord} setModal={setModal} paymentInput={paymentInput} setPaymentInput={setPaymentInput} financialRecords={financialRecords} setFinancialRecords={setFinancialRecords} saveToSupabase={saveToSupabase} notify={notify} session={session} team={team} patientRecords={patientRecords} handleGeneratePDF={handleGeneratePDF} />}      
       {modal === 'catalogItem' && <CatalogModal themeMode={themeMode} newCatalogItem={newCatalogItem} setNewCatalogItem={setNewCatalogItem} catalog={catalog} setCatalog={setCatalog} setModal={setModal} clinicOwner={clinicOwner} notify={notify} saveToSupabase={saveToSupabase} />}
       {modal === 'labWork' && (<LabWorkModal themeMode={themeMode} newLabWork={newLabWork} setNewLabWork={setNewLabWork} patientRecords={patientRecords} setModal={setModal} clinicOwner={clinicOwner} labWorks={labWorks} setLabWorks={setLabWorks} supabase={supabase} notify={notify} catalog={catalog} financialRecords={financialRecords} setFinancialRecords={setFinancialRecords} session={session} laboratories={config.laboratories || []} handleGeneratePDF={handleGeneratePDF} />)}
-      {modal === 'addItem' && <Suspense fallback={null}><AddItemModal themeMode={themeMode} newItem={newItem} setNewItem={setNewItem} setModal={setModal} inventory={inventory} setInventory={setInventory} saveToSupabase={saveToSupabaseWrapper} supabase={supabase} notify={notify} session={session} /></Suspense>}       
+            {(modal === 'addItem' || modal === 'editItem') && <Suspense fallback={null}><AddItemModal themeMode={themeMode} newItem={newItem} setNewItem={setNewItem} setModal={setModal} inventory={inventory} setInventory={setInventory} saveToSupabase={saveToSupabaseWrapper} supabase={supabase} notify={notify} session={session} /></Suspense>}
       {modal === 'loadPack' && <Suspense fallback={null}><LoadPackModal themeMode={themeMode} setModal={setModal} protocols={protocols} setProtocols={setProtocols} sessionData={sessionData} setSessionData={setSessionData} supabase={supabase} notify={notify} /></Suspense>}
       
       {selectedImg && (

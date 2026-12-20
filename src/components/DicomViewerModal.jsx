@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, Loader2, AlertCircle, RotateCcw, Contrast, Move, Ruler, Camera, Layers, Info, Circle, Triangle, Box, Spline } from 'lucide-react';
 import {
     buildDicomVolume, extractAxial, extractCoronal, extractSagittal,
-    applyWindowLUT, distanceMm, vectorMm, angleDeg, densityStats, PRESETS, CLAMP,
+    applyWindowLUT, distanceMm, angleDeg, densityStats, PRESETS, CLAMP,
     quantizeVolume, catmullRomSpline, resampleByStep, curveFromCandidates,
 } from '../utils/dicomCore';
 import PanoCrossPanel from './PanoCrossPanel';

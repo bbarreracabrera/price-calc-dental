@@ -1,0 +1,90 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { dirname, join } from 'node:path';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const read = (p) => readFileSync(join(root, p), 'utf8');
+
+test('voice-transcribe: JWT, límites, OpenAI gpt-transcribe, cuota y sin audio/texto persistido', () => {
+    const fn = read('supabase/functions/voice-transcribe/index.ts');
+    assert.match(fn, /supabaseUser\.auth\.getUser\(\)/);
+    assert.match(fn, /error: "unauthorized"/);
+    assert.match(fn, /OPENAI_API_KEY/);
+    assert.match(fn, /gpt-transcribe/);
+    assert.match(fn, /api\.openai\.com\/v1\/audio\/transcriptions/);
+    assert.match(fn, /MAX_BYTES = 6 \* 1024 \* 1024/);
+    assert.match(fn, /MAX_DURATION_MS = 90_000/);
+    assert.match(fn, /sniffAudioMime/);
+    assert.match(fn, /ALLOWED_FIELDS/);
+    assert.match(fn, /\.from\("voice_usage"\)/);
+    assert.match(fn, /duplicate_request/);
+    assert.match(fn, /quota_exceeded/);
+    assert.match(fn, /VOICE_KILL_SWITCH/);
+    assert.doesNotMatch(fn, /console\.(log|error)\([^)]*(text|audio|body)/);
+});
+
+test('DraftDictationButton: proveedor vía MediaRecorder y Edge Function, borrador editable', () => {
+    const c = read('src/components/DraftDictationButton.jsx');
+    assert.match(c, /VITE_VOICE_PROVIDER === 'openai'/);
+    assert.match(c, /navigator\.mediaDevices\?\.getUserMedia/);
+    assert.match(c, /new MediaRecorder/);
+    assert.match(c, /supabase\.functions\.invoke\('voice-transcribe', \{ body: form \}\)/);
+    assert.match(c, /form\.append\('audio'/);
+    assert.match(c, /form\.append\('request_id', crypto\.randomUUID\(\)\)/);
+    assert.match(c, /form\.append\('duration_ms', String\(elapsed\)\)/);
+    assert.match(c, /onText\?\.\(String\(data\.text\)\.trim\(\)\)/);
+    assert.match(c, /no se guarda solo/);
+    assert.doesNotMatch(c, /savePatientData|saveToSupabase|OPENAI_API_KEY/);
+});
+
+test('voice_usage no almacena audio ni transcripción y está aislada de anon/auth', () => {
+    const mig = read('supabase/migrations/20261220130000_voice_usage.sql');
+    assert.match(mig, /create table if not exists public\.voice_usage/);
+    assert.match(mig, /revoke all on table public\.voice_usage from anon, authenticated/);
+    assert.match(mig, /enable row level security/);
+    assert.doesNotMatch(mig, /^\s*(audio|text|transcript|transcription)\s+/im);
+});
+
+test('opt-in de comunicaciones: CRM y recordatorios bloquean sin autorización; separados por finalidad', () => {
+    const prefs = read('src/utils/communicationPrefs.js');
+    assert.match(prefs, /emailReminders: false/);
+    assert.match(prefs, /marketingWhatsApp: false/);
+    assert.match(prefs, /marketingEmail: false/);
+    const crm = read('src/components/CRMView.jsx');
+    assert.match(crm, /communicationPrefs\?\.marketingWhatsApp !== true/);
+    assert.match(crm, /Sin autorización de marketing por WhatsApp/);
+    const reminders = read('supabase/functions/send-reminders/index.ts');
+    assert.match(reminders, /prefs\.emailReminders !== true/);
+    assert.match(reminders, /autorizaciones; no se enviaron recordatorios/);
+    assert.match(reminders, /pt\.data\?\.communicationPrefs/);
+    const consent = read('src/components/PatientConsentTab.jsx');
+    assert.match(consent, /Autorizaciones de contacto/);
+    assert.match(consent, /marketingWhatsApp/);
+    assert.match(consent, /emailReminders/);
+    assert.match(consent, /No vienen marcadas/);
+});
+
+test('dictado de borrador extendido a Anamnesis (InputField) e indicaciones de receta', () => {
+    const ui = read('src/components/UIComponents.jsx');
+    assert.match(ui, /import DraftDictationButton/);
+    assert.match(ui, /dictation && !domProps\.disabled/);
+    assert.match(ui, /<DraftDictationButton \{\.\.\.dictation\} \/>/);
+    const anam = read('src/components/PatientAnamnesisTab.jsx');
+    assert.match(anam, /const dictationFor = \(field\) => \(\{[\s\S]{0,500}field: 'anamnesis'/);
+    assert.match(anam, /dictationFor\('motivo'\)/);
+    assert.match(anam, /dictationFor\('diagnostico'\)/);
+    assert.match(anam, /setDraft\('general', field/);
+    const rx = read('src/components/PrescriptionView.jsx');
+    assert.match(rx, /field="rx_indications"/);
+    assert.match(rx, /setMedInput\(prev => \(\{ \.\.\.prev, dosage:/);
+});
+
+test('consentimientos: no se afirma Verificado; se declara registro con hash y sus límites', () => {
+    const c = read('src/components/PatientConsentTab.jsx');
+    assert.match(c, /Registro con hash \(no verificado\)/);
+    assert.match(c, /No acredita autenticidad ni sustituye una firma electrónica avanzada/);
+    assert.match(c, /no hay sello de servidor ni registro inmutable/);
+    assert.doesNotMatch(c, />\s*Verificado\s*</);
+});

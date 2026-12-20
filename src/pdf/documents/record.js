@@ -120,7 +120,7 @@ export function construirFichaClinica({ doc, g, paciente, config, folio, opcione
       body: activas.map(c => [
         c.label,
         c.nivel === 'critica' ? 'Crítico' : c.nivel === 'alta' ? 'Precaución' : 'Contexto',
-        detalle || (c.pideDetalle ? 'SIN DETALLE REGISTRADO' : '—'),
+        c.detalle || (c.pideDetalle ? 'SIN DETALLE REGISTRADO' : '—'),
       ]),
       theme: 'grid',
       styles: { font: FUENTE, fontSize: T.dato, cellPadding: 2.2, lineColor: C.line, lineWidth: 0.2, textColor: C.ink },

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite'
 import { fileURLToPath, URL } from 'node:url'
+import process from 'node:process'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { visualizer } from 'rollup-plugin-visualizer'
@@ -36,7 +37,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
       // Esto le dice a Vite qué archivos extra (logos, etc) debe incluir en la cache
-      includeAssets: ['logo192.png', 'logo512.png', 'favicon.ico', 'dental-icon.svg'],
+      includeAssets: ['chronoa-icon.svg'],
       workbox: {
         // Esta es la lista de archivos que se guardarán para el modo offline
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
@@ -58,24 +59,19 @@ export default defineConfig({
       clientsClaim: true,
       skipWaiting: true,
       manifest: {
-        name: 'ShiningCloud | Dental',
-        short_name: 'ShiningCloud',
-        description: 'Plataforma Clínica de Alto Rendimiento',
+      name: 'Chronoa Solutions | Software Dental',
+        short_name: 'Chronoa',
+        description: 'Chronoa Solutions - software dental para clinicas y dentistas en Chile',
+        lang: 'es',
         theme_color: '#FDFBF7',
         background_color: '#FDFBF7',
         display: 'standalone',
         orientation: 'portrait',
         icons: [
           {
-            src: 'logo192.png',
-            sizes: '192x192',
-            type: 'image/png',
-            purpose: 'any maskable' // Esto ayuda a que el icono se vea bien en Android
-          },
-          {
-            src: 'logo512.png',
-            sizes: '512x512',
-            type: 'image/png',
+            src: 'chronoa-icon.svg',
+            sizes: 'any',
+            type: 'image/svg+xml',
             purpose: 'any maskable'
           }
         ]

@@ -9,9 +9,10 @@ import { useLabLinkNotifications } from '../../hooks/useRealtimeNotifications';
 import LoadingScreen from '../LoadingScreen';
 import { isVencida } from '../../utils/subscriptionGuard';
 import { setEstadoEnlace } from '../../utils/clinicLabs';
+import { validateMagicBytes } from '../../utils/uploadHandlers';
 
 /**
- * Shining Cloud Labs — Shell del laboratorio (modelo enlazado, Tanda 1)
+ * Chronoa Lab — Shell del laboratorio (modelo enlazado, Tanda 1)
  * ====================================================================
  * Vista raíz para laboratorios auto-registrados como tenant propio
  * (public.labs). Es INDEPENDIENTE del portal invitado (LabDashboard +
@@ -415,6 +416,16 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
             notify('Solo se permiten imágenes JPG, PNG, WEBP o GIF', 'error');
             return;
         }
+        try {
+            if (!(await validateMagicBytes(file))) {
+                notify('El archivo no es una imagen válida', 'error');
+                return;
+            }
+        } catch (err) {
+            console.error('[LabShell] error validando magic bytes del logo:', err);
+            notify('No se pudo validar el logo', 'error');
+            return;
+        }
         setUploadingLogo(true);
         try {
             const fileExt = file.name.split('.').pop();
@@ -470,7 +481,7 @@ export default function LabShell({ supabase, session, notify, labProfile, setLab
                             </div>
                         )}
                         <div className="min-w-0">
-                            <p className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74] leading-tight">Shining Cloud Labs</p>
+                            <p className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74] leading-tight">Chronoa Lab</p>
                             <h1 className="font-black text-[#241F1B] tracking-tight truncate leading-tight">{labData.name || 'Mi Laboratorio'}</h1>
                         </div>
                     </div>

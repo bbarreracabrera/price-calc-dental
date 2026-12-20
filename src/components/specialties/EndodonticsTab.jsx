@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Plus, Trash2, Edit2 } from 'lucide-react';
 
-export default function EndodonticsTab({ patientId, onSave }) {
+export default function EndodonticsTab({ onSave }) {
   const [treatments, setTreatments] = useState([]);
   const [formData, setFormData] = useState({
     date: new Date().toISOString().split('T')[0],
@@ -29,7 +29,7 @@ export default function EndodonticsTab({ patientId, onSave }) {
 
   const handleAddTreatment = () => {
     const newTreatment = {
-      id: Date.now(),
+      id: new Date().getTime(),
       ...formData,
       createdAt: new Date().toISOString()
     };

@@ -3,8 +3,9 @@ import { Calculator, CheckCircle, Clock, Printer, CalendarPlus, CalendarCheck } 
 import { Card, Button, InputField } from './UIComponents';
 import { getLocalDate } from '../constants';
 import { QUOTE_STATUS, quoteStatusKey, getQuoteStatus, isQuoteActiva, validarPiezasFDI } from '../utils/quoteStatus';
+import { crearCuentaPorCobrar } from '../utils/cxc';
 
-export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePatientData, notify, financialRecords = [], generatePDF, appointments = [], setAppointments, saveToSupabase, team = [], catalog = [] }) {
+export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePatientData, notify, financialRecords = [], setFinancialRecords, generatePDF, appointments = [], setAppointments, saveToSupabase, team = [], catalog = [], session }) {
     const patient = getPatient(selectedPatientId);
     const quotes = patient.clinical?.quotes || [];
     const teeth = patient.clinical?.teeth || {};
@@ -18,14 +19,48 @@ export default function ActiveQuotesTab({ getPatient, selectedPatientId, savePat
     const cambiarEstado = async (quoteId, nuevoKey) => {
         if (!savePatientData) return;
         const actual = getPatient(selectedPatientId);
-        const actualizados = (actual.clinical?.quotes || []).map(q =>
+        const quote = (actual.clinical?.quotes || []).find(q => String(q.id) === String(quoteId));
+        let actualizados = (actual.clinical?.quotes || []).map(q =>
             String(q.id) === String(quoteId) ? { ...q, status: nuevoKey } : q
         );
+        // Al aceptar (o pasar a en curso) un presupuesto con monto, se crea su
+        // cuenta por cobrar en Caja si todavía no existe. La cuenta es un
+        // registro income con total y payments=[]; los abonos se registran
+        // después desde Caja/Deudores y el saldo queda actualizado.
+        let cuentaCreada = false;
+        const yaTieneCuenta = Boolean(quote?.financial_id) || (financialRecords || []).some(f =>
+            f.quote_id && String(f.quote_id) === String(quoteId)
+        );
+        if (quote && ['aceptado', 'en_curso'].includes(nuevoKey) && !yaTieneCuenta) {
+            const cuentaId = `inc_${Date.now()}_${Math.floor(Math.random() * 9000 + 1000)}`;
+            const cuenta = crearCuentaPorCobrar({
+                quote,
+                patient: actual,
+                patientId: selectedPatientId,
+                id: cuentaId,
+                date: getLocalDate(),
+                createdBy: session?.user?.email || '',
+            });
+            if (cuenta) {
+                const guardadoOk = saveToSupabase ? await saveToSupabase('financials', cuenta.id, cuenta) : true;
+                if (guardadoOk === false) {
+                    notify?.('No se pudo crear la cuenta por cobrar. Revisa tu conexión e inténtalo de nuevo.', 'error');
+                    return;
+                }
+                setFinancialRecords?.(prev => [cuenta, ...(Array.isArray(prev) ? prev : [])]);
+                actualizados = actualizados.map(q =>
+                    String(q.id) === String(quoteId) ? { ...q, financial_id: cuenta.id } : q
+                );
+                cuentaCreada = true;
+            }
+        }
         await savePatientData(selectedPatientId, {
             ...actual,
             clinical: { ...actual.clinical, quotes: actualizados },
         });
-        notify?.('Estado del presupuesto actualizado');
+        notify?.(cuentaCreada
+            ? 'Presupuesto aceptado y cuenta por cobrar creada en Caja'
+            : 'Estado del presupuesto actualizado');
     };
 
     // C3: conversión presupuesto → agenda. Los ítems de un presupuesto aceptado

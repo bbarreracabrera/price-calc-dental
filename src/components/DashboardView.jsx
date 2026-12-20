@@ -4,7 +4,7 @@ import { Card, Button, SimpleLineChart } from './UIComponents';
 import { DashboardSkeleton } from './SkeletonLoaders';
 
 export default function DashboardView({
-    config, userRole, themeMode, t,
+    config, userRole,
     totalCollected, totalExpenses, netProfit, chartData, todaysAppointments,
     setActiveTab, setFinanceTab, setModal, openApptModal, setSelectedPatientId, setQuoteMode,
     lowStockItems = [],
@@ -46,10 +46,10 @@ export default function DashboardView({
     const noAlerts = !hasLowStock && !hasExpired && !hasNearExpiry;
 
     return (
-        <div className="space-y-8 animate-in fade-in custom-scrollbar pb-10">
+        <div className="flex flex-col gap-8 animate-in fade-in custom-scrollbar pb-10">
             
             {/* --- ENCABEZADO BOUTIQUE --- */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-[3px] p-2">
+            <div className="order-1 flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-[3px] p-2">
                 <div>
                     <div className="flex items-center gap-2 mb-2">
                         <Calendar size={14} className="text-[#8A7F74]"/>
@@ -69,7 +69,7 @@ export default function DashboardView({
             
             {/* --- MÉTRICAS FINANCIERAS (Solo Admin) --- */}
             {userRole === 'admin' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+                <div className="order-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
                     {/* Tarjeta Recaudado */}
                     <Card className="rounded-[3px] border border-[#D9D2C7]/50 bg-white shadow-sm hover:shadow-md transition-shadow p-6">
                         <div className="flex justify-between mb-6 items-start">
@@ -100,7 +100,7 @@ export default function DashboardView({
                         <div className="relative z-10 flex flex-col justify-center h-full">
                             <div className="flex items-center gap-3 mb-2">
                                 <div className="w-2 h-2 rounded-full bg-[#D3A9A0] animate-pulse"></div>
-                                <span className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7]">Utilidad Neta del Mes</span>
+                                <span className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7]">Utilidad Neta del Período</span>
                             </div>
                             <h2 className="text-6xl font-black mt-2 tracking-tighter text-white drop-shadow-md">${netProfit.toLocaleString()}</h2>
                             <p className="text-xs font-bold text-[#8A7F74] mt-4 uppercase tracking-widest border-t border-white/10 pt-4 w-fit">Balance Financiero Real</p>
@@ -110,7 +110,7 @@ export default function DashboardView({
             )}
 
             {/* --- ALERTAS Y LABORATORIO --- */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 md:gap-6">
+            <div className="order-4 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 md:gap-6">
                 
                 {/* Panel de Alertas Clínicas e Inventario */}
                 <Card className="p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
@@ -235,7 +235,7 @@ export default function DashboardView({
             
             {/* --- GRÁFICOS (Solo Admin) --- */}
             {userRole === 'admin' && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="order-5 grid grid-cols-1 md:grid-cols-3 gap-6">
                     {/* Gráfico de Líneas */}
                     <Card className="md:col-span-2 flex flex-col p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
                         <div className="flex justify-between items-end mb-8 border-b border-[#D9D2C7]/50 pb-4">
@@ -243,7 +243,7 @@ export default function DashboardView({
                                 <div className="p-3 bg-[#FBFAF8] text-[#8A7F74] rounded-[3px] border border-[#D9D2C7] shadow-sm"><BarChart2 size={24}/></div>
                                 <div>
                                     <h3 className="font-black text-[#241F1B] text-xl tracking-tight">Crecimiento de Ingresos</h3>
-                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Últimos 6 meses</p>
+                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Según rango activo</p>
                                 </div>
                             </div>
                         </div>
@@ -288,7 +288,7 @@ export default function DashboardView({
             )}
 
             {/* --- AGENDA Y ACCESOS RÁPIDOS --- */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="order-2 grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
                 {/* Agenda */}
                 <div className="lg:col-span-2 space-y-4">
@@ -314,7 +314,28 @@ export default function DashboardView({
                             </div>
                         ) : (
                             todaysAppointments.map(a => (
-                                <div key={a.id} className="flex items-center gap-5 p-4 rounded-[3px] bg-white border border-[#D9D2C7]/50 shadow-sm hover:shadow-md hover:border-[#D3A9A0] transition-all cursor-pointer group">
+                                <div
+                                    key={a.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => {
+                                        if (a.patient_id && setSelectedPatientId) {
+                                            setSelectedPatientId(a.patient_id);
+                                            setActiveTab('ficha');
+                                        } else if (openApptModal) {
+                                            openApptModal(a);
+                                        } else {
+                                            setModal('appt');
+                                        }
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            e.currentTarget.click();
+                                        }
+                                    }}
+                                    className="flex items-center gap-5 p-4 rounded-[3px] bg-white border border-[#D9D2C7]/50 shadow-sm hover:shadow-md hover:border-[#D3A9A0] transition-all cursor-pointer group"
+                                >
                                     <div className="px-5 py-3 rounded-[3px] font-black text-[#46523C] bg-[#46523C]/5 border border-[#46523C]/10 text-xl tracking-tighter">
                                         {a.time}
                                     </div>

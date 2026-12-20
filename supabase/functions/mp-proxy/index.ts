@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: mp-proxy
+ * Chronoa Solutions — Edge Function: mp-proxy
  * ==============================================
  * Proxy server-side para llamadas a la API de MercadoPago usando el
  * token OAuth de la clínica, que ya NO vive en settings.data (visible
@@ -46,7 +46,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 
 const MP_API = "https://api.mercadopago.com";
-const APP_BASE_URL = "https://shiningclouddental.vercel.app";
+const APP_BASE_URL = "https://chronoasolutions.cl";
 
 interface SecureSettingsData {
     mp_access_token?: string;

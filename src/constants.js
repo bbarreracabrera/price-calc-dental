@@ -1,6 +1,6 @@
 // src/constants.js
 // ============================================================================
-// Constantes clínicas y de negocio de ShiningCloud Dental.
+// Constantes clínicas y de negocio de Chronoa Solutions.
 // ============================================================================
 
 // ----------------------------------------------------------------------------
@@ -109,6 +109,12 @@ export const CONSENT_TEMPLATES = {
   menor: {
     title: 'Consentimiento de Atención a Menor de Edad',
     text: 'En mi calidad de padre, madre, tutor o representante legal del paciente menor de edad individualizado en este documento, autorizo la realización de los procedimientos odontológicos que se me han explicado. Declaro haber informado los antecedentes médicos, alergias y medicamentos del menor. Entiendo que se considerará progresivamente la opinión del menor de acuerdo a su edad y madurez.',
+  },
+  // Borrador de trabajo: debe validarlo un abogado/DPO antes del lanzamiento
+  // comercial. Finalidades separadas; no cubre publicidad ni docencia.
+  imagenes: {
+    title: 'Consentimiento para Imágenes Clínicas y Faciales',
+    text: 'Autorizo a la clínica a registrar, almacenar y usar imágenes clínicas de mi persona (fotografías intraorales, faciales, radiografías y estudios de imagen) exclusivamente para diagnóstico, planificación y seguimiento de mi tratamiento. Entiendo que las imágenes faciales son datos sensibles y se almacenarán en un entorno privado con acceso restringido al equipo tratante. No autorizo su uso en redes sociales, publicidad, docencia ni investigación sin una autorización adicional por escrito. Puedo revocar esta autorización para usos futuros y solicitar la eliminación de las imágenes, sin afectar la atención ya prestada. Declaro haber recibido la información y podido hacer preguntas.',
   },
 };
 

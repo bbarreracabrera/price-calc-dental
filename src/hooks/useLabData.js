@@ -68,13 +68,16 @@ export function useLabData(session) {
         let mounted = true;
 
         const loadAll = async () => {
+            if (!labEmail) {
+                setIsLoading(false);
+                return;
+            }
             setIsLoading(true);
             await Promise.all([fetchJobs(), fetchPricing()]);
             if (mounted) setIsLoading(false);
         };
 
-        if (labEmail) loadAll();
-        else setIsLoading(false);
+        loadAll();
 
         return () => { mounted = false; };
     }, [labEmail, fetchJobs, fetchPricing]);

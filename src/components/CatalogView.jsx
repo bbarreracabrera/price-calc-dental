@@ -5,9 +5,9 @@ import { DEFAULT_CATALOG } from '../constants';
 import { supabase } from '../supabase';
 import * as XLSX from 'xlsx';
 
-export default function CatalogView({ 
-    themeMode, t, catalog, setCatalog, clinicOwner, session, 
-    setNewCatalogItem, setModal, saveToSupabase, notify 
+export default function CatalogView({
+    catalog, setCatalog, clinicOwner, session,
+    setNewCatalogItem, setModal, notify
 }) {
     const [searchTerm, setSearchTerm] = useState('');
     const [activeCategory, setActiveCategory] = useState('Todos');
@@ -145,7 +145,7 @@ export default function CatalogView({
                 }
 
                 setImportPreview({ items, errors, fileName: file.name, resumen: { actualizados, nuevos, duplicados } });
-            } catch (err) {
+            } catch {
                 notify('Error al leer el archivo. Asegúrate de que sea Excel o CSV.');
             }
         };
@@ -241,7 +241,7 @@ export default function CatalogView({
         ]);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Aranceles');
-        XLSX.writeFile(wb, 'plantilla-aranceles-shiningcloud.xlsx');
+        XLSX.writeFile(wb, 'plantilla-aranceles-chronoa.xlsx');
     };
 
     const CATEGORIES = ['Todos', 'Examen', 'Preventivo', 'Cirugía', 'Endodoncia', 'Implantología', 'Rehabilitación', 'Periodoncia', 'Ortodoncia', 'Odontopediatría', 'Otros'];

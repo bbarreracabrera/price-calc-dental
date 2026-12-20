@@ -288,7 +288,7 @@ export function dibujarPie(doc, g, { folio, usuario, config, nota }) {
 
     texto(
       doc,
-      `${config?.name || 'ShiningCloud Dental'} · Folio ${folio} · Emitido ${fechaHora()} por ${usuario || 'usuario no identificado'}`,
+      `${config?.name || 'Chronoa Solutions'} · Folio ${folio} · Emitido ${fechaHora()} por ${usuario || 'usuario no identificado'}`,
       g.izq,
       g.pieY + 4,
       { size: T.pie, color: C.faint, maxWidth: g.util },

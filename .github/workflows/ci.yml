@@ -17,17 +17,15 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
       - run: npm ci
 
-      # Hoy hay errores de lint heredados (ver docs/PENDIENTES.md).
-      # Cuando lleguen a 0, quitar continue-on-error para que bloquee el merge.
-      - name: Lint
+      # 0 errores de ESLint (quedan avisos de hooks informativos, no bloquean).
+      - name: Lint (bloqueante)
         run: npm run lint
-        continue-on-error: true
 
-      - name: Tests (visores DICOM/STL)
+      - name: Tests (visores DICOM/STL + firma webhooks)
         run: npm test
 
       - name: Build
@@ -35,4 +33,3 @@ jobs:
 
       - name: Auditoría de dependencias (solo producción)
         run: npm audit --omit=dev --audit-level=high
-        continue-on-error: true

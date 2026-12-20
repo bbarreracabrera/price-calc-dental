@@ -48,21 +48,27 @@ export default function PatientPersonalTab({
 
     // SINCRONIZACIÓN: Si cambiamos de paciente en el menú, actualizamos los datos locales
     useEffect(() => {
-        if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
-        setLocalData({
-            legalName: patient.personal?.legalName || '',
-            rut: patient.personal?.rut || '',
-            birthDate: patient.personal?.birthDate || '',
-            occupation: patient.personal?.occupation || '',
-            email: patient.personal?.email || '',
-            phone: patient.personal?.phone || '',
-            address: patient.personal?.address || '',
-            city: patient.personal?.city || '',
-            commune: patient.personal?.commune || '',
-            convention: patient.personal?.convention || '',
-            guardian: patient.personal?.guardian || ''
-        });
-        setSaveStatus('idle');
+        // Diferido un tick: evita el setState síncrono dentro del efecto
+        // (cascada de renders) manteniendo el mismo resultado tras el montaje
+        // y al cambiar de paciente.
+        const timer = setTimeout(() => {
+            if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+            setLocalData({
+                legalName: patient.personal?.legalName || '',
+                rut: patient.personal?.rut || '',
+                birthDate: patient.personal?.birthDate || '',
+                occupation: patient.personal?.occupation || '',
+                email: patient.personal?.email || '',
+                phone: patient.personal?.phone || '',
+                address: patient.personal?.address || '',
+                city: patient.personal?.city || '',
+                commune: patient.personal?.commune || '',
+                convention: patient.personal?.convention || '',
+                guardian: patient.personal?.guardian || ''
+            });
+            setSaveStatus('idle');
+        }, 0);
+        return () => clearTimeout(timer);
     }, [selectedPatientId, patient.personal]);
 
     // CAMBIO LOCAL: Actualiza pantalla y programa guardado con debounce

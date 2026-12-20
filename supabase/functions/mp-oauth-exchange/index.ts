@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: mp-oauth-exchange
+ * Chronoa Solutions — Edge Function: mp-oauth-exchange
  * =======================================================
  * Intercambia el código de autorización OAuth de MercadoPago por
  * access_token + refresh_token y los guarda en public.secure_settings
@@ -83,7 +83,7 @@ serve(async (req) => {
         }
 
         const redirectUri = Deno.env.get("MP_REDIRECT_URI")
-            ?? `https://shiningclouddental.vercel.app/mp-oauth-callback`;
+    ?? `https://chronoasolutions.cl/mp-oauth-callback`;
 
         // Intercambio del código por tokens (OAuth de MercadoPago)
         const tokenRes = await fetch(`${MP_API}/oauth/token`, {

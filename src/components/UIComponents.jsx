@@ -1,11 +1,14 @@
 import React, { lazy, Suspense, useRef, useState, useEffect } from 'react';
 import { BarChart2, Trash2, PenLine } from 'lucide-react';
+import DraftDictationButton from './DraftDictationButton';
 
 // --- TARJETA BASE ---
-export const Card = ({ children, className = "", theme, onClick, ...props }) => { 
+export const Card = ({ children, className = "", onClick, ...props }) => {
+    // `theme` se acepta por compatibilidad, pero no se reenvía al DOM.
+    const { theme: _theme, ...domProps } = props;
     return (
         <div 
-            {...props} 
+            {...domProps}
             onClick={onClick}
             // Boutique clínico: hairline #D9D2C7, esquina cuadrada (3px), sin sombra decorativa.
             className={`p-6 bg-white rounded-[3px] border border-[#D9D2C7] transition-colors duration-200 relative ${onClick ? 'cursor-pointer hover:border-[#241F1B]/40' : ''} ${className}`}
@@ -17,7 +20,7 @@ export const Card = ({ children, className = "", theme, onClick, ...props }) => 
 };
 
 // --- BOTÓN PRINCIPAL ---
-export const Button = ({ onClick, children, variant = "primary", className = "", theme, disabled }) => { 
+export const Button = ({ onClick, children, variant = "primary", className = "", disabled }) => {
     const styles = { 
         // Botón principal: tinta sólida plana (el oliva #46523C queda reservado para estados activos)
         primary: `bg-[#241F1B] hover:bg-[#1a1512] text-white`,
@@ -41,7 +44,9 @@ export const Button = ({ onClick, children, variant = "primary", className = "",
 };
 
 // --- INPUT DINÁMICO (CORREGIDO PARA SOPORTAR onBlur Y AUTOGUARDADO) ---
-export const InputField = ({ label, icon: Icon, theme, textarea, className="", value, onChange, onBlur, ...props }) => { 
+export const InputField = ({ label, icon: Icon, textarea, className="", value, onChange, onBlur, dictation, ...props }) => {
+    // `theme` se acepta por compatibilidad, pero no se reenvía al DOM.
+    const { theme: _theme, ...domProps } = props;
     return (
         <div className={`w-full flex flex-col gap-1.5 ${className}`}>
             {label && <label className="text-[11px] font-bold uppercase tracking-widest ml-1 text-[#5E554E]">{label}</label>}
@@ -50,7 +55,7 @@ export const InputField = ({ label, icon: Icon, theme, textarea, className="", v
                 {Icon && <Icon size={18} className="absolute left-4 top-1/2 transform -translate-y-1/2 text-[#D9D2C7] group-focus-within:text-[#D3A9A0] transition-colors" />}
                 {textarea ? 
                     <textarea 
-                        {...props} 
+                        {...domProps}
                         value={value}
                         onChange={onChange}
                         onBlur={onBlur} // <-- CLAVE: Exponer el evento onBlur para el auto-guardado
@@ -58,7 +63,7 @@ export const InputField = ({ label, icon: Icon, theme, textarea, className="", v
                         className={`w-full py-3 px-4 ${Icon ? 'pl-11' : 'pl-4'} rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] focus:bg-white focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 outline-none transition-colors font-medium text-[#241F1B] resize-none text-sm`}
                     /> : 
                     <input 
-                        {...props} 
+                        {...domProps}
                         value={value}
                         onChange={onChange}
                         onBlur={onBlur} // <-- CLAVE: Exponer el evento onBlur para el auto-guardado
@@ -66,6 +71,11 @@ export const InputField = ({ label, icon: Icon, theme, textarea, className="", v
                     />
                 }
             </div>
+            {dictation && !domProps.disabled && (
+                <div className="mt-1.5">
+                    <DraftDictationButton {...dictation} />
+                </div>
+            )}
         </div>
     ); 
 };
@@ -143,7 +153,12 @@ export const SignaturePad = ({ onSignatureChange }) => {
         if (onSignatureChange) onSignatureChange(false);
     };
 
-    SignaturePad.getSignature = () => canvasRef.current?.toDataURL('image/png');
+    // La firma se expone como método estático (API usada por PatientConsentTab).
+    // Se registra en un efecto para no mutar el componente durante el render.
+    useEffect(() => {
+        SignaturePad.getSignature = () => canvasRef.current?.toDataURL('image/png');
+        return () => { delete SignaturePad.getSignature; };
+    }, []);
 
     return (
         <div ref={containerRef} className="relative">

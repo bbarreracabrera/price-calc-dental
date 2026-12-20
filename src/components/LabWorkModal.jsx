@@ -20,7 +20,7 @@ function formatBytes(bytes) {
 }
 
 export default function LabWorkModal({ 
-    themeMode, newLabWork, setNewLabWork, patientRecords, setModal, clinicOwner, 
+    newLabWork, setNewLabWork, patientRecords, setModal, clinicOwner,
     labWorks, setLabWorks, supabase, notify,
     catalog = [], 
     financialRecords = [], 
@@ -201,7 +201,7 @@ export default function LabWorkModal({
         const fileToRemove = uploadedFiles[index];
         try {
             await supabase.storage.from('lab-work-files').remove([fileToRemove.path]);
-        } catch (_) { /* Si falla el delete en storage, igual quitamos de la UI */ }
+        } catch { /* Si falla el delete en storage, igual quitamos de la UI */ }
         setUploadedFiles(prev => prev.filter((_, i) => i !== index));
     };
 

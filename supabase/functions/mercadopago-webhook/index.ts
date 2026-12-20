@@ -2,7 +2,14 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { verifyMercadoPagoSignature } from "../_shared/mp-signature.ts";
+import { readMpToken, mpFetchWithRefresh } from "../_shared/mp-token.ts";
 import { sendBookingNotificationToAdmin } from "../_shared/notify.ts";
+import {
+    buildMergedAppointmentData,
+    resolveAppointmentPaymentAction,
+    withAppointmentNotified,
+    type AppointmentNextStatus,
+} from "../_shared/appointment-payment-state.ts";
 
 const corsHeaders = {
     "Access-Control-Allow-Origin": "*",
@@ -23,12 +30,121 @@ serve(async (req) => {
 
     const supabase = createClient(SUPABASE_URL, SERVICE_ROLE_KEY);
 
+    // Reclama el envío de la notificación de forma atómica antes de mandarla.
+    // Si el envío falla, libera el claim y el handler responde 500 para que
+    // MercadoPago reintente; el siguiente intento entra por retry_notification.
+    const notifyApprovedAppointment = async (
+        appointmentId: string,
+        paymentId: string,
+    ): Promise<"sent" | "already" | "failed_retryable" | "failed_permanent"> => {
+        const { data: freshAppt, error: readError } = await supabase
+            .from("appointments")
+            .select("data, admin_email")
+            .eq("id", appointmentId)
+            .maybeSingle();
+        if (readError) throw readError;
+        if (!freshAppt) return "failed_permanent";
+
+        const freshData = (freshAppt.data ?? {}) as Record<string, unknown>;
+        if (
+            freshData.status !== "agendado" ||
+            String(freshData.mp_payment_id ?? "") !== String(paymentId)
+        ) {
+            return "already";
+        }
+        // true = ya enviada o reclamada; ausente = fila legada, no reenviar.
+        if (freshData.notified !== false) return "already";
+
+        const claimData = withAppointmentNotified(freshData, true, new Date().toISOString());
+        const { data: claimedRows, error: claimError } = await supabase
+            .from("appointments")
+            .update({ data: claimData })
+            .eq("id", appointmentId)
+            .eq("data->>status", "agendado")
+            .eq("data->>mp_payment_id", paymentId)
+            .eq("data->>notified", "false")
+            .select("id");
+        if (claimError) throw claimError;
+        // Otra entrega reclamó el envío primero: no duplicar la notificación.
+        if (!claimedRows || claimedRows.length === 0) return "already";
+
+        let sent = false;
+        let failureRetryable = true;
+        try {
+            const d = freshData;
+            const notifyResult = await sendBookingNotificationToAdmin({
+                clinicEmail: freshAppt.admin_email,
+                clinicName: typeof d.clinicName === "string" ? d.clinicName : null,
+                clinicPhone: typeof d.clinicPhone === "string" ? d.clinicPhone : null,
+                clinicAddress: typeof d.clinicAddress === "string" ? d.clinicAddress : null,
+                patientName: typeof d.name === "string" ? d.name : (typeof d.patientName === "string" ? d.patientName : "Paciente"),
+                patientEmail: typeof d.email === "string" ? d.email : null,
+                patientPhone: typeof d.phone === "string" ? d.phone : null,
+                date: typeof d.date === "string" ? d.date : null,
+                time: typeof d.time === "string" ? d.time : null,
+                treatment: typeof d.treatment === "string" ? d.treatment : null,
+                paid: true,
+            });
+            sent = notifyResult.sent === true;
+            if (!sent) {
+                failureRetryable = notifyResult.retryable !== false;
+                console.error(`[mercadopago-webhook] notificación no enviada para cita ${appointmentId}: ${notifyResult.error ?? "sin detalle"}`);
+            }
+        } catch (notifyError) {
+            console.error(`[mercadopago-webhook] excepción enviando notificación de cita ${appointmentId}:`, notifyError);
+        }
+
+        if (sent) return "sent";
+
+        // Liberar el claim para que un reintento de MP pueda volver a enviar.
+        // Se relee la cita para no pisar ediciones hechas mientras Resend
+        // respondía, y solo se revierte si sigue agendada y con este pago.
+        const failedOutcome = failureRetryable ? "failed_retryable" : "failed_permanent";
+        const { data: latestAppt, error: latestError } = await supabase
+            .from("appointments")
+            .select("data")
+            .eq("id", appointmentId)
+            .maybeSingle();
+        if (latestError || !latestAppt) {
+            console.error(`[mercadopago-webhook] no se pudo releer la cita ${appointmentId} para liberar el claim:`, latestError ?? "no encontrada");
+            return "failed_permanent";
+        }
+        const latestData = (latestAppt.data ?? {}) as Record<string, unknown>;
+        if (
+            latestData.status !== "agendado" ||
+            String(latestData.mp_payment_id ?? "") !== String(paymentId) ||
+            latestData.notified !== true
+        ) {
+            console.warn(`[mercadopago-webhook] cita ${appointmentId}: cambió mientras se notificaba; no se revierte el claim`);
+            return "failed_permanent";
+        }
+
+        const rollbackData = withAppointmentNotified(latestData, false, new Date().toISOString());
+        const { data: rollbackRows, error: rollbackError } = await supabase
+            .from("appointments")
+            .update({ data: rollbackData })
+            .eq("id", appointmentId)
+            .eq("data->>status", "agendado")
+            .eq("data->>notified", "true")
+            .eq("data->>mp_payment_id", paymentId)
+            .select("id");
+        if (rollbackError) {
+            console.error(`[mercadopago-webhook] no se pudo liberar el claim de notificación de ${appointmentId}:`, rollbackError);
+            return "failed_permanent";
+        }
+        if (!rollbackRows || rollbackRows.length === 0) {
+            console.warn(`[mercadopago-webhook] cita ${appointmentId}: el claim cambió antes del rollback; se conserva el estado actual`);
+            return "failed_permanent";
+        }
+        return failedOutcome;
+    };
+
     try {
         // Verificación de firma de MercadoPago (header x-signature) antes de procesar.
         // Las URLs de webhook deben estar registradas en el dashboard de MercadoPago
         // tras configurar MP_WEBHOOK_SECRET; sin el header firmado la petición se rechaza.
         const rawBody = await req.text();
-        const signature = await verifyMercadoPagoSignature(req, rawBody);
+        const signature = await verifyMercadoPagoSignature(req);
         if (!signature.ok) {
             return new Response(
                 JSON.stringify({ error: "Firma inválida" }),
@@ -36,13 +152,31 @@ serve(async (req) => {
             );
         }
         const body = JSON.parse(rawBody);
-        const { type, data } = body;
+        const { type } = body;
+
+        // El manifest firmado incluye data.id, pero no el body ni ?clinic=.
+        // Usamos el id firmado para consultar a MercadoPago y rechazamos un
+        // body que intente apuntar a otro recurso.
+        const signedDataId = String(signature.dataId || "").trim();
+        const bodyDataId = body?.data?.id != null ? String(body.data.id).trim() : "";
+        if (!signedDataId) {
+            return new Response(JSON.stringify({ error: "Notificación sin data.id firmado" }), {
+                status: 400,
+                headers: { ...corsHeaders, "Content-Type": "application/json" }
+            });
+        }
+        if (bodyDataId && bodyDataId.toLowerCase() !== signedDataId.toLowerCase()) {
+            return new Response(JSON.stringify({ error: "data.id no coincide con la firma" }), {
+                status: 400,
+                headers: { ...corsHeaders, "Content-Type": "application/json" }
+            });
+        }
 
         // --- Suscripciones SaaS de clínicas (preapproval) ---
         // MP permite una sola URL de webhook por app: este dispatcher
         // procesa pagos Y suscripciones en el mismo endpoint.
         if (type === "preapproval") {
-            const preapprovalId = data?.id;
+            const preapprovalId = signedDataId;
             const MP_PLATFORM_ACCESS_TOKEN = Deno.env.get("MP_PLATFORM_ACCESS_TOKEN");
             if (!preapprovalId || !MP_PLATFORM_ACCESS_TOKEN) {
                 return new Response(JSON.stringify({ error: "Missing preapproval_id or platform token" }), {
@@ -178,7 +312,7 @@ serve(async (req) => {
             });
         }
 
-        const paymentId = data?.id;
+        const paymentId = signedDataId;
 
         // Resolver el token de la clínica dueña del pago:
         // 1) Preferencias nuevas: create-payment / mp-proxy generan la
@@ -198,18 +332,10 @@ serve(async (req) => {
         // tabla) y el fallback al token de plataforma aplica SOLO si la
         // clínica no tiene conexión OAuth guardada.
         let MP_ACCESS_TOKEN: string | undefined;
+        let clinicTokenState: Awaited<ReturnType<typeof readMpToken>> = null;
         if (clinicEmail) {
-            const { data: secureRow, error: secureError } = await supabase
-                .from("secure_settings")
-                .select("data")
-                .eq("admin_email", clinicEmail)
-                .maybeSingle();
-            if (secureError) {
-                console.error("[mercadopago-webhook] error leyendo secure_settings:", secureError.message);
-            }
-            if (secureRow?.data?.mp_access_token) {
-                MP_ACCESS_TOKEN = secureRow.data.mp_access_token as string;
-            }
+            clinicTokenState = await readMpToken(supabase, clinicEmail);
+            if (clinicTokenState?.accessToken) MP_ACCESS_TOKEN = clinicTokenState.accessToken;
         }
         if (!MP_ACCESS_TOKEN) {
             MP_ACCESS_TOKEN = LEGACY_MP_ACCESS_TOKEN;
@@ -222,10 +348,12 @@ serve(async (req) => {
             });
         }
 
-        // Consultar detalles del pago en MercadoPago
-        const mpRes = await fetch(`https://api.mercadopago.com/v1/payments/${paymentId}`, {
-            headers: { "Authorization": `Bearer ${MP_ACCESS_TOKEN}` }
-        });
+        // Consultar detalles del pago en MercadoPago. Si el token OAuth de la
+        // clínica venció, el helper intenta refresh una vez y reintenta.
+        const mpPaymentUrl = `https://api.mercadopago.com/v1/payments/${paymentId}`;
+        const mpRes = clinicEmail && clinicTokenState?.accessToken
+            ? await mpFetchWithRefresh(mpPaymentUrl, { headers: {} }, supabase, clinicEmail, clinicTokenState)
+            : await fetch(mpPaymentUrl, { headers: { "Authorization": `Bearer ${MP_ACCESS_TOKEN}` } });
 
         if (!mpRes.ok) {
             throw new Error(`MP API error: ${await mpRes.text()}`);
@@ -237,6 +365,61 @@ serve(async (req) => {
             external_reference,
         } = payment;
 
+        // --- Cobro de cuentas por cobrar (CxC) con link/QR MercadoPago ---
+        // Las preferencias CxC usan external_reference = "cxc:<financial_id>".
+        // La firma del webhook ya se validó; el pago se consultó con el token
+        // de la clínica indicada en ?clinic= y la RPC verifica que la cuenta
+        // pertenezca a esa misma clínica antes de acreditar.
+        if (typeof external_reference === "string" && external_reference.startsWith("cxc:")) {
+            if (!clinicEmail) {
+                return new Response(JSON.stringify({ error: "Missing clinic for cxc payment" }), {
+                    status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+                });
+            }
+            const cxcFinancialId = external_reference.slice(4).trim();
+            if (!cxcFinancialId || cxcFinancialId.length > 200) {
+                return new Response(JSON.stringify({ error: "Invalid cxc financial_id" }), {
+                    status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" }
+                });
+            }
+            const { data: cxcAccount, error: cxcLookupError } = await supabase
+                .from("financials")
+                .select("admin_email")
+                .eq("id", cxcFinancialId)
+                .eq("admin_email", clinicEmail)
+                .is("deleted_at", null)
+                .maybeSingle();
+            if (cxcLookupError) throw cxcLookupError;
+            if (!cxcAccount) {
+                console.warn(`[mercadopago-webhook] cxc ${cxcFinancialId} no pertenece a ${clinicEmail}; se ignora`);
+                return new Response(JSON.stringify({ success: true, kind: "cxc", skipped: "account_mismatch" }), {
+                    headers: { ...corsHeaders, "Content-Type": "application/json" }
+                });
+            }
+            const cxcLinkId = payment?.metadata?.cxc_link_id ? String(payment.metadata.cxc_link_id) : null;
+            const { data: cxcResult, error: cxcRpcError } = await supabase.rpc("cxc_register_mp_payment", {
+                p_financial_id: cxcFinancialId,
+                p_clinic_email: clinicEmail,
+                p_mp_payment_id: String(payment.id ?? paymentId),
+                p_status: String(mpStatus ?? ""),
+                p_transaction_amount: Math.round(Number(payment.transaction_amount) || 0),
+                p_refunded_amount: Math.round(Number(payment.transaction_amount_refunded) || 0),
+                p_date_approved: payment.date_approved ? new Date(payment.date_approved).toISOString() : null,
+                p_link_id: cxcLinkId,
+                p_external_reference: external_reference,
+            });
+            if (cxcRpcError) throw cxcRpcError;
+            if (!cxcResult?.ok) {
+                console.warn("[mercadopago-webhook] cxc no aplicado:", cxcResult);
+                return new Response(JSON.stringify({ success: true, kind: "cxc", skipped: cxcResult?.error ?? "not_applied" }), {
+                    headers: { ...corsHeaders, "Content-Type": "application/json" }
+                });
+            }
+            return new Response(JSON.stringify({ success: true, kind: "cxc", ...cxcResult }), {
+                headers: { ...corsHeaders, "Content-Type": "application/json" }
+            });
+        }
+
         const appointmentId = external_reference;
 
         if (!appointmentId) {
@@ -246,7 +429,7 @@ serve(async (req) => {
             });
         }
 
-        let newApptStatus = "pending_payment"; // Default
+        let newApptStatus: AppointmentNextStatus = "pending_payment"; // Default
         let newPaymentStatus = mpStatus;
 
         if (mpStatus === "approved") {
@@ -282,17 +465,17 @@ serve(async (req) => {
 
         const currentData = (currentAppt.data ?? {}) as Record<string, unknown>;
 
-        // -----------------------------------------------------------------
-        // FIX C5: NO revivir citas canceladas/expiradas/agendadas.
-        // El webhook solo puede avanzar una cita que esté esperando pago
-        // (status 'pending_payment'). Si la cita ya está 'agendado' (pagada por
-        // otro medio u otro pago), 'cancelado' o 'expirado' (el cron de
-        // expiración ya corrió sobre ella), un evento tardío de MP NO debe
-        // sobreescribir el estado actual: se responde 200 (para que MP deje de
-        // reintentar) con log, sin tocar la fila.
-        // -----------------------------------------------------------------
         const currentStatus = typeof currentData.status === "string" ? currentData.status : null;
-        if (currentStatus !== "pending_payment") {
+        const action = resolveAppointmentPaymentAction({
+            currentStatus,
+            currentPaymentId: currentData.mp_payment_id,
+            currentNotified: currentData.notified,
+            nextStatus: newApptStatus,
+            paymentId,
+        });
+
+        // FIX C5: NO revivir citas canceladas/expiradas/agendadas por otro pago.
+        if (action === "skip") {
             console.warn(`[mercadopago-webhook] cita ${appointmentId} en estado '${currentStatus}' (no pending_payment): se ignora el evento ${mpStatus} del pago ${paymentId} y NO se revive`);
             return new Response(
                 JSON.stringify({ success: true, appointment_id: appointmentId, skipped: "appointment_not_pending", current_status: currentStatus }),
@@ -300,70 +483,92 @@ serve(async (req) => {
             );
         }
 
-        // Idempotencia: MP puede reintentar el mismo evento. Si la cita ya quedó
-        // confirmada por ESTE mismo pago, no re-procesar (evita dobles emails).
-        if (currentData.status === "agendado" && currentData.mp_payment_id === paymentId) {
+        if (action === "idempotent") {
+            console.warn(`[mercadopago-webhook] cita ${appointmentId}: entrega duplicada del pago ${paymentId}, se ignora`);
             return new Response(
                 JSON.stringify({ success: true, appointment_id: appointmentId, idempotent: true }),
                 { headers: { ...corsHeaders, "Content-Type": "application/json" } }
             );
         }
-        const mergedData = {
-            ...currentData,
-            status: newApptStatus,
-            payment_status: newPaymentStatus,
-            mp_payment_id: paymentId,
-            updated_at: new Date().toISOString(),
-        };
 
-        const { error: updateError } = await supabase
+        // El intento anterior sí confirmó la cita pero no pudo notificar:
+        // reintentar solo el envío, sin tocar el estado de la cita.
+        if (action === "retry_notification") {
+            const outcome = await notifyApprovedAppointment(appointmentId, paymentId);
+            if (outcome === "failed_retryable") {
+                console.error(`[mercadopago-webhook] cita ${appointmentId}: falló el reintento de notificación (transitorio); se responde 500 para que MP vuelva a intentar`);
+                return new Response(
+                    JSON.stringify({ success: false, appointment_id: appointmentId, error: "notification_failed", retryable: true }),
+                    { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+                );
+            }
+            return new Response(
+                JSON.stringify({
+                    success: true,
+                    appointment_id: appointmentId,
+                    status: "agendado",
+                    payment_status: mpStatus,
+                    notified_retry: outcome === "sent",
+                    ...(outcome === "failed_permanent" ? { notification: "failed_permanent" } : {}),
+                }),
+                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+        }
+
+        // Transición atómica: si dos entregas concurrentes leyeron
+        // pending_payment, solo una cumple la condición del UPDATE.
+        const mergedData = buildMergedAppointmentData(currentData, {
+            nextStatus: newApptStatus,
+            paymentStatus: newPaymentStatus,
+            paymentId,
+            now: new Date().toISOString(),
+        });
+        const { data: transitionedRows, error: updateError } = await supabase
             .from("appointments")
             .update({ data: mergedData })
-            .eq("id", appointmentId);
+            .eq("id", appointmentId)
+            .eq("data->>status", "pending_payment")
+            .select("id");
 
         if (updateError) throw updateError;
 
-        // -----------------------------------------------------------------
-        // Notificación al dentista SOLO cuando el pago fue aprobado: el flujo
-        // de reserva pública con pago NO notifica desde el cliente (notify-booking
-        // se envía solo en el flujo gratis); la confirmación sale de acá.
-        // Si ya se había notificado para esta cita (reintentos del webhook de MP)
-        // no se re-envía.
-        // -----------------------------------------------------------------
-        if (newApptStatus === "agendado" && currentData.notified !== true) {
-            const d = currentData;
-            const notifyResult = await sendBookingNotificationToAdmin({
-                clinicEmail: currentAppt.admin_email,
-                clinicName: typeof d.clinicName === "string" ? d.clinicName : null,
-                clinicPhone: typeof d.clinicPhone === "string" ? d.clinicPhone : null,
-                clinicAddress: typeof d.clinicAddress === "string" ? d.clinicAddress : null,
-                patientName: typeof d.name === "string" ? d.name : (typeof d.patientName === "string" ? d.patientName : "Paciente"),
-                patientEmail: typeof d.email === "string" ? d.email : null,
-                patientPhone: typeof d.phone === "string" ? d.phone : null,
-                date: typeof d.date === "string" ? d.date : null,
-                time: typeof d.time === "string" ? d.time : null,
-                treatment: typeof d.treatment === "string" ? d.treatment : null,
-                paid: true,
-            });
-            if (notifyResult.sent) {
-                // Marca de idempotencia: merge parcial de nuevo (nunca reemplazar el data).
-                const { data: refreshed } = await supabase
-                    .from("appointments")
-                    .select("data")
-                    .eq("id", appointmentId)
-                    .maybeSingle();
-                const refreshedData = (refreshed?.data ?? {}) as Record<string, unknown>;
-                await supabase
-                    .from("appointments")
-                    .update({ data: { ...refreshedData, notified: true, updated_at: new Date().toISOString() } })
-                    .eq("id", appointmentId);
-            } else if (notifyResult.error) {
-                console.error(`[mercadopago-webhook] notificación no enviada para cita ${appointmentId}: ${notifyResult.error}`);
+        if (!transitionedRows || transitionedRows.length === 0) {
+            // Otra entrega ganó la carrera o el cron cambió la cita entre la
+            // lectura y el UPDATE. El ganador es responsable de notificar.
+            console.warn(`[mercadopago-webhook] cita ${appointmentId}: transición concurrente perdida; se ignora este evento ${mpStatus}`);
+            return new Response(
+                JSON.stringify({ success: true, appointment_id: appointmentId, skipped: "concurrent_transition" }),
+                { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+            );
+        }
+
+        // Notificación al dentista solo cuando el pago fue aprobado.
+        let notificationOutcome = "not_required";
+        if (newApptStatus === "agendado") {
+            const outcome = await notifyApprovedAppointment(appointmentId, paymentId);
+            if (outcome === "failed_retryable") {
+                console.error(`[mercadopago-webhook] cita ${appointmentId}: quedó agendada pero falló la notificación (transitorio); se responde 500 para que MP reintente`);
+                return new Response(
+                    JSON.stringify({ success: false, appointment_id: appointmentId, error: "notification_failed", retryable: true }),
+                    { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+                );
             }
+            if (outcome === "failed_permanent") {
+                // El pago sí quedó confirmado. No devolver 500: MP reintentaría
+                // indefinidamente por un fallo de configuración (p. ej. Resend).
+                console.error(`[mercadopago-webhook] cita ${appointmentId}: notificación no enviada por fallo permanente; la cita queda agendada y se responde 200`);
+            }
+            notificationOutcome = outcome;
         }
 
         return new Response(
-            JSON.stringify({ success: true, appointment_id: appointmentId, status: newApptStatus, payment_status: newPaymentStatus }),
+            JSON.stringify({
+                success: true,
+                appointment_id: appointmentId,
+                status: newApptStatus,
+                payment_status: newPaymentStatus,
+                notification: notificationOutcome,
+            }),
             { headers: { ...corsHeaders, "Content-Type": "application/json" } }
         );
 

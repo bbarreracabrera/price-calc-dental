@@ -3,12 +3,15 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node tests/smoke.mjs"
+    "test": "node tests/smoke.mjs && node tests/mp-signature.test.mjs && node tests/security-static.test.mjs && node tests/appointment-payment-state.test.mjs && node tests/notify-policy.test.mjs && node tests/file-validation.test.mjs && node tests/quote-balances.test.mjs && node tests/cxc.test.mjs && node tests/storage-quota.test.mjs && node tests/dsd-project.test.mjs && node tests/dsd-proportions.test.mjs && node tests/clinical-data-safety.test.mjs && node tests/agenda-data-safety.test.mjs && node tests/privacy-images.test.mjs && node tests/inventory-safety.test.mjs && node tests/odontogram-legibility.test.mjs && node tests/brand-pricing.test.mjs && node tests/voice-draft.test.mjs && node tests/voice-provider.test.mjs && node tests/appointment-index.test.mjs && node tests/anatomy-license.test.mjs && node tests/rao-adapter.test.mjs && node tests/perio-future-fields.test.mjs && node tests/cxc-rpc-static.test.mjs && node tests/cxc-mp-static.test.mjs"
   },
   "dependencies": {
     "@cornerstonejs/core": "^5.19.4",
@@ -22,6 +25,7 @@
     "jspdf": "^4.1.0",
     "jspdf-autotable": "^5.0.7",
     "lucide-react": "^0.563.0",
+    "qrcode": "^1.5.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-hot-toast": "^2.6.0",
@@ -29,7 +33,7 @@
     "react-joyride": "^3.1.0",
     "recharts": "^3.8.0",
     "three": "^0.187.0",
-    "xlsx": "^0.18.5"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",

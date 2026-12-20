@@ -30,3 +30,4 @@ dist-ssr
 # Parches y volcados sueltos
 *.patch
 tatus
+.vercel

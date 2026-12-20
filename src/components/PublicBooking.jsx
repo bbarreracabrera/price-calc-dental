@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { CalendarDays, Clock, User, Phone, FileText, CheckCircle2, ChevronRight, Stethoscope, ArrowLeft, Mail, CreditCard, Loader, XCircle, Home, AlertTriangle } from 'lucide-react';
-import { formatRUT } from '../constants';
 import { validateRUT } from '../utils/rutValidator';
 
 // Estado de pago leído de la URL (?pago=success|failure|pending&cancel=<token>):
@@ -21,7 +20,7 @@ export default function PublicBooking({ clinicId, supabase, notify }) {
     const [loading, setLoading] = useState(true);
 
     // Vuelta desde MercadoPago (back_urls): ?pago=<success|failure|pending>&cancel=<cancel_token>
-    const [returnState, setReturnState] = useState(() => readReturnParams());
+    const [returnState] = useState(() => readReturnParams());
     const [returnStatus, setReturnStatus] = useState(null); // status de la cita via payment-status
     const [returnLoading, setReturnLoading] = useState(false);
     const [returnError, setReturnError] = useState(false);

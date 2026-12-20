@@ -1,5 +1,5 @@
 /**
- * Shining Cloud Labs — Guard de suscripción unificado (Tanda 1, L6)
+ * Chronoa Lab — Guard de suscripción unificado (Tanda 1, L6)
  * =================================================================
  * Bloqueo por suscripción vencida compartido por clínicas y labs:
  *
@@ -78,7 +78,7 @@ export function applyReadOnlyGuard(supabaseClient, onBlocked) {
         const builder = origFrom(table);
         for (const method of MUTATOR_METHODS) {
             if (typeof builder?.[method] !== 'function') continue;
-            builder[method] = (...args) => {
+            builder[method] = () => {
                 try { onBlocked?.(method, table); } catch { /* noop */ }
                 return makeBlockedBuilder();
             };

@@ -23,7 +23,7 @@ const readHashCategory = () => {
 };
 
 export default function SettingsView({
-    themeMode, t, config, setConfigLocal, logoInputRef, handleLogoUpload,
+    themeMode, config, setConfigLocal, logoInputRef, handleLogoUpload,
     userRole, saveToSupabase, notify, team, setTeam, newMember, setNewMember, session,
     setModal, setNewLabWork
 }) {
@@ -140,6 +140,7 @@ export default function SettingsView({
         setConfigLocal(updatedConfig);
         saveToSupabase('settings', 'general', updatedConfig);
         saveToSupabase('clinic_config', session?.user?.email || 'general', updatedConfig);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- backfill legado: corre al cambiar laboratories; incluir setters/config reiniciaría el efecto
     }, [config.laboratories]);
 
     const updateMemberColor = async (memberId, newColor) => {
@@ -235,7 +236,15 @@ export default function SettingsView({
     const MP_REDIRECT_URI = import.meta.env.VITE_MP_REDIRECT_URI;
 
     const handleConnectMP = () => {
-        const authUrl = `https://auth.mercadopago.cl/authorization?client_id=${MP_CLIENT_ID}&response_type=code&platform_id=mp&redirect_uri=${encodeURIComponent(MP_REDIRECT_URI)}`;
+        if (!MP_CLIENT_ID || !MP_REDIRECT_URI) {
+            notify?.('Falta configurar MercadoPago en la app (client id / redirect).', 'error');
+            return;
+        }
+        // state aleatorio: el callback rechaza un código que no inició este navegador.
+        const state = crypto.randomUUID();
+        sessionStorage.setItem('mp_oauth_state', state);
+        // offline_access permite refresh_token para no reconectar cada 180 días.
+        const authUrl = `https://auth.mercadopago.cl/authorization?client_id=${MP_CLIENT_ID}&response_type=code&platform_id=mp&redirect_uri=${encodeURIComponent(MP_REDIRECT_URI)}&state=${encodeURIComponent(state)}&scope=offline_access`;
         window.location.href = authUrl;
     };
 
@@ -377,7 +386,7 @@ export default function SettingsView({
                     <div className="flex items-center gap-3">
                         <button
                             onClick={async () => {
-                                const { tour_completed, ...rest } = config || {};
+                                const { tour_completed: _tourCompleted, ...rest } = config || {};
                                 const updatedConfig = rest;
                                 setConfigLocal(updatedConfig);
                                 await saveToSupabase('settings', 'general', updatedConfig);

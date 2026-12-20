@@ -11,12 +11,12 @@ export default function HelpView() {
     const contactEmail = "b.barreracabrera.dent@gmail.com";
 
     const handleWhatsApp = () => {
-        const msg = encodeURIComponent("Hola, necesito ayuda con ShiningCloud Dental.");
+        const msg = encodeURIComponent("Hola, necesito ayuda con Chronoa Solutions.");
         window.open(`https://wa.me/${contactWhatsApp}?text=${msg}`, '_blank');
     };
 
     const handleEmail = () => {
-        window.location.href = `mailto:${contactEmail}?subject=Soporte ShiningCloud Dental`;
+        window.location.href = `mailto:${contactEmail}?subject=Soporte Chronoa Solutions`;
     };
 
     const features = [
@@ -94,7 +94,7 @@ export default function HelpView() {
             {/* Header */}
             <div className="text-center space-y-4">
                 <div className="inline-flex items-center gap-2 px-4 py-2 bg-[#46523C]/10 text-[#46523C] rounded-full text-[11px] font-black uppercase tracking-widest">
-                    <ShieldCheck size={14}/> Centro de Capacitación ShiningCloud
+                    <ShieldCheck size={14}/> Centro de Capacitación Chronoa
                 </div>
                 <h1 className="text-4xl md:text-6xl font-black text-[#241F1B] tracking-tighter">
                     Todo lo que puedes <span className="text-[#46523C]">lograr</span>
@@ -177,7 +177,7 @@ export default function HelpView() {
             {/* Footer help */}
             <div className="text-center">
                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-[#5E554E]">
-                    ShiningCloud Dental © 2026 • Desarrollado para odontólogos, por odontólogos.
+                    Chronoa Solutions © 2026 • Desarrollado para odontólogos, por odontólogos.
                 </p>
             </div>
         </div>

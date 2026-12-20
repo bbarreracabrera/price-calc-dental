@@ -3,6 +3,7 @@ import { Mic, MicOff, FileLock, PenTool, Clock, User, ShieldCheck, ListTodo, Che
 import { Button } from './UIComponents';
 import { supabase } from '../supabase';
 import { useDialog } from './DialogProvider';
+import DraftDictationButton from './DraftDictationButton';
 
 // Importar los nuevos componentes de seguimiento
 import OrthodonticsTrackingTab from './OrthodonticsTrackingTab';
@@ -78,6 +79,15 @@ const TEMPLATE_CATEGORIES = [
     { id: 'pediatria', label: 'Pediatría' },
     { id: 'estetica', label: 'Estética' },
 ];
+
+// Consulta única de plantillas; la usan la carga inicial (efecto) y la
+// recarga posterior a guardar una plantilla nueva.
+async function queryEvolutionTemplates(clinicEmail) {
+    return supabase
+        .from("evolution_templates")
+        .select("*")
+        .eq("clinic_email", clinicEmail);
+}
 
 // ─── Sub-componente: Modal para crear nueva plantilla ─────────────────────
 function NewTemplateModal({ onClose, onSave, clinicEmail }) {
@@ -168,8 +178,8 @@ function NewTemplateModal({ onClose, onSave, clinicEmail }) {
 }
 
 export default function PatientEvolutionTab({
-    p, getPatient, selectedPatientId, savePatientData,
-    newEvolution, setNewEvolution, notify, session, patientTab
+    p, selectedPatientId, savePatientData,
+    newEvolution, setNewEvolution, notify, session
 }) {
     const [templates, setTemplates] = useState([]);
     const [showNewTemplateModal, setShowNewTemplateModal] = useState(false);
@@ -177,10 +187,21 @@ export default function PatientEvolutionTab({
     const [activeTemplateCategory, setActiveTemplateCategory] = useState('all');
     const evolutionInputRef = useRef(null);
 
+    const fetchTemplates = async () => {
+        if (!session?.user?.email) return;
+        const { data, error } = await queryEvolutionTemplates(session.user.email);
+        if (error) console.error("Error fetching templates:", error);
+        else setTemplates(data);
+    };
+
     useEffect(() => {
-        if (session?.user?.email) {
-            fetchTemplates();
-        }
+        const loadTemplates = async () => {
+            if (!session?.user?.email) return;
+            const { data, error } = await queryEvolutionTemplates(session.user.email);
+            if (error) console.error("Error fetching templates:", error);
+            else setTemplates(data);
+        };
+        loadTemplates();
     }, [session]);
 
     useEffect(() => {
@@ -188,16 +209,6 @@ export default function PatientEvolutionTab({
             evolutionInputRef.current.focus();
         }
     }, [newEvolution]);
-
-    const fetchTemplates = async () => {
-        if (!session?.user?.email) return;
-        const { data, error } = await supabase
-            .from("evolution_templates")
-            .select("*")
-            .eq("clinic_email", session.user.email);
-        if (error) console.error("Error fetching templates:", error);
-        else setTemplates(data);
-    };
 
     const handleSaveEvolution = async () => {
         if (!newEvolution.trim()) {
@@ -303,6 +314,16 @@ export default function PatientEvolutionTab({
                     rows={6}
                     className="w-full p-4 border border-[#D9D2C7]/60 rounded-md bg-[#FBFAF8] text-[#241F1B] font-medium outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 transition-colors resize-none custom-scrollbar"
                 ></textarea>
+                <div className="flex flex-wrap items-center gap-3 mt-3">
+                    <DraftDictationButton
+                        notify={notify}
+                        field="evolution"
+                        onText={(text) => setNewEvolution(prev => (prev && prev.trim() ? `${prev.trimEnd()} ${text}` : text))}
+                    />
+                    <span className="text-[11px] font-bold text-[#8A7F74]">
+                        Borrador por voz: revisa y edita antes de guardar; no se guarda solo. El audio del dictado se procesa para transcribirlo.
+                    </span>
+                </div>
                 <div className="flex flex-col sm:flex-row justify-between items-center gap-3 mt-4">
                     <div className="flex gap-2">
                         <Button onClick={() => setShowTemplates(!showTemplates)} variant="secondary">

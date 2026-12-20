@@ -1,8 +1,12 @@
 import { supabase } from '../supabase';
+import { hasSafeFileSignature, isBlockedUpload, MAGIC_CHECK_MIME_TYPES } from './fileSignatures';
+import { canStoreFile, DEFAULT_PATIENT_STORAGE_MB } from './storageQuota';
+import { hasImageConsent } from './consent';
+import { stripImageMetadata } from './imagePrivacy';
 
 const MAX_LOGO_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_PATIENT_SIZE = 25 * 1024 * 1024; // 25MB (imágenes y PDF clínicos)
-const MAX_DICOM_SIZE = 200 * 1024 * 1024; // 200MB (estudios DICOM/CBCT)
+const MAX_DICOM_SIZE = 400 * 1024 * 1024; // 400MB (estudios DICOM/CBCT)
 const MAX_LAB_SIZE = 50 * 1024 * 1024; // 50MB para archivos de lab
 const DICOM_EXTENSIONS = ['dcm', 'dicom'];
 const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
@@ -12,61 +16,12 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif
 
 // Valida los primeros bytes reales del archivo contra su tipo MIME declarado.
 // Previene upload de SVG maliciosos o archivos políglotos disfrazados de imagen.
-async function validateMagicBytes(file) {
+export async function validateMagicBytes(file) {
     return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (e) => {
             const arr = new Uint8Array(e.target.result);
-            const text = new TextDecoder('utf-8', { fatal: false })
-                .decode(arr.slice(0, 256))
-                .trimStart()
-                .toLowerCase();
-
-            // Rechazar SVG/XML sin importar el MIME reportado por el navegador
-            if (
-                text.startsWith('<svg') ||
-                text.startsWith('<?xml') ||
-                text.includes('<script')
-            ) {
-                resolve(false);
-                return;
-            }
-
-            switch (file.type) {
-                case 'image/jpeg':
-                    resolve(arr[0] === 0xFF && arr[1] === 0xD8 && arr[2] === 0xFF);
-                    break;
-                case 'image/png':
-                    resolve(
-                        arr[0] === 0x89 && arr[1] === 0x50 &&
-                        arr[2] === 0x4E && arr[3] === 0x47
-                    );
-                    break;
-                case 'image/webp': {
-                    const isRiff =
-                        arr[0] === 0x52 && arr[1] === 0x49 &&
-                        arr[2] === 0x46 && arr[3] === 0x46;
-                    const isWebp =
-                        arr[8] === 0x57 && arr[9] === 0x45 &&
-                        arr[10] === 0x42 && arr[11] === 0x50;
-                    resolve(isRiff && isWebp);
-                    break;
-                }
-                case 'image/gif':
-                    resolve(
-                        arr[0] === 0x47 && arr[1] === 0x49 &&
-                        arr[2] === 0x46 && arr[3] === 0x38
-                    );
-                    break;
-                case 'application/pdf':
-                    resolve(
-                        arr[0] === 0x25 && arr[1] === 0x50 &&
-                        arr[2] === 0x44 && arr[3] === 0x46
-                    );
-                    break;
-                default:
-                    resolve(false);
-            }
+            resolve(hasSafeFileSignature(arr, file.type));
         };
         reader.onerror = () => reject(new Error('Error leyendo archivo'));
         reader.readAsArrayBuffer(file.slice(0, 256));
@@ -87,7 +42,12 @@ export const uploadLogo = async (e, context) => {
         notify('Solo se permiten imágenes JPG, PNG, WEBP o GIF');
         return;
     }
-    const magicValid = await validateMagicBytes(file);
+    let magicValid = false;
+    try {
+        magicValid = await validateMagicBytes(file);
+    } catch (e) {
+        console.error('No se pudo validar el logo:', e);
+    }
     if (!magicValid) {
         notify('El archivo no es una imagen válida');
         return;
@@ -133,6 +93,10 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
 
     // DICOM por extensión: límite propio, mucho mayor (estudios CBCT/TAC)
     const ext = (file.name || '').split('.').pop().toLowerCase();
+    if (isBlockedUpload(file.name, file.type)) {
+        notify('Tipo de archivo no permitido por seguridad.');
+        return;
+    }
     const isDicom = DICOM_EXTENSIONS.includes(ext);
     const currentMaxSize = fileType === 'lab' ? MAX_LAB_SIZE : (isDicom ? MAX_DICOM_SIZE : MAX_PATIENT_SIZE);
     if (file.size > currentMaxSize) {
@@ -144,18 +108,44 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
         notify(`Tipo de archivo no permitido para ${fileType === 'lab' ? 'Laboratorio' : 'Ficha Clínica'}`);
         return;
     }
+
+    // Cupo de almacenamiento por paciente (1 GB por defecto). Es una cuota de
+    // producto en cliente; el límite de bucket sigue siendo el tope de archivo.
+    const p = getPatient(selectedPatientId);
+    // Gate de privacidad: sin consentimiento específico de imágenes clínicas
+    // (firmado en la ficha) no se sube ningún archivo a patient-images.
+    if (!hasImageConsent(p)) {
+        notify('Falta el consentimiento de imágenes clínicas. Fírmalo en la pestaña Consentimientos antes de subir archivos.');
+        return;
+    }
+    if (!canStoreFile(p, Number(file.size) || 0)) {
+        notify(`La ficha alcanzó el cupo de almacenamiento (${DEFAULT_PATIENT_STORAGE_MB / 1024} GB). Elimina archivos o solicita ampliación de espacio.`);
+        return;
+    }
     
-    // Validación de seguridad básica: permitir si es un tipo conocido o si pasa la validación de magic bytes
-    // Si es una imagen común, validamos su integridad
-    if (ALLOWED_IMAGE_TYPES.includes(file.type)) {
+    // Validar imágenes y PDF por firma real. Ante error de lectura se rechaza
+    // (fail-closed); antes se continuaba y el archivo llegaba a Storage.
+    if (MAGIC_CHECK_MIME_TYPES.includes(file.type)) {
         try {
             const magicValid = await validateMagicBytes(file);
             if (!magicValid) {
-                notify('El archivo no parece ser una imagen válida');
+                notify('El archivo no parece ser válido para su tipo.');
                 return;
             }
         } catch (e) {
-            console.warn('Fallo validación magic bytes, procediendo con precaución');
+            console.error('Fallo validando magic bytes; se rechaza el archivo:', e);
+            notify('No se pudo leer el archivo para validarlo.', 'error');
+            return;
+        }
+    }
+
+    // EXIF/GPS: las fotos se re-codifican antes de subir. DICOM/PDF/STL no.
+    let uploadFile = file;
+    if (fileType !== 'lab' && file.type?.startsWith('image/')) {
+        uploadFile = await stripImageMetadata(file);
+        if (!canStoreFile(p, Number(uploadFile.size) || 0)) {
+            notify(`La ficha alcanzó el cupo de almacenamiento (${DEFAULT_PATIENT_STORAGE_MB / 1024} GB). Elimina archivos o solicita ampliación de espacio.`);
+            return;
         }
     }
 
@@ -163,14 +153,13 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
     notify('Subiendo archivo...');
 
     try {
-        const fileName = `${selectedPatientId}_${Date.now()}.${file.name.split('.').pop()}`;
+        const fileName = `${selectedPatientId}_${Date.now()}.${(uploadFile.name || file.name).split('.').pop()}`;
         const bucketName = fileType === 'lab' ? 'lab_works' : 'patient-images';
         const { error: uploadError } = await supabase.storage
             .from(bucketName)
-            .upload(fileName, file);
+            .upload(fileName, uploadFile);
         if (uploadError) throw uploadError;
 
-        const p = getPatient(selectedPatientId);
         let fileUrl = fileName;
         if (fileType === 'lab') {
             // Para archivos de laboratorio, no guardamos la URL pública directamente, sino la ruta
@@ -200,11 +189,13 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
             id: Date.now(),
             path: fileName,
             url: fileUrl,
-            name: file.name,
+            name: uploadFile.name || file.name,
             date: new Date().toISOString(),
             folder: activeFolder,
             category: inferCategory(),
             type: fileType,
+            size: Number(uploadFile.size) || 0,
+            mimeType: uploadFile.type || file.type || '',
         };
 
         const updatedFiles = [...(p.files || []), newFileEntry];

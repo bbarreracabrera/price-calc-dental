@@ -1,13 +1,15 @@
 import React, { useState } from 'react';
-import { ChevronLeft, ChevronRight, X, Mic, MicOff, Droplets, Image as ImageIcon, ZoomIn, Calendar, Ruler, AlertCircle, Circle, Wrench, Scissors, Check } from 'lucide-react';
+import { ChevronLeft, ChevronRight, X, Mic, MicOff, Droplets, Image as ImageIcon, ZoomIn, Ruler, AlertCircle, Circle, Wrench, Scissors, Check } from 'lucide-react';
 import { Card } from './UIComponents';
 import { ToothSVG } from './ToothSystem';
 import { PrivateImage } from './SystemModals'; 
+import DraftDictationButton from './DraftDictationButton';
+import RAOTooth from '../features/odontogram/anatomy/rao/RAOTooth';
 
 export default function ToothModal({
-    themeMode, toothModalData, setToothModalData, setModal, activeTab,
-    perioData, setPerioData, handlePerioChange, calcNIC, isPerioVoiceActive,
-    startPerioDictation, voiceFeedback, isListening, toggleVoice, catalog,
+    toothModalData, setToothModalData, setModal,
+    handlePerioChange, calcNIC,
+    isListening, toggleVoice, catalog,
     getPatient, selectedPatientId, savePatientData, notify, goToAdjacentTooth
 }) {
     const patient = getPatient(selectedPatientId);
@@ -173,7 +175,18 @@ export default function ToothModal({
                             {toothModalData.mode === 'hallazgos' ? (
                                 <div className="space-y-6 animate-in fade-in">
                                     <div className={`flex flex-col items-center py-8 rounded-[3px] border border-[#D9D2C7]/50 bg-[#FBFAF8] shadow-sm`}>
-                                        <ToothSVG number={toothModalData.id} faces={toothModalData.faces} status={toothModalData.status} size={140} interactive={true} activeFace={toothModalData.activeFace || 'o'} onFaceClick={(face) => setToothModalData({...toothModalData, activeFace: face})} showNumber={false} />
+                                            <ToothSVG number={toothModalData.id} faces={toothModalData.faces} status={toothModalData.status} size={140} interactive={true} activeFace={toothModalData.activeFace || 'o'} onFaceClick={(face) => setToothModalData({...toothModalData, activeFace: face})} showNumber={false} />
+                                            {import.meta.env.VITE_ODONTOGRAM_ANATOMY === 'true' && (
+                                                <details className="mt-4 w-full max-w-[320px] text-left">
+                                                    <summary className="cursor-pointer text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Vista anatómica (beta)</summary>
+                                                    <div className="mt-3 flex items-start justify-center rounded-[3px] border border-[#D9D2C7]/60 bg-white p-3">
+                                                        <RAOTooth fdi={toothModalData.id} view="lateral" size={150} />
+                                                    </div>
+                                                    <p className="mt-2 text-[10px] font-bold leading-relaxed text-[#8A7F74]">
+                                                        Arte RAO MIT (Zoltán Dul). Es una referencia visual no interactiva; la edición de caras continúa arriba.
+                                                    </p>
+                                                </details>
+                                            )}
                                         <div className="mt-6 bg-white px-6 py-2 rounded-full border border-[#D9D2C7] shadow-sm">
                                             <p className="text-[11px] font-black text-[#5E554E] uppercase tracking-[0.2em]">Cara: <span className="text-[#46523C] ml-2">{toothModalData.activeFace === 'v' ? 'Vestibular' : toothModalData.activeFace === 'l' ? 'Lingual/Palatino' : toothModalData.activeFace === 'm' ? 'Mesial' : toothModalData.activeFace === 'd' ? 'Distal' : 'Oclusal'}</span></p>
                                         </div>
@@ -202,6 +215,15 @@ export default function ToothModal({
                                     <div className="pt-2">
                                         <label className="text-[11px] font-black text-[#5E554E] uppercase tracking-widest mb-2 block border-b border-[#D9D2C7]/50 pb-1">Observaciones</label>
                                         <textarea rows="3" className={`w-full p-5 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10 font-medium text-sm resize-none`} value={toothModalData.notes || ''} onChange={e => setToothModalData({...toothModalData, notes: e.target.value})} />
+                                        <div className="flex flex-wrap items-center gap-3 mt-2">
+                                            <DraftDictationButton
+                                                notify={notify}
+                                                label="Dictar observaciones"
+                                                field="tooth_note"
+                                                onText={(text) => setToothModalData(prev => ({ ...prev, notes: prev.notes && prev.notes.trim() ? `${prev.notes.trimEnd()} ${text}` : text }))}
+                                            />
+                                            <span className="text-[11px] font-bold text-[#8A7F74]">Borrador por voz; revisa antes de Guardar Clínica. El audio se procesa para transcribirlo.</span>
+                                        </div>
                                     </div>
                                 </div>
                             ) : (
@@ -236,10 +258,11 @@ export default function ToothModal({
                                 treatment: toothModalData.treatment 
                             }}; 
                             
-                            const updatedPerio = {
-                                ...p.clinical?.perio, 
-                                [toothModalData.id]: toothModalData.perio || {}
-                            };
+                            // P0: guardar desde odontograma (mode hallazgos/brush)
+                            // NO debe borrar el periodontograma de la pieza.
+                            const updatedPerio = toothModalData.mode === 'perio'
+                                ? { ...(p.clinical?.perio || {}), [toothModalData.id]: toothModalData.perio || {} }
+                                : { ...(p.clinical?.perio || {}) };
                             
                             savePatientData(selectedPatientId, {
                                 ...p, 

@@ -10,7 +10,7 @@ import {
 import { Card } from './UIComponents';
 
 // ─── CONFIGURACIÓN DE ADMINISTRADOR ──────────────────────────────────────────
-const ADMIN_EMAIL = 'b.barreracabrera.dent@gmail.com'; // Tu email como dueño de ShiningCloud Supply
+const ADMIN_EMAIL = 'b.barreracabrera.dent@gmail.com'; // Tu email como dueño de Chronoa Supply
 
 // ─── PLANES DE SUSCRIPCIÓN ────────────────────────────────────────────────────
 const PLANS = [
@@ -52,7 +52,6 @@ export default function MasterPanel({ supabase, notify, session }) {
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [showOrderDetails, setShowOrderDetails] = useState(false);
     const [showProviderModal, setShowProviderModal] = useState(false);
-    const [selectedProvider, setSelectedProvider] = useState('');
     const [providerList, setProviderList] = useState([]);
     const [showProviderFormModal, setShowProviderFormModal] = useState(false);
     const [editingProvider, setEditingProvider] = useState(null);
@@ -182,10 +181,6 @@ export default function MasterPanel({ supabase, notify, session }) {
         notify('Abriendo WhatsApp con el proveedor...');
     };
 
-    const getClinicInfo = (adminEmail) => {
-        return saasSubscriptions.find(s => s.clinic_email === adminEmail);
-    };
-
     // ─── CRUD DE PROVEEDORES (guardado permanente en Supabase) ──────────────
     const handleSaveProvider = async (provider) => {
         try {
@@ -263,7 +258,7 @@ export default function MasterPanel({ supabase, notify, session }) {
             <div className="flex flex-col items-center justify-center h-screen bg-gradient-to-br from-[#FBFAF8] to-[#F5F0E8]">
                 <Shield size={48} className="text-[#5E554E] mb-4" />
                 <h2 className="text-2xl font-black text-[#241F1B] mb-2">Acceso Restringido</h2>
-                <p className="text-[#5E554E] text-center max-w-xs">Este panel está reservado exclusivamente para el administrador de ShiningCloud Supply.</p>
+                <p className="text-[#5E554E] text-center max-w-xs">Este panel está reservado exclusivamente para el administrador de Chronoa Supply.</p>
             </div>
         );
     }
@@ -281,7 +276,7 @@ export default function MasterPanel({ supabase, notify, session }) {
             {/* HEADER */}
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                 <div>
-                    <p className="text-[11px] font-black uppercase tracking-widest text-[#46523C]">ShiningCloud Supply · Centro de Operaciones</p>
+                    <p className="text-[11px] font-black uppercase tracking-widest text-[#46523C]">Chronoa Supply · Centro de Operaciones</p>
                     <h1 className="text-3xl md:text-4xl font-black text-[#241F1B] tracking-tighter">Panel Maestro</h1>
                     <p className="text-xs font-bold text-[#5E554E] mt-1">Gestión de órdenes y clínicas suscritas</p>
                 </div>

@@ -129,7 +129,7 @@ export const CardSkeleton = ({ lines = 3 }) => (
  */
 export const SkeletonWrapper = ({ isLoading, children, skeleton: SkeletonComponent = CardSkeleton }) => {
   if (isLoading) {
-    return <SkeletonComponent />;
+    return React.createElement(SkeletonComponent);
   }
   return children;
 };

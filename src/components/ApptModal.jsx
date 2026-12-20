@@ -8,7 +8,7 @@ import { friendlyError } from '../utils/errorMessages';
 export default function ApptModal({
     themeMode, newAppt, setNewAppt, setModal, patientRecords, setPatientRecords,
     getPatient, savePatientData, notify, appointments, setAppointments,
-    saveToSupabase, sendWhatsApp, getPatientPhone, team, session, adminEmail
+    saveToSupabase, sendWhatsApp, getPatientPhone, team, adminEmail
 }) {
     const [newPatId, setNewPatId] = useState(null);
     const [newPatPhone, setNewPatPhone] = useState('');
@@ -207,8 +207,9 @@ export default function ApptModal({
                                     <option value="agendado">Agendado</option>
                                     <option value="confirmado">Confirmado</option>
                                     <option value="espera">En Espera</option>
-                                    <option value="atendiendo">En Box</option>
-                                    <option value="no_asistio">No Asistió</option>
+                                <option value="atendiendo">En Box</option>
+                                <option value="atendida">Atendida</option>
+                                <option value="no_asistio">No Asistió</option>
                                 </select>
                             </div>
                         </div>
@@ -290,7 +291,7 @@ export default function ApptModal({
                         <button
                             onClick={(e) => {
                                 e.stopPropagation();
-                                sendWhatsApp(getPatientPhone(newAppt.patient_id, newAppt.name), `Hola ${newAppt.name}, le escribimos de ShiningCloud Dental para confirmar su cita con el/la Dr/a. ${newAppt.dentist_name || ''} para el ${newAppt.date.split('-').reverse().join('/')} a las ${newAppt.time}. ¿Nos confirma su asistencia?`);
+                                sendWhatsApp(getPatientPhone(newAppt.patient_id, newAppt.name), `Hola ${newAppt.name}, le escribimos de Chronoa Solutions para confirmar su cita con el/la Dr/a. ${newAppt.dentist_name || ''} para el ${newAppt.date.split('-').reverse().join('/')} a las ${newAppt.time}. ¿Nos confirma su asistencia?`);
                             }}
                             className="w-full flex items-center justify-center gap-2 text-[11px] bg-[#46523C]/5 border border-[#46523C]/10 py-3 rounded-[3px] hover:bg-[#46523C]/10 text-[#46523C] transition-colors font-bold uppercase tracking-widest"
                         >

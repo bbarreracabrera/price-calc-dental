@@ -4,33 +4,33 @@ import { Card } from './UIComponents';
 
 const SUBSCRIPTION_PLANS = [
   {
-    id: 'starter',
-    name: 'Starter',
-    price: 10000,
+    id: 'solo',
+    name: 'Chronoa Solo',
+    price: 11990,
     users: 1,
-    features: ['Ficha Clínica Básica', 'Agenda', 'Reportes Simples'],
+    features: ['Agenda y ficha clínica', 'Odontograma y periodontograma', 'Presupuestos y cuentas por cobrar', '1 GB por paciente'],
     color: 'bg-blue-50 border-blue-200'
   },
   {
-    id: 'professional',
-    name: 'Professional',
-    price: 25000,
+    id: 'pro',
+    name: 'Chronoa Pro',
+    price: 29990,
     users: 5,
-    features: ['Todo Starter +', 'Odontograma Avanzado', 'Análisis Financiero', 'Supply Integrado'],
+    features: ['Todo Solo +', 'DSD 2D y dictado por voz', 'WhatsApp con número propio (en habilitación)', 'Soporte prioritario'],
     color: 'bg-green-50 border-green-200'
   },
   {
-    id: 'enterprise',
-    name: 'Enterprise',
-    price: 50000,
-    users: 'Ilimitados',
-    features: ['Todo Professional +', 'API Acceso', 'Soporte Prioritario', 'Integraciones Personalizadas'],
+    id: 'lab',
+    name: 'Chronoa Lab',
+    price: 14990,
+    users: 3,
+    features: ['Portal de trabajos', 'Catálogo y archivos STL/DICOM', 'Chat y reputación', 'Enlace con clínicas'],
     color: 'bg-purple-50 border-purple-200'
   }
 ];
 
 export default function SubscriptionManagementView({ subscriptions = [], clinics = [] }) {
-  const [selectedPlan, setSelectedPlan] = useState(null);
+  const [selectedPlan] = useState(null);
 
   // Estadísticas de suscripciones
   const stats = {
@@ -130,7 +130,7 @@ export default function SubscriptionManagementView({ subscriptions = [], clinics
               <h4 className="font-black text-[#241F1B] text-lg mb-2">{plan.name}</h4>
               <div className="mb-4">
                 <p className="text-3xl font-black text-[#241F1B]">${plan.price.toLocaleString()}</p>
-                <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest mt-1">/mes</p>
+                <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest mt-1">/mes + IVA</p>
               </div>
               <div className="mb-4 pb-4 border-b border-current/10">
                 <p className="text-[11px] font-bold text-[#5E554E] uppercase tracking-widest">

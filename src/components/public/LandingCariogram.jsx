@@ -10,7 +10,7 @@ export default function LandingCariogram() {
             <header className="no-print bg-white border-b border-[#D9D2C7] sticky top-0 z-10">
                 <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
                     <a href="/" className="flex items-center gap-1.5 font-black text-lg">
-                        <span className="text-[#241F1B]">ShiningCloud</span>
+                        <span className="text-[#241F1B]">Chronoa</span>
                         <span className="text-[#D3A9A0]">Dental</span>
                     </a>
                     <a
@@ -48,7 +48,7 @@ export default function LandingCariogram() {
                         ¿Te gustó esta herramienta?
                     </h2>
                     <p className="text-[#D9D2C7] mb-6 max-w-2xl mx-auto">
-                        En ShiningCloud Dental el Cariogram se conecta con la ficha del paciente.
+                        En Chronoa Solutions el Cariogram se conecta con la ficha del paciente.
                         Compara la evolución entre visitas, comparte el resultado y planifica el
                         seguimiento con intervalo personalizado.
                     </p>

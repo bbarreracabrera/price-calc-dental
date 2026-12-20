@@ -2,22 +2,32 @@ import React, { useState, useEffect, useRef } from 'react';
 import { 
     Upload, Trash2, Loader, Image as ImageIcon, FileText, Camera, 
     FolderOpen, Sun, Contrast, RotateCw, ZoomIn, ZoomOut, Ruler, X, Settings2, RefreshCcw,
-    Zap, HardDrive, Share2, Clock, ChevronLeft, ChevronRight, GitBranch, CalendarDays,
+    HardDrive, Share2, Clock, ChevronLeft, ChevronRight, GitBranch, CalendarDays,
     ArrowLeftRight, CheckCircle2, AlertCircle, CheckCircle, Palette, Tag, Search
 } from 'lucide-react';
 import { PrivateImage } from './SystemModals';
-import { supabase } from '../supabase';
 import { useDialog } from './DialogProvider';
 import { DENTAL_SENSORS, calculateSensorRatio } from '../utils/sensorData';
 import DSDStudio from './DSDStudio';
+import { supabase } from '../supabase';
+import {
+    patientStorageBytes,
+    storagePercentUsed,
+    formatStorage,
+    DEFAULT_PATIENT_STORAGE_MB,
+} from '../utils/storageQuota';
 
 export default function PatientImagesTab({
-    getPatient, selectedPatientId, savePatientData,
+    getPatient, selectedPatientId, savePatientData, logAction,
     activeFolder, setActiveFolder, handleImageUpload, uploading, notify,
     config, saveToSupabase
 }) {
     const { confirm, prompt } = useDialog();
     const patient = getPatient(selectedPatientId);
+    const storageUsed = patientStorageBytes(patient);
+    const storagePct = storagePercentUsed(patient);
+    const storageNearLimit = storagePct >= 80;
+    const storageFull = storagePct >= 100;
     
     // --- ESTADOS DEL VISOR RADIOLÓGICO ---
     const [viewerImg, setViewerImg] = useState(null);
@@ -31,7 +41,6 @@ export default function PatientImagesTab({
     const [isMeasuring, setIsMeasuring] = useState(false);
     const [measurePoints, setMeasurePoints] = useState([]);
     const [calibrationRatio, setCalibrationRatio] = useState(null); 
-    const [isSyncing, setIsSyncing] = useState(false);
     const [autoCalibrationStatus, setAutoCalibrationStatus] = useState('pending'); // 'pending' | 'active' | 'manual'
     const imageContainerRef = useRef(null);
 
@@ -40,7 +49,6 @@ export default function PatientImagesTab({
     const [compareMode, setCompareMode] = useState(false);
     const [compareImages, setCompareImages] = useState([null, null]); // [before, after]
     const [compareStep, setCompareStep] = useState(0); // 0=seleccionar antes, 1=seleccionar después
-    const [selectedTimelineMonth, setSelectedTimelineMonth] = useState(null);
     const timelineRef = useRef(null);
 
     // --- ESTADO DE DSD STUDIO ---
@@ -80,6 +88,7 @@ export default function PatientImagesTab({
         { id: 'Radiografías', icon: ImageIcon },
         { id: 'Fotos Clínicas', icon: Camera },
         { id: 'Documentos', icon: FileText },
+        { id: 'Diseños Sonrisa', icon: Palette },
         { id: 'Otros', icon: FolderOpen }
     ];
 
@@ -89,6 +98,8 @@ export default function PatientImagesTab({
     const getCategory = (img) => {
         if (img.category && IMAGE_CATEGORIES.includes(img.category)) return img.category;
         const folder = img.folder || 'Otros';
+        // Los diseños guardados en su carpeta propia se muestran en la categoría DSD.
+        if (folder === 'Diseños Sonrisa') return 'DSD/Estética';
         return IMAGE_CATEGORIES.includes(folder) ? folder : 'Otros';
     };
 
@@ -153,31 +164,6 @@ export default function PatientImagesTab({
         setCompareMode(false);
         setCompareImages([null, null]);
         setCompareStep(0);
-    };
-
-    // --- SIMULACIÓN DE SINCRONIZACIÓN RADIOGRÁFICA ---
-    const handleSyncRadiology = async () => {
-        setIsSyncing(true);
-        notify("Buscando nuevas capturas en el software radiográfico...", "info");
-        
-        await new Promise(resolve => setTimeout(resolve, 2500));
-        
-        const mockNewImage = {
-            id: `rad_sync_${Date.now()}`,
-            url: 'https://images.unsplash.com/photo-1588776814546-1ffcf47267a5?auto=format&fit=crop&q=80&w=800',
-            name: `RX_SINC_${new Date().toLocaleDateString().replace(/\//g, '')}.jpg`,
-            date: new Date().toISOString(),
-            folder: 'Radiografías',
-            tooth: null,
-            is_sync: true
-        };
-
-        const updatedImages = [mockNewImage, ...(patient.images || [])];
-        await savePatientData(selectedPatientId, { ...patient, images: updatedImages });
-        
-        setIsSyncing(false);
-        setActiveFolder('Radiografías');
-        notify("¡Nueva radiografía detectada y vinculada automáticamente! 🦷✨", "success");
     };
 
     // --- REASIGNACIÓN DE CATEGORÍA (menú contextual + botón en pie de tarjeta) ---
@@ -281,13 +267,35 @@ export default function PatientImagesTab({
 
     const handleDeleteImage = async (imgId) => {
         if (!await confirm("¿Seguro que deseas eliminar esta imagen permanentemente?")) return;
-        const updatedImages = patient.images.filter(img => img.id !== imgId);
-        await savePatientData(selectedPatientId, { ...patient, images: updatedImages });
+        const target = (patient.images || []).find(img => img.id === imgId);
+        const pathFromUrl = (url) => {
+            const m = String(url || '').match(/\/patient-images\/(.+?)(?:\?|$)/);
+            return m ? decodeURIComponent(m[1]) : null;
+        };
+        const primaryPath = target?.path || pathFromUrl(target?.url);
+        const copies = [...(patient.images || []), ...(patient.files || [])]
+            .filter(f => f.id === imgId || (primaryPath && f.path === primaryPath));
+        const paths = [...new Set(copies.map(f => f.path).concat(primaryPath ? [primaryPath] : []).filter(Boolean))];
+        if (paths.length > 0) {
+            // Borrado real del objeto: antes solo se quitaba del JSON y el
+            // archivo quedaba accesible en Storage.
+            const bucket = target?.fileType === 'lab' ? 'lab_works' : 'patient-images';
+            const { error: storageError } = await supabase.storage.from(bucket).remove(paths);
+            if (storageError) {
+                console.error('No se pudo borrar el archivo de Storage:', storageError);
+                notify('No se pudo eliminar el archivo de Storage. Intenta nuevamente; no se quitó de la ficha.', 'error');
+                return;
+            }
+        }
+        const updatedImages = (patient.images || []).filter(img => img.id !== imgId);
+        const updatedFiles = (patient.files || []).filter(f => f.id !== imgId && !(primaryPath && f.path === primaryPath));
+        await savePatientData(selectedPatientId, { ...patient, images: updatedImages, files: updatedFiles });
+        logAction?.('DELETE_PATIENT_IMAGE', { imageId: imgId, imageName: target?.name || null, paths }, selectedPatientId);
         notify("Imagen eliminada");
     };
 
     // --- COMPONENTE TARJETA DE IMAGEN (reutilizable) ---
-    const ImageCard = ({ img, showCompareOverlay = false }) => {
+    const ImageCard = ({ img }) => {
         const compareLabel = getCompareLabel(img);
         const isSelected = isSelectedForCompare(img);
         return (
@@ -306,13 +314,6 @@ export default function PatientImagesTab({
                             className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" 
                         />
                     
-                    {/* Badge de sincronización */}
-                    {img.is_sync && (
-                        <div className="absolute top-2 left-2 bg-[#5F7A61] text-white px-2 py-1 rounded-md text-[11px] font-black uppercase tracking-widest flex items-center gap-1  shadow-sm">
-                            <RefreshCcw size={10}/> Sincronizado
-                        </div>
-                    )}
-
                     {/* Overlay de comparación */}
                     {compareMode && isSelected && compareLabel && (
                         <div className={`absolute inset-0 flex items-center justify-center bg-black/40 backdrop-blur-[1px]`}>
@@ -569,14 +570,6 @@ export default function PatientImagesTab({
                         ) : 'Comparar'}
                     </button>
 
-                    <button 
-                        onClick={handleSyncRadiology}
-                        disabled={isSyncing}
-                        className={`flex items-center gap-2 px-5 py-3 rounded-md text-[11px] font-black uppercase tracking-widest transition-all  shadow-sm ${isSyncing ? 'bg-[#D9D2C7] text-[#5E554E]' : 'bg-[#5F7A61] text-white hover:bg-[#46523C] shadow-[#5F7A61]/20'}`}
-                    >
-                        {isSyncing ? <Loader size={16} className="animate-spin"/> : <RefreshCcw size={16}/>}
-                        {isSyncing ? 'Sincronizando...' : 'Sincronizar RX'}
-                    </button>
                 </div>
             </div>
 
@@ -595,6 +588,32 @@ export default function PatientImagesTab({
                     </button>
                 </div>
             )}
+
+            {/* Cupo de almacenamiento de la ficha */}
+            <div className="rounded-[3px] border border-[#D9D2C7]/50 bg-[#FBFAF8] px-5 py-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                    <div className="flex items-center gap-2">
+                        <HardDrive size={15} className="text-[#5E554E]"/>
+                        <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Almacenamiento de la ficha</p>
+                    </div>
+                    <p className={`text-[11px] font-black tabular ${storageFull ? 'text-red-600' : storageNearLimit ? 'text-amber-700' : 'text-[#46523C]'}`}>
+                        {formatStorage(storageUsed)} / {DEFAULT_PATIENT_STORAGE_MB / 1024} GB
+                    </p>
+                </div>
+                <div className="h-2 w-full rounded-full bg-[#D9D2C7]/50 overflow-hidden">
+                    <div
+                        className={`h-full rounded-full transition-all ${storageFull ? 'bg-red-500' : storageNearLimit ? 'bg-amber-500' : 'bg-[#5F7A61]'}`}
+                        style={{ width: `${Math.max(storagePct, storageUsed > 0 ? 2 : 0)}%` }}
+                    />
+                </div>
+                <p className={`mt-2 text-[11px] font-bold ${storageFull ? 'text-red-600' : 'text-[#8A7F74]'}`}>
+                    {storageFull
+                        ? 'Cupo completo: no se pueden subir archivos nuevos hasta liberar espacio o ampliar el plan.'
+                        : storageNearLimit
+                            ? `Queda poco espacio (${formatStorage(Math.max(0, DEFAULT_PATIENT_STORAGE_MB * 1024 * 1024 - storageUsed))}).`
+                            : 'Cada ficha incluye 1 GB para radiografías, fotos y documentos. Los archivos nuevos registran su tamaño; los antiguos sin tamaño registrado no se contabilizan.'}
+                </p>
+            </div>
 
             {/* --- BÚSQUEDA Y CHIPS DE CATEGORÍA (estilo InventoryView) --- */}
             <div className="relative shrink-0 group">
@@ -677,14 +696,14 @@ export default function PatientImagesTab({
                             )}
                         </div>
                         
-                        {/* Atajo de Sincronización Automática (Tip) */}
+                        {/* Nota honesta: la carga es manual, no hay integración automática con software externo */}
                         <div className="mt-4 p-4 bg-[#5F7A61]/10 border border-[#5F7A61]/20 rounded-md">
                             <div className="flex items-center gap-2 mb-2">
-                                <Zap size={14} className="text-[#5F7A61]"/>
-                                <p className="text-[11px] font-black uppercase tracking-widest text-[#5F7A61]">Tip de Flujo</p>
+                                <HardDrive size={14} className="text-[#5F7A61]"/>
+                                <p className="text-[11px] font-black uppercase tracking-widest text-[#5F7A61]">Carga de radiografías</p>
                             </div>
                             <p className="text-[11px] font-medium text-[#5F7A61] leading-relaxed">
-                                Puedes configurar una <b>Carpeta Compartida</b> para que las radiografías de tu software externo aparezcan aquí automáticamente.
+                                Exporta las radiografías desde tu software radiográfico y súbelas aquí manualmente. La app no sincroniza archivos automáticamente desde equipos externos.
                             </p>
                         </div>
                     </div>

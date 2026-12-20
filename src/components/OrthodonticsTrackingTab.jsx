@@ -1,37 +1,40 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Plus, Edit3, Trash2, Save, X, Calendar, Tag, GitBranch, Ruler, Type, Droplets, ListTodo } from 'lucide-react';
 import { supabase } from '../supabase';
 
 export default function OrthodonticsTrackingTab({
-    p, getPatient, selectedPatientId, savePatientData, notify, session
+    selectedPatientId, notify, session
 }) {
     const [orthoRecords, setOrthoRecords] = useState([]);
     const [newRecord, setNewRecord] = useState(null);
     const [editingRecordId, setEditingRecordId] = useState(null);
     const [loading, setLoading] = useState(true);
+    // notify se recrea en App en cada render; el ref evita re-fetches por cambio de identidad.
+    const notifyRef = useRef(notify);
+    useEffect(() => { notifyRef.current = notify; }, [notify]);
 
-    useEffect(() => {
-        if (selectedPatientId) {
-            fetchOrthoRecords();
-        }
-    }, [selectedPatientId]);
-
-    const fetchOrthoRecords = async () => {
+    const fetchOrthoRecords = useCallback(async () => {
         setLoading(true);
         const { data, error } = await supabase
-            .from('orthodontics_records')
+            .from('orthodontics_tracking')
             .select('*')
             .eq('patient_id', selectedPatientId)
             .order('created_at', { ascending: false });
 
         if (error) {
             console.error('Error fetching orthodontics records:', error);
-            notify('Error al cargar registros de ortodoncia.', 'error');
+            notifyRef.current?.('Error al cargar registros de ortodoncia.', 'error');
         } else {
             setOrthoRecords(data);
         }
         setLoading(false);
-    };
+    }, [selectedPatientId]);
+
+    useEffect(() => {
+        if (!selectedPatientId) return;
+        const timer = setTimeout(() => fetchOrthoRecords(), 0);
+        return () => clearTimeout(timer);
+    }, [selectedPatientId, fetchOrthoRecords]);
 
     const handleAddRecord = () => {
         setNewRecord({
@@ -49,16 +52,18 @@ export default function OrthodonticsTrackingTab({
     const handleSaveRecord = async (record) => {
         setLoading(true);
         let error = null;
-        if (record.id) {
+        // Postgres DATE no acepta cadena vacía; el input date usa '' cuando está vacío.
+        const payload = { ...record, archwire_change_date: record.archwire_change_date || null };
+        if (payload.id) {
             const { error: updateError } = await supabase
-                .from('orthodontics_records')
-                .update(record)
-                .eq('id', record.id);
+                .from('orthodontics_tracking')
+                .update(payload)
+                .eq('id', payload.id);
             error = updateError;
         } else {
             const { error: insertError } = await supabase
-                .from('orthodontics_records')
-                .insert([record]);
+                .from('orthodontics_tracking')
+                .insert([payload]);
             error = insertError;
         }
 
@@ -78,7 +83,7 @@ export default function OrthodonticsTrackingTab({
         if (!window.confirm('¿Estás seguro de que quieres eliminar este registro?')) return;
         setLoading(true);
         const { error } = await supabase
-            .from('orthodontics_records')
+            .from('orthodontics_tracking')
             .delete()
             .eq('id', id);
 

@@ -13,7 +13,7 @@ export default function WelcomeTour({ run, onComplete, setActiveTab, setMobileMe
         {
             target: 'body',
             placement: 'center',
-            title: '¡Bienvenido/a a ShiningCloud Dental!',
+            title: '¡Bienvenido/a a Chronoa Solutions!',
             content: 'Te hago un tour rápido de los puntos clave de la app. Toma menos de 1 minuto.',
         },
         {

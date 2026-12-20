@@ -3,6 +3,10 @@ import { Package, TrendingUp, ShoppingCart, AlertTriangle, Plus, Filter, Downloa
 import { Card } from './UIComponents';
 import { SUPPLY_CATEGORIES, DEFAULT_SUPPLY_CATALOG, getSupplyStats } from '../utils/supplyManager';
 
+// Marca de tiempo para el id de la orden; se invoca desde el handler de
+// confirmación (evento), no durante el render.
+const ahoraMs = () => Date.now();
+
 export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATALOG, onOrderCreate, notify }) {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [searchTerm, setSearchTerm] = useState('');
@@ -50,7 +54,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
     if (cart.length === 0) return;
     
     const newOrder = {
-      id: Date.now().toString(),
+      id: ahoraMs().toString(),
       items: cart.map(item => ({
         id: item.id,
         name: item.name,
@@ -79,7 +83,7 @@ export default function SupplyView({ orders = [], catalog = DEFAULT_SUPPLY_CATAL
         <div>
           <div className="flex items-center gap-2 mb-2">
             <Package size={14} className="text-[#8A7F74]" />
-            <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">ShiningCloud Supply</p>
+            <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Chronoa Supply</p>
           </div>
           <h1 className="text-4xl font-black text-[#241F1B] tracking-tighter">Gestión de Insumos</h1>
         </div>

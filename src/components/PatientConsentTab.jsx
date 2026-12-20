@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { FileSignature, Printer, FileText, CheckCircle2, FileX, PenTool, ShieldCheck } from 'lucide-react';
 import { SignaturePad } from './UIComponents';
 import { CONSENT_TEMPLATES } from '../constants';
+import { getCommunicationPrefs, DEFAULT_COMMUNICATION_PREFS } from '../utils/communicationPrefs';
 
 export default function PatientConsentTab({
     getPatient, selectedPatientId, savePatientData,
@@ -10,6 +11,7 @@ export default function PatientConsentTab({
 }) {
     const patient = getPatient(selectedPatientId);
     const signedConsents = patient?.consents || [];
+    const commPrefs = getCommunicationPrefs(patient);
     const [hasSignature, setHasSignature] = useState(false);
     const [isSigning, setIsSigning] = useState(false);
 
@@ -37,7 +39,7 @@ export default function PatientConsentTab({
                 clearTimeout(timeoutId);
                 const ipData = await res.json();
                 clientIP = ipData.ip;
-            } catch (e) { /* falla silenciosa */ }
+            } catch { /* falla silenciosa */ }
 
             const newConsent = {
                 id: `consent_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
@@ -68,6 +70,19 @@ export default function PatientConsentTab({
         }
     };
 
+    const setCommPref = (key, value) => {
+        savePatientData(selectedPatientId, {
+            ...patient,
+            communicationPrefs: {
+                ...commPrefs,
+                [key]: value,
+                updatedAt: new Date().toISOString(),
+                source: 'patient_consent_tab',
+            },
+        });
+        notify?.(value ? 'Autorización de comunicación registrada' : 'Preferencia de comunicación desactivada');
+    };
+
     return (
         <div className="space-y-8 animate-in fade-in max-w-4xl mx-auto pb-10">
 
@@ -77,6 +92,38 @@ export default function PatientConsentTab({
                 <h2 className="text-4xl font-black text-[#241F1B] tracking-tighter mt-1">Consentimientos informados</h2>
                 <p className="text-xs font-bold text-[#8A7F74] mt-2">Documentación legal y firmas, Ley 19.799.</p>
             </div>
+
+            {modal !== 'sign' && (
+                <div className="rounded-[3px] border border-[#D9D2C7]/70 bg-white p-6">
+                    <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E]">Comunicaciones</p>
+                    <h3 className="font-black text-xl text-[#241F1B] mt-1">Autorizaciones de contacto</h3>
+                    <p className="text-xs font-bold text-[#8A7F74] mt-2 max-w-2xl">
+                        No vienen marcadas. Marca solo lo que el paciente autorizó expresamente; puedes pedirle que revoque en cualquier momento.
+                        Los recordatorios de cita y el marketing (recall, promociones) son autorizaciones separadas. Sin autorización, el envío automático se bloquea.
+                    </p>
+                    <div className="mt-5 grid gap-3 sm:grid-cols-3">
+                        {[
+                            ['emailReminders', 'Recordatorios de cita por email'],
+                            ['marketingWhatsApp', 'Marketing / recall por WhatsApp'],
+                            ['marketingEmail', 'Marketing por email'],
+                        ].map(([key, label]) => (
+                            <label key={key} className="flex items-start gap-3 rounded-[3px] border border-[#D9D2C7]/70 bg-[#FBFAF8] p-4 cursor-pointer">
+                                <input
+                                    type="checkbox"
+                                    checked={commPrefs[key] === true}
+                                    onChange={(e) => setCommPref(key, e.target.checked)}
+                                    className="mt-0.5 h-4 w-4 accent-[#46523C]"
+                                />
+                                <span className="text-xs font-bold text-[#241F1B] leading-snug">{label}</span>
+                            </label>
+                        ))}
+                    </div>
+                    <p className="text-[11px] font-bold text-[#8A7F74] mt-3">
+                        Registro: {commPrefs.updatedAt ? new Date(commPrefs.updatedAt).toLocaleString('es-CL') : 'sin registro'} · fuente: {commPrefs.source || 'sin especificar'}.
+                        El envío de marketing masivo por email y el link de baja en recordatorios aún están pendientes.
+                    </p>
+                </div>
+            )}
 
             {/* --- ÁREA PRINCIPAL --- */}
             {modal === 'sign' ? (
@@ -160,6 +207,11 @@ export default function PatientConsentTab({
                     <h3 className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] border-b border-[#D9D2C7]/50 pb-2 mb-6 flex items-center gap-2">
                         <CheckCircle2 size={14}/> Archivo Legal (Firmados)
                     </h3>
+                    <p className="mb-5 -mt-2 text-[11px] font-bold leading-relaxed text-[#8A7F74]">
+                        “Registro con hash” significa que el navegador calculó un SHA-256 del texto y la firma en el momento de firmar.
+                        No acredita autenticidad ni sustituye una firma electrónica avanzada: el texto y el hash viven en la ficha editable y no hay sello de servidor ni registro inmutable.
+                        Antes de usar estos consentimientos como prueba legal se requiere revisión del abogado y endurecer el registro.
+                    </p>
 
                     {signedConsents.length === 0 ? (
                         <div className="text-center py-16 border border-dashed border-[#D9D2C7] bg-[#FBFAF8]/50 rounded-[3px] flex flex-col items-center gap-4">
@@ -187,8 +239,8 @@ export default function PatientConsentTab({
                                             </div>
                                         </div>
                                         {c.hash && (
-                                            <div className="flex items-center gap-1.5 text-[#46523C] text-[11px] font-black bg-[#46523C]/10 px-2.5 py-1 rounded-[3px] border border-[#46523C]/20 shrink-0">
-                                                <ShieldCheck size={11}/> Verificado
+                                            <div className="flex items-center gap-1.5 text-amber-800 text-[11px] font-black bg-amber-50 px-2.5 py-1 rounded-[3px] border border-amber-300 shrink-0" title="El hash se calcula en el navegador sobre texto y firma; no es firma electrónica avanzada ni prueba de autenticidad.">
+                                                <ShieldCheck size={11}/> Registro con hash (no verificado)
                                             </div>
                                         )}
                                     </div>

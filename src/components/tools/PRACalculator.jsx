@@ -79,7 +79,7 @@ export default function PRACalculator({ mode = 'public', patientData, onSave, on
                         <button
                             onClick={() => {
                                 setDisclaimerAccepted(true);
-                                try { sessionStorage.setItem('pra_disclaimer_accepted', 'true'); } catch {}
+                                try { sessionStorage.setItem('pra_disclaimer_accepted', 'true'); } catch { /* almacenamiento no disponible */ }
                             }}
                             className="w-full py-3 bg-[#241F1B] text-white font-bold rounded-2xl hover:opacity-90 transition-opacity"
                         >

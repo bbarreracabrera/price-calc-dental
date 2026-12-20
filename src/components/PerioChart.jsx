@@ -7,7 +7,7 @@ import { fdiLabel } from '../constants';
 // Mapeo idéntico al de los marcadores de severidad ya existentes
 // (severityMarkerColor / severityClass): verde <4mm, ámbar ≥4mm, rojo ≥6mm.
 // ============================================================================
-export const PD_LEGEND = [
+const PD_LEGEND = [
     { label: 'Sano', hint: '< 4 mm', color: '#059669' },
     { label: 'Leve / Moderado', hint: '4–5 mm', color: '#f59e0b' },
     { label: 'Severo', hint: '≥ 6 mm', color: '#dc2626' },
@@ -364,12 +364,19 @@ function hasImplantStatus(patient, n) {
 // ============================================================================
 function updatePerio(patient, savePatientData, selectedPatientId, n, updateFn) {
     const existing = patient.clinical.perio?.[n] || {};
+    // Preservar cualquier campo adicional de la pieza (p. ej. note,
+    // prognosis, furcationSites o versiones futuras del modelo SEPA) para que
+    // una edición de PD/MG no los borre. Las claves conocidas se normalizan
+    // con copias propias de sus arrays.
     const base = {
+        ...existing,
         pd_v: [...(existing.pd_v || ['', '', ''])], pd_l: [...(existing.pd_l || ['', '', ''])],
         mg_v: [...(existing.mg_v || ['', '', ''])], mg_l: [...(existing.mg_l || ['', '', ''])],
         bop_v: [...(existing.bop_v || [false, false, false])], bop_l: [...(existing.bop_l || [false, false, false])],
         pus_v: [...(existing.pus_v || [false, false, false])], pus_l: [...(existing.pus_l || [false, false, false])],
         mobility: existing.mobility || 0, furcation: existing.furcation || 0,
+        note: existing.note || '',
+        prognosis: existing.prognosis || '',
     };
     const updated = updateFn(base);
     const newPerio = { ...patient.clinical.perio, [n]: updated };

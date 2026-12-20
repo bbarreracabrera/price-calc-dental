@@ -4,19 +4,21 @@ import { InputField } from './UIComponents';
 import { getLocalDate } from '../constants';
 import { isQuoteActiva } from '../utils/quoteStatus';
 import { PAYMENT_METHODS, DEFAULT_PAYMENT_METHOD } from '../utils/paymentMethods';
+import { supabase } from '../supabase';
 
 export default function AbonoModal({
-    themeMode, selectedFinancialRecord, setModal, paymentInput, setPaymentInput,
-    financialRecords, setFinancialRecords, saveToSupabase, notify,
+    selectedFinancialRecord, setModal, paymentInput, setPaymentInput,
+    financialRecords, setFinancialRecords, notify,
     session, team = [], patientRecords = {}, handleGeneratePDF,
 }) {
     // F10 (A6): validación de monto + confirmación de saldo a favor.
     // Estado local (los hooks van antes del early return de abajo).
     const [confirmarExceso, setConfirmarExceso] = useState(false);
+    const [registrando, setRegistrando] = useState(false);
 
     if (!selectedFinancialRecord) return null;
 
-    const totalPaid = (selectedFinancialRecord.payments || []).reduce((s, p) => s + p.amount, 0)
+    const totalPaid = (selectedFinancialRecord.payments || []).reduce((s, p) => s + (Number(p.amount) || 0), 0)
         + (selectedFinancialRecord.paid && !selectedFinancialRecord.payments ? selectedFinancialRecord.paid : 0);
     const debt = (selectedFinancialRecord.total || 0) - totalPaid;
 
@@ -161,6 +163,7 @@ export default function AbonoModal({
                     )}
                     <button
                         className="w-full py-3 bg-[#241F1B] hover:bg-[#1a1512] text-white font-black text-xs uppercase tracking-widest rounded-[3px] transition-colors"
+                        disabled={registrando}
                         onClick={async () => {
                             // F10 (A6): validar monto > 0 (antes aceptaba 0, negativos y vacíos)
                             if (montoInvalido) {
@@ -172,6 +175,8 @@ export default function AbonoModal({
                                 notify?.('El abono excede la deuda pendiente. Confirma el saldo a favor para continuar.', 'error');
                                 return;
                             }
+                            if (registrando) return;
+                            setRegistrando(true);
 
                             const autor = session?.user?.email || 'Desconocido';
                             const newPayment = {
@@ -187,34 +192,47 @@ export default function AbonoModal({
                             // guardamos quote_id dentro del pago (data JSONB).
                             if (paymentInput.quoteId) newPayment.quote_id = String(paymentInput.quoteId);
 
-                            const currentPayments = selectedFinancialRecord.payments || [];
-                            if (!selectedFinancialRecord.payments && selectedFinancialRecord.paid > 0) {
-                                currentPayments.push({ amount: selectedFinancialRecord.paid, method: 'Histórico', date: selectedFinancialRecord.date });
-                            }
-
-                            const updatedPayments = [...currentPayments, newPayment];
-                            const newTotalPaid = updatedPayments.reduce((s, p) => s + p.amount, 0);
-                            const nr = { ...selectedFinancialRecord, paid: newTotalPaid, payments: updatedPayments };
-
-                            // F10 (A6): el resultado del save se chequea. Antes se
-                            // actualizaba el estado local y se cerraba el modal sin
-                            // mirar si el upsert falló: el abono se perdía al
-                            // recargar. Si falla: revertir el estado optimista,
-                            // notify de error real y NO cerrar el modal.
-                            setFinancialRecords(financialRecords.map(h => h.id === nr.id ? nr : h));
-                            const guardadoOk = await saveToSupabase('financials', nr.id, nr);
-                            if (!guardadoOk) {
-                                setFinancialRecords(financialRecords);
+                            try {
+                                // RPC atómica con FOR UPDATE: evita pisar abonos de
+                                // MercadoPago u otra pestaña que escriban el JSONB.
+                                const { data: res, error } = await supabase.rpc('cxc_append_manual_abono', {
+                                    p_financial_id: selectedFinancialRecord.id,
+                                    p_abono: newPayment,
+                                });
+                                if (error || !res?.ok) {
+                                    console.error('Error registrando abono:', error || res);
+                                    notify?.('No se pudo registrar el abono. Revisa tu conexión e intenta de nuevo.', 'error');
+                                    return;
+                                }
+                                const nr = {
+                                    ...selectedFinancialRecord,
+                                    ...(res.financial || {}),
+                                    id: selectedFinancialRecord.id,
+                                    paid: Number(res.paid) || 0,
+                                    payments: res.financial?.payments || [...(selectedFinancialRecord.payments || []), res.abono],
+                                    boleta_emitida: false,
+                                };
+                                // El registro puede venir del histórico completo de Deudores y
+                                // no estar en financialRecords (rango de 90 días): si falta, se
+                                // agrega para que el pago quede visible y cuente en la deuda.
+                                setFinancialRecords(prev => {
+                                    const base = Array.isArray(prev) ? prev : financialRecords;
+                                    return base.some(h => h.id === nr.id)
+                                        ? base.map(h => h.id === nr.id ? nr : h)
+                                        : [nr, ...base];
+                                });
+                                setModal(null);
+                                setPaymentInput({ amount: '', method: 'Efectivo', date: getLocalDate(), receiptNumber: '', quoteId: null });
+                                notify("Abono Registrado");
+                            } catch (err) {
+                                console.error('Error de red registrando abono:', err);
                                 notify?.('No se pudo registrar el abono. Revisa tu conexión e intenta de nuevo.', 'error');
-                                return;
+                            } finally {
+                                setRegistrando(false);
                             }
-
-                            setModal(null);
-                            setPaymentInput({ amount: '', method: 'Efectivo', date: getLocalDate(), receiptNumber: '', quoteId: null });
-                            notify("Abono Registrado");
                         }}
                     >
-                        Confirmar Pago
+                        {registrando ? 'Registrando...' : 'Confirmar Pago'}
                     </button>
                 </div>
 

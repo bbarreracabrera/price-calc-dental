@@ -19,6 +19,8 @@ const buildRoot = (cx, baseY, apexY, halfWidth, bow = 0) => {
         `C ${cx + halfWidth * 0.12 + bow},${midY} ${cx + halfWidth * 0.55 + bow},${baseY + (apexY - baseY) * 0.3} ${cx + halfWidth},${baseY} Z`;
 };
 
+// Se comparte con PerioChart y ToothSVG; se mantiene en este módulo por compatibilidad.
+// eslint-disable-next-line react-refresh/only-export-components
 export const getDetailedAnatomy = (number) => {
     const n = parseInt(number, 10);
     const isDeciduous = n >= 51 && n <= 85;
@@ -169,7 +171,7 @@ export const ToothSVG = ({ number, faces, status, size = 42, interactive = false
         const f = faces?.[faceId];
         if (f && FACE_COLORS[f]) return FACE_COLORS[f];
         // Foco rosado #D3A9A0: cara activa (selección) y hover usan la misma tinta
-        if (interactive && faceId === activeFace) return '#D3A9A044';
+        if (interactive && faceId === activeFace) return '#D3A9A066';
         return 'transparent';
     };
 
@@ -250,8 +252,8 @@ export const ToothSVG = ({ number, faces, status, size = 42, interactive = false
                                 key={z.id}
                                 points={z.points}
                                 fill={getFaceFill(z.id)}
-                                stroke="#D9D2C7"
-                                strokeWidth={1.2}
+                                stroke="#8A7F74"
+                                strokeWidth={2}
                                 className={interactive ? 'cursor-pointer hover:fill-[#D3A9A0]/25 transition-all' : 'pointer-events-none'}
                                 onClick={handleClick(z.id)}
                             />
@@ -307,7 +309,7 @@ export const ToothSVG = ({ number, faces, status, size = 42, interactive = false
 //   mobility: 0 | 1 | 2 | 3    (grado único por diente, Miller)
 //   furcation: 0 | 1 | 2 | 3   (grado único por diente, no por cara)
 // =====================================================================================
-export const Tooth = ({ number, status, onClick, isPerioMode, perioData, perioFace = 'v' }) => {
+export const Tooth = ({ number, status, onClick, perioData, perioFace = 'v' }) => {
     const { isUpper, crown, roots, isMolar } = getDetailedAnatomy(number);
     const isMissing = Array.isArray(status) ? status.includes('missing') : status === 'missing';
 

@@ -6,6 +6,9 @@ const DialogContext = createContext({
     prompt: () => Promise.resolve(null),
 });
 
+// El hook se exporta junto al provider para conservar los imports existentes
+// (`useDialog` desde './DialogProvider'); Fast Refresh no aplica a este export.
+// eslint-disable-next-line react-refresh/only-export-components
 export const useDialog = () => useContext(DialogContext);
 
 function ConfirmDialog({ message, confirmText = 'Confirmar', cancelText = 'Cancelar', onConfirm, onCancel }) {

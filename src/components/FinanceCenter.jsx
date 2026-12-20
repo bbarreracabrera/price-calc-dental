@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import * as XLSX from 'xlsx';
-import { Wallet, FileSpreadsheet, TrendingDown, MessageCircle, Box, Plus, Trash2, ArrowUpRight, ArrowDownRight, User, Calculator, CheckCircle2, Banknote, ArrowRightLeft, CreditCard, Smartphone, MoreHorizontal, FileText, Check, Loader, Search, X } from 'lucide-react';
+import { Wallet, FileSpreadsheet, TrendingDown, MessageCircle, Box, Plus, Trash2, ArrowUpRight, ArrowDownRight, User, Calculator, CheckCircle2, Banknote, ArrowRightLeft, CreditCard, Smartphone, MoreHorizontal, FileText, Check, Loader, Search, X, QrCode } from 'lucide-react';
 import { Card, Button, InputField } from './UIComponents';
 import { PatientSelect } from './SystemModals';
 import { getLocalDate } from '../constants';
@@ -8,6 +8,8 @@ import { supabase } from '../supabase';
 import { useDialog } from './DialogProvider';
 import { PAYMENT_METHODS as METODOS_PAGO } from '../utils/paymentMethods';
 import BoletaAssistantModal from './BoletaAssistantModal';
+import CxcPaymentModal from './CxcPaymentModal';
+import { saldoPendienteRegistro } from '../utils/quoteBalances';
 
 const FINANCE_PRESETS = [
     { key: 'week',    label: 'Última semana',  days: 7 },
@@ -18,7 +20,7 @@ const FINANCE_PRESETS = [
 ];
 
 export default function FinanceCenter({
-    themeMode, t, financialRecords, setFinancialRecords,
+    themeMode, financialRecords, setFinancialRecords,
     incomeRecords, expenseRecords, totalCollected, totalExpenses, totalDebt, netProfit,
     patientRecords, saveToSupabase, notify, onOpenAbonoModal, sendWhatsApp, getPatientPhone, financeTab, setFinanceTab,
     session, team = [], userRole, adminEmail,
@@ -29,6 +31,7 @@ export default function FinanceCenter({
     const [newExpense, setNewExpense] = useState({ description: '', amount: '', category: 'Insumos', date: getLocalDate(), patientRef: '', doctor_email: '' });
     const [showProfitability, setShowProfitability] = useState(false);
     const [boletaModal, setBoletaModal] = useState({ open: false, payment: null, patient: null });
+    const [cxcRecord, setCxcRecord] = useState(null);
     const [expenseSearch, setExpenseSearch] = useState('');
 
     // B3: honorarios sobre el histórico completo. Los incomeRecords llegan
@@ -47,7 +50,7 @@ export default function FinanceCenter({
     const [historicoIntento, setHistoricoIntento] = useState(0);
 
     useEffect(() => {
-        if (financeTab !== 'honorarios' || historicoFinanciero || cargandoHistorico || errorHistorico || !adminEmail) return;
+        if (!['honorarios', 'deudores'].includes(financeTab) || historicoFinanciero || cargandoHistorico || errorHistorico || !adminEmail) return;
         let cancelado = false;
         setCargandoHistorico(true);
         (async () => {
@@ -81,11 +84,19 @@ export default function FinanceCenter({
             }
         })();
         return () => { cancelado = true; };
-    }, [financeTab, adminEmail, historicoFinanciero, cargandoHistorico, errorHistorico, historicoIntento]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [financeTab, adminEmail, historicoFinanciero, cargandoHistorico, errorHistorico, historicoIntento]);
 
     // F8 (A4): reintento manual del fetch del histórico.
     const reintentarHistorico = () => {
         setErrorHistorico(null);
+        setHistoricoIntento(i => i + 1);
+    };
+
+    // Refresca Deudores/Honorarios tras un cobro MP acreditado: fuerza una
+    // nueva lectura del histórico completo sin recargar la app.
+    const refrescarHistorico = () => {
+        setErrorHistorico(null);
+        setHistoricoFinanciero(null);
         setHistoricoIntento(i => i + 1);
     };
 
@@ -105,6 +116,20 @@ export default function FinanceCenter({
     const filteredExpenses = totalExpenses;
     const filteredProfit = netProfit;
     const filteredPayments = incomeRecords.flatMap(r => r.payments || []);
+
+    // CxC: al abrir Deudores se carga el histórico financiero completo (sin el
+    // rango de fechas del dashboard). Antes una deuda de más de 90 días dejaba
+    // de aparecer en la planilla y el total por recuperar quedaba subestimado.
+    // Mientras no termina la carga se usa el rango actual como hasta ahora.
+    // Si se registra un pago desde Deudores sobre una cuenta antigua, el
+    // registro actualizado entra por financialRecords; este mapa lo prioriza
+    // sobre la copia del histórico para que la planilla se actualice al instante.
+    const mapaDeuda = new Map((historicoFinanciero || []).map(r => [r.id, r]));
+    (financialRecords || []).forEach(r => mapaDeuda.set(r.id, r));
+    const deudores = [...mapaDeuda.values()].filter(h => saldoPendienteRegistro(h) > 0);
+    const deudaTotal = historicoFinanciero
+        ? deudores.reduce((acc, h) => acc + saldoPendienteRegistro(h), 0)
+        : totalDebt;
 
     const handlePresetChange = (e) => {
         const preset = FINANCE_PRESETS.find(p => p.key === e.target.value);
@@ -171,7 +196,7 @@ export default function FinanceCenter({
         ws['!cols'] = [ { wch: 12 }, { wch: 22 }, { wch: 45 }, { wch: 20 }, { wch: 25 }, { wch: 15 }, { wch: 15 }, { wch: 25 } ];
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, "Flujo de Caja");
-        XLSX.writeFile(wb, `Reporte_Financiero_ShiningCloud_${getLocalDate()}.xlsx`);
+        XLSX.writeFile(wb, `Reporte_Financiero_Chronoa_${getLocalDate()}.xlsx`);
         
         notify("Reporte Excel generado con éxito");
     };
@@ -427,21 +452,24 @@ export default function FinanceCenter({
                         <div>
                             <h3 className="font-black text-[#241F1B] text-lg tracking-tight mb-4">Ingresos por método de pago</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                                {methodBreakdown.map(({ key, Icon, total, count, pct }) => (
-                                    <Card key={key} className={`rounded-[3px] border p-5 flex flex-col gap-3 bg-white transition-all ${count === 0 ? 'border-[#D9D2C7]/30 opacity-40' : 'border-[#D9D2C7]/60'}`}>
-                                        <div className="p-3 bg-[#FBFAF8] rounded-[3px] w-fit">
-                                            <Icon size={20} className="text-[#8A7F74]"/>
-                                        </div>
-                                        <div>
-                                            <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-1">{key}</p>
-                                            <p className="text-2xl font-black text-[#241F1B] tracking-tighter">${total.toLocaleString()}</p>
-                                        </div>
-                                        <div className="space-y-0.5">
-                                            <p className="text-[11px] font-bold text-[#46523C]">{pct}% del total</p>
-                                            <p className="text-[11px] font-bold text-[#5E554E]">{count} {count === 1 ? 'pago' : 'pagos'}</p>
-                                        </div>
-                                    </Card>
-                                ))}
+                                {methodBreakdown.map((entry) => {
+                                    const { key, Icon, total, count, pct } = entry;
+                                    return (
+                                        <Card key={key} className={`rounded-[3px] border p-5 flex flex-col gap-3 bg-white transition-all ${count === 0 ? 'border-[#D9D2C7]/30 opacity-40' : 'border-[#D9D2C7]/60'}`}>
+                                            <div className="p-3 bg-[#FBFAF8] rounded-[3px] w-fit">
+                                                <Icon size={20} className="text-[#8A7F74]"/>
+                                            </div>
+                                            <div>
+                                                <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mb-1">{key}</p>
+                                                <p className="text-2xl font-black text-[#241F1B] tracking-tighter">${total.toLocaleString()}</p>
+                                            </div>
+                                            <div className="space-y-0.5">
+                                                <p className="text-[11px] font-bold text-[#46523C]">{pct}% del total</p>
+                                                <p className="text-[11px] font-bold text-[#5E554E]">{count} {count === 1 ? 'pago' : 'pagos'}</p>
+                                            </div>
+                                        </Card>
+                                    );
+                                })}
                             </div>
                         </div>
                     </div>
@@ -491,11 +519,11 @@ export default function FinanceCenter({
                                     const paciente = Object.values(patientRecords).find(p => p?.personal?.legalName === h.patientName);
                                     let pm;
                                     if (pendientes.length === 1) {
-                                        pm = { ...h, montoBoleta: Number(pendientes[0].p.amount) || 0, abonosIdx: [pendientes[0].idx] };
+                                        pm = { ...h, montoBoleta: Number(pendientes[0].p.amount) || 0, abonosIdx: [pendientes[0].idx], abonoIds: pendientes[0].p.id ? [pendientes[0].p.id] : [] };
                                     } else if (pendientes.length > 1) {
-                                        pm = { ...h, montoBoleta: montoPendiente, abonosIdx: pendientes.map(x => x.idx), esGrupo: true, nAbonos: pendientes.length };
+                                        pm = { ...h, montoBoleta: montoPendiente, abonosIdx: pendientes.map(x => x.idx), abonoIds: pendientes.map(x => x.p.id).filter(Boolean), esGrupo: true, nAbonos: pendientes.length };
                                     } else {
-                                        pm = { ...h, montoBoleta: Number(h.total || h.amount) || 0, abonosIdx: [] };
+                                        pm = { ...h, montoBoleta: Number(h.total || h.amount) || 0, abonosIdx: [], abonoIds: [] };
                                     }
                                     setBoletaModal({ open: true, payment: pm, patient: paciente || null });
                                 };
@@ -581,17 +609,23 @@ export default function FinanceCenter({
                             </div>
                             <div className="text-right">
                                 <span className="text-[11px] font-black text-red-400 uppercase tracking-[0.2em] block mb-1">Total por Recuperar</span>
-                                <h2 className="text-4xl font-black text-red-600 tracking-tighter">${totalDebt.toLocaleString()}</h2>
+                                <h2 className="text-4xl font-black text-red-600 tracking-tighter">${deudaTotal.toLocaleString()}</h2>
                             </div>
                         </div>
 
+                        {cargandoHistorico && (
+                            <p className="text-[11px] font-bold text-[#8A7F74]">Cargando el historial completo de deuda…</p>
+                        )}
+                        {errorHistorico && (
+                            <div className="flex flex-wrap items-center gap-3 text-[11px] font-bold text-red-700 bg-red-50 border border-red-100 rounded-[3px] px-4 py-3">
+                                <span>No se pudo cargar el historial completo; se muestra solo el rango de fechas seleccionado.</span>
+                                <button onClick={reintentarHistorico} className="px-3 py-1.5 rounded-[3px] border border-red-200 bg-white hover:bg-red-50 font-black uppercase tracking-widest">Reintentar</button>
+                            </div>
+                        )}
+
                         <div className="grid gap-4">
-                            {incomeRecords.filter(h => {
-                                const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
-                                return (h.total || 0) - paid > 0;
-                            }).map(h => {
-                                const paid = (h.payments || []).reduce((s,p)=>s+(Number(p.amount) || 0),0) + ((h.paid && !h.payments ? h.paid : 0) || 0);
-                                const pending = (h.total || 0) - paid; 
+                            {deudores.map(h => {
+                                const pending = saldoPendienteRegistro(h);
                                 return (
                                     <div key={h.id} className="p-6 bg-white rounded-[3px] border border-red-100 hover:shadow-md transition-all flex flex-col md:flex-row justify-between items-center gap-6">
                                         <div className="flex items-center gap-4 w-full md:w-auto">
@@ -606,6 +640,18 @@ export default function FinanceCenter({
                                                 <span className="text-[11px] font-black text-red-400 uppercase tracking-widest block">Saldo</span>
                                                 <p className="font-black text-red-500 text-2xl tracking-tighter">${pending.toLocaleString()}</p>
                                             </div>
+                                            <button
+                                                onClick={() => onOpenAbonoModal?.(h, pending)}
+                                                className="flex items-center gap-2 px-5 py-3 bg-white border border-[#D9D2C7] hover:border-[#46523C] text-[#241F1B] text-[11px] font-black uppercase tracking-widest rounded-[3px] transition-all"
+                                            >
+                                                <CreditCard size={16}/> Registrar pago
+                                            </button>
+                                            <button
+                                                onClick={() => setCxcRecord(h)}
+                                                className="flex items-center gap-2 px-5 py-3 bg-[#5F7A61] hover:bg-[#46523C] text-white text-[11px] font-black uppercase tracking-widest rounded-[3px] transition-all"
+                                            >
+                                                <QrCode size={16}/> Cobrar MP
+                                            </button>
                                             <button 
                                                 onClick={()=>{
                                                     const patientId = h.patientId || Object.keys(patientRecords).find(k => patientRecords[k]?.personal?.legalName === h.patientName);
@@ -926,6 +972,15 @@ export default function FinanceCenter({
                         };
                     }));
                 }}
+            />
+            <CxcPaymentModal
+                record={cxcRecord}
+                onClose={() => setCxcRecord(null)}
+                notify={notify}
+                sendWhatsApp={sendWhatsApp}
+                getPatientPhone={getPatientPhone}
+                patientRecords={patientRecords}
+                onRefresh={refrescarHistorico}
             />
         </div>
     );

@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: mp-lab-webhook
+ * Chronoa Solutions — Edge Function: mp-lab-webhook
  * ====================================================
  * Webhook de MercadoPago para gestionar suscripciones Lab Pro.
  * 
@@ -41,7 +41,7 @@ serve(async (req) => {
         // Las URLs de webhook deben estar registradas en el dashboard de MercadoPago
         // tras configurar MP_WEBHOOK_SECRET; sin el header firmado la petición se rechaza.
         const rawBody = await req.text();
-        const signature = await verifyMercadoPagoSignature(req, rawBody);
+        const signature = await verifyMercadoPagoSignature(req);
         if (!signature.ok) {
             return new Response(
                 JSON.stringify({ error: "Firma inválida" }),
@@ -49,7 +49,23 @@ serve(async (req) => {
             );
         }
         const body = JSON.parse(rawBody);
-        const { type, data } = body;
+        const { type } = body;
+
+        // El data.id firmado es la fuente de verdad; el body no está firmado.
+        const signedDataId = String(signature.dataId || "").trim();
+        const bodyDataId = body?.data?.id != null ? String(body.data.id).trim() : "";
+        if (!signedDataId) {
+            return new Response(JSON.stringify({ error: "Notificación sin data.id firmado" }), {
+                status: 400,
+                headers: { ...corsHeaders, "Content-Type": "application/json" }
+            });
+        }
+        if (bodyDataId && bodyDataId.toLowerCase() !== signedDataId.toLowerCase()) {
+            return new Response(JSON.stringify({ error: "data.id no coincide con la firma" }), {
+                status: 400,
+                headers: { ...corsHeaders, "Content-Type": "application/json" }
+            });
+        }
 
         // Solo procesamos eventos de preapproval (suscripciones)
         if (type !== "preapproval") {
@@ -58,7 +74,7 @@ serve(async (req) => {
             });
         }
 
-        const preapprovalId = data?.id;
+        const preapprovalId = signedDataId;
         if (!preapprovalId || !MP_ACCESS_TOKEN) {
             return new Response(JSON.stringify({ error: "Missing preapproval_id or MP token" }), {
                 status: 400,

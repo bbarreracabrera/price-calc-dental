@@ -1,14 +1,11 @@
 import React, { useState, useMemo } from 'react';
-import { Search, Plus, AlertTriangle, Box, Minus, Edit3, PackageOpen, Barcode, Archive, PlayCircle, Clock, AlertCircle, ShoppingCart } from 'lucide-react';
-import { supabase } from '../supabase';
-import { useDialog } from './DialogProvider';
+import { Search, Plus, AlertTriangle, Box, Minus, Edit3, PackageOpen, Barcode, Archive, PlayCircle, Clock, AlertCircle } from 'lucide-react';
 
 export default function InventoryView({
-    themeMode, t, inventory, setInventory, 
+    inventory, setInventory,
     inventorySearch, setInventorySearch, setNewItem, setModal, saveToSupabase,
-    session, team, notify, config
+    session, notify
 }) {
-    const { prompt } = useDialog();
     const [activeFilter, setActiveFilter] = useState('all'); // 'all', 'lowStock', 'nearExpiry'
 
     const getFilteredInventory = useMemo(() => {
@@ -52,6 +49,7 @@ export default function InventoryView({
             if (useBatchIndex >= 0) {
                 batches[useBatchIndex] = { ...batches[useBatchIndex], qty: batches[useBatchIndex].qty + 1 };
             } else {
+                // eslint-disable-next-line react-hooks/purity -- id generado al ejecutar la acción del usuario, no durante el render
                 batches.push({ ...sourceBatch, id: 'b_' + Date.now(), qty: 1, status: 'en_uso' });
             }
 
@@ -96,49 +94,6 @@ export default function InventoryView({
             setInventory(inventory.map(i => i.id === updatedItem.id ? updatedItem : i));
             await saveToSupabase('inventory', updatedItem.id, updatedItem);
             notify('Unidad descontada del lote', 'success');
-        }
-    };
-
-    const handleQuickOrder = async (item) => {
-        let phone = config?.phone_comercial || '';
-
-        if (!phone || phone.trim() === '') {
-            const userPhone = await prompt(
-                "Para coordinar el despacho por WhatsApp, ingresa tu número de contacto:",
-                '',
-                { placeholder: '+56912345678' }
-            );
-            
-            if (!userPhone || userPhone.trim() === '') {
-                notify("Necesitamos un teléfono para procesar la orden.", 'info');
-                return;
-            }
-            phone = userPhone;
-        }
-
-        const orderAmount = (item.min || 5) * 2;
-        const orderDetail = {
-            item_name: item.name,
-            quantity: orderAmount,
-            unit: item.unit || 'u',
-            clinic_email: session?.user?.email,
-            phone_contact: phone,
-            request_date: new Date().toISOString()
-        };
-
-        try {
-            const { error } = await supabase.from('supply_orders').insert([{
-                admin_email: session?.user?.email,
-                order_details: orderDetail,
-                total_amount: 0,
-                status: 'pending'
-            }]);
-
-            if (error) throw error;
-            notify(`Orden enviada. Te contactaremos al ${phone}`, 'success');
-        } catch (error) {
-            console.error("Error:", error);
-            notify("Error al enviar la orden.", 'error');
         }
     };
 
@@ -244,16 +199,6 @@ export default function InventoryView({
                                                         </span>
                                                     </div>
                                                     
-                                                    {/* BOTÓN DE REPOSICIÓN B2B (Solo aparece si el stock es bajo) */}
-                                                    {isLow && (
-                                                        <button 
-                                                            onClick={() => handleQuickOrder(item)}
-                                                            className="flex items-center gap-1.5 px-3 py-1 bg-[#d8f0d8] text-[#3d5a3d] border border-[#9fdca4] hover:bg-[#c1e8c1] rounded-[3px] text-[11px] font-black uppercase tracking-widest transition-all shadow-sm"
-                                                        >
-                                                            <ShoppingCart size={12} />
-                                                            Reabastecer con Supply
-                                                        </button>
-                                                    )}
                                                     {totalStock > 0 && !batches.length && (
                                                         <button 
                                                             onClick={() => handleConsume(item, null)}

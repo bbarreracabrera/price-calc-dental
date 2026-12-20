@@ -1,15 +1,15 @@
 // src/components/DSDStudio.jsx
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import {
-    X, RotateCw, Sun, Contrast, Download, Save,
-    Grid3x3, Minus, Plus, Move, Zap, Palette, Settings, Presentation,
+    X, Download, Save,
+    Minus, Move, Palette, Presentation,
     PenTool, Square, Type, Eraser, Ruler, Check,
-    AlertCircle, RefreshCw, Upload, Loader, Target, HelpCircle,
-    ChevronRight, ChevronLeft, CheckCircle, Circle
+    AlertCircle, RefreshCw, Loader, Target, Circle
 } from 'lucide-react';
 import {
     calculateToothBoxes, calculateSmileCurve, generateProportionReport
 } from '../utils/dsdProportions';
+import { getToothShapeType } from '../utils/dsdFdi';
 import { getAllSmileStyles, getSmileStyle } from '../utils/smileStyles';
 import DSDPresentationMode from './DSDPresentationMode';
 import DSDAssistant from './DSDAssistant';
@@ -32,14 +32,13 @@ const STEPS = [
 
 export default function DSDStudio({
     imageUrl,
+    imagePath,
     onClose,
     onSave,
     onDownload,
     patientName,
-    projectImages = [],
-    onSwitchImage,
-    currentImageId,
-    supabase
+    supabase,
+    notify: notifyProp
 }) {
     // --- REFERENCIAS ---
     const canvasRef = useRef(null);
@@ -75,7 +74,7 @@ export default function DSDStudio({
         proportionGrid: false,
         toothShapes: false,
     });
-    const [overlayOpacity, setOverlayOpacity] = useState(0.5);
+    const [overlayOpacity] = useState(0.5);
     const [overlayPositions, setOverlayPositions] = useState({
         midline: 0.5,
         interpupillary: 0.25,
@@ -108,12 +107,12 @@ export default function DSDStudio({
 
     // --- UI ---
     const [showAssistant, setShowAssistant] = useState(false);
-    const [showHelper, setShowHelper] = useState(false);
-    const [autoDesignGenerated, setAutoDesignGenerated] = useState(false);
+    const [, setAutoDesignGenerated] = useState(false);
 
     // --- NOTIFICACIÓN ---
     const notify = (msg, type = 'info') => {
-        if (window.notify) window.notify(msg, type);
+        if (typeof notifyProp === 'function') notifyProp(msg, type);
+        else if (window.notify) window.notify(msg, type);
         else alert(msg);
     };
 
@@ -132,13 +131,22 @@ export default function DSDStudio({
         const loadImage = async () => {
             try {
                 let urlToLoad = imageUrl;
-                if (supabase && imageUrl.includes('supabase.co')) {
-                    const { data, error } = await supabase.storage
-                        .from('patient-images')
-                        .download(imageUrl.split('/').pop());
-                    if (error) throw error;
-                    const objectURL = URL.createObjectURL(data);
-                    urlToLoad = objectURL;
+                if (supabase) {
+                    // Bucket privado: firmar por el path real de la ficha.
+                    // Antes se hacía download(imageUrl.split('/').pop()), que
+                    // perdía el prefijo patientId/ y fallaba en diseños DSD.
+                    let storagePath = imagePath || null;
+                    if (!storagePath && imageUrl?.includes('supabase.co')) {
+                        const m = String(imageUrl).match(/\/patient-images\/(.+?)(?:\?|$)/);
+                        if (m) storagePath = decodeURIComponent(m[1]);
+                    }
+                    if (storagePath) {
+                        const { data, error } = await supabase.storage
+                            .from('patient-images')
+                            .createSignedUrl(storagePath, 300);
+                        if (error || !data?.signedUrl) throw error || new Error('No se pudo firmar la URL de la imagen');
+                        urlToLoad = data.signedUrl;
+                    }
                 }
 
                 const response = await fetch(urlToLoad, { credentials: 'include' });
@@ -169,11 +177,13 @@ export default function DSDStudio({
         };
 
         loadImage();
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- incluir drawCanvas/notify reiniciaría la carga de la imagen en cada render
     }, [imageUrl, supabase]);
 
     // --- REDIBUJAR ---
     useEffect(() => {
         if (imageLoaded) drawCanvas();
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- drawCanvas usa exactamente estos estados; agregarlo re-dispara el render
     }, [
         imageLoaded,
         brightness, contrast, saturation, rotation, scale, pan,
@@ -248,7 +258,7 @@ export default function DSDStudio({
         // Siluetas dentales
         if (overlays.toothShapes && teethBoxes.length > 0) {
             ctx.save();
-            drawToothShapes(ctx, canvas);
+            drawToothShapes(ctx);
             ctx.restore();
         }
 
@@ -262,6 +272,7 @@ export default function DSDStudio({
             drawShape(ctx, currentDrawing);
             ctx.restore();
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- drawOverlays/drawToothShapes se definen después y dependen de estos mismos estados
     }, [imageLoaded, brightness, contrast, saturation, rotation, scale, pan,
         overlays, overlayOpacity, overlayPositions,
         proportionTheory, referenceWidth, pixelPerMM,
@@ -368,7 +379,7 @@ export default function DSDStudio({
         }
     };
 
-    const drawToothShapes = (ctx, canvas) => {
+    const drawToothShapes = (ctx) => {
         const style = getSmileStyle(selectedStyleId);
         if (!style || !style.toothShapes) return;
 
@@ -383,13 +394,9 @@ export default function DSDStudio({
         ctx.fillStyle = '#FFF';
 
         boxes.forEach(box => {
-            const toothId = box.id;
-            let toothType = 'central';
-            if (toothId >= 12 && toothId <= 22) toothType = 'central';
-            else if (toothId >= 13 && toothId <= 23) toothType = 'lateral';
-            else if (toothId >= 14 && toothId <= 24) toothType = 'canine';
-            else if (toothId >= 15 && toothId <= 25) toothType = 'premolar';
-            else if (toothId >= 16 && toothId <= 26) toothType = 'molar';
+            // FDI explícito: 11/21 central, 12/22 lateral, 13/23 canino,
+            // 14/24 y 15/25 premolares, 16/26 a 18/28 molares.
+            const toothType = getToothShapeType(box.id);
 
             const shapePoints = style.toothShapes[toothType];
             if (!shapePoints) return;
@@ -580,7 +587,6 @@ export default function DSDStudio({
         // Extraer puntos del asistente
         const midline = referencePoints.midline || [{ x: w * 0.5, y: 0 }, { x: w * 0.5, y: h }];
         const commissure = referencePoints.commissure || [{ x: w * 0.2, y: h * 0.65 }, { x: w * 0.8, y: h * 0.65 }];
-        const toothBounds = referencePoints.tooth_bounds || [{ x: w * 0.25, y: h * 0.55 }, { x: w * 0.75, y: h * 0.55 }];
         const toothHeight = referencePoints.tooth_height || [{ x: w * 0.5, y: h * 0.55 }, { x: w * 0.5, y: h * 0.45 }];
 
         // Calcular posiciones
@@ -682,18 +688,6 @@ export default function DSDStudio({
         }
     };
 
-    const handleNextStep = () => {
-        if (currentStep < STEPS.length - 1) {
-            setCurrentStep(currentStep + 1);
-        }
-    };
-
-    const handlePrevStep = () => {
-        if (currentStep > 0) {
-            setCurrentStep(currentStep - 1);
-        }
-    };
-
     // --- OTRAS ACCIONES ---
     const resetView = () => {
         setBrightness(100);
@@ -711,9 +705,29 @@ export default function DSDStudio({
         });
     };
 
+    // Export: toda imagen descargada/guardada lleva una banda de simulación.
+    const getExportDataUrl = () => {
+        const src = canvasRef.current;
+        if (!src) return null;
+        const out = document.createElement('canvas');
+        out.width = src.width;
+        out.height = src.height;
+        const ctx = out.getContext('2d');
+        ctx.drawImage(src, 0, 0);
+        const bandH = Math.max(26, Math.round(out.height * 0.045));
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+        ctx.fillRect(0, out.height - bandH, out.width, bandH);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `bold ${Math.max(11, Math.round(bandH * 0.42))}px Arial`;
+        ctx.fillText('SIMULACIÓN 2D · Guía editable · No predice el resultado clínico', out.width / 2, out.height - bandH / 2);
+        return out.toDataURL('image/png');
+    };
+
     const handleDownload = () => {
         if (canvasRef.current) {
-            const dataUrl = canvasRef.current.toDataURL('image/png');
+            const dataUrl = getExportDataUrl();
             if (onDownload) {
                 onDownload(dataUrl);
             } else {
@@ -729,7 +743,7 @@ export default function DSDStudio({
 
     const handleSave = () => {
         if (canvasRef.current && onSave) {
-            onSave(canvasRef.current.toDataURL('image/png'));
+            onSave(getExportDataUrl());
         } else if (canvasRef.current && !onSave) {
             handleDownload();
         } else {
@@ -784,12 +798,6 @@ export default function DSDStudio({
             setPresentationMode(true);
         } else {
             notify('No hay imagen para presentar', 'error');
-        }
-    };
-
-    const handleSwitchImage = (imgId) => {
-        if (onSwitchImage) {
-            onSwitchImage(imgId);
         }
     };
 
@@ -868,21 +876,24 @@ export default function DSDStudio({
                         </div>
 
                         <div className="space-y-2">
-                            <label className="text-gray-300 text-xs">Teoría de Proporciones</label>
+                            <label className="text-gray-300 text-xs">Guía de proporciones (referencia editable)</label>
                             <select
                                 value={proportionTheory}
                                 onChange={(e) => setProportionTheory(e.target.value)}
                                 className="w-full bg-gray-700 text-white rounded p-2 text-sm"
                             >
-                                <option value="RED">RED Proportion</option>
-                                <option value="GOLDEN">Golden Proportion</option>
-                                <option value="CHU">Chu Proportion</option>
-                                <option value="PDI">PDI</option>
+                                <option value="RED">RED (recurrente)</option>
+                                <option value="GOLDEN">Áurea (guía)</option>
+                                <option value="CHU">Chu (guía)</option>
+                                <option value="PDI">PDI (ancho/alto)</option>
                             </select>
                         </div>
                         <div className="space-y-2">
-                            <label className="text-gray-300 text-xs">Ancho de referencia (mm): {referenceWidth}</label>
+                            <label className="text-gray-300 text-xs">Ancho del incisivo central (mm): {referenceWidth}</label>
                             <input type="number" min="4" max="12" value={referenceWidth} onChange={(e) => setReferenceWidth(Number(e.target.value))} className="w-full bg-gray-700 text-white rounded p-1" />
+                            <p className="text-[10px] leading-snug text-gray-400">
+                                Guías editables: no son universales ni predicen el resultado clínico. Calibración actual estimada (10,4 mm promedio) hasta ingresar una medida conocida del paciente.
+                            </p>
                         </div>
 
                         {pixelPerMM && (
@@ -1301,11 +1312,8 @@ export default function DSDStudio({
                     patientName={patientName}
                     selectedStyle={selectedStyleId}
                     onClose={() => setPresentationMode(false)}
-                    onDownload={(styleId) => {
-                        const link = document.createElement('a');
-                        link.href = presentationImage;
-                        link.download = `DSD_${styleId}_${Date.now()}.png`;
-                        link.click();
+                    onDownload={() => {
+                        handleDownload();
                     }}
                 />
             )}

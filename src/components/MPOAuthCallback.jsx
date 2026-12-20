@@ -11,6 +11,9 @@ export default function MPOAuthCallback() {
             const params = new URLSearchParams(window.location.search);
             const code = params.get('code');
             const error = params.get('error');
+            const state = params.get('state');
+            const expectedState = sessionStorage.getItem('mp_oauth_state');
+            sessionStorage.removeItem('mp_oauth_state');
 
             if (error) {
                 setStatus('error');
@@ -21,6 +24,11 @@ export default function MPOAuthCallback() {
             if (!code) {
                 setStatus('error');
                 setMessage('No se recibió el código de autorización.');
+                return;
+            }
+            if (!state || !expectedState || state !== expectedState) {
+                setStatus('error');
+                setMessage('La conexión no corresponde a una autorización iniciada en este navegador. Intenta conectar nuevamente desde Ajustes.');
                 return;
             }
 

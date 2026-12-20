@@ -4,6 +4,7 @@ import { X, Copy, Check, ExternalLink, FileText } from 'lucide-react';
 
 export default function BoletaAssistantModal({ isOpen, onClose, payment, patient, onMarkEmitted }) {
     const [copied, setCopied] = useState({});
+    const [errorMsg, setErrorMsg] = useState('');
 
     if (!isOpen || !payment) return null;
 
@@ -25,33 +26,22 @@ export default function BoletaAssistantModal({ isOpen, onClose, payment, patient
 
     const handleMarkEmitted = async () => {
         const hoy = new Date().toISOString();
-        // B4: marcar los abonos concretos dentro del JSONB (payments) además
-        // de las columnas boleta_emitida / boleta_fecha del registro.
+        const abonoIds = payment.abonoIds || [];
         const abonosIdx = payment.abonosIdx || [];
-        let newData = { ...payment };
-        delete newData.id;
-        delete newData.boleta_emitida;
-        delete newData.boleta_fecha;
-        delete newData.montoBoleta;
-        delete newData.abonosIdx;
-        delete newData.esGrupo;
-        delete newData.nAbonos;
-        let todosBoletados = !newData.payments || newData.payments.length === 0;
-        if (Array.isArray(newData.payments) && abonosIdx.length > 0) {
-            const marcados = new Set(abonosIdx);
-            newData.payments = newData.payments.map((p, i) => marcados.has(i) && !p.boleta_emitida
-                ? { ...p, boleta_emitida: true, boleta_fecha: hoy }
-                : p);
-            todosBoletados = newData.payments.length > 0 && newData.payments.every(p => p.boleta_emitida);
+        setErrorMsg('');
+        // RPC atómica: marca por id estable (fallback índice solo para legacy)
+        // y evita que otro abono concurrente se pierda con un upsert del JSONB.
+        const { data: res, error } = await supabase.rpc('cxc_mark_abonos_boleta', {
+            p_financial_id: payment.id,
+            p_abono_ids: abonoIds,
+            p_abono_idx: abonosIdx,
+            p_fecha: hoy,
+        });
+        if (error || !res?.ok) {
+            console.error('Error marcando boleta:', error || res);
+            setErrorMsg('No se pudo marcar la boleta. Revisa tu conexión e intenta de nuevo.');
+            return;
         }
-        await supabase
-            .from('financials')
-            .update({
-                data: newData,
-                boleta_emitida: payment.boleta_emitida || todosBoletados,
-                boleta_fecha: payment.boleta_fecha || hoy,
-            })
-            .eq('id', payment.id);
         if (onMarkEmitted) onMarkEmitted(payment.id, abonosIdx);
         onClose();
     };
@@ -95,12 +85,13 @@ export default function BoletaAssistantModal({ isOpen, onClose, payment, patient
                     >
                         <ExternalLink size={16} /> Abrir portal SII
                     </button>
-                    <button
-                        onClick={handleMarkEmitted}
+                <button
+                    onClick={handleMarkEmitted}
                         className="w-full py-3 bg-[#46523C] hover:bg-[#36402F] text-white font-black text-sm rounded-[3px] flex items-center justify-center gap-2 transition-colors"
                     >
-                        <Check size={16} /> Ya emití la boleta — marcar como completada
-                    </button>
+                    <Check size={16} /> Ya emití la boleta — marcar como completada
+                </button>
+                {errorMsg && <p className="mt-2 text-[11px] font-bold text-red-600">{errorMsg}</p>}
                     <button
                         onClick={onClose}
                         className="w-full py-3 border border-[#D9D2C7] rounded-[3px] font-black text-sm text-[#241F1B] hover:bg-[#D9D2C7]/30 transition-colors"

@@ -47,7 +47,7 @@ function json(body: unknown, status = 200) {
 // La URL real de las back_urls usa SIEMPRE el Origin del request cuando existe
 // (mismo origen desde el que se inició el pago), porque el flujo debe volver a
 // la reserva pública que lo inició.
-const DEFAULT_FRONTEND_URL = "https://shiningclouddental.vercel.app";
+const DEFAULT_FRONTEND_URL = "https://chronoasolutions.cl";
 
 interface AppointmentData {
     status?: string;

@@ -57,7 +57,7 @@ export default function MainViewManager(props) {
         <main className={`flex-1 flex flex-col p-3 sm:p-4 md:p-6 lg:p-8 min-h-0 overflow-y-auto transition-all duration-300 ${isWorkspaceActive ? 'md:ml-20' : 'md:ml-20 lg:ml-64'}`}>
             <div className="md:hidden flex items-center justify-between mb-6 bg-white p-4 rounded-[3px] shadow-sm border border-stone-100">
                 <button onClick={() => setMobileMenuOpen(true)} className={`p-2 rounded-[3px] bg-[#FBFAF8] text-[#5C544D]`}><Menu /></button>
-                <span className="font-black text-lg tracking-tight">ShiningCloud <span className="text-[#8A7F74]">Dental</span></span>
+                <span className="font-black text-lg tracking-tight">Chronoa <span className="text-[#8A7F74]">Solutions</span></span>
                 <div className="w-8"></div>
             </div>
 
@@ -76,7 +76,7 @@ export default function MainViewManager(props) {
                         </div>
                     )
                 )}
-                {activeTab === 'dashboard' && <DashboardView config={config} userRole={userRole} themeMode={themeMode} t={t} totalCollected={totalCollected} totalExpenses={totalExpenses} netProfit={netProfit} chartData={chartData} todaysAppointments={todaysAppointments} setActiveTab={setActiveTab} setFinanceTab={setFinanceTab} setModal={setModal} openApptModal={openApptModal} setSelectedPatientId={setSelectedPatientId} setQuoteMode={setQuoteMode} lowStockItems={lowStockItems} pendingLabWorks={pendingLabWorks} expirationAlerts={expirationAlerts} incomeRecords={incomeRecords} />}
+                {activeTab === 'dashboard' && <DashboardView config={config} userRole={userRole} themeMode={themeMode} t={t} totalCollected={totalCollected} totalExpenses={totalExpenses} netProfit={netProfit} chartData={chartData} todaysAppointments={todaysAppointments} setActiveTab={setActiveTab} setFinanceTab={setFinanceTab} setModal={setModal} openApptModal={openApptModal} setSelectedPatientId={setSelectedPatientId} setQuoteMode={setQuoteMode} lowStockItems={lowStockItems} pendingLabWorks={pendingLabWorks} expirationAlerts={expirationAlerts} incomeRecords={incomeRecords} isLoading={isLoadingFinancials} />}
                 {activeTab === 'history' && (userRole === 'admin' || userRole === 'assistant' || userRole === 'dentist') && <FinanceCenter themeMode={themeMode} t={t} financeTab={financeTab} setFinanceTab={setFinanceTab} financialRecords={financialRecords} setFinancialRecords={setFinancialRecords} incomeRecords={incomeRecords} expenseRecords={expenseRecords} totalCollected={totalCollected} totalExpenses={totalExpenses} totalDebt={totalDebt} netProfit={netProfit} patientRecords={patientRecords} saveToSupabase={saveToSupabase} notify={notify} sendWhatsApp={sendWhatsApp} getPatientPhone={getPatientPhone} onOpenAbonoModal={onOpenAbonoModal} session={session} team={team} userRole={userRole} adminEmail={clinicOwner} isLoadingFinancials={isLoadingFinancials} hasOlderData={hasOlderData} dateRange={dateRange} setDateRange={setDateRange} handleGeneratePDF={handleGeneratePDF} />}
                 {activeTab === 'catalog' && (userRole === 'admin' || userRole === 'dentist') && <CatalogView themeMode={themeMode} t={t} catalog={catalog} setCatalog={setCatalog} clinicOwner={clinicOwner} session={session} setNewCatalogItem={setNewCatalogItem} setModal={setModal} saveToSupabase={saveToSupabase} notify={notify} />}
                 {activeTab === 'inventory' && (userRole === 'admin' || userRole === 'assistant' || userRole === 'dentist') && <InventoryView themeMode={themeMode} t={t} inventory={inventory} setInventory={setInventory} filteredInventory={filteredInventory} inventorySearch={inventorySearch} setInventorySearch={setInventorySearch} setNewItem={setNewItem} setModal={setModal} saveToSupabase={saveToSupabase} session={session} team={team} notify={notify} />}
@@ -85,8 +85,8 @@ export default function MainViewManager(props) {
                 {activeTab === 'help' && <HelpView />}
                 {activeTab === 'terms' && <LegalText />}
                 {activeTab === 'quote' && (userRole === 'admin' || userRole === 'dentist' || userRole === 'assistant') && <QuoteView themeMode={themeMode} t={t} quoteItems={quoteItems} setQuoteItems={setQuoteItems} newQuoteItem={newQuoteItem} setNewQuoteItem={setNewQuoteItem} catalog={catalog} patientRecords={patientRecords} sessionData={sessionData} setSessionData={setSessionData} getPatient={getPatient} savePatientData={savePatientData} saveToSupabase={saveToSupabase} notify={notify} generatePDF={handleGeneratePDF} setActiveTab={setActiveTab} adminEmail={clinicOwner} />}
-                {activeTab === 'agenda' && <AgendaView themeMode={themeMode} t={t} appointments={appointments} patientRecords={patientRecords} team={team} onOpenModal={(apptData) => { setNewAppt(apptData); setModal('appt'); }} onGoToPatient={(patientId) => { setSelectedPatientId(patientId); setActiveTab('ficha'); }} handleGeneratePDF={handleGeneratePDF} />}
-                {activeTab === 'clinical' && (userRole === 'admin' || userRole === 'dentist') && <PrescriptionView themeMode={themeMode} t={t} patientRecords={patientRecords} getPatient={getPatient} savePatientData={savePatientData} setPatientRecords={setPatientRecords} rxPatient={rxPatient} setRxPatient={setRxPatient} medInput={medInput} setMedInput={setMedInput} prescription={prescription} setPrescription={setPrescription} notify={notify} generatePDF={handleGeneratePDF} adminEmail={clinicOwner} config={config} setConfigLocal={setConfigLocal} saveToSupabase={saveToSupabase} />}
+                {activeTab === 'agenda' && <AgendaView themeMode={themeMode} t={t} appointments={appointments} patientRecords={patientRecords} team={team} onOpenModal={(apptData) => { setNewAppt(apptData); setModal('appt'); }} onGoToPatient={(patientId) => { setSelectedPatientId(patientId); setActiveTab('ficha'); }} handleGeneratePDF={handleGeneratePDF} onUpdateAppointment={props.onUpdateAppointment} />}
+{activeTab === 'clinical' && (userRole === 'admin' || userRole === 'dentist') && <PrescriptionView themeMode={themeMode} t={t} patientRecords={patientRecords} getPatient={getPatient} savePatientData={savePatientData} setPatientRecords={setPatientRecords} rxPatient={rxPatient} setRxPatient={setRxPatient} medInput={medInput} setMedInput={setMedInput} prescription={prescription} setPrescription={setPrescription} notify={notify} generatePDF={handleGeneratePDF} adminEmail={clinicOwner} config={config} setConfigLocal={setConfigLocal} saveToSupabase={saveToSupabase} session={session} />}
                 {activeTab === 'recalls' && (userRole === 'admin' || userRole === 'assistant') && <CRMView themeMode={themeMode} t={t} getRecalls={getRecalls} patientRecords={patientRecords} setActiveTab={setActiveTab} setSelectedPatientId={setSelectedPatientId} sendWhatsApp={sendWhatsApp} getPatientPhone={getPatientPhone} savePatientData={savePatientData} config={config} />}
                 {activeTab === 'supply' && (userRole === 'admin' || userRole === 'dentist') && <SupplyView orders={supplyOrders} catalog={catalog} onOrderCreate={handleOrderCreate} notify={notify} />}
                 {activeTab === 'sterilization' && (userRole === 'admin' || userRole === 'assistant' || userRole === 'dentist') && <SterilizationView themeMode={themeMode} t={t} sterilizationItems={sterilizationItems} setSterilizationItems={setSterilizationItems} saveToSupabase={saveToSupabaseWrapper} supabase={supabase} notify={notify} session={session} config={config} />}
@@ -180,6 +180,7 @@ export default function MainViewManager(props) {
                         consentText={consentText} setConsentText={setConsentText} modal={props.modal}
                         getPatient={getPatient} savePatientData={savePatientData}
                         setPatientRecords={setPatientRecords} setModal={setModal}
+                        openApptModal={openApptModal}
                         setQuoteItems={setQuoteItems} setPerioData={setPerioData}
                         restoreSnapshot={restoreSnapshot} savePerioSnapshot={savePerioSnapshot}
                         getPerioStats={getPerioStats} logAction={logAction}
@@ -187,6 +188,7 @@ export default function MainViewManager(props) {
                         notify={notify} sendWhatsApp={sendWhatsApp} setSelectedImg={setSelectedImg}
                         config={config}
                         financialRecords={financialRecords}
+                        setFinancialRecords={setFinancialRecords}
                         supabase={supabase}
                         // C3: la conversión presupuesto → agenda usa el flujo de citas existente
                         team={team} saveToSupabase={saveToSupabase} setAppointments={setAppointments}

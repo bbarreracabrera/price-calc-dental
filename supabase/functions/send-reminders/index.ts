@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: send-reminders
+ * Chronoa Solutions — Edge Function: send-reminders
  * =====================================================
  * Envía recordatorios automáticos de citas por email (Resend)
  *
@@ -85,6 +85,27 @@ serve(async (req) => {
     let skipped = 0;
     let failed = 0;
 
+    // Gate de consentimiento: solo se envían recordatorios si el paciente
+    // vinculado tiene emailReminders=true. Sin paciente vinculado o sin
+    // autorización registrada, se omite (fail-closed).
+    const patientIds = [...new Set((appointments || []).map(a => a.data?.patient_id).filter(Boolean).map(String))];
+    const prefsByKey = new Map<string, { emailReminders?: boolean }>();
+    if (patientIds.length > 0) {
+        const { data: patients, error: patientsError } = await supabase
+            .from('patients')
+            .select('id, admin_email, data')
+            .in('id', patientIds);
+        if (patientsError) {
+            console.error("[send-reminders] Error consultando autorizaciones:", patientsError.code || "unknown");
+            return new Response(JSON.stringify({ error: "No se pudo verificar autorizaciones; no se enviaron recordatorios." }), {
+                status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" },
+            });
+        }
+        for (const pt of patients || []) {
+            prefsByKey.set(`${pt.admin_email}|${String(pt.id)}`, pt.data?.communicationPrefs || {});
+        }
+    }
+
     for (const appt of appointments || []) {
         const d = appt.data || {};
         const patientEmail = d.patientEmail || d.email;
@@ -94,6 +115,8 @@ serve(async (req) => {
         const clinicName = d.clinicName || appt.admin_email?.split('@')[0] || 'tu clínica';
 
         if (!patientEmail) { skipped++; continue; }
+        const prefs = d.patient_id ? prefsByKey.get(`${appt.admin_email}|${String(d.patient_id)}`) : null;
+        if (!prefs || prefs.emailReminders !== true) { skipped++; continue; }
 
         const daysUntil = Math.round(
             (new Date(apptDate).getTime() - today.getTime()) / (1000 * 60 * 60 * 24)
@@ -184,7 +207,7 @@ body{margin:0;padding:0;background:#FDFBF7;font-family:-apple-system,BlinkMacSys
 .footer a{color:#5B6651;text-decoration:none}
 </style></head>
 <body><div class="wrapper">
-<div class="header"><div class="header-logo">ShiningCloud<span>Dental</span></div></div>
+<div class="header"><div class="header-logo">Chronoa<span>Dental</span></div></div>
 <div class="content">
 <div class="badge">Recordatorio de Cita</div>
 <h1 class="title">Hola ${firstName}, ${urgencyText}</h1>
@@ -196,7 +219,7 @@ body{margin:0;padding:0;background:#FDFBF7;font-family:-apple-system,BlinkMacSys
 </div>
 <p class="text" style="font-size:12px">¿Necesitas reagendar? Contáctanos directamente respondiendo este correo.</p>
 </div>
-<div class="footer"><p>Enviado por <strong>${clinicName}</strong> a través de ShiningCloud Dental<br>
-<a href="https://shiningclouddental.vercel.app">shiningclouddental.vercel.app</a></p></div>
+<div class="footer"><p>Enviado por <strong>${clinicName}</strong> a través de Chronoa Solutions<br>
+<a href="https://chronoasolutions.cl">chronoasolutions.cl</a></p></div>
 </div></body></html>`;
 }

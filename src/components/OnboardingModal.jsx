@@ -15,7 +15,7 @@ const SPECIALTIES = [
     'Otra especialidad',
 ];
 
-// Tanda 1 Shining Cloud Labs: especialidades típicas de un laboratorio
+// Tanda 1 Chronoa Lab: especialidades típicas de un laboratorio
 // protésico (auto-registro como tenant, modelo enlazado).
 const LAB_SPECIALTIES = [
     'Prótesis fija',
@@ -54,7 +54,7 @@ export default function OnboardingModal({ onSave }) {
                         <Cloud className="text-white" size={28} strokeWidth={2.5} />
                     </div>
                     <h1 className="text-3xl font-black text-[#241F1B] tracking-tight text-center">
-                        Bienvenido/a a <span className="text-[#46523C]">ShiningCloud</span>
+                        Bienvenido/a a <span className="text-[#46523C]">Chronoa</span>
                     </h1>
                     <p className="text-[#5E554E] text-sm font-medium mt-2 text-center">
                         Cuéntanos sobre tu espacio de trabajo para comenzar.

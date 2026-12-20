@@ -4,7 +4,7 @@ import { Html5QrcodeScanner, Html5QrcodeSupportedFormats } from "html5-qrcode";
 import { useDialog } from './DialogProvider';
 
 export default function AddItemModal({ 
-    themeMode, newItem, setNewItem, setModal, inventory, setInventory, saveToSupabase, supabase, notify,
+    newItem, setNewItem, setModal, inventory, setInventory, saveToSupabase, supabase, notify,
     session 
 }) {
     const { confirm } = useDialog();
@@ -46,7 +46,7 @@ export default function AddItemModal({
                 setShowScanner(false); 
                 scanner.clear();
                 if(typeof notify === 'function') notify("Código escaneado: " + decodedText);
-            }, (error) => {
+            }, () => {
                 // Errores silenciosos de lectura (normal mientras busca)
             });
         }

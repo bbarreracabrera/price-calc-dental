@@ -30,7 +30,7 @@ export const sendEmailReminder = async (patientEmail, patientName, date, time, c
             </div>
             <p style="font-size: 14px; color: #5E554E;">Si necesitas reagendar, por favor contáctanos con anticipación.</p>
             <hr style="border: 0; border-top: 1px solid #D9D2C7; margin: 30px 0;" />
-            <p style="font-size: 10px; color: #5E554E; text-align: center;">Enviado automáticamente por ShiningCloud Dental</p>
+            <p style="font-size: 10px; color: #5E554E; text-align: center;">Enviado automáticamente por Chronoa Solutions</p>
         </div>
     `;
 

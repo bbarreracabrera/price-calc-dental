@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Users, Star, MessageCircle, CalendarClock, ArrowRight, CheckCircle2, RefreshCw, PhoneOff, XCircle, History } from 'lucide-react';
 
 // C5: resultados de contacto de recall (CRM) — registro de 1 clic.
@@ -28,7 +28,7 @@ const nuevoRegistroContacto = (resultado) => ({
 });
 
 export default function CRMView({
-    themeMode, t, getRecalls, patientRecords,
+    getRecalls, patientRecords,
     setActiveTab, setSelectedPatientId, sendWhatsApp, getPatientPhone,
     savePatientData, config = {}
 }) {
@@ -40,6 +40,8 @@ export default function CRMView({
         const previos = Array.isArray(p?.recallContacts) ? p.recallContacts : [];
         savePatientData(patientId, { ...p, recallContacts: [nuevo, ...previos] });
     };
+
+    const [optInMsg, setOptInMsg] = useState('');
 
     return (
         <div className="space-y-8 animate-in fade-in pb-10">
@@ -67,6 +69,12 @@ export default function CRMView({
                     </div>
                 </div>
             </div>
+
+            {optInMsg && (
+                <div className="rounded-[3px] border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-bold text-amber-800">
+                    {optInMsg}
+                </div>
+            )}
 
             {/* --- ESTADO VACÍO (Si no hay pacientes a recuperar) --- */}
             {getRecalls.length === 0 ? (
@@ -152,6 +160,11 @@ export default function CRMView({
 
                                 <button onClick={()=>{
                                     // C5: plantilla editable desde Ajustes (config.data.wpRecallTemplate)
+                                    if (patientRecords[patientId]?.communicationPrefs?.marketingWhatsApp !== true) {
+                                        setOptInMsg('Sin autorización de marketing por WhatsApp para este paciente. Regístrala en la ficha → Consentimientos → Autorizaciones de contacto antes de contactar.');
+                                        return;
+                                    }
+                                    setOptInMsg('');
                                     const msg = buildRecallMessage(config, appt);
                                     sendWhatsApp(getPatientPhone(patientId, appt.name), msg);
                                 }}

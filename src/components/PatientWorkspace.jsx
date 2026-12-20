@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, useCallback } from 'react';
 import {
   ArrowLeft, User, FileQuestion, Activity, FileBarChart, FileText, FileSignature,
   ImageIcon, Mic, Calculator, Heart, Stethoscope, FolderOpen, Plus, MessageCircle,
@@ -103,8 +103,8 @@ export default function PatientWorkspace({
   micState, voiceBuffer, commitVoiceNotes, clearVoiceBuffer, undoLastVoice, strictMode, toggleStrictMode,
   newEvolution, setNewEvolution, activeFolder, setActiveFolder, uploading,
   consentTemplate, setConsentTemplate, consentText, setConsentText, modal,
-  getPatient, savePatientData, setModal, setQuoteItems,
-  financialRecords = [],
+  getPatient, savePatientData, setModal, openApptModal, setQuoteItems,
+  financialRecords = [], setFinancialRecords,
   setPerioData, restoreSnapshot, savePerioSnapshot, getPerioStats, logAction,
   handleGeneratePDF, handleImageUpload, notify, sendWhatsApp, setSelectedImg, config,
   supabase, appointments = [], isLoading = false,
@@ -118,7 +118,6 @@ export default function PatientWorkspace({
   const [especialidadesActivas, setEspecialidadesActivas] = useState([]);
   const [especialidadesManuales, setEspecialidadesManuales] = useState([]);
   const [menuEspecialidad, setMenuEspecialidad] = useState(false);
-  const contenidoRef = useRef(null);
 
   // ---------------------------------------------------------------------
   // Qué especialidades tiene realmente este paciente
@@ -151,7 +150,12 @@ export default function PatientWorkspace({
     return () => { vigente = false; };
   }, [selectedPatientId, db]);
 
-  useEffect(() => { setEspecialidadesManuales([]); }, [selectedPatientId]);
+  useEffect(() => {
+    // Diferido un tick: limpia las especialidades manuales al cambiar de
+    // paciente sin llamar a setState de forma síncrona dentro del efecto.
+    const timer = setTimeout(() => setEspecialidadesManuales([]), 0);
+    return () => clearTimeout(timer);
+  }, [selectedPatientId]);
 
   const especialidadesVisibles = useMemo(
     () => [...new Set([...especialidadesActivas, ...especialidadesManuales])],
@@ -176,7 +180,9 @@ export default function PatientWorkspace({
   const irA = useCallback((tab) => {
     setPatientTab(tab);
     setMenuAbierto(false);
-    contenidoRef.current?.scrollTo?.({ top: 0 });
+    // Scroll al inicio del contenido; se resuelve por id (en vez de ref) para
+    // no exponer una ref durante el render.
+    document.getElementById('patient-workspace-content')?.scrollTo?.({ top: 0 });
   }, [setPatientTab]);
 
   const abrirSeccion = useCallback((seccionId) => {
@@ -276,7 +282,9 @@ export default function PatientWorkspace({
     {
       id: 'agenda', label: 'Agendar', icono: Calendar,
       clase: 'bg-sky-soft text-sky border border-sky/25',
-      accion: () => setModal?.('appt'),
+      accion: () => (openApptModal
+        ? openApptModal({ patient_id: selectedPatientId, name: nombre })
+        : setModal?.('appt')),
     },
     {
       id: 'whatsapp', label: 'WhatsApp', icono: MessageCircle,
@@ -293,7 +301,7 @@ export default function PatientWorkspace({
       accion: () => {
         const tel = p.personal?.phone?.replace(/\D/g, '');
         if (!tel) return notify?.('El paciente no tiene teléfono registrado.');
-        window.location.href = `tel:+56${tel.replace(/^0/, '')}`;
+        window.location.assign(`tel:+56${tel.replace(/^0/, '')}`);
         return undefined;
       },
     },
@@ -307,8 +315,11 @@ export default function PatientWorkspace({
         p={p}
         irA={irA}
         citas={citasPaciente}
+        financialRecords={financialRecords}
         onNuevaEvolucion={abrirEvolucion}
-        onAgendar={() => setModal?.('appt')}
+        onAgendar={() => (openApptModal
+          ? openApptModal({ patient_id: selectedPatientId, name: nombre })
+          : setModal?.('appt'))}
       />
     ),
     personal: <PatientPersonalTab {...propsBase} sendWhatsApp={sendWhatsApp} config={config} />,
@@ -335,6 +346,7 @@ export default function PatientWorkspace({
         setPerioData={setPerioData} setModal={setModal} setToothModalData={setToothModalData}
         restoreSnapshot={restoreSnapshot} savePerioSnapshot={savePerioSnapshot}
         getPerioStats={getPerioStats}
+        odontogramType={odontogramType} setOdontogramType={setOdontogramType}
         config={config} logAction={logAction}
       />
     ),
@@ -344,7 +356,7 @@ export default function PatientWorkspace({
     endodontics: <EndodonticsTrackingTab {...propsBase} />,
     pra: <PRATab {...propsBase} />,
     cariogram: <CariogramTab {...propsBase} />,
-    quotes: <ActiveQuotesTab {...propsBase} setQuoteItems={setQuoteItems} setActiveTab={setActiveTab} financialRecords={financialRecords} generatePDF={handleGeneratePDF} catalog={catalog} team={team} appointments={appointments} setAppointments={setAppointments} saveToSupabase={saveToSupabase} />,  
+    quotes: <ActiveQuotesTab {...propsBase} setQuoteItems={setQuoteItems} setActiveTab={setActiveTab} financialRecords={financialRecords} setFinancialRecords={setFinancialRecords} generatePDF={handleGeneratePDF} catalog={catalog} team={team} appointments={appointments} setAppointments={setAppointments} saveToSupabase={saveToSupabase} session={session} />,
     consent: (
       <PatientConsentTab
         {...propsBase}
@@ -360,8 +372,9 @@ export default function PatientWorkspace({
       <PatientImagesTab
         {...propsBase}
         activeFolder={activeFolder} setActiveFolder={setActiveFolder}
-        uploading={uploading} handleImageUpload={handleImageUpload}
-        setSelectedImg={setSelectedImg} config={config} saveToSupabase={savePatientData}
+          uploading={uploading} handleImageUpload={handleImageUpload}
+          setSelectedImg={setSelectedImg} config={config} saveToSupabase={savePatientData}
+          logAction={logAction}
       />
     ),
     dsd: (
@@ -642,7 +655,7 @@ export default function PatientWorkspace({
         )}
 
         <main
-          ref={contenidoRef}
+          id="patient-workspace-content"
           className="min-w-0 flex-1 overflow-y-auto rounded-[3px] border border-line bg-surface p-4 shadow-card custom-scrollbar lg:p-6"
         >
           {subPestanas.length > 1 && (

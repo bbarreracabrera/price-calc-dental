@@ -163,7 +163,6 @@ export function buildDicomVolume(bytes) {
     const spacingTag = multiDS(ds, 'x00280030');
     const sliceThickness = firstNum(ds, 'x00180050');
     const sliceGap = firstNum(ds, 'x00180088');
-    const ipp = multiDS(ds, 'x00200032');
     const iop = multiDS(ds, 'x00200037');
     const modality = (ds.string('x00080060') || '').trim();
     const patientName = (ds.string('x00100010') || '').replace(/\^/g, ' ').trim();

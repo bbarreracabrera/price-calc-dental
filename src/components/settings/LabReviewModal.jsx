@@ -3,7 +3,7 @@ import { supabase } from '../../supabase';
 import { X, Star, Loader2, Save, MessageSquare, FlaskConical } from 'lucide-react';
 
 /**
- * Tanda 3 Shining Cloud Labs — Evaluar laboratorio (T3-3, lado clínica)
+ * Tanda 3 Chronoa Lab — Evaluar laboratorio (T3-3, lado clínica)
  * ====================================================================
  * Modal boutique con 5 estrellas clicables + comentario opcional +
  * categorías (calidad, puntualidad, comunicación). Guard: solo se abre

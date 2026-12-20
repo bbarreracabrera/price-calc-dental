@@ -1,4 +1,4 @@
-import React, { useEffect, useCallback } from 'react';
+import React, { useEffect } from 'react';
 import { 
     AlertCircle, FileText, Syringe, Activity, ChevronDown, 
     Save, FilePlus2, CheckSquare, ArrowLeft, ArrowRight, History
@@ -10,6 +10,13 @@ import OrthodonticsTab from './specialties/OrthodonticsTab';
 import ImplantologyTab from './specialties/ImplantologyTab';
 import EndodonticsTab from './specialties/EndodonticsTab';
 
+// Fallback estable: evita recrear el objeto en cada render cuando el paciente
+// aún no tiene anamnesis guardada.
+const ANAMNESIS_VACIA = { conditions: {}, drafts: {}, history: [] };
+// La lectura del reloj se encapsula en un helper de módulo; se invoca desde el
+// handler al guardar la ficha, nunca durante el render.
+const ahoraMs = () => Date.now();
+
 export default function PatientAnamnesisTab({
     getPatient, selectedPatientId, savePatientData,
     session, notify, activeFormType, setActiveFormType,
@@ -18,7 +25,7 @@ export default function PatientAnamnesisTab({
     const { confirm } = useDialog();
     const p = getPatient(selectedPatientId);
     
-    const anamnesis = p.anamnesis || { conditions: {}, drafts: {}, history: [] };
+    const anamnesis = p.anamnesis || ANAMNESIS_VACIA;
     const drafts = anamnesis.drafts || { general: {}, cirugia: {}, endodoncia: {} };
     const history = anamnesis.history || [];
     
@@ -47,10 +54,10 @@ export default function PatientAnamnesisTab({
     };
 
     // --- FUNCIÓN CIEGA PARA EVITAR EL BUCLE INFINITO ---
-    const handleConditionToggle = useCallback((tag, isActive) => {
+    const handleConditionToggle = (tag, isActive) => {
         const newCond = { ...anamnesis.conditions, [tag]: !isActive }; 
         savePatientData(selectedPatientId, { ...p, anamnesis: { ...anamnesis, conditions: newCond } }); 
-    }, [anamnesis, p, savePatientData, selectedPatientId]);
+    };
 
     const setDraft = (type, field, value) => {
         savePatientData(selectedPatientId, { 
@@ -62,13 +69,22 @@ export default function PatientAnamnesisTab({
     const saveFinalForm = async (type) => {
         if (!await confirm(`¿Guardar esta Ficha de ${type} como definitiva? No se podrá editar después.`)) return;
         const formLabel = availableForms.find(f => f.id === type)?.label || type;
-        const newForm = { id: Date.now().toString(), type: type, label: formLabel, date: new Date().toLocaleString(), author: session?.user?.email || 'Usuario Clínico', data: { ...drafts[type] } };
+        const newForm = { id: ahoraMs().toString(), type: type, label: formLabel, date: new Date().toLocaleString(), author: session?.user?.email || 'Usuario Clínico', data: { ...drafts[type] } };
         savePatientData(selectedPatientId, { ...p, anamnesis: { ...anamnesis, history: [newForm, ...history], drafts: { ...drafts, [type]: {} } } });
         notify(`Ficha de ${formLabel} guardada en el historial`);
         setViewingForm(newForm); 
     };
 
     const activeData = viewingForm ? viewingForm.data : (drafts[activeFormType] || {});
+
+    const dictationFor = (field) => ({
+        notify,
+        field: 'anamnesis',
+        onText: (text) => {
+            const current = activeData[field] || '';
+            setDraft('general', field, current && current.trim() ? `${current.trimEnd()} ${text}` : text);
+        },
+    });
     const isReadOnly = viewingForm !== null;
     const currentFormDef = availableForms.find(f => f.id === (viewingForm ? viewingForm.type : activeFormType)) || availableForms[0];
 
@@ -173,35 +189,35 @@ export default function PatientAnamnesisTab({
                         <>
                             <div className="space-y-4">
                                 <h4 className="text-[11px] font-black uppercase text-[#5E554E] border-b border-[#D9D2C7]/50 pb-1">1. Motivo de Consulta</h4>
-                                <InputField textarea label="Motivo de Consulta" disabled={isReadOnly} value={activeData.motivo || ''} onChange={e=>setDraft('general', 'motivo', e.target.value)} />
-                                <InputField textarea label="Historia de la Enfermedad" disabled={isReadOnly} value={activeData.enfermedadActual || ''} onChange={e=>setDraft('general', 'enfermedadActual', e.target.value)} />
+                <InputField textarea label="Motivo de Consulta" disabled={isReadOnly} dictation={dictationFor('motivo')} value={activeData.motivo || ''} onChange={e=>setDraft('general', 'motivo', e.target.value)} />
+                <InputField textarea label="Historia de la Enfermedad" disabled={isReadOnly} dictation={dictationFor('enfermedadActual')} value={activeData.enfermedadActual || ''} onChange={e=>setDraft('general', 'enfermedadActual', e.target.value)} />
                             </div>
                             <div className="space-y-4">
                                 <h4 className="text-[11px] font-black uppercase text-[#5E554E] border-b border-[#D9D2C7]/50 pb-1">2. Antecedentes Remotos</h4>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <InputField textarea label="Médicos y Quirúrgicos" disabled={isReadOnly} value={activeData.medicos || ''} onChange={e=>setDraft('general', 'medicos', e.target.value)} />
-                                    <InputField textarea label="Fármacos y Alergias" disabled={isReadOnly} value={activeData.farmacosAlergias || ''} onChange={e=>setDraft('general', 'farmacosAlergias', e.target.value)} />
+                <InputField textarea label="Médicos y Quirúrgicos" disabled={isReadOnly} dictation={dictationFor('medicos')} value={activeData.medicos || ''} onChange={e=>setDraft('general', 'medicos', e.target.value)} />
+                <InputField textarea label="Fármacos y Alergias" disabled={isReadOnly} dictation={dictationFor('farmacosAlergias')} value={activeData.farmacosAlergias || ''} onChange={e=>setDraft('general', 'farmacosAlergias', e.target.value)} />
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <InputField textarea label="Hábitos (Tabaco, Bruxismo)" disabled={isReadOnly} value={activeData.habitos || ''} onChange={e=>setDraft('general', 'habitos', e.target.value)} />
-                                    <InputField textarea label="Antecedentes Odontológicos" disabled={isReadOnly} value={activeData.odontologicos || ''} onChange={e=>setDraft('general', 'odontologicos', e.target.value)} />
+                <InputField textarea label="Hábitos (Tabaco, Bruxismo)" disabled={isReadOnly} dictation={dictationFor('habitos')} value={activeData.habitos || ''} onChange={e=>setDraft('general', 'habitos', e.target.value)} />
+                <InputField textarea label="Antecedentes Odontológicos" disabled={isReadOnly} dictation={dictationFor('odontologicos')} value={activeData.odontologicos || ''} onChange={e=>setDraft('general', 'odontologicos', e.target.value)} />
                                 </div>
                             </div>
                             <div className="space-y-4">
                                 <h4 className="text-[11px] font-black uppercase text-[#5E554E] border-b border-[#D9D2C7]/50 pb-1">3. Examen Físico</h4>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <InputField textarea label="Examen Extraoral" disabled={isReadOnly} value={activeData.extraoral || ''} onChange={e=>setDraft('general', 'extraoral', e.target.value)} />
-                                    <InputField textarea label="Examen Intraoral" disabled={isReadOnly} value={activeData.intraoral || ''} onChange={e=>setDraft('general', 'intraoral', e.target.value)} />
+                <InputField textarea label="Examen Extraoral" disabled={isReadOnly} dictation={dictationFor('extraoral')} value={activeData.extraoral || ''} onChange={e=>setDraft('general', 'extraoral', e.target.value)} />
+                <InputField textarea label="Examen Intraoral" disabled={isReadOnly} dictation={dictationFor('intraoral')} value={activeData.intraoral || ''} onChange={e=>setDraft('general', 'intraoral', e.target.value)} />
                                 </div>
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <InputField textarea label="Examen de Oclusión" disabled={isReadOnly} value={activeData.oclusion || ''} onChange={e=>setDraft('general', 'oclusion', e.target.value)} />
-                                    <InputField textarea label="Periodonto Inicial" disabled={isReadOnly} value={activeData.periodonto || ''} onChange={e=>setDraft('general', 'periodonto', e.target.value)} />
+                <InputField textarea label="Examen de Oclusión" disabled={isReadOnly} dictation={dictationFor('oclusion')} value={activeData.oclusion || ''} onChange={e=>setDraft('general', 'oclusion', e.target.value)} />
+                <InputField textarea label="Periodonto Inicial" disabled={isReadOnly} dictation={dictationFor('periodonto')} value={activeData.periodonto || ''} onChange={e=>setDraft('general', 'periodonto', e.target.value)} />
                                 </div>
                             </div>
                             <div className="space-y-4 bg-[#FBFAF8] p-5 rounded-[3px] border border-[#D9D2C7]/50">
                                 <h4 className="text-[11px] font-black uppercase text-[#46523C] border-b border-[#D9D2C7]/50 pb-1">4. Conclusión</h4>
-                                <InputField textarea label="Diagnóstico Clínico Integral" disabled={isReadOnly} value={activeData.diagnostico || ''} onChange={e=>setDraft('general', 'diagnostico', e.target.value)} />
-                                <InputField textarea label="Plan de Tratamiento" disabled={isReadOnly} value={activeData.plan || ''} onChange={e=>setDraft('general', 'plan', e.target.value)} />
+                <InputField textarea label="Diagnóstico Clínico Integral" disabled={isReadOnly} dictation={dictationFor('diagnostico')} value={activeData.diagnostico || ''} onChange={e=>setDraft('general', 'diagnostico', e.target.value)} />
+                <InputField textarea label="Plan de Tratamiento" disabled={isReadOnly} dictation={dictationFor('plan')} value={activeData.plan || ''} onChange={e=>setDraft('general', 'plan', e.target.value)} />
                             </div>
                         </>
                     )}

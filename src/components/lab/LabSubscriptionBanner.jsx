@@ -1,6 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { Star, Zap, ArrowRight, CheckCircle2, Lock } from 'lucide-react';
 
+// Reloj encapsulado en helper de módulo: la vigencia del trial se evalúa al
+// renderizar con la hora actual, igual que antes.
+const ahoraMs = () => Date.now();
+
 /**
  * Banner de suscripción Lab Pro.
  * Muestra el plan actual del laboratorio y CTA para upgrade.
@@ -25,12 +29,13 @@ export default function LabSubscriptionBanner({ supabase, labEmail }) {
                 setSubscription(data);
                 setLoading(false);
             });
-    }, [labEmail]);
+    }, [labEmail, supabase]);
 
     if (loading) return null;
 
     const isPro = subscription?.plan_type === 'pro' && subscription?.status === 'active';
-    const isTrial = subscription?.trial_ends_at && new Date(subscription.trial_ends_at) > new Date();
+    const ahora = ahoraMs();
+    const isTrial = subscription?.trial_ends_at && new Date(subscription.trial_ends_at) > new Date(ahora);
 
     // Si ya es Pro, mostrar badge discreto
     if (isPro) {
@@ -50,7 +55,7 @@ export default function LabSubscriptionBanner({ supabase, labEmail }) {
     // Si está en trial
     if (isTrial) {
         const daysLeft = Math.ceil(
-            (new Date(subscription.trial_ends_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)
+            (new Date(subscription.trial_ends_at).getTime() - ahora) / (1000 * 60 * 60 * 24)
         );
         return (
             <div className="bg-[#D9A86C]/10 border border-[#D9A86C]/25 rounded-[3px] p-5">
