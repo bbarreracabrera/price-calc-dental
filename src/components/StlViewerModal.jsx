@@ -734,6 +734,10 @@ export default function StlViewerModal({
                     meshEntries, meshGroup, gridGroup, buildGrid,
                     material, matcapMaterial,
                     clipPlanes,
+                    // Los marcadores/notas de medición usan estas refs; si no
+                    // están expuestas, ocultar/comparar modelos revienta en
+                    // clearAnnotations → efecto (QA P0 20-12).
+                    measureGroup, markerGeo, markerMat, lineMat,
                     syncClips: () => applyClips(threeRef.current?.bounds || initialFrame),
                     bounds: { min: initialFrame.min.slice(), max: initialFrame.max.slice(), size: initialFrame.size.slice() },
                     center, maxDim, floorY,
@@ -819,7 +823,7 @@ export default function StlViewerModal({
     useEffect(() => {
         const s = threeRef.current;
         const THREE = s?.THREE;
-        if (!s || !THREE) return;
+        if (!s || !THREE || !s.measureGroup || !s.markerGeo || !s.markerMat || !s.lineMat) return;
         // limpiar geometrías anteriores
         for (const child of [...s.measureGroup.children]) {
             if (child.isLine) child.geometry.dispose();
