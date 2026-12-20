@@ -248,3 +248,34 @@ test('migración y runner de prueba: rollback-only y evidencia esperada', () => 
         }
     }
 });
+
+// ---------------------------------------------------------------------------
+// P1-7a: slug público único entre clínicas (migración 20261221100000) y
+// create-booking con respuesta clara ante slug duplicado (no PGRST116).
+// ---------------------------------------------------------------------------
+
+test('P1-7a: migración settings_publicslug_unique con pre-check de duplicados', () => {
+    const sql = read('supabase/migrations/20261221100000_settings_publicslug_unique.sql');
+    // Índice único parcial sobre la expresión exacta del slug (la misma que
+    // usa create-booking en su lookup).
+    assert.match(sql, /CREATE UNIQUE INDEX settings_publicslug_unique/);
+    assert.match(sql, /ON public\.settings \(\(data->>'publicSlug'\)\)/);
+    assert.match(sql, /WHERE data->>'publicSlug' IS NOT NULL/);
+    // Pre-check de duplicados antes del DDL (aborta listando conflictos).
+    assert.match(sql, /HAVING count\(\*\) > 1/);
+    assert.match(sql, /RAISE EXCEPTION 'settings: publicSlug duplicado/);
+    // Aviso de near-duplicados y rollback documentado.
+    assert.match(sql, /RAISE NOTICE/);
+    assert.match(sql, /Rollback: DROP INDEX IF EXISTS/);
+});
+
+test('P1-7a: create-booking responde slug_conflict si el slug devuelve >1 fila', () => {
+    const src = read('supabase/functions/create-booking/index.ts');
+    // El lookup por slug ya no usa maybeSingle (evita PGRST116 opaco).
+    const lookup = src.slice(src.indexOf("eq('data->>publicSlug'"), src.indexOf('if (!clinicRow?.admin_email)'));
+    assert.ok(lookup.length > 0, 'lookup por slug debe existir');
+    assert.doesNotMatch(lookup, /\.maybeSingle\(\)/);
+    assert.match(lookup, /data\.length > 1/);
+    assert.match(lookup, /slug_conflict/);
+    assert.match(lookup, /409/);
+});

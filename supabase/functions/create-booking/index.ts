@@ -162,27 +162,43 @@ Deno.serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
 
-    // Ruta principal: settings (id='general') por publicSlug
+    // Ruta principal: settings (id='general') por publicSlug. SIN .maybeSingle():
+    // si el slug estuviera duplicado entre clínicas, PostgREST devolvería
+    // PGRST116; con el índice único de 20261221100000 no debería ocurrir, pero
+    // si ocurre (índice no aplicado, carrera de escrituras) se responde un
+    // error claro (slug_conflict) y no un fallo opaco.
     let clinicRow: { admin_email: string; data: Record<string, unknown> } | null = null;
     {
       const { data, error } = await supabase
         .from('settings')
         .select('admin_email, data')
         .eq('id', 'general')
-        .eq('data->>publicSlug', slug)
-        .maybeSingle();
+        .eq('data->>publicSlug', slug);
       if (error) console.error('[create-booking] error buscando settings por slug:', error.message);
-      clinicRow = data ?? null;
+      if (data && data.length > 1) {
+        console.error('[create-booking] publicSlug duplicado entre clínicas:', slug, 'filas:', data.length);
+        return withCors({
+          error: 'slug_conflict',
+          message: 'Esta dirección de reserva está duplicada. Contacta a la clínica para agendar.',
+        }, 409);
+      }
+      clinicRow = data?.[0] ?? null;
     }
     // Fallback: misma resolución que hacía el cliente vía la vista pública
     if (!clinicRow) {
       const { data, error } = await supabase
         .from('public_clinic_info')
         .select('admin_email, data')
-        .eq('data->>publicSlug', slug)
-        .maybeSingle();
+        .eq('data->>publicSlug', slug);
       if (error) console.error('[create-booking] error buscando public_clinic_info:', error.message);
-      clinicRow = data ?? null;
+      if (data && data.length > 1) {
+        console.error('[create-booking] publicSlug duplicado en vista pública:', slug, 'filas:', data.length);
+        return withCors({
+          error: 'slug_conflict',
+          message: 'Esta dirección de reserva está duplicada. Contacta a la clínica para agendar.',
+        }, 409);
+      }
+      clinicRow = data?.[0] ?? null;
     }
 
     if (!clinicRow?.admin_email) {
