@@ -11,7 +11,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "test": "node tests/smoke.mjs && node tests/mp-signature.test.mjs && node tests/security-static.test.mjs && node tests/appointment-payment-state.test.mjs && node tests/notify-policy.test.mjs && node tests/file-validation.test.mjs && node tests/quote-balances.test.mjs && node tests/cxc.test.mjs && node tests/storage-quota.test.mjs && node tests/dsd-project.test.mjs && node tests/dsd-proportions.test.mjs && node tests/clinical-data-safety.test.mjs && node tests/agenda-data-safety.test.mjs && node tests/cxc-rpc-static.test.mjs && node tests/cxc-mp-static.test.mjs"
+    "test": "node tests/smoke.mjs && node tests/mp-signature.test.mjs && node tests/security-static.test.mjs && node tests/appointment-payment-state.test.mjs && node tests/notify-policy.test.mjs && node tests/file-validation.test.mjs && node tests/quote-balances.test.mjs && node tests/cxc.test.mjs && node tests/storage-quota.test.mjs && node tests/dsd-project.test.mjs && node tests/dsd-proportions.test.mjs && node tests/clinical-data-safety.test.mjs && node tests/agenda-data-safety.test.mjs && node tests/privacy-images.test.mjs && node tests/cxc-rpc-static.test.mjs && node tests/cxc-mp-static.test.mjs"
   },
   "dependencies": {
     "@cornerstonejs/core": "^5.19.4",

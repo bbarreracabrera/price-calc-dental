@@ -9,6 +9,7 @@ import { PrivateImage } from './SystemModals';
 import { useDialog } from './DialogProvider';
 import { DENTAL_SENSORS, calculateSensorRatio } from '../utils/sensorData';
 import DSDStudio from './DSDStudio';
+import { supabase } from '../supabase';
 import {
     patientStorageBytes,
     storagePercentUsed,
@@ -266,8 +267,29 @@ export default function PatientImagesTab({
 
     const handleDeleteImage = async (imgId) => {
         if (!await confirm("¿Seguro que deseas eliminar esta imagen permanentemente?")) return;
-        const updatedImages = patient.images.filter(img => img.id !== imgId);
-        await savePatientData(selectedPatientId, { ...patient, images: updatedImages });
+        const target = (patient.images || []).find(img => img.id === imgId);
+        const pathFromUrl = (url) => {
+            const m = String(url || '').match(/\/patient-images\/(.+?)(?:\?|$)/);
+            return m ? decodeURIComponent(m[1]) : null;
+        };
+        const primaryPath = target?.path || pathFromUrl(target?.url);
+        const copies = [...(patient.images || []), ...(patient.files || [])]
+            .filter(f => f.id === imgId || (primaryPath && f.path === primaryPath));
+        const paths = [...new Set(copies.map(f => f.path).concat(primaryPath ? [primaryPath] : []).filter(Boolean))];
+        if (paths.length > 0) {
+            // Borrado real del objeto: antes solo se quitaba del JSON y el
+            // archivo quedaba accesible en Storage.
+            const bucket = target?.fileType === 'lab' ? 'lab_works' : 'patient-images';
+            const { error: storageError } = await supabase.storage.from(bucket).remove(paths);
+            if (storageError) {
+                console.error('No se pudo borrar el archivo de Storage:', storageError);
+                notify('No se pudo eliminar el archivo de Storage. Intenta nuevamente; no se quitó de la ficha.', 'error');
+                return;
+            }
+        }
+        const updatedImages = (patient.images || []).filter(img => img.id !== imgId);
+        const updatedFiles = (patient.files || []).filter(f => f.id !== imgId && !(primaryPath && f.path === primaryPath));
+        await savePatientData(selectedPatientId, { ...patient, images: updatedImages, files: updatedFiles });
         notify("Imagen eliminada");
     };
 

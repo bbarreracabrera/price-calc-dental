@@ -395,6 +395,7 @@ export default function DSDTab({
             {dsdModalOpen && currentImage && (
                 <DSDStudio
                     imageUrl={currentImage.url}
+                    imagePath={currentImage.path || null}
                     patientName={p.personal?.legalName || p.name || 'Paciente'}
                     onClose={() => {
                         setDsdModalOpen(false);

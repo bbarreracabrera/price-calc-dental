@@ -1,6 +1,7 @@
 import { supabase } from '../supabase';
 import { hasSafeFileSignature, isBlockedUpload, MAGIC_CHECK_MIME_TYPES } from './fileSignatures';
 import { canStoreFile, DEFAULT_PATIENT_STORAGE_MB } from './storageQuota';
+import { hasImageConsent } from './consent';
 
 const MAX_LOGO_SIZE = 5 * 1024 * 1024; // 5MB
 const MAX_PATIENT_SIZE = 25 * 1024 * 1024; // 25MB (imágenes y PDF clínicos)
@@ -110,6 +111,12 @@ export const uploadPatientImage = async (file, context, fileType = 'clinical') =
     // Cupo de almacenamiento por paciente (1 GB por defecto). Es una cuota de
     // producto en cliente; el límite de bucket sigue siendo el tope de archivo.
     const p = getPatient(selectedPatientId);
+    // Gate de privacidad: sin consentimiento específico de imágenes clínicas
+    // (firmado en la ficha) no se sube ningún archivo a patient-images.
+    if (!hasImageConsent(p)) {
+        notify('Falta el consentimiento de imágenes clínicas. Fírmalo en la pestaña Consentimientos antes de subir archivos.');
+        return;
+    }
     if (!canStoreFile(p, Number(file.size) || 0)) {
         notify(`La ficha alcanzó el cupo de almacenamiento (${DEFAULT_PATIENT_STORAGE_MB / 1024} GB). Elimina archivos o solicita ampliación de espacio.`);
         return;

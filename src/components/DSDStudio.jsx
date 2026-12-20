@@ -32,6 +32,7 @@ const STEPS = [
 
 export default function DSDStudio({
     imageUrl,
+    imagePath,
     onClose,
     onSave,
     onDownload,
@@ -130,13 +131,22 @@ export default function DSDStudio({
         const loadImage = async () => {
             try {
                 let urlToLoad = imageUrl;
-                if (supabase && imageUrl.includes('supabase.co')) {
-                    const { data, error } = await supabase.storage
-                        .from('patient-images')
-                        .download(imageUrl.split('/').pop());
-                    if (error) throw error;
-                    const objectURL = URL.createObjectURL(data);
-                    urlToLoad = objectURL;
+                if (supabase) {
+                    // Bucket privado: firmar por el path real de la ficha.
+                    // Antes se hacía download(imageUrl.split('/').pop()), que
+                    // perdía el prefijo patientId/ y fallaba en diseños DSD.
+                    let storagePath = imagePath || null;
+                    if (!storagePath && imageUrl?.includes('supabase.co')) {
+                        const m = String(imageUrl).match(/\/patient-images\/(.+?)(?:\?|$)/);
+                        if (m) storagePath = decodeURIComponent(m[1]);
+                    }
+                    if (storagePath) {
+                        const { data, error } = await supabase.storage
+                            .from('patient-images')
+                            .createSignedUrl(storagePath, 300);
+                        if (error || !data?.signedUrl) throw error || new Error('No se pudo firmar la URL de la imagen');
+                        urlToLoad = data.signedUrl;
+                    }
                 }
 
                 const response = await fetch(urlToLoad, { credentials: 'include' });

@@ -611,6 +611,21 @@ Primera tanda de los P0 del plan de experiencia:
 
 ---
 
+## 30. Privacidad de imágenes clínicas (P0 parcial) (20-12-2026)
+
+- **Bucket verificado:** consulta remota a `storage.buckets`: `patient-images` y los buckets de laboratorio ya son **privados** (`public=false`); solo `clinic-logos` es público (esperado). La app ya usaba `PrivateImage` con `createSignedUrl`; se documenta que la afirmación de la investigación sobre un bucket público no aplica al estado actual.
+- **Consentimiento específico:** nueva plantilla **“Consentimiento para Imágenes Clínicas y Faciales”** en `CONSENT_TEMPLATES` (finalidades asistenciales; no autoriza redes/publicidad/docencia/investigación sin autorización aparte; revocación). Es un **borrador sujeto a revisión legal/DPO**.
+- **Compuerta de subida:** `hasImageConsent(patient)` exige un consentimiento firmado/registrado cuyo tipo sea de imágenes (los consentimientos generales antiguos no habilitan). `uploadPatientImage` bloquea la subida con aviso si falta. La plantilla se firma desde la pestaña Consentimientos existente.
+- **Borrado real:** `PatientImagesTab.handleDeleteImage` ahora elimina el objeto de Storage (`patient-images`; `lab_works` si es archivo de lab), quita la copia duplicada en `patient.files` y solo entonces actualiza la ficha. Si Storage falla, no borra el registro y pide reintentar. Antes el archivo quedaba en Storage.
+- **DSD con URL firmada:** `DSDStudio` recibe `imagePath` y firma con `createSignedUrl(storagePath, 300)` en vez de `download(imageUrl.split('/').pop())`, que perdía el prefijo `patientId/` y fallaba en DSD. `DSDTab` pasa el path de la imagen actual; también puede derivar el path desde una URL legacy.
+- **Pruebas:** `tests/privacy-images.test.mjs` (4): consentimiento firmado/específico, plantilla + compuerta, borrado real, DSD firmado. `npm test` = **112 pruebas**.
+
+**Pendiente de privacidad:** revisión legal del texto y política de retención/eliminación; las imágenes antiguas sin consentimiento siguen visibles (no se puede asumir consentimiento retroactivo); no se elimina EXIF; los archivos nuevos aún guardan un `url` de tipo público (no funcional en bucket privado) aunque la visualización use path firmado; no hay auditoría de accesos/exportaciones ni backup/PITR probado; DSD no tiene versionado JSON; sin E2E con bucket privado real. No lanzar con pacientes reales hasta validar estos puntos.
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **112/112**; `npm run build` → exit 0 (`✓ built in 41.77s`; PWA 122 entries / 7911.51 KiB); `git diff --check` limpio. Logs: `analysis/test-privacy-images.txt`, `analysis/turn30-build.txt`, consulta `analysis/sql-buckets-public.sql` (bucket privado). Sin E2E del flujo de consentimiento/subida/borrado ni prueba visual del DSD con URL firmada.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
