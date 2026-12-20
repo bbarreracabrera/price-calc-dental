@@ -46,10 +46,10 @@ export default function DashboardView({
     const noAlerts = !hasLowStock && !hasExpired && !hasNearExpiry;
 
     return (
-        <div className="space-y-8 animate-in fade-in custom-scrollbar pb-10">
+        <div className="flex flex-col gap-8 animate-in fade-in custom-scrollbar pb-10">
             
             {/* --- ENCABEZADO BOUTIQUE --- */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-[3px] p-2">
+            <div className="order-1 flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-[#D9D2C7]/50 pb-6 bg-gradient-to-r from-transparent to-[#FBFAF8] rounded-[3px] p-2">
                 <div>
                     <div className="flex items-center gap-2 mb-2">
                         <Calendar size={14} className="text-[#8A7F74]"/>
@@ -69,7 +69,7 @@ export default function DashboardView({
             
             {/* --- MÉTRICAS FINANCIERAS (Solo Admin) --- */}
             {userRole === 'admin' && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
+                <div className="order-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
                     {/* Tarjeta Recaudado */}
                     <Card className="rounded-[3px] border border-[#D9D2C7]/50 bg-white shadow-sm hover:shadow-md transition-shadow p-6">
                         <div className="flex justify-between mb-6 items-start">
@@ -110,7 +110,7 @@ export default function DashboardView({
             )}
 
             {/* --- ALERTAS Y LABORATORIO --- */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 md:gap-6">
+            <div className="order-4 grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 md:gap-6">
                 
                 {/* Panel de Alertas Clínicas e Inventario */}
                 <Card className="p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
@@ -235,7 +235,7 @@ export default function DashboardView({
             
             {/* --- GRÁFICOS (Solo Admin) --- */}
             {userRole === 'admin' && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="order-5 grid grid-cols-1 md:grid-cols-3 gap-6">
                     {/* Gráfico de Líneas */}
                     <Card className="md:col-span-2 flex flex-col p-6 rounded-[3px] border border-[#D9D2C7]/50 shadow-sm bg-white">
                         <div className="flex justify-between items-end mb-8 border-b border-[#D9D2C7]/50 pb-4">
@@ -288,7 +288,7 @@ export default function DashboardView({
             )}
 
             {/* --- AGENDA Y ACCESOS RÁPIDOS --- */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="order-2 grid grid-cols-1 lg:grid-cols-3 gap-6">
                 
                 {/* Agenda */}
                 <div className="lg:col-span-2 space-y-4">

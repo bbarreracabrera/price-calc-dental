@@ -57,3 +57,22 @@ test('Inicio: filas de agenda navegables, loading y etiquetas honestas', () => {
     const main = read('src/components/MainViewManager.jsx');
     assert.match(main, /<DashboardView[\s\S]{0,900}isLoading=\{isLoadingFinancials\}/);
 });
+
+test('cierre rápido de cita: acciones Atendida/No asistió persisten y Agenda de Hoy va primero', () => {
+    const agenda = read('src/components/AgendaView.jsx');
+    assert.match(agenda, /onUpdateAppointment/);
+    assert.match(agenda, /label: 'Marcar atendida'/);
+    assert.match(agenda, /label: 'Marcar no asistió'/);
+    assert.match(agenda, /await onUpdateAppointment\(appt, 'atendida'\)/);
+    const app = read('src/App.jsx');
+    assert.match(app, /const updateAppointmentStatus = useCallback/);
+    assert.match(app, /saveToSupabase\('appointments', appt\.id, updated\)/);
+    assert.match(app, /onUpdateAppointment: updateAppointmentStatus/);
+    const main = read('src/components/MainViewManager.jsx');
+    assert.match(main, /onUpdateAppointment=\{props\.onUpdateAppointment\}/);
+    const dash = read('src/components/DashboardView.jsx');
+    assert.match(dash, /className="flex flex-col gap-8/);
+    assert.match(dash, /className="order-1 flex flex-col md:flex-row/);
+    assert.match(dash, /className="order-2 grid grid-cols-1 lg:grid-cols-3/);
+    assert.match(dash, /className="order-3 grid grid-cols-1 sm:grid-cols-2/);
+});

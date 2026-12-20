@@ -626,6 +626,18 @@ Primera tanda de los P0 del plan de experiencia:
 
 ---
 
+## 31. Cierre rápido de cita y Agenda de Hoy primero (20-12-2026)
+
+- **Acciones rápidas en la tarjeta de Agenda:** `Atendida` y `No asistió` se pueden marcar desde la barra de acciones (hover en escritorio, primer tap en táctil), sin abrir el modal. `App.updateAppointmentStatus` actualiza el estado optimista, persiste con `saveToSupabase('appointments', id, …)` y revierte si falla; `MainViewManager` pasa el handler a `AgendaView`.
+- **Inicio con “Hoy” primero:** el dashboard pasó a layout flex con `order`: cabecera (1), Agenda de Hoy + Accesos (2), tarjetas de dinero (3), alertas/laboratorio (4), gráficos (5). Para el dentista la agenda queda arriba; el dinero del dueño sigue disponible debajo.
+- **Pruebas:** se amplió `tests/agenda-data-safety.test.mjs` (6 en total) con acciones rápidas, persistencia y orden del dashboard. `npm test` = **113 pruebas**.
+
+**Pendiente de Agenda/Inicio:** alergias en la vista Día; validación inline al crear cita sin profesional; “Nuevo Paciente” del Inicio con modal propio; el cierre rápido no pide confirmación ni ofrece deshacer (se puede corregir reabriendo la cita); `chartData` sigue siendo de 90 días; sin E2E manual de los botones nuevos.
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **113/113**; `npm run build` → exit 0 (`✓ built in 40.60s`; PWA 122 entries / 7912.81 KiB); `git diff --check` limpio. Logs: `analysis/test-agenda-close.txt`, `analysis/turn31-build.txt`. Sin E2E manual del cierre rápido ni del nuevo orden visual.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

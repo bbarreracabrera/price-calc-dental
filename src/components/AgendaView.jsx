@@ -3,7 +3,7 @@ import AlertasMedicas from './AlertasMedicas';
 import {
     ChevronLeft, ChevronRight, Plus, CalendarClock, Filter, Calendar, Search, X,
     User, Phone, MessageCircle, CalendarDays, CreditCard, Stethoscope, History,
-    Loader, MoreVertical, ScrollText
+    Loader, MoreVertical, ScrollText, CheckCircle2, UserX
 } from 'lucide-react';
 import { supabase } from '../supabase';
 import toast from 'react-hot-toast';
@@ -46,7 +46,7 @@ const waLink = (phone) => {
     return digits ? `https://wa.me/${digits}` : null;
 };
 
-export default function AgendaView({ patientRecords = {}, appointments = [], onOpenModal, team, isLoading = false, onGoToPatient, handleGeneratePDF }) {
+export default function AgendaView({ patientRecords = {}, appointments = [], onOpenModal, team, isLoading = false, onGoToPatient, handleGeneratePDF, onUpdateAppointment }) {
     const [currentDate, setCurrentDate] = useState(new Date());
     const [selectedDentistFilter, setSelectedDentistFilter] = useState('all');
     const [viewMode, setViewMode] = useState('week');
@@ -240,6 +240,16 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                 ? { key: 'ficha', icon: Stethoscope, label: 'Ficha: registrar atención', onClick: () => { setActionBarOpenId(null); onGoToPatient(appt.patient_id); } }
                 : { key: 'ficha', icon: User, label: 'Ver ficha del paciente', onClick: () => { setActionBarOpenId(null); onGoToPatient(appt.patient_id); } }
             );
+        }
+        // Cierre rápido desde la tarjeta, sin abrir el modal.
+        const status = String(appt.status || 'agendado').toLowerCase();
+        if (onUpdateAppointment && appt.id && !['cancelled', 'cancelado', 'cancelada', 'no_asistio'].includes(status)) {
+            if (!['atendida', 'atendido'].includes(status)) {
+                actions.push({ key: 'atendida', icon: CheckCircle2, label: 'Marcar atendida', onClick: async () => { setActionBarOpenId(null); await onUpdateAppointment(appt, 'atendida'); } });
+            }
+            if (!isAttended(appt)) {
+                actions.push({ key: 'no_asistio', icon: UserX, label: 'Marcar no asistió', onClick: async () => { setActionBarOpenId(null); await onUpdateAppointment(appt, 'no_asistio'); } });
+            }
         }
         actions.push({ key: 'historial', icon: History, label: 'Historial de citas del paciente', onClick: () => { setActionBarOpenId(null); setHistoryFor(appt); } });
         actions.push({ key: 'reprogramar', icon: CalendarDays, label: 'Reprogramar cita', onClick: () => { setActionBarOpenId(null); onOpenModal(appt); } });

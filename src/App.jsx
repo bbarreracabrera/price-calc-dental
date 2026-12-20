@@ -925,6 +925,23 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
     setModal('appt');
   }, [selectedPatientId, getPatient]);
 
+  const updateAppointmentStatus = useCallback(async (appt, status) => {
+      if (!appt?.id) {
+          notify('La cita aún no está guardada. Ábrela para guardarla primero.', 'error');
+          return false;
+      }
+      const updated = { ...appt, status };
+      setAppointments(prev => prev.map(a => a.id === appt.id ? updated : a));
+      const ok = await saveToSupabase('appointments', appt.id, updated);
+      if (!ok) {
+          setAppointments(prev => prev.map(a => a.id === appt.id ? appt : a));
+          notify('No se pudo actualizar la cita. Revisa tu conexión e intenta de nuevo.', 'error');
+          return false;
+      }
+      notify(status === 'atendida' ? 'Cita marcada como atendida' : 'Cita marcada como no asistió');
+      return true;
+  }, [saveToSupabase, notify]);
+
   const handleOrderCreate = useCallback(async (newOrder) => {
     if (!newOrder) return;
     const updatedOrders = [...supplyOrders, newOrder];
@@ -1306,6 +1323,7 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
             setConfigLocal, logoInputRef, handleLogoUpload: handleLogoUploadWrapper, newMember, setNewMember,
             quoteItems, setQuoteItems, newQuoteItem, setNewQuoteItem, sessionData, setSessionData,
             getPatient, savePatientData, handleGeneratePDF, appointments, setAppointments, setNewAppt,
+            onUpdateAppointment: updateAppointmentStatus,
             setPatientRecords, rxPatient, setRxPatient, medInput, setMedInput, prescription,
             setPrescription, getRecalls, supplyOrders, handleOrderCreate, sterilizationItems,
             setSterilizationItems, saveToSupabaseWrapper, setShowImportModal, setPatientSearchQuery,
