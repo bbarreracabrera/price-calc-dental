@@ -1,6 +1,13 @@
 import React from 'react';
 import { getDetailedAnatomy } from './ToothSystem';
 import { fdiLabel } from '../constants';
+import {
+    getToothPerio,
+    getToothStatusFlags,
+    parsePerioFlag,
+    toggleToothImplant,
+    updatePatientPerioTooth,
+} from '../utils/perioData';
 
 // ============================================================================
 // LEYENDA DE SEVERIDAD DE LA PROFUNDIDAD DE SONDAJE
@@ -163,7 +170,7 @@ function ToothSitePopover({ n, perio, align = 'bottom' }) {
         const pus = perio[`pus_${face}`] || [false, false, false];
         return { face, pd, mg, bop, pus };
     });
-    const hasAny = rows.some(r => r.pd.some(v => v !== '' && v !== undefined) || r.mg.some(v => v !== '' && v !== undefined));
+    const hasAny = rows.some(r => r.pd.some(v => v !== '') || r.mg.some(v => v !== ''));
     return (
         <div
             className={`absolute z-50 left-1/2 -translate-x-1/2 w-56 bg-white rounded-md border border-[#D9D2C7] shadow-lg p-2.5 text-left animate-in fade-in ${align === 'top' ? 'top-full mt-2' : 'bottom-full mb-2'}`}
@@ -243,14 +250,16 @@ function PerioLineOverlay({ teeth, patient, face }) {
     if (width > 0 && H > 0) {
         const slot = width / teeth.length;
         teeth.forEach((n, i) => {
-            const perio = patient.clinical.perio?.[n] || {};
+            const perio = getToothPerio(patient.clinical.perio, n);
             const mgArr = perio[`mg_${face}`] || ['', '', ''];
             const pdArr = perio[`pd_${face}`] || ['', '', ''];
             const { isUpper } = getDetailedAnatomy(n);
             [0, 1, 2].forEach(idx => {
                 const mgRaw = mgArr[idx];
                 const pdRaw = pdArr[idx];
-                const hasData = (mgRaw !== '' && mgRaw !== undefined) || (pdRaw !== '' && pdRaw !== undefined);
+                // El adaptador ya convirtió '', '-', null y undefined en ''.
+                // Un 0 explícito sí es dato; no se rellena un sitio vacío con 0.
+                const hasData = mgRaw !== '' || pdRaw !== '';
                 if (!hasData) {
                     if (current.length) { runs.push(current); current = []; }
                     return;
@@ -315,8 +324,7 @@ function severityClass(v) {
 }
 
 function isMissing(patient, n) {
-    const st = patient.clinical.teeth?.[n]?.status;
-    return Array.isArray(st) ? st.includes('missing') : st === 'missing';
+    return getToothStatusFlags(patient, n).missing;
 }
 
 // ============================================================================
@@ -325,7 +333,7 @@ function isMissing(patient, n) {
 // ============================================================================
 function ToothHoverCell({ n, patient, onToothClick, widthPct, hasImplant, missing, align, face }) {
     const [hover, setHover] = React.useState(false);
-    const perio = patient.clinical.perio?.[n] || {};
+    const perio = getToothPerio(patient.clinical.perio, n);
     return (
         <div
             className={`relative flex ${align === 'top' ? 'items-end' : 'items-start'} justify-center transition-opacity ${hover ? 'opacity-100' : 'opacity-90'} cursor-pointer`}
@@ -353,8 +361,7 @@ function ToothHoverCell({ n, patient, onToothClick, widthPct, hasImplant, missin
     );
 }
 function hasImplantStatus(patient, n) {
-    const st = patient.clinical.teeth?.[n]?.status;
-    return Array.isArray(st) ? st.includes('implant') : st === 'implant';
+    return getToothStatusFlags(patient, n).implant;
 }
 
 // ============================================================================
@@ -363,32 +370,17 @@ function hasImplantStatus(patient, n) {
 // edición manual y el dictado por voz sean 100% compatibles y nunca se pisen.
 // ============================================================================
 function updatePerio(patient, savePatientData, selectedPatientId, n, updateFn) {
-    const existing = patient.clinical.perio?.[n] || {};
-    // Preservar cualquier campo adicional de la pieza (p. ej. note,
-    // prognosis, furcationSites o versiones futuras del modelo SEPA) para que
-    // una edición de PD/MG no los borre. Las claves conocidas se normalizan
-    // con copias propias de sus arrays.
-    const base = {
-        ...existing,
-        pd_v: [...(existing.pd_v || ['', '', ''])], pd_l: [...(existing.pd_l || ['', '', ''])],
-        mg_v: [...(existing.mg_v || ['', '', ''])], mg_l: [...(existing.mg_l || ['', '', ''])],
-        bop_v: [...(existing.bop_v || [false, false, false])], bop_l: [...(existing.bop_l || [false, false, false])],
-        pus_v: [...(existing.pus_v || [false, false, false])], pus_l: [...(existing.pus_l || [false, false, false])],
-        mobility: existing.mobility || 0, furcation: existing.furcation || 0,
-        note: existing.note || '',
-        prognosis: existing.prognosis || '',
-    };
-    const updated = updateFn(base);
-    const newPerio = { ...patient.clinical.perio, [n]: updated };
-    savePatientData(selectedPatientId, { ...patient, clinical: { ...patient.clinical, perio: newPerio } });
+    // El adaptador normaliza la pieza, copia los arrays, conserva todas las
+    // claves desconocidas/legadas y sella schemaVersion. No se reemplaza la
+    // pieza ni el resto del paciente.
+    const nextPatient = updatePatientPerioTooth(patient, n, updateFn);
+    savePatientData(selectedPatientId, nextPatient);
 }
 
 function toggleImplant(patient, savePatientData, selectedPatientId, n) {
-    const existingTooth = patient.clinical.teeth?.[n] || {};
-    const statusArr = Array.isArray(existingTooth.status) ? existingTooth.status : (existingTooth.status ? [existingTooth.status] : []);
-    const newStatus = statusArr.includes('implant') ? statusArr.filter(s => s !== 'implant') : [...statusArr, 'implant'];
-    const newTeeth = { ...patient.clinical.teeth, [n]: { ...existingTooth, status: newStatus.length ? newStatus : null } };
-    savePatientData(selectedPatientId, { ...patient, clinical: { ...patient.clinical, teeth: newTeeth } });
+    // Opera sobre clinical.teeth (no sobre perio); al agregar implant quita
+    // 'missing' para no dejar nunca ['missing', 'implant'].
+    savePatientData(selectedPatientId, toggleToothImplant(patient, n));
 }
 
 // --- Celda numérica editable (PD / MG) ---
@@ -424,7 +416,7 @@ function SiteToggleCell({ active, shape, onToggle, title }) {
 }
 
 function siteCell(rowType, patient, n, face, idx, keyPrefix, onUpdateTooth) {
-    const perio = patient.clinical.perio?.[n] || {};
+    const perio = getToothPerio(patient.clinical.perio, n);
     if (rowType === 'pd') {
         const raw = (perio[`pd_${face}`] || ['', '', ''])[idx];
         return (
@@ -445,7 +437,14 @@ function siteCell(rowType, patient, n, face, idx, keyPrefix, onUpdateTooth) {
         const v = (perio[`bop_${face}`] || [false, false, false])[idx];
         return (
             <SiteToggleCell key={keyPrefix} active={v} shape="circle" title="Sangrado al sondaje"
-                onToggle={() => onUpdateTooth(n, d => { const arr = [...(d[`bop_${face}`] || [false, false, false])]; arr[idx] = !arr[idx]; return { ...d, [`bop_${face}`]: arr }; })}
+                onToggle={() => onUpdateTooth(n, d => {
+                    const arr = [...(d[`bop_${face}`] || [false, false, false])];
+                    // La base de edición conserva el crudo (p. ej. "0"/"1" de un
+                    // dato viejo): alternamos sobre su lectura booleana, no sobre
+                    // la verdad JS de un string (donde !"0" sería false).
+                    arr[idx] = !parsePerioFlag(arr[idx]);
+                    return { ...d, [`bop_${face}`]: arr };
+                })}
             />
         );
     }
@@ -453,7 +452,11 @@ function siteCell(rowType, patient, n, face, idx, keyPrefix, onUpdateTooth) {
         const v = (perio[`pus_${face}`] || [false, false, false])[idx];
         return (
             <SiteToggleCell key={keyPrefix} active={v} shape="square" title="Supuración"
-                onToggle={() => onUpdateTooth(n, d => { const arr = [...(d[`pus_${face}`] || [false, false, false])]; arr[idx] = !arr[idx]; return { ...d, [`pus_${face}`]: arr }; })}
+                onToggle={() => onUpdateTooth(n, d => {
+                    const arr = [...(d[`pus_${face}`] || [false, false, false])];
+                    arr[idx] = !parsePerioFlag(arr[idx]);
+                    return { ...d, [`pus_${face}`]: arr };
+                })}
             />
         );
     }
@@ -461,6 +464,7 @@ function siteCell(rowType, patient, n, face, idx, keyPrefix, onUpdateTooth) {
 }
 
 function soloCell(rowType, patient, n, onUpdateTooth, onToggleImplant) {
+    const perio = getToothPerio(patient.clinical.perio, n);
     if (rowType === 'implante') {
         const active = hasImplantStatus(patient, n);
         return (
@@ -472,7 +476,7 @@ function soloCell(rowType, patient, n, onUpdateTooth, onToggleImplant) {
         );
     }
     if (rowType === 'movilidad') {
-        const v = patient.clinical.perio?.[n]?.mobility || 0;
+        const v = perio.mobility || 0;
         return (
             <button onClick={() => onUpdateTooth(n, d => ({ ...d, mobility: v >= 3 ? 0 : v + 1 }))} title="Click para cambiar grado (0-3)" className="w-full h-full flex items-center justify-center text-[#241F1B]">
                 {v}
@@ -480,7 +484,7 @@ function soloCell(rowType, patient, n, onUpdateTooth, onToggleImplant) {
         );
     }
     if (rowType === 'furca') {
-        const v = patient.clinical.perio?.[n]?.furcation || 0;
+        const v = perio.furcation || 0;
         return (
             <button onClick={() => onUpdateTooth(n, d => ({ ...d, furcation: v >= 3 ? 0 : v + 1 }))} title={`Furca grado ${v} — click para cambiar`} className="w-full h-full flex items-center justify-center">
                 <span style={{
@@ -600,7 +604,7 @@ export function PerioSummaryPanel({ stats, patient, teeth }) {
     let bolsas = 0, sitios = 0;
     (teeth || []).forEach(t => {
         if (isMissing(patient, t)) return;
-        const perio = patient.clinical.perio?.[t] || {};
+        const perio = getToothPerio(patient.clinical.perio, t);
         [...(perio.pd_v || []), ...(perio.pd_l || [])].forEach(v => {
             if (v !== '' && v !== undefined && v !== '-') sitios++;
             if (parseFloat(v) >= 4) bolsas++;

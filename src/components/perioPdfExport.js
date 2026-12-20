@@ -9,6 +9,7 @@
 // para el porqué del cambio.
 // ----------------------------------------------------------------------------
 import { generarDocumento } from '../pdf/index.js';
+import { normalizePatientPerioForRead } from '../utils/perioData';
 
 export function generatePerioPDF({
   patient,
@@ -20,15 +21,19 @@ export function generatePerioPDF({
   logAction,
   notify,
 }) {
+  // Copia de lectura normalizada: el PDF puede leer notas, pronósticos e
+  // histórico en formatos previos sin mutar al paciente ni tocar higiene,
+  // stats, dental status o cualquier otro dato.
+  const paciente = normalizePatientPerioForRead(patient);
   return generarDocumento(
     'perio',
     {
-      paciente: patient,
+      paciente,
       stats,
       denticion: perioDentition,
       capturas,
     },
-    { config, session, logAction, notify, selectedPatientId: patient?.id },
+    { config, session, logAction, notify, selectedPatientId: paciente?.id ?? patient?.id },
   );
 }
 

@@ -6,6 +6,12 @@ import { TEETH_UPPER, TEETH_LOWER, TEETH_UPPER_PED, TEETH_LOWER_PED } from '../c
 import { Save, History, Download, Loader2 } from 'lucide-react';
 import { generatePerioPDF } from './perioPdfExport';
 import { PerioArchGrid, PdLegend, PerioSummaryPanel } from './PerioChart';
+import {
+    editablePerioTooth,
+    getSnapshotNoteSummary,
+    getToothPerio,
+    updatePatientPerioTooth,
+} from '../utils/perioData';
 
 // ============================================================================
 // ORDEN DE FILAS POR TABLA (tomado directo de las capturas de referencia,
@@ -38,21 +44,28 @@ export default function PerioTab({
     const [perioNoteTooth, setPerioNoteTooth] = useState(TEETH_UPPER[0]);
     const [perioNote, setPerioNote] = useState('');
     const [perioPrognosis, setPerioPrognosis] = useState('');
+    // Si la dentición activa ya no incluye la pieza seleccionada (p. ej.
+    // adulto → pediátrico), se usa la primera pieza válida sin perder el
+    // estado ni escribir en una pieza fuera de la dentición.
+    const activeNoteTooth = perioNoteTeeth.includes(perioNoteTooth) ? perioNoteTooth : perioNoteTeeth[0];
     useEffect(() => {
-        const d = p?.clinical?.perio?.[perioNoteTooth] || {};
+        const d = getToothPerio(p?.clinical?.perio, activeNoteTooth);
         setPerioNote(d.note || '');
         setPerioPrognosis(d.prognosis || '');
-    }, [perioNoteTooth, selectedPatientId, p?.clinical?.perio]);
+    }, [activeNoteTooth, selectedPatientId, p?.clinical?.perio]);
 
     const savePerioNote = () => {
-        const current = p.clinical.perio || {};
-        const existing = current[perioNoteTooth] || {};
-        const newPerio = {
-            ...current,
-            [perioNoteTooth]: { ...existing, note: perioNote.trim(), prognosis: perioPrognosis },
-        };
-        savePatientData(selectedPatientId, { ...p, clinical: { ...p.clinical, perio: newPerio } });
-        logAction?.('PERIO_NOTE_SAVE', { tooth: perioNoteTooth, prognosis: perioPrognosis }, selectedPatientId);
+        // Paciente fresco: evita pisar con el `p` del render cambios recientes
+        // (voz, otra pieza, historial). El adaptador conserva todas las claves
+        // desconocidas/legadas de la pieza, el resto del paciente y la historia.
+        const freshPatient = getPatient(selectedPatientId);
+        if (!freshPatient) return;
+        const nextPatient = updatePatientPerioTooth(freshPatient, activeNoteTooth, {
+            note: perioNote.trim(),
+            prognosis: perioPrognosis,
+        });
+        savePatientData(selectedPatientId, nextPatient);
+        logAction?.('PERIO_NOTE_SAVE', { tooth: activeNoteTooth, prognosis: perioPrognosis }, selectedPatientId);
         notify?.('Nota y pronóstico de la pieza guardados');
     };
 
@@ -125,11 +138,13 @@ export default function PerioTab({
     };
 
     const openToothModal = (n) => {
-        const existingPerio = p.clinical.perio?.[n] || {};
+        const freshPatient = getPatient(selectedPatientId);
+        const existingPerio = editablePerioTooth(freshPatient?.clinical?.perio?.[n]);
+        const tooth = freshPatient?.clinical?.teeth?.[n] || {};
         setToothModalData({
-            id: n, mode: 'perio', ...p.clinical.teeth[n],
-            faces: p.clinical.teeth[n]?.faces || { v: null, l: null, m: null, d: null, o: null },
-            treatment: p.clinical.teeth[n]?.treatment || { name: '', status: 'planned' },
+            id: n, mode: 'perio', ...tooth,
+            faces: tooth.faces || { v: null, l: null, m: null, d: null, o: null },
+            treatment: tooth.treatment || { name: '', status: 'planned' },
             perio: existingPerio
         });
         setPerioData(existingPerio);
@@ -313,7 +328,7 @@ export default function PerioTab({
                     <label className="flex items-center gap-2 text-[11px] font-black uppercase tracking-widest text-[#5E554E]">
                         Pieza
                         <select
-                            value={perioNoteTooth}
+                            value={activeNoteTooth}
                             onChange={(e) => setPerioNoteTooth(Number(e.target.value))}
                             className="rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] px-3 py-2 text-sm font-bold text-[#241F1B] outline-none focus:border-[#D3A9A0]"
                         >
@@ -388,7 +403,7 @@ export default function PerioTab({
                                     </div>
                                     <span className="text-[11px] font-bold px-2 py-1 bg-[#5F7A61]/10 text-[#5F7A61] rounded-md border border-[#5F7A61]/20">BOP: {snap.stats?.bop}%</span>
                                 </div>
-                                <p className="text-[11px] text-[#5E554E] line-clamp-2 italic">"{snap.notes || 'Sin observaciones adicionales'}"</p>
+                                <p className="text-[11px] text-[#5E554E] line-clamp-2 italic">"{getSnapshotNoteSummary(snap) || 'Sin observaciones adicionales'}"</p>
                             </Card>
                         ))}
                     </div>

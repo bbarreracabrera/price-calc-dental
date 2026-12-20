@@ -38,11 +38,14 @@ export default function PRATab({ patient, savePatientData, notify }) {
         }
 
         let teethLost = 0;
-        if (clinical.odontogram) {
-            for (const toothId in clinical.odontogram) {
-                const tooth = clinical.odontogram[toothId];
-                if (tooth?.status === 'missing' || tooth?.missing) teethLost++;
-            }
+        // Los dientes viven en clinical.teeth (clinical.odontogram es legado).
+        // status puede ser string o array ('missing' dentro del array).
+        const teethSource = clinical.teeth || clinical.odontogram || {};
+        for (const toothId in teethSource) {
+            const tooth = teethSource[toothId];
+            const status = tooth?.status;
+            const isMissing = tooth?.missing === true || status === 'missing' || (Array.isArray(status) && status.includes('missing'));
+            if (isMissing) teethLost++;
         }
 
         let tabaquismo = 1;

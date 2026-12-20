@@ -277,13 +277,13 @@ export const AuthScreen = () => {
     const [msg, setMsg] = useState('');
     const [showSubscribeModal, setShowSubscribeModal] = useState(false);
     const [subscribeEmail, setSubscribeEmail] = useState('');
+    const [subscribePlan, setSubscribePlan] = useState('');
     const [subscribeHoneypot, setSubscribeHoneypot] = useState('');
     const [subscribing, setSubscribing] = useState(false);
     const [subscribeMsg, setSubscribeMsg] = useState('');
     const [acceptedTerms, setAcceptedTerms] = useState(false);
     const [showTerms, setShowTerms] = useState(false);
    
-    const MP_SUBSCRIPTION_LINK = "https://www.mercadopago.cl/subscriptions/checkout?preapproval_plan_id=f46b2675174844d09cb9f59000fadd5d";
     const urlParams = new URLSearchParams(window.location.search);
     const vieneDePago = urlParams.get('pago') === 'exitoso';
     const [isSignUp, setIsSignUp] = useState(vieneDePago);
@@ -328,19 +328,39 @@ export const AuthScreen = () => {
         } 
     };
   
-    // Suscripción SaaS de clínicas vía MercadoPago (edge function saas-subscribe)
+    // Suscripción SaaS de clínicas vía MercadoPago (edge function saas-subscribe).
+    // El plan viaja como 'solo' | 'pro' y el monto SIEMPRE lo fija el servidor
+    // desde su catálogo: aquí nunca se envía un monto ni un plan ID de MP.
     const handleSubscribe = async (e) => {
         e.preventDefault();
         if (subscribeHoneypot) return; // honeypot: bots no pasan
+        if (!subscribePlan) {
+            setSubscribeMsg('Selecciona un plan (Solo o Pro) para continuar.');
+            return;
+        }
         setSubscribing(true);
         setSubscribeMsg('');
         try {
             const { data, error } = await supabase.functions.invoke('saas-subscribe', {
-                body: { email: subscribeEmail.trim(), website: subscribeHoneypot || undefined },
+                body: {
+                    email: subscribeEmail.trim(),
+                    plan_type: subscribePlan,
+                    website: subscribeHoneypot || undefined,
+                },
             });
-            if (error) throw error;
-            if (!data?.init_point) throw new Error('No se pudo iniciar la suscripción. Intenta más tarde.');
-            window.location.href = data.init_point;
+            let payload = data;
+            if (error) {
+                // FunctionsHttpError trae la Response en `error.context`; leer
+                // el mensaje del servidor (p. ej. billing_not_enabled) en vez
+                // del error genérico de la librería.
+                try { payload = await error.context?.json?.(); } catch { /* sin cuerpo JSON */ }
+                throw new Error(payload?.message || payload?.error || error.message || 'No se pudo iniciar la suscripción. Intenta más tarde.');
+            }
+            if (payload?.error && !payload?.init_point) {
+                throw new Error(payload.message || payload.error);
+            }
+            if (!payload?.init_point) throw new Error('No se pudo iniciar la suscripción. Intenta más tarde.');
+            window.location.href = payload.init_point;
         } catch (error) {
             setSubscribeMsg(error.message || 'No se pudo iniciar la suscripción. Intenta más tarde.');
             setSubscribing(false);
@@ -539,7 +559,7 @@ export const AuthScreen = () => {
                                 ¿Aún no tienes tu clínica en la nube?
                             </p>
                             <button 
-                                onClick={(e) => { e.preventDefault(); setSubscribeMsg(''); setSubscribeEmail(''); setShowSubscribeModal(true); }} 
+                                onClick={(e) => { e.preventDefault(); setSubscribeMsg(''); setSubscribeEmail(''); setSubscribePlan(''); setShowSubscribeModal(true); }}
                                 className="w-full px-6 py-3.5 rounded-[3px] border border-[#D9D2C7] text-[#5E554E] hover:text-[#241F1B] hover:border-[#241F1B]/40 transition-colors text-xs font-black uppercase tracking-widest bg-[#FBFAF8]"
                             >
                                 Suscribirse
@@ -588,7 +608,7 @@ export const AuthScreen = () => {
                 <h2 className="text-xl font-black text-[#241F1B] tracking-tight">Suscríbete a Chronoa Solutions</h2>
                         </div>
                         <p className="text-xs font-medium text-[#5E554E] mb-6 leading-relaxed">
-                            Ingresa el correo con el que administrarás tu clínica. Te llevaremos a MercadoPago para completar el pago de tu suscripción.
+                            Elige tu plan e ingresa el correo con el que administrarás tu clínica. Te llevaremos a MercadoPago para completar el pago de tu suscripción.
                         </p>
                         <form onSubmit={handleSubscribe} className="space-y-4">
                             {/* Honeypot anti-bots: campo oculto para humanos */}
@@ -602,6 +622,43 @@ export const AuthScreen = () => {
                                 className="hidden"
                                 aria-hidden="true"
                             />
+                            {/* Plan: el monto/ID real lo deriva el servidor desde su
+                                catálogo (saas-subscribe); aquí sólo se elige la clave. */}
+                            <div className="space-y-1.5">
+                                <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Plan</label>
+                                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Plan de suscripción">
+                                    {[
+                                        { id: 'solo', name: 'Chronoa Solo', price: '$11.990', note: 'Dentista que atiende solo' },
+                                        { id: 'pro', name: 'Chronoa Pro', price: '$29.990', note: 'Clínicas que automatizan' },
+                                    ].map((p) => (
+                                        <button
+                                            key={p.id}
+                                            type="button"
+                                            role="radio"
+                                            aria-checked={subscribePlan === p.id}
+                                            disabled={subscribing}
+                                            onClick={() => { setSubscribePlan(p.id); setSubscribeMsg(''); }}
+                                            className={`text-left p-3 rounded-[3px] border transition-colors disabled:opacity-60 disabled:cursor-not-allowed ${
+                                                subscribePlan === p.id
+                                                    ? 'border-[#46523C] bg-[#46523C]/5 ring-2 ring-[#46523C]/20'
+                                                    : 'border-[#D9D2C7] bg-[#FBFAF8] hover:border-[#8A7F74]'
+                                            }`}
+                                        >
+                                            <span className="flex items-center justify-between gap-2">
+                                                <span className="text-[11px] font-black uppercase tracking-widest text-[#241F1B]">{p.name}</span>
+                                                {subscribePlan === p.id && <Check size={14} className="text-[#46523C]" />}
+                                            </span>
+                                            <span className="block mt-1 font-black text-sm text-[#241F1B]">
+                                                {p.price} <span className="text-[10px] font-bold text-[#5E554E]">CLP/mes</span>
+                                            </span>
+                                            <span className="block mt-1 text-[10px] font-bold text-[#5E554E]">{p.note}</span>
+                                        </button>
+                                    ))}
+                                </div>
+                                <p className="text-[11px] font-bold text-[#8A7F74] leading-snug ml-1">
+                                    Precio de referencia del catálogo vigente. El monto final se muestra en MercadoPago antes de confirmar.
+                                </p>
+                            </div>
                             <div className="space-y-1.5">
                                 <label className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] ml-1">Correo Electrónico</label>
                                 <div className="relative group">
@@ -624,9 +681,12 @@ export const AuthScreen = () => {
                                     {subscribeMsg}
                                 </div>
                             )}
+                            {!subscribePlan && !subscribeMsg && (
+                                <p className="text-[11px] font-bold text-[#8A7F74] text-center">Selecciona Solo o Pro para continuar.</p>
+                            )}
                             <button 
                                 type="submit" 
-                                disabled={subscribing}
+                                disabled={subscribing || !subscribePlan}
                                 className="w-full py-4 bg-[#241F1B] text-white font-black text-xs uppercase tracking-widest rounded-[3px] hover:bg-[#1a1512] transition-colors flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                             >
                                 {subscribing ? (

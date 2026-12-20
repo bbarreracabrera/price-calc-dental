@@ -4,7 +4,7 @@ import {
     X, Download, Save,
     Minus, Move, Palette, Presentation,
     PenTool, Square, Type, Eraser, Ruler, Check,
-    AlertCircle, RefreshCw, Loader, Target, Circle
+    AlertCircle, RefreshCw, Loader, Target, Circle, Trash2
 } from 'lucide-react';
 import {
     calculateToothBoxes, calculateSmileCurve, generateProportionReport

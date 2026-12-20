@@ -371,20 +371,31 @@ export default function App() {
   // Marca el lab como aceptado la primera vez que inicia sesión
   const markLabAsAccepted = async (labEmail) => {
       try {
-          const { data: settingsRow } = await supabase
+          // settings es multi-tenant (PK id, admin_email) desde 2026-12-20:
+          // filtrar id='general' y acotar a una fila evita que `maybeSingle`
+          // falle (PGRST116) si el lab aparece en más de una clínica.
+          const { data: settingsRows, error: settingsReadError } = await supabase
               .from('settings')
               .select('admin_email, data')
+              .eq('id', 'general')
               .filter('data->laboratories', 'cs', `[{"email":"${labEmail}"}]`)
-              .maybeSingle();
+              .order('admin_email', { ascending: true })
+              .limit(1);
+          if (settingsReadError) throw settingsReadError;
+          const settingsRow = settingsRows?.[0];
           if (!settingsRow) return;
           const labs = settingsRow.data?.laboratories || [];
           const labIndex = labs.findIndex(l => l.email === labEmail);
           if (labIndex === -1 || labs[labIndex].accepted_at) return;
           labs[labIndex].accepted_at = new Date().toISOString();
-          await supabase
+          // Update acotado a la MISMA fila (id + admin_email), no a todas las
+          // filas del admin ni a otros tenants.
+          const { error: updateError } = await supabase
               .from('settings')
               .update({ data: { ...settingsRow.data, laboratories: labs } })
+              .eq('id', 'general')
               .eq('admin_email', settingsRow.admin_email);
+          if (updateError) throw updateError;
       } catch (e) {
           console.error('Error marcando lab como aceptado:', e);
       }
@@ -582,7 +593,18 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
                 payload.admin_email = clinicOwner || session?.user?.email;
             }
 
-            const { error } = await supabase.from(tableName).upsert([payload]);
+            // settings es multi-tenant: PK compuesta (id, admin_email). El
+            // upsert DEBE declarar la PK completa; si no, PostgREST resolvería
+            // ON CONFLICT (id) y una clínica nueva chocaría con la fila ajena
+            // (UPDATE bloqueado por RLS => 403 => Modo Offline). Sólo settings
+            // usa esta PK; el resto de tablas conserva el upsert de siempre.
+            if (tableName === 'settings' && !payload.admin_email) {
+                throw new Error('settings requiere admin_email para el upsert multi-tenant');
+            }
+            const upsertOptions = tableName === 'settings'
+                ? { onConflict: 'id,admin_email' }
+                : undefined;
+            const { error } = await supabase.from(tableName).upsert([payload], upsertOptions);
             if (error) throw error;
             return true;
         } catch (err) {

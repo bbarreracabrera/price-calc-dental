@@ -130,6 +130,7 @@ export default function MasterPanel({ supabase, notify, session }) {
                 const { data: settingsRows } = await supabase
                     .from('settings')
                     .select('admin_email, phone_comercial, data')
+                    .eq('id', 'general')
                     .in('admin_email', emails);
                 const phoneMap = {};
                 (settingsRows || []).forEach(row => {
