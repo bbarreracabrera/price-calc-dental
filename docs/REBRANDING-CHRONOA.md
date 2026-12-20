@@ -28,8 +28,8 @@
 
 ## 3. Dominio y pasos pendientes antes del lanzamiento público
 
-- **Dominio principal elegido: `chronoasolutions.com`** — el dueño lo encontró en Hostinger a **US$0,01** (promoción de primer período). **Falta comprobar el precio de renovación**, que el registro quede a nombre del dueño y comprarlo; no está comprado/configurado todavía.
-- `chronoasolutions.cl` figuraba disponible en NIC Chile al 19-12-2026; tarifa **$9.990 CLP/año exenta de IVA** (referencia; 2 años $19.980). Puede quedar como dominio defensivo/Chile, pero no es el principal.
+- **Dominio principal elegido: `chronoasolutions.cl`** — el dueño lo comprará **directamente en NIC Chile**; tarifa vigente **$9.990 CLP/año exenta de IVA** (2 años $19.980). No está comprado/configurado todavía.
+- Se descartó `chronoasolutions.com` (promoción Hostinger US$0,01) porque el costo/renovación quedaba fuera del presupuesto y el foco inicial es Chile.
 - Configurar: DNS en Vercel, `VITE_MP_REDIRECT_URI` + whitelist en MercadoPago, redirect URLs de Supabase Auth, `SaaS_FRONTEND_URL`, `RESEND_FROM_EMAIL`/dominio verificado y correos de soporte.
 - Reemplazar URLs de respaldo `shiningclouddental.vercel.app` y remitentes `hola@shiningclouddental.cl` en funciones/secretos.
 - **Pendiente de deploy:** las plantillas de funciones ya dicen Chronoa Solutions en el código, pero las funciones desplegadas deben redesplegarse para reflejarlo en correos/plantillas.
@@ -53,7 +53,7 @@
 
 - `npm test` → **118/118** (nuevo `tests/brand-pricing.test.mjs`: marca, títulos, PWA/icono, precios, ausencia de promesas retiradas, planes internos).
 - ESLint de landing/planes → 0E/0W; build → exit 0 (`✓ built in 1m 3s`); PWA **117 entries / 7884.00 KiB**; manifest verificado: `name: Chronoa Solutions | Software Dental`, `lang: es`, icono `chronoa-icon.svg`.
-- Sin revisión visual de la landing ni de la app en navegador; sin deploy de las funciones de correo con la marca nueva todavía; dominio `chronoasolutions.com` no comprado/configurado.
+- Sin revisión visual de la landing ni de la app en navegador; sin deploy de las funciones de correo con la marca nueva todavía; dominio `chronoasolutions.cl` no comprado/configurado.
 
 ## 7. Decisiones del dueño (20-12-2026, segunda ronda)
 
@@ -61,7 +61,7 @@
 2. **Transcripción de voz:** aprobada con proveedor. Se mantiene el borrador editable (Web Speech como piloto) hasta conectar la transcripción; el proveedor recomendado es OpenAI `gpt-transcribe` o Deepgram, con Edge Function y presupuesto separado. Se necesita la API key correspondiente.
 3. **Periodontograma:** **no agregar fila de placa**; se conserva la evaluación de placa que ya está debajo del periodontograma. Las demás decisiones de perio (furca por sitio, BOP, denominador) se definirán con el rediseño SEPA; el equipo `perio-designer` ya entregó el informe.
 4. **Odontograma anatómico:** aprobado. Buscar diseños abiertos con licencia verificable para odontograma y periodontograma; sin diseñador externo. Equipo `anatomy-researcher` investigando (coordinado con `legal-researcher`).
-5. **Dominio:** el dueño encontró `chronoasolutions.com` en Hostinger a **US$0,01** (primer período; falta confirmar renovación). `.com` será el dominio principal; `.cl` en NIC cuesta **$9.990 CLP/año exento de IVA** y puede quedar como defensivo. Ninguno está comprado/configurado; la landing ya muestra `chronoasolutions.com`.
+5. **Dominio:** el dueño comprará **`chronoasolutions.cl` directo en NIC Chile** a **$9.990 CLP/año exento de IVA**. Descartó `.com` por presupuesto. Aún no está comprado/configurado; la landing ya muestra `chronoasolutions.cl`.
 6. **Legal:** el dueño tiene abogado; preparar todo lo posible con legislación chilena (Ley 19.628, 20.584, 21.719 postergada al 15-10-2027, 19.799, Decreto 41) para que el abogado revise. Equipo `legal-researcher` trabajando en `analysis/legal-review-chile-2027.md`.
 7. **Lanzamiento:** enero 2027, soft launch con el grupo de ~10 personas del dueño; se llevarán a cabo todas las funciones conversadas, con agentes coordinados por tarea para acelerar.
 

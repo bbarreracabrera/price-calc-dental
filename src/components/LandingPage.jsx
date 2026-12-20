@@ -591,7 +591,7 @@ export default function LandingPage({ onLoginClick }) {
 
               <div className="flex justify-between border-t border-line bg-canvas px-5.5 py-3.5 text-xs text-muted">
                 <span>Actualizado en tiempo real</span>
-                <span>chronoasolutions.com</span>
+                <span>chronoasolutions.cl</span>
               </div>
             </div>
           </div>
