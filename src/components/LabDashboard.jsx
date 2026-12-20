@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { FlaskConical, Clock, CheckCircle2, Truck, AlertCircle, Building2, MonitorPlay, Droplets, PaintBucket, ArrowRight, UserCircle, Users, Lock, DollarSign, RefreshCcw } from 'lucide-react';
 import { Card } from './UIComponents';
 import { useLabData } from '../hooks/useLabData';
@@ -9,6 +9,7 @@ import LabSubscriptionBanner from './lab/LabSubscriptionBanner';
 import LabKanbanFilters from './lab/LabKanbanFilters';
 import { DEFAULT_LAB_FILTERS, filterLabJobs } from './lab/labFilters.js';
 import { useLabPresence } from './lab/useLabPresence.js';
+import { markChatRead, fetchUnreadByWork, subscribeLabMessages } from './lab/labChatService.js';
 
 export default function LabDashboard({ supabase, notify, session }) {
     const [activeTab, setActiveTab] = useState('kanban');
@@ -88,22 +89,22 @@ export default function LabDashboard({ supabase, notify, session }) {
         return dueDate.split('-').reverse().join('/');
     };
 
-    // C6: al abrir un trabajo, marcar readLab=true en los mensajes de la clínica.
-    const markChatRead = async (jobId) => {
-        const job = jobs.find(j => j.id === jobId);
-        const existingData = job?.data || {};
-        const msgs = Array.isArray(existingData.messages) ? existingData.messages : [];
-        if (!msgs.some(m => m.from === 'clinic' && !m.readLab)) return;
-        const updated = msgs.map(m => (m.from === 'clinic' ? { ...m, readLab: true } : m));
-        const { error } = await supabase
-            .from('lab_works')
-            .update({ data: { ...existingData, messages: updated } })
-            .eq('id', jobId);
-        if (error) {
-            notify('Error al marcar mensajes como leídos', 'error');
-            return;
+    // C6: al abrir un trabajo, marcar read_lab en los mensajes de la clínica
+    // con el SERVICIO (RPC lab_chat_mark_read / UPDATE acotado): nunca se
+    // reescribe lab_works.data (el audit señalaba el read-modify-write propio
+    // de LabDashboard compitiendo con labChatService).
+    const marcarLeidoAlAbrir = async (jobId) => {
+        try {
+            const res = await markChatRead(supabase, jobId, 'lab');
+            if (res.ok) {
+                if (res.changed) refreshJobs();
+                refrescarUnread();
+            } else {
+                console.error('[LabDashboard] no se pudo marcar el chat como leído');
+            }
+        } catch (e) {
+            console.error('[LabDashboard] error marcando leído:', e?.message || e);
         }
-        refreshJobs();
     };
 
     const columns = [
@@ -115,6 +116,32 @@ export default function LabDashboard({ supabase, notify, session }) {
     ];
 
     const labEmail = session?.user?.email;
+
+    // P2-2 REALTIME: badge agregado de no leídos del lab. Un solo fetch de
+    // lab_messages (read_lab=false, mensajes de la clínica) agregado por
+    // trabajo + suscripción postgres_changes filtrada por el lab: un mensaje
+    // nuevo de la clínica enciende el badge sin refrescar el kanban.
+    const [unreadMap, setUnreadMap] = useState({});
+    // Refresco manual (tras marcar leído); el effect define el suyo para no
+    // llamar setState fuera de un handler (regla react-hooks/set-state-in-effect).
+    const refrescarUnread = async () => {
+        const res = await fetchUnreadByWork(supabase, 'lab', labEmail);
+        if (res.ok) setUnreadMap(res.counts);
+    };
+    useEffect(() => {
+        if (!supabase || !labEmail) return undefined;
+        let cancelled = false;
+        const cargar = async () => {
+            const res = await fetchUnreadByWork(supabase, 'lab', labEmail);
+            if (!cancelled && res.ok) setUnreadMap(res.counts);
+        };
+        cargar();
+        const stop = subscribeLabMessages(supabase, {
+            labEmail,
+            onChange: () => { cargar(); },
+        });
+        return () => { cancelled = true; stop?.(); };
+    }, [supabase, labEmail]);
 
     return (
         <div className="space-y-6 animate-in fade-in h-full flex flex-col pb-10">
@@ -189,7 +216,7 @@ export default function LabDashboard({ supabase, notify, session }) {
                                     ) : columnJobs.map(job => (
                                         <Card
                                             key={job.id}
-                                            onClick={() => { setDetailJobId(job.id); markChatRead(job.id); }}
+                                            onClick={() => { setDetailJobId(job.id); marcarLeidoAlAbrir(job.id); }}
                                             className="p-4 bg-white border border-[#D9D2C7]/60 shadow-sm hover:shadow-pop hover:border-[#D3A9A0]/60 transition-all group cursor-pointer rounded-[3px]"
                                         >
                                             <div className="flex justify-between items-start mb-2">
@@ -197,9 +224,10 @@ export default function LabDashboard({ supabase, notify, session }) {
                                                     #{job.id.substring(0, 6).toUpperCase()}
                                                 </span>
                                                 <div className="flex items-center gap-1.5">
-                                                    {/* C6: badge de mensajes sin leer de la clínica */}
+                                                    {/* P2-2: badge de mensajes sin leer de la clínica (tabla lab_messages,
+                                                        con fallback al JSONB legacy mientras el backfill no corra) */}
                                                     {(() => {
-                                                        const unread = (Array.isArray(job.messages) ? job.messages : [])
+                                                        const unread = unreadMap[job.id] ?? (Array.isArray(job.messages) ? job.messages : [])
                                                             .filter(m => m.from === 'clinic' && !m.readLab).length;
                                                         return unread > 0 ? (
                                                             <span className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-[#46523C] text-white shadow-sm">

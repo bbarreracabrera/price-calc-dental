@@ -33,8 +33,6 @@ import {
 
 const ERROR_ENVIO = 'No se pudo enviar el mensaje. Revisa tu conexión e inténtalo de nuevo.';
 
-const TABLA = 'lab_messages';
-
 // Tope defensivo de filas por hilo (un trabajo no genera miles de mensajes).
 const CHAT_MAX_MENSAJES_TABLA = 500;
 
@@ -87,7 +85,7 @@ export async function fetchThread(supabase, jobId) {
     if (!supabase || !jobId) return { ok: false, messages: [], legacy: false };
 
     const { data, error } = await supabase
-        .from(TABLA)
+        .from('lab_messages')
         .select(COLUMNAS)
         .eq('lab_work_id', jobId)
         .is('deleted_at', null)
@@ -172,7 +170,7 @@ export async function sendChatMessage(supabase, jobId, from, text) {
         read_clinic: from === 'clinic',
         read_lab: from === 'lab',
     };
-    const { error: insertError } = await supabase.from(TABLA).insert(fila);
+    const { error: insertError } = await supabase.from('lab_messages').insert(fila);
     if (insertError) {
         // Migración pendiente → flujo legacy completo (lectura + escritura JSONB).
         if (esMigracionPendiente(insertError)) return sendChatMessageLegacy(supabase, jobId, from, nuevo);
@@ -218,7 +216,7 @@ export async function markChatRead(supabase, jobId, viewer) {
     const flagCol = viewer === 'lab' ? 'read_lab' : 'read_clinic';
     const senderRole = viewer === 'lab' ? 'clinic' : 'lab';
     const { error: updError } = await supabase
-        .from(TABLA)
+        .from('lab_messages')
         .update({ [flagCol]: true })
         .eq('lab_work_id', jobId)
         .eq('sender_role', senderRole)
@@ -289,7 +287,7 @@ export async function fetchUnreadByWork(supabase, viewer, email = null) {
     const flagCol = viewer === 'lab' ? 'read_lab' : 'read_clinic';
     const senderRole = viewer === 'lab' ? 'clinic' : 'lab';
     let query = supabase
-        .from(TABLA)
+        .from('lab_messages')
         .select('lab_work_id')
         .eq('sender_role', senderRole)
         .eq(flagCol, false)
@@ -333,7 +331,7 @@ export function subscribeLabMessages(supabase, { labWorkId = null, adminEmail = 
         .channel(`lab-messages-${labWorkId ? 'work' : adminEmail ? 'clinic' : 'lab'}-${clave}`)
         .on(
             'postgres_changes',
-            { event: '*', schema: 'public', table: TABLA, filter },
+            { event: '*', schema: 'public', table: 'lab_messages', filter },
             (payload) => onChange(payload),
         )
         .subscribe((status) => {
