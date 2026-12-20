@@ -736,6 +736,27 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 38. Agenda: índice único por profesional y vista pública sin duplicados (20-12-2026)
+
+**Problema (bloqueante del bot):** `uq_appointments_slot_activo` era único por `(admin_email, fecha, hora)` **sin profesional**. Dos dentistas de la misma clínica no podían atender a la misma hora.
+
+**Migración aplicada:** `supabase/migrations/20261220120000_appointment_slot_by_dentist.sql`.
+
+- Pre-chequeo de duplicados con la clave nueva (aborta sin cambios si existieran).
+- Se elimina el índice anterior y se crea único por `(admin_email, data->>'date', data->>'time', COALESCE(dentist_email, dentist_name, ''))`, con el mismo predicado de citas activas (no soft-deleted, no cancelado/rechazado).
+- Citas públicas sin profesional comparten `''` y siguen protegidas contra doble reserva; dos profesionales con distinto email pueden coexistir a la misma hora.
+- `public_appointments_availability` pasó a `SELECT DISTINCT` para no devolver franjas repetidas cuando hay dos profesionales en paralelo; se conservan `security_barrier`, `security_invoker=false` y `GRANT SELECT TO anon`.
+
+**Verificación real en Supabase:**
+- `pg_indexes`: índice con la expresión `COALESCE(NULLIF(data->>'dentist_email',''), NULLIF(data->>'dentist_name',''), '')` verificado.
+- `pg_get_viewdef`: vista con `SELECT DISTINCT` verificada.
+- Prueba transaccional con rollback (`analysis/test-appt-index-func.sql`): insertar dentista A y dentista B a las 09:00 → permitido; insertar otro dentista A a las 09:00 → `unique_violation` bloqueado. Resultado: `ok: dos profesionales en paralelo permitidos; duplicado del mismo profesional bloqueado`.
+- `tests/appointment-index.test.mjs` (2) + `npm test` = **127 pruebas**. Migración aplicada con `supabase db push` (`exit=0`).
+
+**Pendiente relacionado:** sigue faltando una RPC de disponibilidad server-side (el chequeo de solapamientos parciales de 30 min sigue en cliente y `create-booking` mantiene su propio SELECT); el bot necesita ruta server-side de agendamiento. No se tocó la UI de agenda; validar en preview que el filtro por profesional y las citas sin profesional se comportan igual.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
