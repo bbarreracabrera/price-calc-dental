@@ -84,3 +84,9 @@
 - `http://chronoasolutions.cl` responde **200** desde Vercel. **HTTPS aún falla el handshake TLS** (certificado en provisión; `vercel domains inspect` seguía mostrando nameservers `-` por caché). Reintentar en unos minutos; no es necesario tocar NIC de nuevo.
 - El dominio sigue apuntando a **producción (`main` antigua)** hasta fusionar PR #2. Confirmar autorización del dueño antes de fusionar.
 - `create-booking` redeployado con `--no-verify-jwt` usando la RPC de conflictos (commit `c1eaca5`; CI #45 verde).
+
+### Actualización 01:10–01:15 (Vercel verificado; cert HTTPS pendiente)
+
+- API Vercel `/v5/domains/chronoasolutions.cl`: **`verified: true`**, `cdnEnabled: true`, intendedNameservers `ns1/ns2.vercel-dns.com`. El CLI `vercel domains inspect` seguía mostrando caché anterior (nameservers `-`), pero la API es la fuente actual.
+- HTTP devuelve la app **antigua** (`<title>ShiningCloud | Dental</title>`) porque producción es `main`. HTTPS aún devuelve `ECONNRESET`/fallo de handshake: certificado en provisión. Reintentar; no volver a tocar NIC.
+- **Falta autorización del dueño para fusionar PR #2** y luego verificar HTTPS, login, landing, OAuth/MP y reserva pública en el dominio nuevo.
