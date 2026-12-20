@@ -536,6 +536,27 @@ export default function DSDTab({
         setDsdModalOpen(true);
     };
 
+    // --- Calibración por foto (mm/px) ---
+    // DSDStudio calcula la escala desde una referencia conocida dibujada en
+    // ESTA foto; aquí se persiste en dsdProject.projectImages[].calibration
+    // para que la escala quede guardada por foto y se recargue con ella.
+    const handleCalibrationChange = async (calibration) => {
+        if (!currentImageId || !calibration) return;
+        const alreadySaved = (() => {
+            const prev = projectImages.find((img) => sameId(img.id, currentImageId));
+            return Boolean(prev?.calibration) && JSON.stringify(prev.calibration) === JSON.stringify(calibration);
+        })();
+        if (alreadySaved) return;
+        const prevImages = projectImages;
+        const nextImages = projectImages.map((img) => (sameId(img.id, currentImageId) ? { ...img, calibration } : img));
+        await applyProjectUpdate({
+            nextImages,
+            nextCurrentId: currentImageId,
+            prevImages,
+            prevCurrentId: currentImageId,
+        });
+    };
+
     // --- Render de una tarjeta de slot ---
     const renderSlotCard = (slot) => {
         const slotImages = coverage.bySlot[slot.id] || [];
@@ -1153,6 +1174,8 @@ export default function DSDTab({
                     onDownload={handleDownload}
                     notify={notify}
                     currentImageId={currentImageId}
+                    initialCalibration={currentImage?.calibration || null}
+                    onCalibrationChange={handleCalibrationChange}
                     supabase={supabase}
                 />
             )}
