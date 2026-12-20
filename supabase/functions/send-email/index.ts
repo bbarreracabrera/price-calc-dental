@@ -7,7 +7,7 @@
  *
  * SECRETS REQUERIDOS EN SUPABASE:
  * - RESEND_API_KEY=re_xxxxxxxxxxxx  (configurar con `supabase secrets set`)
- * - RESEND_FROM_EMAIL=hola@shiningclouddental.cl (opcional, con fallback)
+ * - RESEND_FROM_EMAIL=hola@chronoasolutions.cl (opcional; el fallback del código sigue apuntando a la dirección antigua, retirar en B1)
  * - SUPABASE_URL / SUPABASE_ANON_KEY (incluidos por defecto)
  *
  * SEGURIDAD:

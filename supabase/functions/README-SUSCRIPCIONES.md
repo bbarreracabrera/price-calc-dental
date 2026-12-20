@@ -50,7 +50,7 @@ El webhook **solo toca clínicas** (`saas_subscriptions`); `mp-lab-webhook` sigu
 supabase secrets set MP_PLATFORM_ACCESS_TOKEN=APP_USB-xxxxxxxxxxxxxxxx
 
 # URL del frontend para las back_url del preapproval
-supabase secrets set SaaS_FRONTEND_URL=https://shiningclouddental.vercel.app
+supabase secrets set SaaS_FRONTEND_URL=https://chronoasolutions.cl
 
 # Secret de firma de webhooks MP (ya usado por mp-lab-webhook)
 supabase secrets set MP_WEBHOOK_SECRET=xxxxxxxxxxxxxxxx
@@ -59,7 +59,7 @@ supabase secrets set MP_WEBHOOK_SECRET=xxxxxxxxxxxxxxxx
 ```
 
 - `MP_PLATFORM_ACCESS_TOKEN`: token de la cuenta **plataforma** (la que factura a las clínicas). No es el `MP_ACCESS_TOKEN` OAuth por clínica ni el de laboratorios.
-- `SaaS_FRONTEND_URL`: default `https://shiningclouddental.vercel.app` si no está seteada.
+- `SaaS_FRONTEND_URL`: default `https://chronoasolutions.cl` si no está seteada.
 
 En el frontend no se requiere secret: `LabSubscriptionBanner` lee `import.meta.env.VITE_MP_LAB_PLAN_URL` (ver sección 5).
 

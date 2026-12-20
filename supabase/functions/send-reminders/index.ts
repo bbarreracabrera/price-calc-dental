@@ -12,7 +12,7 @@
  * ACTIVACIÓN:
  * 1. Configurar en Supabase Dashboard > Edge Functions > Secrets:
  *    - RESEND_API_KEY=re_xxxxxxxxxxxx
- *    - RESEND_FROM_EMAIL=hola@shiningclouddental.cl  (o @resend.dev mientras no hay dominio)
+ *    - RESEND_FROM_EMAIL=hola@chronoasolutions.cl  (dominio verificado en Resend; @resend.dev solo para pruebas)
  *    - SUPABASE_URL=https://xxxx.supabase.co
  *    - SUPABASE_SERVICE_ROLE_KEY=eyJxx...
  * 

@@ -15,7 +15,7 @@ repo (sin commit) y también en esta carpeta para revisión.
 | `supabase/functions/mercadopago-webhook/index.ts` | modificado | Verifica el header `x-signature` con `MP_WEBHOOK_SECRET` antes de procesar el evento; 401 si falta o no coincide. Los errores de negocio responden genérico. |
 | `supabase/functions/mp-lab-webhook/index.ts` | modificado | Igual que el anterior: firma obligatoria con `MP_WEBHOOK_SECRET`, 401 si falta o no coincide. |
 | `supabase/functions/send-reminders/index.ts` | modificado | Rechaza con 401 si el header `Authorization` no es exactamente `Bearer $SUPABASE_SERVICE_ROLE_KEY` (patrón de invocación server-side de pg_cron). La respuesta ya no incluye `errors` con correos de pacientes: solo conteos `{ sent, skipped, failed }`; el detalle de cada fallo queda solo en los logs del servidor. |
-| `src/utils/emailService.js` | modificado | Ya no llama a `api.resend.com` ni usa `VITE_RESEND_API_KEY`. Ahora invoca `supabase.functions.invoke('send-email', ...)`. El remite se define en el servidor con `RESEND_FROM_EMAIL` (fallback `hola@shiningclouddental.cl`, el valor que tenía el cliente). No se tocó ningún otro archivo del frontend. |
+| `src/utils/emailService.js` | modificado | Ya no llama a `api.resend.com` ni usa `VITE_RESEND_API_KEY`. Ahora invoca `supabase.functions.invoke('send-email', ...)`. El remite se define en el servidor con `RESEND_FROM_EMAIL` (el fallback del código conserva la dirección antigua `hola@shiningclouddental.cl` hasta retirarlo; configurar `hola@chronoasolutions.cl`). No se tocó ningún otro archivo del frontend. |
 
 Regla transversal: **todas** las funciones responden `{ error: 'Error interno' }`
 con status 500 ante excepciones, con `console.error` del detalle solo en el
@@ -36,8 +36,9 @@ supabase secrets set MP_WEBHOOK_SECRET=<secret_de_webhook_de_MP>
 # a secreto de servidor (hallazgo 3). Requerida para send-email, invite-lab y send-reminders.
 supabase secrets set RESEND_API_KEY=re_xxxxxxxxxxxx
 
-# Remite de los correos (opcional; fallback hola@shiningclouddental.cl):
-supabase secrets set RESEND_FROM_EMAIL=hola@shiningclouddental.cl
+# Remite de los correos (dominio chronoasolutions.cl verificado en Resend;
+# el fallback del código sigue siendo la dirección antigua hasta B1):
+supabase secrets set RESEND_FROM_EMAIL=hola@chronoasolutions.cl
 ```
 
 Dónde obtener el valor de `MP_WEBHOOK_SECRET`: en tu cuenta de MercadoPago,

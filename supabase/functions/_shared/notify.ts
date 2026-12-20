@@ -114,6 +114,8 @@ export async function sendBookingNotificationToAdmin(
         console.warn("[notify] RESEND_API_KEY no configurada: no se envía notificación de reserva");
         return { sent: false, error: "RESEND_API_KEY no configurada", retryable: false };
     }
+    // Fallback legacy pendiente de retiro (PENDIENTES B1): configurar
+    // RESEND_FROM_EMAIL=hola@chronoasolutions.cl en los secrets.
     const FROM_EMAIL = Deno.env.get("RESEND_FROM_EMAIL") || "hola@shiningclouddental.cl";
     let subject: string;
     let html: string;
