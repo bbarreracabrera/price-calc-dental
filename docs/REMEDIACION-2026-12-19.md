@@ -576,6 +576,8 @@ Primera tanda de los P0 que levantó la investigación DSD, sin tocar aún calib
 
 **Verificación:** lint de archivos DSD → 0E/0W; `npm test` → 99/99; `npm run build` → exit 0 (`✓ built in 1m 4s`; PWA 122 entries / 7907.21 KiB); `git diff --check` limpio. Logs: `analysis/test-dsd-presentation.txt`, `analysis/turn26-build.txt`. Sin E2E visual de la presentación.
 
+**Export con marca de simulación:** `getExportDataUrl` en `DSDStudio` dibuja una banda inferior “SIMULACIÓN 2D · Guía editable · No predice el resultado clínico” al descargar, al guardar el diseño y al descargar desde la presentación. La vista previa/presentación muestra el disclaimer visible. Verificación: lint 0E/0W; `node tests/dsd-proportions.test.mjs` → 8/8; build exit 0 (`✓ built in 42.82s`; PWA 122 entries / 7907.59 KiB); log `analysis/turn27-build.txt`. Sin E2E visual del PNG exportado.
+
 ---
 
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental

@@ -103,4 +103,8 @@ test('presentación DSD: sin personalidad/beneficios, con disclaimer y sin descr
     const ui = readFileSync(join(root, 'src/components/DSDPresentationMode.jsx'), 'utf8');
     assert.match(ui, /presentation\.disclaimer/);
     assert.doesNotMatch(ui, /Personalidad Asociada|Beneficios de Este Diseño|Ideal Para/);
+    const studio = readFileSync(join(root, 'src/components/DSDStudio.jsx'), 'utf8');
+    assert.match(studio, /SIMULACIÓN 2D · Guía editable · No predice el resultado clínico/);
+    assert.match(studio, /getExportDataUrl/);
+    assert.match(studio, /onSave\(getExportDataUrl\(\)\)/);
 });

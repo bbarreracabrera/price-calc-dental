@@ -695,9 +695,29 @@ export default function DSDStudio({
         });
     };
 
+    // Export: toda imagen descargada/guardada lleva una banda de simulación.
+    const getExportDataUrl = () => {
+        const src = canvasRef.current;
+        if (!src) return null;
+        const out = document.createElement('canvas');
+        out.width = src.width;
+        out.height = src.height;
+        const ctx = out.getContext('2d');
+        ctx.drawImage(src, 0, 0);
+        const bandH = Math.max(26, Math.round(out.height * 0.045));
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+        ctx.fillRect(0, out.height - bandH, out.width, bandH);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = `bold ${Math.max(11, Math.round(bandH * 0.42))}px Arial`;
+        ctx.fillText('SIMULACIÓN 2D · Guía editable · No predice el resultado clínico', out.width / 2, out.height - bandH / 2);
+        return out.toDataURL('image/png');
+    };
+
     const handleDownload = () => {
         if (canvasRef.current) {
-            const dataUrl = canvasRef.current.toDataURL('image/png');
+            const dataUrl = getExportDataUrl();
             if (onDownload) {
                 onDownload(dataUrl);
             } else {
@@ -713,7 +733,7 @@ export default function DSDStudio({
 
     const handleSave = () => {
         if (canvasRef.current && onSave) {
-            onSave(canvasRef.current.toDataURL('image/png'));
+            onSave(getExportDataUrl());
         } else if (canvasRef.current && !onSave) {
             handleDownload();
         } else {
@@ -1282,11 +1302,8 @@ export default function DSDStudio({
                     patientName={patientName}
                     selectedStyle={selectedStyleId}
                     onClose={() => setPresentationMode(false)}
-                    onDownload={(styleId) => {
-                        const link = document.createElement('a');
-                        link.href = presentationImage;
-                        link.download = `DSD_${styleId}_${Date.now()}.png`;
-                        link.click();
+                    onDownload={() => {
+                        handleDownload();
                     }}
                 />
             )}
