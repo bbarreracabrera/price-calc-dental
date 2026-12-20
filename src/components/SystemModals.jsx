@@ -365,7 +365,7 @@ export const AuthScreen = () => {
                     <div className="w-10 h-10 bg-white/10 backdrop-blur-md rounded-xl flex items-center justify-center border border-white/20">
                         <Cloud className="text-white" size={20} strokeWidth={2.5} />
                     </div>
-                    <span className="font-black text-2xl tracking-tighter text-white">ShiningCloud<span className="text-[#D9D2C7]">Dental</span></span>
+                    <span className="font-black text-2xl tracking-tighter text-white">Chronoa<span className="text-[#D9D2C7]">Solutions</span></span>
                 </div>
 
                 <div className="relative z-10 max-w-md animate-in fade-in slide-in-from-bottom-8 duration-1000">
@@ -574,7 +574,7 @@ export const AuthScreen = () => {
                             <div className="w-10 h-10 bg-[#FBFAF8] border border-[#D9D2C7] text-[#46523C] rounded-[3px] flex items-center justify-center">
                                 <Cloud size={20} strokeWidth={2.5} />
                             </div>
-                            <h2 className="text-xl font-black text-[#241F1B] tracking-tight">Suscríbete a ShiningCloud</h2>
+                <h2 className="text-xl font-black text-[#241F1B] tracking-tight">Suscríbete a Chronoa Solutions</h2>
                         </div>
                         <p className="text-xs font-medium text-[#5E554E] mb-6 leading-relaxed">
                             Ingresa el correo con el que administrarás tu clínica. Te llevaremos a MercadoPago para completar el pago de tu suscripción.

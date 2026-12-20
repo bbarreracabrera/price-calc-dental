@@ -1,4 +1,4 @@
-// ShiningCloud Dental — create-cxc-payment
+// Chronoa Solutions — create-cxc-payment
 // Crea un link/QR de Checkout Pro (MercadoPago) para cobrar una cuenta por
 // cobrar (financials income). El token es el OAuth del admin dueño de la
 // clínica; nunca el del miembro del equipo ni uno recibido del body.

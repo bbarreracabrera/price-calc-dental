@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: mp-lab-webhook
+ * Chronoa Solutions — Edge Function: mp-lab-webhook
  * ====================================================
  * Webhook de MercadoPago para gestionar suscripciones Lab Pro.
  * 

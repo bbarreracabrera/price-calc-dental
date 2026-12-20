@@ -241,7 +241,7 @@ export default function CatalogView({
         ]);
         const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws, 'Aranceles');
-        XLSX.writeFile(wb, 'plantilla-aranceles-shiningcloud.xlsx');
+        XLSX.writeFile(wb, 'plantilla-aranceles-chronoa.xlsx');
     };
 
     const CATEGORIES = ['Todos', 'Examen', 'Preventivo', 'Cirugía', 'Endodoncia', 'Implantología', 'Rehabilitación', 'Periodoncia', 'Ortodoncia', 'Odontopediatría', 'Otros'];

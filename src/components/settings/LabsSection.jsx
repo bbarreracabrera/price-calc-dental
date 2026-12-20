@@ -107,7 +107,7 @@ export function LabsSection({
                 )}
             </div>
 
-            {/* Tanda 1 Shining Cloud Labs (L4b): modelo enlazado — labs
+            {/* Tanda 1 Chronoa Lab (L4b): modelo enlazado — labs
                 auto-registrados en public.labs, con estado del enlace en
                 clinic_labs. El flujo invitado de arriba NO se toca. */}
             <FindLabsSection clinicEmail={clinicEmail} notify={notify} setModal={setModal} setNewLabWork={setNewLabWork} />

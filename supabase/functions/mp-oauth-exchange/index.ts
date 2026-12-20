@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: mp-oauth-exchange
+ * Chronoa Solutions — Edge Function: mp-oauth-exchange
  * =======================================================
  * Intercambia el código de autorización OAuth de MercadoPago por
  * access_token + refresh_token y los guarda en public.secure_settings

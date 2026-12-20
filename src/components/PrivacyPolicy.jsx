@@ -18,7 +18,7 @@ export default function PrivacyPolicy() {
                     </div>
                     <div>
                         <h1 className="text-2xl font-black tracking-tighter">Política de Privacidad</h1>
-                        <p className="text-[11px] font-bold uppercase tracking-widest text-[#5E554E] mt-0.5">ShiningCloud Dental · Vigente desde Enero 2025</p>
+                    <p className="text-[11px] font-bold uppercase tracking-widest text-[#5E554E] mt-0.5">Chronoa Solutions · Vigente desde Diciembre 2026</p>
                     </div>
                 </div>
 
@@ -27,7 +27,7 @@ export default function PrivacyPolicy() {
                     <section>
                         <h2 className="font-black text-[#241F1B] text-base mb-2">1. Responsable del Tratamiento</h2>
                         <p>
-                            ShiningCloud Dental es la plataforma de gestión clínica. Cada clínica que utiliza esta plataforma es responsable
+                            Chronoa Solutions es la plataforma de gestión clínica. Cada clínica que utiliza esta plataforma es responsable
                             del tratamiento de los datos de sus propios pacientes, en conformidad con la Ley N° 19.628 sobre Protección de la Vida Privada de Chile.
                         </p>
                     </section>
@@ -93,7 +93,7 @@ export default function PrivacyPolicy() {
                 </div>
 
                 <div className="mt-12 pt-6 border-t border-[#D9D2C7]/50 text-[11px] font-bold text-[#5E554E] uppercase tracking-widest">
-                    ShiningCloud Dental · Chile · Ley 19.628 · Ley 20.584
+                    Chronoa Solutions · Chile · Ley 19.628 · Ley 20.584
                 </div>
             </div>
         </div>

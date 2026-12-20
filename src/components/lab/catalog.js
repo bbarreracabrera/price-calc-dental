@@ -1,5 +1,5 @@
 /**
- * Tanda 2 Shining Cloud Labs — Catálogo de trabajos del laboratorio
+ * Tanda 2 Chronoa Lab — Catálogo de trabajos del laboratorio
  * ================================================================
  * El catálogo vive dentro del tenant del lab (public.labs.data.catalog)
  * como una lista de ítems:

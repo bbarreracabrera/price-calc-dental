@@ -8,7 +8,7 @@ import { ConfirmModal } from '../UIComponents';
 import { setEstadoEnlace } from '../../utils/clinicLabs';
 
 /**
- * Tanda 1 Shining Cloud Labs — Buscar laboratorio (modelo enlazado, L4b)
+ * Tanda 1 Chronoa Lab — Buscar laboratorio (modelo enlazado, L4b)
  * =====================================================================
  * Búsqueda sobre public.labs (tenant de labs auto-registrados) con el
  * estado del enlace (public.clinic_labs) y acción "Solicitar enlace".
@@ -281,7 +281,7 @@ export function FindLabsSection({ clinicEmail, notify, setModal, setNewLabWork }
                 <Search size={16} className="text-[#46523C]" /> Buscar laboratorio registrado
             </h4>
             <p className="text-xs text-[#5E554E] font-bold mb-4">
-                Laboratorios con cuenta propia en Shining Cloud Labs. Solicita el enlace y queda pendiente hasta que ellos lo acepten.
+                Laboratorios con cuenta propia en Chronoa Lab. Solicita el enlace y queda pendiente hasta que ellos lo acepten.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-2 mb-4">

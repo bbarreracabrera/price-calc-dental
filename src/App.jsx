@@ -20,7 +20,7 @@ import NetworkMonitor from './components/NetworkMonitor';
 import LoadingScreen from './components/LoadingScreen';
 import MainViewManager from './components/MainViewManager';
 const LabDashboard     = lazy(() => import('./components/LabDashboard'));
-// Tanda 1 Shining Cloud Labs: shell del lab auto-registrado (modelo enlazado)
+// Tanda 1 Chronoa Lab: shell del lab auto-registrado (modelo enlazado)
 const LabShell         = lazy(() => import('./components/lab/LabShell'));
 // L6: pantalla de bloqueo por suscripción vencida (unificada clínicas/labs)
 const SubscriptionBlocked = lazy(() => import('./components/SubscriptionBlocked'));
@@ -91,7 +91,7 @@ export default function App() {
   const [team, setTeam] = useState([]); 
   const [userRole, setUserRole] = useState('admin');
   const [clinicOwner, setClinicOwner] = useState('');
-  // Tanda 1 Shining Cloud Labs: tenant del lab auto-registrado (public.labs).
+  // Tanda 1 Chronoa Lab: tenant del lab auto-registrado (public.labs).
   // null = usuario de clínica (o lab invitado, que va por userRole 'lab').
   const [labProfile, setLabProfile] = useState(null);
 
@@ -204,7 +204,7 @@ export default function App() {
       }
   }, []);
 
-  useEffect(() => { document.title = "ShiningCloud | Dental"; }, []);
+  useEffect(() => { document.title = "Chronoa Solutions | Software Dental"; }, []);
 
   // Densidad visual: aplicamos el zoom reducido en <html> (no en un div
   // anidado) para que las unidades `vh` se recalculen de forma consistente

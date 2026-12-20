@@ -57,7 +57,7 @@ export default function MainViewManager(props) {
         <main className={`flex-1 flex flex-col p-3 sm:p-4 md:p-6 lg:p-8 min-h-0 overflow-y-auto transition-all duration-300 ${isWorkspaceActive ? 'md:ml-20' : 'md:ml-20 lg:ml-64'}`}>
             <div className="md:hidden flex items-center justify-between mb-6 bg-white p-4 rounded-[3px] shadow-sm border border-stone-100">
                 <button onClick={() => setMobileMenuOpen(true)} className={`p-2 rounded-[3px] bg-[#FBFAF8] text-[#5C544D]`}><Menu /></button>
-                <span className="font-black text-lg tracking-tight">ShiningCloud <span className="text-[#8A7F74]">Dental</span></span>
+                <span className="font-black text-lg tracking-tight">Chronoa <span className="text-[#8A7F74]">Solutions</span></span>
                 <div className="w-8"></div>
             </div>
 

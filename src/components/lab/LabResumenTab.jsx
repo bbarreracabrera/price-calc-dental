@@ -1,5 +1,5 @@
 /**
- * Tanda 2 Shining Cloud Labs — Resumen (T2-2)
+ * Tanda 2 Chronoa Lab — Resumen (T2-2)
  * ===========================================
  * Dashboard del lab en LabShell: métricas reales desde lab_works del
  * laboratorio (lab_email = cuenta del lab enlazado):

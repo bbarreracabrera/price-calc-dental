@@ -75,7 +75,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
   const contactEmail = "b.barreracabrera.dent@gmail.com";
 
   const handleWhatsApp = () => {
-    const msg = encodeURIComponent("Hola, soy técnico dental y me interesa unirme a ShiningCloud como laboratorio asociado. ¿Me podrías dar más información?");
+    const msg = encodeURIComponent("Hola, soy técnico dental y me interesa unirme a Chronoa como laboratorio asociado. ¿Me podrías dar más información?");
     window.open(`https://wa.me/${contactWhatsApp}?text=${msg}`, '_blank');
   };
 
@@ -127,7 +127,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
             <div className="w-9 h-9 shrink-0 bg-[#241F1B] rounded-[10px] flex items-center justify-center group-hover:scale-105 transition-transform">
               <Cloud className="text-white shrink-0" size={20} strokeWidth={2.2} />
             </div>
-            <span className="text-[17px] font-bold tracking-tight whitespace-nowrap">ShiningCloud<span className="text-[#46523C]"> Lab</span></span>
+            <span className="text-[17px] font-bold tracking-tight whitespace-nowrap">Chronoa<span className="text-[#46523C]"> Lab</span></span>
           </div>
 
           <div className="hidden md:flex items-center gap-8">
@@ -181,7 +181,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
               </h1>
 
               <p className="text-lg md:text-xl text-[#5E554E] leading-relaxed max-w-xl">
-                Recibe órdenes de las clínicas que usan ShiningCloud Dental, con archivos STL y DICOM, chat por trabajo y estados en tiempo real. Tu laboratorio entra como usuario propio de la plataforma, con catálogo, evaluaciones y reputación.
+                Recibe órdenes de las clínicas que usan Chronoa Solutions, con archivos STL y DICOM, chat por trabajo y estados en tiempo real. Tu laboratorio entra como usuario propio de la plataforma, con catálogo, evaluaciones y reputación.
               </p>
 
               <div className="flex flex-col sm:flex-row gap-4">
@@ -201,7 +201,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
 
               <div className="pt-7 border-t border-[#D9D2C7]/60 max-w-xl">
                 <p className="text-sm text-[#5E554E] leading-relaxed">
-                  <b className="text-[#241F1B]">El plan básico es gratis.</b> Tu cuenta de laboratorio se activa cuando una clínica que usa ShiningCloud te enlaza; el plan Pro agrega trabajos externos y gestión del taller.
+                  <b className="text-[#241F1B]">El plan básico es gratis.</b> Tu cuenta de laboratorio se activa cuando una clínica que usa Chronoa te enlaza; el plan Pro agrega trabajos externos y gestión del taller.
                 </p>
               </div>
             </div>
@@ -283,7 +283,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
             {
               icon: <Users size={26} />,
               title: 'Enlace con múltiples clínicas',
-              desc: 'Conéctate con todas las clínicas que usan ShiningCloud: solicitudes de enlace con aceptación desde ambos lados y filtro por clínica.',
+              desc: 'Conéctate con todas las clínicas que usan Chronoa: solicitudes de enlace con aceptación desde ambos lados y filtro por clínica.',
             },
             {
               icon: <Star size={26} />,
@@ -354,7 +354,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
                   <span className="text-5xl font-semibold text-[#241F1B]">$0</span>
                   <span className="text-[#5E554E] font-semibold mb-1.5">/mes</span>
                 </div>
-                <p className="text-[#5E554E] text-sm mt-2">Para laboratorios que trabajan con clínicas ShiningCloud.</p>
+                <p className="text-[#5E554E] text-sm mt-2">Para laboratorios que trabajan con clínicas Chronoa.</p>
               </div>
               <ul className="space-y-3.5">
                 {[
@@ -424,8 +424,8 @@ export default function LandingLaboratorios({ onLoginClick }) {
         </div>
         <div className="space-y-3">
           <FAQItem
-            question="¿Necesito que la clínica ya use ShiningCloud para registrarme?"
-            answer="En el plan gratis, sí: tu cuenta de laboratorio se activa cuando una clínica que usa ShiningCloud te invita o acepta tu solicitud de enlace. Con el plan Pro puedes además llevar trabajos externos de cualquier clínica."
+            question="¿Necesito que la clínica ya use Chronoa para registrarme?"
+            answer="En el plan gratis, sí: tu cuenta de laboratorio se activa cuando una clínica que usa Chronoa te invita o acepta tu solicitud de enlace. Con el plan Pro puedes además llevar trabajos externos de cualquier clínica."
           />
           <FAQItem
             question="¿Cómo recibo las órdenes de trabajo?"
@@ -487,7 +487,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
             <div className="w-9 h-9 bg-[#241F1B] rounded-[10px] flex items-center justify-center">
               <Cloud className="text-white" size={20} strokeWidth={2.2} />
             </div>
-            <span className="text-[17px] font-bold tracking-tight">ShiningCloud<span className="text-[#46523C]"> Lab</span></span>
+            <span className="text-[17px] font-bold tracking-tight">Chronoa<span className="text-[#46523C]"> Lab</span></span>
           </div>
           <div className="flex gap-6 text-sm font-semibold text-[#5E554E]">
             <a href="/" className="hover:text-[#241F1B] transition-colors">Para clínicas</a>
@@ -503,7 +503,7 @@ export default function LandingLaboratorios({ onLoginClick }) {
           </div>
         </div>
         <div className="max-w-6xl mx-auto mt-8 pt-8 border-t border-[#D9D2C7]/50 text-center">
-          <p className="text-[12px] text-[#5E554E]">© 2026 ShiningCloud Dental. Todos los derechos reservados.</p>
+          <p className="text-[12px] text-[#5E554E]">© 2026 Chronoa Solutions. Todos los derechos reservados.</p>
         </div>
       </footer>
     </div>

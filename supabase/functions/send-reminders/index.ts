@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: send-reminders
+ * Chronoa Solutions — Edge Function: send-reminders
  * =====================================================
  * Envía recordatorios automáticos de citas por email (Resend)
  *
@@ -184,7 +184,7 @@ body{margin:0;padding:0;background:#FDFBF7;font-family:-apple-system,BlinkMacSys
 .footer a{color:#5B6651;text-decoration:none}
 </style></head>
 <body><div class="wrapper">
-<div class="header"><div class="header-logo">ShiningCloud<span>Dental</span></div></div>
+<div class="header"><div class="header-logo">Chronoa<span>Dental</span></div></div>
 <div class="content">
 <div class="badge">Recordatorio de Cita</div>
 <h1 class="title">Hola ${firstName}, ${urgencyText}</h1>
@@ -196,7 +196,7 @@ body{margin:0;padding:0;background:#FDFBF7;font-family:-apple-system,BlinkMacSys
 </div>
 <p class="text" style="font-size:12px">¿Necesitas reagendar? Contáctanos directamente respondiendo este correo.</p>
 </div>
-<div class="footer"><p>Enviado por <strong>${clinicName}</strong> a través de ShiningCloud Dental<br>
+<div class="footer"><p>Enviado por <strong>${clinicName}</strong> a través de Chronoa Solutions<br>
 <a href="https://shiningclouddental.vercel.app">shiningclouddental.vercel.app</a></p></div>
 </div></body></html>`;
 }

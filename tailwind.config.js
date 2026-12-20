@@ -1,7 +1,7 @@
 /** @type {import('tailwindcss').Config} */
 
 // ============================================================================
-// SISTEMA VISUAL SHININGCLOUD — "Pastel cálido"
+// SISTEMA VISUAL CHRONOA — "Pastel cálido"
 // ----------------------------------------------------------------------------
 // Dos reglas rigen esta paleta:
 //

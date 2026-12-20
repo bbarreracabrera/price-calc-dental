@@ -113,7 +113,7 @@ export default function ImportPatientsModal({ isOpen, onClose, session, onSucces
     hoja['!cols'] = COLUMNAS_PLANTILLA.map(c => ({ wch: Math.max(14, c.length + 4) }));
     const libro = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(libro, hoja, 'Pacientes');
-    XLSX.writeFile(libro, 'plantilla-pacientes-shiningcloud.xlsx');
+    XLSX.writeFile(libro, 'plantilla-pacientes-chronoa.xlsx');
   };
 
   // -----------------------------------------------------------------------

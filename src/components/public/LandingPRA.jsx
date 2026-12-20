@@ -14,7 +14,7 @@ export default function LandingPRA() {
             <header className="no-print bg-white border-b border-[#D9D2C7] sticky top-0 z-10">
                 <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between">
                     <a href="/" className="flex items-center gap-1.5 font-black text-lg">
-                        <span className="text-[#241F1B]">ShiningCloud</span>
+                        <span className="text-[#241F1B]">Chronoa</span>
                         <span className="text-[#D3A9A0]">Dental</span>
                     </a>
                     <a
@@ -52,7 +52,7 @@ export default function LandingPRA() {
                         ¿Te gustó esta herramienta?
                     </h2>
                     <p className="text-[#D9D2C7] mb-6 max-w-2xl mx-auto">
-                        En ShiningCloud Dental esta calculadora se integra con la ficha de tus pacientes.
+                        En Chronoa Solutions esta calculadora se integra con la ficha de tus pacientes.
                         Los datos del periodontograma se cargan automáticamente, puedes comparar la
                         evolución entre visitas y guardar el historial completo de riesgo.
                     </p>

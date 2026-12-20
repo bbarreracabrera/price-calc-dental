@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: saas-subscribe
+ * Chronoa Solutions — Edge Function: saas-subscribe
  * ====================================================
  * Crea una suscripción SaaS (preapproval) de MercadoPago para clínicas.
  * Endpoint anónimo (--no-verify-jwt): el usuario aún no tiene cuenta.
@@ -105,7 +105,7 @@ serve(async (req) => {
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
-                reason: entityType === "lab" ? "Shining Cloud Lab Pro" : "ShiningCloud Dental",
+                reason: entityType === "lab" ? "Chronoa Lab Pro" : "Chronoa Solutions",
                 payer_email: email,
                 external_reference: entityType === "lab" ? `lab:${email}` : email,
                 auto_renewing: true,

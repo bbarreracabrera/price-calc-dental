@@ -1,0 +1,55 @@
+# Rebranding Chronoa Solutions y precios publicados
+
+**Fecha:** 20-12-2026 · **Decisión del dueño:** rebranding aprobado, precios recomendados publicados, WhatsApp con número propio (a construir), gate de privacidad obligatorio, alcance de enero aprobado; SII, receta electrónica y 3D/CAD para después.
+
+## 1. Marca
+
+- **Marca principal:** **Chronoa Solutions**. Software dental de Chronoa Solutions.
+- **Línea de laboratorio:** **Chronoa Lab**.
+- Se reemplazó la marca visible en app, landing, login, ayuda, onboarding, PDFs, correos/plantillas de funciones y PWA: **49 archivos** de `src/`, `index.html`, `vite.config.js`, `tailwind.config.js` y `supabase/functions/`.
+- Títulos: **“Chronoa Solutions | Software Dental”** (HTML, PWA y `document.title`); PWA `short_name: Chronoa`.
+- **Logo provisional:** `public/chronoa-icon.svg` — monograma “C” en tinta/rosa, reemplaza la nube amarilla. Se eliminaron `logo192.png`, `logo512.png` y `dental-icon.svg`. Es un monograma funcional, no un brandbook final.
+- **Se mantuvieron deliberadamente** las URLs técnicas actuales (`shiningclouddental.vercel.app`), el redirect de OAuth, direcciones de correo/remitentes y claves técnicas de notificaciones para no romper integraciones. Deben migrarse cuando se compre y configure el dominio.
+- El proyecto Supabase y repositorio conservan su nombre técnico; no afecta la marca visible.
+
+## 2. Precios publicados (CLP netos + IVA)
+
+| Plan | Precio | Para quién | Incluye |
+|---|---:|---|---|
+| **Chronoa Solo** | **$11.990 + IVA/mes** | Dentista que atiende solo | Agenda, ficha, odontograma y periodontograma; presupuestos, CxC y abonos; importación Excel; 1 GB/paciente; conexión MercadoPago de la clínica |
+| **Chronoa Pro** | **$29.990 + IVA/mes** | Clínicas que quieren automatizar | Todo Solo + DSD 2D (simulación guía), dictado por voz en evolución/odonto/perio, WhatsApp con número propio (en habilitación; cargos de Meta aparte), soporte prioritario |
+| **Chronoa Lab** | **$14.990 + IVA/mes** | Laboratorios dentales | Portal de trabajos y estados, catálogo, archivos STL/DICOM, chat/evaluaciones, enlace con clínicas |
+
+- **Add-on IA:** $5.000 + IVA/mes por clínica (piloto con cupos limitados para soft launch; limpieza de notas/asistencia por voz, con tope).
+- **WhatsApp:** incluido en Pro cuando la clínica conecta su propio número; los cargos de conversación de Meta los paga directamente la clínica. Está en habilitación para el soft launch.
+- **Cuentas fundadoras:** precio de lista congelado **12 meses** (no “de por vida”).
+- **Retirado de la landing:** “Precio fijo de por vida”, “gratis por 30 días”, “cada abono genera su boleta”, “cumple la Ley 20.584 desde el primer paciente”, firma electrónica “válida”, importación Dentalink prometida sin validar. Ahora se dice explícitamente que SII, receta electrónica y validación legal están pendientes.
+- Los planes internos de `SubscriptionManagementView` también se alinearon (Solo $11.990 / Pro $29.990 / Lab $14.990). `MasterPanel` es legado y no se usa para publicar precios.
+
+## 3. Dominio y pasos pendientes antes del lanzamiento público
+
+- `chronoasolutions.cl` figuraba disponible en NIC Chile al 19-12-2026; **no se ha comprado**. Comprarlo antes de campaña (tarifa de referencia $9.990/año).
+- Configurar: DNS en Vercel, `VITE_MP_REDIRECT_URI` + whitelist en MercadoPago, redirect URLs de Supabase Auth, `SaaS_FRONTEND_URL`, `RESEND_FROM_EMAIL`/dominio verificado y correos de soporte.
+- Reemplazar URLs de respaldo `shiningclouddental.vercel.app` y remitentes `hola@shiningclouddental.cl` en funciones/secretos.
+- **Pendiente de deploy:** las plantillas de funciones ya dicen Chronoa Solutions en el código, pero las funciones desplegadas deben redesplegarse para reflejarlo en correos/plantillas.
+- Revisar capturas de la landing, PDFs de ejemplo y correos ya enviados con la marca anterior.
+
+## 4. Referencias visuales aprobadas
+
+- **Periodontograma:** https://sepa.es/periodontograma/ — tabla clínica densa, sitios por diente, filas de sondaje/margen/sangrado/supuración/placa/movilidad/furca/implante/pronóstico/nota, dibujos anatómicos y gráficos.
+- **Odontograma:** https://www.dododentist.com/es/odontograma/ — referencia estética a analizar por agente.
+- Agentes en curso: WhatsApp número propio, dictado por voz IA, rediseño de periodontograma SEPA y odontograma Dododentist. No se implementan esas funciones hasta tener sus informes.
+
+## 5. Decisiones del dueño registradas
+
+- Soft launch con un grupo de ~10 personas (además del dueño).
+- El dueño valida los cambios; el dictado por voz con IA es prioridad de uso.
+- SII, receta electrónica y 3D/CAD quedan para después.
+- El gate de privacidad debe quedar listo antes de usar con pacientes reales.
+- Precios aprobados según recomendación; WhatsApp con número propio del cliente.
+
+## 6. Verificación
+
+- `npm test` → **118/118** (nuevo `tests/brand-pricing.test.mjs`: marca, títulos, PWA/icono, precios, ausencia de promesas retiradas, planes internos).
+- ESLint de landing/planes → 0E/0W; build → exit 0 (`✓ built in 1m 3s`); PWA **117 entries / 7884.00 KiB**; manifest verificado: `name: Chronoa Solutions | Software Dental`, `lang: es`, icono `chronoa-icon.svg`.
+- Sin revisión visual de la landing ni de la app en navegador; sin deploy de las funciones de correo con la marca nueva todavía; dominio `chronoasolutions.cl` no comprado.

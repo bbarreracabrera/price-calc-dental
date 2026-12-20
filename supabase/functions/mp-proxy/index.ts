@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: mp-proxy
+ * Chronoa Solutions — Edge Function: mp-proxy
  * ==============================================
  * Proxy server-side para llamadas a la API de MercadoPago usando el
  * token OAuth de la clínica, que ya NO vive en settings.data (visible

@@ -1,5 +1,5 @@
 /**
- * Shining Cloud Labs — Guard de suscripción unificado (Tanda 1, L6)
+ * Chronoa Lab — Guard de suscripción unificado (Tanda 1, L6)
  * =================================================================
  * Bloqueo por suscripción vencida compartido por clínicas y labs:
  *

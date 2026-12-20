@@ -3,7 +3,7 @@ import { Toaster } from 'react-hot-toast';
 import { Lock, Loader2, RefreshCw, Eye, Cloud } from 'lucide-react';
 
 /**
- * Shining Cloud Labs — Pantalla de bloqueo por suscripción vencida (L6)
+ * Chronoa Lab — Pantalla de bloqueo por suscripción vencida (L6)
  * ====================================================================
  * Pantalla boutique compartida por clínicas y labs. Regla de lectura
  * mínima definida en Tanda 1: los datos/fichas siguen VISIBLES en modo
@@ -56,7 +56,7 @@ export default function SubscriptionBlocked({ kind = 'clinic', email, subscripti
 
                 <div className="space-y-2">
                     <p className="text-[10px] font-black uppercase tracking-widest text-[#8A7F74] flex items-center justify-center gap-1.5">
-                        <Cloud size={12} /> Shining Cloud {esLab ? 'Labs' : 'Dental'}
+                        <Cloud size={12} /> Chronoa {esLab ? 'Labs' : 'Dental'}
                     </p>
                     <h1 className="text-2xl font-black tracking-tight text-[#241F1B]">Suscripción vencida</h1>
                     <p className="text-sm font-bold text-[#5E554E] leading-relaxed">

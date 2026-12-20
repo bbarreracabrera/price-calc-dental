@@ -2,7 +2,7 @@
  * Supply Manager - Gestión de Insumos Dentales Integrada
  * 
  * Este módulo maneja el catálogo de productos, ventas y comisiones
- * de ShiningCloud Supply como rama integrada (MVP).
+ * de Chronoa Supply como rama integrada (MVP).
  * 
  * Escalable a plataforma independiente en el futuro.
  */
@@ -32,7 +32,7 @@ export const calculateSupplySales = (orders = []) => {
 };
 
 /**
- * Calcula la comisión de ShiningCloud por ventas de Supply
+ * Calcula la comisión de Chronoa por ventas de Supply
  * Comisión estándar: 15% de cada venta
  */
 export const calculateSupplyCommission = (totalSales, commissionRate = 0.15) => {

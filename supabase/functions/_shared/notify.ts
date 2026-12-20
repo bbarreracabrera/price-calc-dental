@@ -62,7 +62,7 @@ body{margin:0;padding:0;background:#FDFBF7;font-family:-apple-system,BlinkMacSys
 .footer p{font-size:11px;color:#9A8F84;margin:0}
 </style></head>
 <body><div class="wrapper">
-<div class="header"><div class="header-logo">ShiningCloud<span>Dental</span></div></div>
+<div class="header"><div class="header-logo">Chronoa<span>Dental</span></div></div>
 <div class="content">
 <div class="badge">${d.paid ? 'Cita confirmada (pago aprobado)' : 'Nueva reserva'}</div>
 <h1 class="title">${d.paid ? 'Nuevo paciente confirmado con pago' : 'Nueva reserva online'}</h1>
@@ -78,7 +78,7 @@ body{margin:0;padding:0;background:#FDFBF7;font-family:-apple-system,BlinkMacSys
 </div>
 <p class="text" style="font-size:12px">Puedes contactar al paciente directamente para confirmar cualquier detalle.</p>
 </div>
-<div class="footer"><p>Enviado por ShiningCloud Dental</p></div>
+<div class="footer"><p>Enviado por Chronoa Solutions</p></div>
 </div></body></html>`;
 
     return { subject, html };
@@ -133,7 +133,7 @@ export async function sendBookingNotificationToAdmin(
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
-                from: `ShiningCloud Dental <${FROM_EMAIL}>`,
+                from: `Chronoa Solutions <${FROM_EMAIL}>`,
                 to: [d.clinicEmail],
                 subject,
                 html,

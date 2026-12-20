@@ -77,7 +77,7 @@ export function ClinicDataSection({ config, setConfigLocal, notify }) {
                     </p>
                 </div>
 
-                <div><label className={labelClass}>Nombre Clínica / Doctor</label><input className={inputClass} placeholder="Ej: Clínica ShiningCloud" value={config.name || ''} onChange={e=>setConfigLocal({...config, name:e.target.value})} /></div>
+                <div><label className={labelClass}>Nombre Clínica / Doctor</label><input className={inputClass} placeholder="Ej: Clínica Chronoa" value={config.name || ''} onChange={e=>setConfigLocal({...config, name:e.target.value})} /></div>
                 <div><label className={labelClass}>RUT Profesional / Empresa</label><input className={inputClass} placeholder="12.345.678-9" value={config.rut || ''} onChange={e=>setConfigLocal({...config, rut: formatRUT(e.target.value)})} /></div>
                 <div><label className={labelClass}>Especialidad Principal</label><input className={inputClass} placeholder="Ej: Odontología Integral" value={config.specialty || ''} onChange={e=>setConfigLocal({...config, specialty:e.target.value})} /></div>
                 <div><label className={labelClass}>Teléfono de Contacto</label><input className={inputClass} placeholder="+56 9 1234 5678" value={config.phone || ''} onChange={e=>setConfigLocal({...config, phone:e.target.value})} /></div>

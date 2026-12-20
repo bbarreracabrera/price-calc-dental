@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: saas-webhook
+ * Chronoa Solutions — Edge Function: saas-webhook
  * ====================================================
  * Webhook de MercadoPago para gestionar suscripciones SaaS de clínicas.
  * Igual que mp-lab-webhook (laboratorios) pero escribe en saas_subscriptions.

@@ -1,5 +1,5 @@
 /**
- * ShiningCloud Dental — Edge Function: send-email
+ * Chronoa Solutions — Edge Function: send-email
  * ================================================
  * Envía correos transaccionales vía Resend desde el servidor.
  * Reemplaza el envío directo desde el cliente, que exponía la API key
@@ -105,7 +105,7 @@ serve(async (req) => {
                 "Content-Type": "application/json",
             },
             body: JSON.stringify({
-                from: `ShiningCloud Dental <${FROM_EMAIL}>`,
+                from: `Chronoa Solutions <${FROM_EMAIL}>`,
                 to: Array.isArray(to) ? to : [to],
                 subject,
                 html,

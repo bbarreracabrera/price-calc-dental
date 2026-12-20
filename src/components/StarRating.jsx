@@ -2,7 +2,7 @@ import React from 'react';
 import { Star } from 'lucide-react';
 
 /**
- * Tanda 3 Shining Cloud Labs — estrellas de reputación (T3-2 / T3-4)
+ * Tanda 3 Chronoa Lab — estrellas de reputación (T3-2 / T3-4)
  * ==================================================================
  * Fila de 5 estrellas lucide según el promedio (redondeo al entero más
  * cercano) + etiqueta opcional "(n evaluaciones)". Paleta boutique:
