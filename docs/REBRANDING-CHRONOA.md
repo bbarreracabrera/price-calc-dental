@@ -98,3 +98,10 @@
 - **No se fusionó PR #2.** El alias apunta a un preview de la rama; la producción de Vercel (`main`) sigue siendo la versión antigua. Cuando el dueño autorice, se fusiona y se actualiza el alias/deploy de producción.
 - Se agregaron `VITE_MP_CLIENT_ID` y `VITE_MP_REDIRECT_URI=https://chronoasolutions.cl/mp-oauth-callback` al entorno **Preview** de Vercel (faltaban; solo estaban en Production). El preview actual (2b6f5a6) se construyó antes de agregarlas: hay que redeploy/realiasar para que el OAuth use esas variables. Sigue pendiente agregar la redirect URL exacta en la app de MercadoPago.
 - HTTPS, landing y title verificados por HTTP. **No** se probó login/OAuth con navegador.
+
+### Actualización 01:28–01:32 (alias actualizado al preview con env de MP)
+
+- Se agregaron `VITE_MP_CLIENT_ID` y `VITE_MP_REDIRECT_URI` a Vercel **Preview**; se construyó el preview `price-calc-dental-j3vq6lj7y` (commit `cb4ea21`, docs) y se actualizó el alias `chronoasolutions.cl` a ese deployment.
+- `https://chronoasolutions.cl` → **200**, `<title>Chronoa Solutions | Software Dental</title>`, `has_chronoa=true`. Certificado ya emitido.
+- El alias apunta a un preview de `fix/seguridad-critica`; **no** se fusionó PR #2. Producción (`main`) sigue antigua. Acceso/login no se probó con navegador.
+- **Pendiente:** redirect `https://chronoasolutions.cl/mp-oauth-callback` en app MercadoPago (OAuth no se puede probar sin eso), fusión/deploy de producción, Resend, API key de voz y revisión legal.
