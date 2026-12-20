@@ -36,3 +36,12 @@ test('RPC server-side de conflictos: profesional, solapamiento parcial y acceso 
     assert.match(mig, /revoke all on function public\.find_appointment_conflicts[\s\S]{0,300}from anon, authenticated/);
     assert.match(mig, /grant execute on function public\.find_appointment_conflicts[\s\S]{0,200}to service_role/);
 });
+
+test('create-booking usa la RPC de conflictos como reserva pública (todos los profesionales)', () => {
+    const fn = read('supabase/functions/create-booking/index.ts');
+    assert.match(fn, /supabase\.rpc\('find_appointment_conflicts'/);
+    assert.match(fn, /p_match_all_dentists:\s*true/);
+    assert.match(fn, /p_dentist_email:\s*null/);
+    assert.match(fn, /Array\.isArray\(collisions\) && collisions\.length > 0/);
+    assert.doesNotMatch(fn, /\.eq\('data->>date', date\)[\s\S]{0,200}limit\(2000\)/);
+});

@@ -268,45 +268,28 @@ Deno.serve(async (req) => {
     const requiresPayment = requirePayment && Number(clinicConfig.appointment_price) > 0;
     const initialStatus = requiresPayment ? 'pending_payment' : 'agendado';
 
-    // --- 5b. FIX C4: colisión de horario server-side (la UI no puede ser la
-    // única defensa). Criterio alineado con la vista pública de disponibilidad
-    // (20261124120000 + fix C6 20261213020000): bloquean las citas NO
-    // eliminadas cuyo status NO sea 'cancelado'/'rechazado'. La UI interna
-    // (checkAppointmentConflict) además compara por dentista; el flujo
-    // público no elige dentista, así que la comparación es contra TODA la
-    // agenda de la clínica (admin_email), igual que la vista pública.
-    const toMin = (t) => {
-        const [h, m] = String(t || '').split(':').map(Number);
-        return Number.isFinite(h) && Number.isFinite(m) ? h * 60 + m : null;
-    };
-    const startMin = toMin(time);
-    const endMin = startMin === null ? null : startMin + duration;
-
+    // --- 5b. Colisión de horario server-side (RPC única del proyecto).
+    // La reserva pública no elige dentista: p_match_all_dentists=true.
+    // La RPC find_appointment_conflicts (migración 20261220140000) revisa
+    // solapamientos de rango, excluye canceladas/rechazadas/soft-deleted y
+    // solo es ejecutable por service_role. Ante error de la RPC se mantiene
+    // el fail-open anterior: el índice único parcial sigue siendo el
+    // backstop atómico del mismo slot.
     let hasCollision = false;
-    if (startMin !== null && endMin !== null) {
-        const { data: sameDay, error: colErr } = await supabase
-            .from('appointments')
-            .select('time:data->>time, duration:data->>duration, status:data->>status, deleted_at')
-            .eq('admin_email', adminEmail)
-            .eq('data->>date', date)
-            .limit(2000);
+    {
+        const { data: collisions, error: colErr } = await supabase.rpc('find_appointment_conflicts', {
+            p_admin_email: adminEmail,
+            p_date: date,
+            p_time: time,
+            p_duration: duration,
+            p_dentist_email: null,
+            p_match_all_dentists: true,
+            p_exclude_id: null,
+        });
         if (colErr) {
-            // Fail-open ante error de lectura: no bloqueamos la reserva por un
-            // problema nuestro, pero queda registrado. La segunda línea de
-            // defensa es el índice único parcial (20261213020000), que hace
-            // imposible el doble booking del MISMO slot aunque este SELECT
-            // no alcance a correr.
-            console.error('[create-booking] error revisando colisiones:', colErr.message);
+            console.error('[create-booking] error RPC de conflictos:', colErr.message);
         } else {
-            hasCollision = (sameDay ?? []).some((row: { time: string | null; duration: string | null; status: string | null; deleted_at: string | null }) => {
-                if (row.deleted_at !== null && row.deleted_at !== undefined) return false;
-                const st = typeof row.status === 'string' && row.status ? row.status : 'agendado';
-                if (st === 'cancelado' || st === 'rechazado') return false;
-                const apptStart = toMin(row.time);
-                if (apptStart === null) return false; // hora libre/malformada: mismo criterio que la UI (NaN no colisiona)
-                const apptEnd = apptStart + (Number(row.duration) || 30);
-                return startMin < apptEnd && endMin > apptStart;
-            });
+            hasCollision = Array.isArray(collisions) && collisions.length > 0;
         }
     }
     if (hasCollision) {

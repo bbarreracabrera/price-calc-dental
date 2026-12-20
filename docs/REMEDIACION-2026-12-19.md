@@ -822,6 +822,16 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 44. `create-booking` conectado a la RPC de conflictos (20-12-2026)
+
+- Se reemplazó el SELECT manual de citas del mismo día en `supabase/functions/create-booking/index.ts` por `supabase.rpc('find_appointment_conflicts', { p_admin_email, p_date, p_time, p_duration, p_dentist_email: null, p_match_all_dentists: true, p_exclude_id: null })`.
+- La reserva pública no elige profesional; la RPC revisa solapamiento de rangos contra **toda** la agenda activa de la clínica. Se mantiene el fail-open ante error de la RPC (se registra y sigue el índice único atómico como backstop del mismo slot), igual que antes. Un resultado con conflictos devuelve 409 `slot_taken`.
+- `create-booking` **redesplegada con `--no-verify-jwt`** (flujo anónimo de reservas; conserva sus propias validaciones/honeypot). `tests/appointment-index.test.mjs` ampliado; `npm test` = **135 pruebas**.
+
+**Pendiente:** `get_bot_availability` (slots reales con `schedule`/profesionales/duración) y RPC atómica de reserva del bot con idempotencia; la UI interna y `checkAppointmentConflict` (cliente) siguen sin consumir la RPC; no se hizo prueba E2E de una reserva pública real tras el cambio.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
