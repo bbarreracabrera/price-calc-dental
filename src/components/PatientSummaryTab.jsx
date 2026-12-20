@@ -3,9 +3,11 @@ import {
   Activity, FileText, Calculator, Calendar, FileSignature, ImageIcon,
   ArrowRight, Wallet, ClipboardList, Stethoscope,
 } from 'lucide-react';
-import { TEETH_UPPER, TEETH_LOWER } from '../constants';
+import { TEETH_UPPER, TEETH_LOWER, getLocalDate } from '../constants';
 import { isQuoteActiva } from '../utils/quoteStatus';
 import { saldoDePresupuestos } from '../utils/quoteBalances';
+import { formatDateCL } from '../utils/dates';
+import { isUpcomingAppointment } from '../utils/appointmentStatus';
 
 // ============================================================================
 // RESUMEN DEL PACIENTE
@@ -50,8 +52,7 @@ function Tarjeta({ titulo, icono: Icono, accion, onAccion, children, tono = 'neu
 
 const fechaCorta = (d) => {
   if (!d) return null;
-  const f = new Date(d);
-  return Number.isNaN(f.getTime()) ? String(d) : f.toLocaleDateString('es-CL', { day: '2-digit', month: 'short', year: 'numeric' });
+  return formatDateCL(d);
 };
 
 const pesos = (n) => `$${Number(n || 0).toLocaleString('es-CL')}`;
@@ -86,9 +87,9 @@ export default function PatientSummaryTab({ p, irA, citas = [], onNuevaEvolucion
   );
 
   const proxima = useMemo(() => {
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = getLocalDate();
     return [...citas]
-      .filter(c => String(c.date || '') >= hoy)
+      .filter(c => String(c.date || '') >= hoy && isUpcomingAppointment(c))
       .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')))[0] || null;
   }, [citas]);
 

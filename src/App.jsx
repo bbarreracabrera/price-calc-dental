@@ -57,6 +57,7 @@ import { diffPerioSnapshot } from './utils/diffSnapshots';
 import { useVoiceAssistant } from './hooks/useVoiceAssistant';
 import { useClinicData } from './hooks/useClinicData';
 import { getVaultItem, setVaultItem, clearVault } from './utils/cryptoVault';
+import { isCancelledAppointment } from './utils/appointmentStatus';
 
 export default function App() {
   const { confirm } = useDialog();
@@ -900,7 +901,9 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
       [incomeRecords]
   );
   
-  const todaysAppointments = appointments.filter(a => a.date === getLocalDate()).sort((a,b) => a.time.localeCompare(b.time));
+  const todaysAppointments = appointments
+      .filter(a => a.date === getLocalDate() && !isCancelledAppointment(a))
+      .sort((a, b) => String(a.time || '').localeCompare(String(b.time || '')));
 
   const openApptModal = useCallback((apptData = {}) => {
     const now = new Date();

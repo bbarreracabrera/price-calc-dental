@@ -207,8 +207,9 @@ export default function ApptModal({
                                     <option value="agendado">Agendado</option>
                                     <option value="confirmado">Confirmado</option>
                                     <option value="espera">En Espera</option>
-                                    <option value="atendiendo">En Box</option>
-                                    <option value="no_asistio">No Asistió</option>
+                                <option value="atendiendo">En Box</option>
+                                <option value="atendida">Atendida</option>
+                                <option value="no_asistio">No Asistió</option>
                                 </select>
                             </div>
                         </div>

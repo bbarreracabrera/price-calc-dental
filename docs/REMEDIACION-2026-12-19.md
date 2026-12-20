@@ -596,6 +596,21 @@ Primera tanda de los P0 del plan de experiencia:
 
 ---
 
+## 29. P0 de Agenda e Inicio (20-12-2026)
+
+- **Atendida:** `ApptModal` agrega la opción `atendida`; antes no se podía cerrar una cita como atendida desde el selector.
+- **Canceladas fuera de “Hoy”:** `App.todaysAppointments` excluye estados `cancelled/cancelado/cancelada`; **Próxima cita** en `PatientSummaryTab` excluye canceladas y `no_asistio`.
+- **Fecha local:** nuevo `src/utils/dates.js` (`parseLocalDate`, `toLocalDateKey`, `formatDateCL`). `PatientSummaryTab` usa `getLocalDate()` para el corte de hoy y `formatDateCL` para mostrar; una cita `2026-12-20` ya no se muestra como `19`.
+- **Vista Día sin citas huérfanas:** si hay citas sin `dentist_email` o con un email que ya no está en el equipo, se agrega la columna **“Sin profesional”** y se muestran ahí (antes desaparecían).
+- **Inicio:** las filas de Agenda de Hoy ahora navegan al paciente (`patient_id` → ficha) o abren la cita; se pasa `isLoading` al dashboard; “Utilidad Neta del Mes” pasa a **“Utilidad Neta del Período”** y el gráfico dice **“Según rango activo”** (los datos son del rango seleccionado, no de 6 meses).
+- **Pruebas:** `tests/agenda-data-safety.test.mjs` (5) cubren fechas, estados, opción Atendida, próxima cita, columna sin profesional y navegación/carga del Inicio. `npm test` = **108 pruebas**.
+
+**Pendiente de Agenda/Inicio:** mover la Agenda de Hoy arriba de las tarjetas de dinero (solo se mejoró la navegación); agregar cierre rápido Atendida/No asistió en la tarjeta; alergias también en vista Día; validación inline de cita sin profesional al crear; “Nuevo Paciente” del Inicio aún no abre un modal propio; `chartData` sigue siendo de 90 días aunque la etiqueta ahora es honesta. Sin E2E manual.
+
+**Verificación:** ESLint de archivos tocados → 0E/0W; `npm test` → **108/108**; `npm run build` → exit 0 (`✓ built in 35.73s`; PWA 122 entries / 7909.53 KiB); `git diff --check` limpio. Logs: `analysis/test-agenda-safety.txt`, `analysis/turn29-build.txt`. Sin E2E manual de Agenda/Inicio; las pruebas son unitarias de fechas/estados y estáticas de UI.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica

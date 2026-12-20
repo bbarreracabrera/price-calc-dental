@@ -100,7 +100,7 @@ export default function DashboardView({
                         <div className="relative z-10 flex flex-col justify-center h-full">
                             <div className="flex items-center gap-3 mb-2">
                                 <div className="w-2 h-2 rounded-full bg-[#D3A9A0] animate-pulse"></div>
-                                <span className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7]">Utilidad Neta del Mes</span>
+                                <span className="text-[11px] font-black uppercase tracking-widest text-[#D9D2C7]">Utilidad Neta del Período</span>
                             </div>
                             <h2 className="text-6xl font-black mt-2 tracking-tighter text-white drop-shadow-md">${netProfit.toLocaleString()}</h2>
                             <p className="text-xs font-bold text-[#8A7F74] mt-4 uppercase tracking-widest border-t border-white/10 pt-4 w-fit">Balance Financiero Real</p>
@@ -243,7 +243,7 @@ export default function DashboardView({
                                 <div className="p-3 bg-[#FBFAF8] text-[#8A7F74] rounded-[3px] border border-[#D9D2C7] shadow-sm"><BarChart2 size={24}/></div>
                                 <div>
                                     <h3 className="font-black text-[#241F1B] text-xl tracking-tight">Crecimiento de Ingresos</h3>
-                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Últimos 6 meses</p>
+                                    <p className="text-[11px] font-black uppercase tracking-widest text-[#5E554E] mt-1">Según rango activo</p>
                                 </div>
                             </div>
                         </div>
@@ -314,7 +314,28 @@ export default function DashboardView({
                             </div>
                         ) : (
                             todaysAppointments.map(a => (
-                                <div key={a.id} className="flex items-center gap-5 p-4 rounded-[3px] bg-white border border-[#D9D2C7]/50 shadow-sm hover:shadow-md hover:border-[#D3A9A0] transition-all cursor-pointer group">
+                                <div
+                                    key={a.id}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => {
+                                        if (a.patient_id && setSelectedPatientId) {
+                                            setSelectedPatientId(a.patient_id);
+                                            setActiveTab('ficha');
+                                        } else if (openApptModal) {
+                                            openApptModal(a);
+                                        } else {
+                                            setModal('appt');
+                                        }
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (e.key === 'Enter' || e.key === ' ') {
+                                            e.preventDefault();
+                                            e.currentTarget.click();
+                                        }
+                                    }}
+                                    className="flex items-center gap-5 p-4 rounded-[3px] bg-white border border-[#D9D2C7]/50 shadow-sm hover:shadow-md hover:border-[#D3A9A0] transition-all cursor-pointer group"
+                                >
                                     <div className="px-5 py-3 rounded-[3px] font-black text-[#46523C] bg-[#46523C]/5 border border-[#46523C]/10 text-xl tracking-tighter">
                                         {a.time}
                                     </div>

@@ -165,6 +165,10 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
 
     const selectedDayStr = `${selectedDay.getFullYear()}-${String(selectedDay.getMonth() + 1).padStart(2, '0')}-${String(selectedDay.getDate()).padStart(2, '0')}`;
     const appointmentsForDay = withTokens.filter(a => a.date === selectedDayStr && matchesDentist(a) && matchesSearch(a));
+    // Vista Día: las citas sin profesional (o con un email que ya no está en
+    // el equipo) no se pierden; se muestran en una columna "Sin profesional".
+    const dayHasUnassigned = appointmentsForDay.some(a => !a.dentist_email || !dentists.some(d => d.email === a.dentist_email));
+    const dayColumns = [...dentists, ...(dayHasUnassigned ? [{ email: '__unassigned', name: 'Sin profesional', color: '#8A7F74' }] : [])];
 
     const navigateDay = (dir) => setSelectedDay(prev => {
         const d = new Date(prev);
@@ -622,18 +626,18 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
             {viewMode === 'day' && (
                 <div className="flex-1 overflow-hidden rounded-[3px] border border-[#D9D2C7]/60 bg-white shadow-pop" style={{ boxShadow: '0 10px 40px -10px rgba(0,0,0,0.05)' }}>
                 <div className="h-full overflow-auto custom-scrollbar">
-                    {dentists.length === 0 ? (
+                    {dayColumns.length === 0 ? (
                         <div className="flex items-center justify-center h-full text-[#5E554E] font-bold text-sm p-12 text-center">
                             No hay profesionales configurados. Agrega dentistas en Configuración → Equipo.
                         </div>
                     ) : (
                         <div
                             className="grid min-w-[500px] h-full"
-                            style={{ gridTemplateColumns: `60px repeat(${dentists.length}, 1fr)`, gridTemplateRows: hourRowsTemplate }}
+                            style={{ gridTemplateColumns: `60px repeat(${dayColumns.length}, 1fr)`, gridTemplateRows: hourRowsTemplate }}
                         >
                             {/* Header */}
                             <div className="sticky top-0 z-20 bg-white/95 backdrop-blur-md border-b border-r border-[#D9D2C7]/40 p-2 rounded-tl-[2rem]" />
-                            {dentists.map(d => (
+                            {dayColumns.map(d => (
                                 <div
                                     key={d.email}
                                     className={`sticky top-0 z-20 backdrop-blur-md border-b border-r border-[#D9D2C7]/40 py-3 px-2 text-center transition-opacity ${selectedDentistFilter !== 'all' && d.email !== selectedDentistFilter ? 'opacity-40' : ''}`}
@@ -657,10 +661,13 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                     <div className="border-b border-r border-[#D9D2C7]/40 text-[11px] font-black text-[#8A7F74] text-right pr-2 pt-2 bg-[#FBFAF8]">
                                         {hour}:00
                                     </div>
-                                    {dentists.map(d => {
+                                    {dayColumns.map(d => {
+                                        const isUnassignedCol = d.email === '__unassigned';
                                         const slotAppts = appointmentsForDay.filter(a =>
-                                            a.dentist_email === d.email &&
-                                            parseInt(a.time.split(':')[0]) === hour
+                                            (isUnassignedCol
+                                                ? (!a.dentist_email || !dentists.some(x => x.email === a.dentist_email))
+                                                : a.dentist_email === d.email) &&
+                                            parseInt(a.time.split(':')[0], 10) === hour
                                         );
                                         return (
                                             <div
@@ -671,7 +678,8 @@ export default function AgendaView({ patientRecords = {}, appointments = [], onO
                                                     date: selectedDayStr,
                                                     time: `${hour.toString().padStart(2, '0')}:00`,
                                                     duration: 60, status: 'agendado', id: null,
-                                                    dentist_email: d.email, dentist_name: d.name
+                                                    dentist_email: isUnassignedCol ? '' : d.email,
+                                                    dentist_name: isUnassignedCol ? '' : d.name
                                                 })}
                                             >
                                                 {slotAppts.map((appt, idx) => {
