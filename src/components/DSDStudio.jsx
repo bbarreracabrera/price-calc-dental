@@ -1172,7 +1172,7 @@ export default function DSDStudio({
                         </div>
 
                         <div className="mt-2 p-2 bg-gray-800 rounded border border-gray-700">
-                            <p className="text-gray-300 text-xs font-bold uppercase">Personalidad: {currentStyle?.personality?.primary || '—'}</p>
+                            <p className="text-gray-300 text-xs font-bold uppercase">Forma de referencia: {currentStyle?.description || '—'}</p>
                             <p className="text-gray-400 text-[11px] mt-1">{currentStyle?.proposal?.description || ''}</p>
                         </div>
 
