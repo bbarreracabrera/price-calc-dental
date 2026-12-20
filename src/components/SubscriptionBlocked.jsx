@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Toaster } from 'react-hot-toast';
 import { Lock, Loader2, RefreshCw, Eye, Cloud } from 'lucide-react';
+import { BILLING_DISABLED_MESSAGE, isBillingNotEnabled, readInvokeErrorPayload } from '../utils/saasSubscribeErrors';
 
 /**
  * Chronoa Lab — Pantalla de bloqueo por suscripción vencida (L6)
@@ -34,6 +35,14 @@ export default function SubscriptionBlocked({ kind = 'clinic', email, subscripti
             const body = { email };
             if (esLab) body.entity_type = 'lab';
             const { data, error: fnError } = await supabase.functions.invoke('saas-subscribe', { body });
+            // billing_not_enabled es un estado temporario (cobro apagado), no
+            // una falla: mostrar el mensaje específico y no el genérico.
+            const errPayload = fnError ? ((await readInvokeErrorPayload(fnError)) ?? data) : data;
+            if (isBillingNotEnabled(errPayload)) {
+                setError(BILLING_DISABLED_MESSAGE);
+                setRenewing(false);
+                return;
+            }
             if (fnError) throw fnError;
             if (!data?.init_point) throw new Error('No se pudo iniciar la renovación. Intenta más tarde.');
             window.location.href = data.init_point;

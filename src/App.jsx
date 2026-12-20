@@ -25,6 +25,7 @@ const LabShell         = lazy(() => import('./components/lab/LabShell'));
 // L6: pantalla de bloqueo por suscripción vencida (unificada clínicas/labs)
 const SubscriptionBlocked = lazy(() => import('./components/SubscriptionBlocked'));
 import { isVencida, applyReadOnlyGuard } from './utils/subscriptionGuard';
+import { BILLING_DISABLED_MESSAGE, isBillingNotEnabled, readInvokeErrorPayload } from './utils/saasSubscribeErrors';
 import { ReadOnlyChip } from './components/SubscriptionBlocked';
 // --- CARGA DIFERIDA (code splitting) ---
 // Rutas públicas y modales condicionales van lazy para no pesar en el bundle inicial.
@@ -1309,7 +1310,15 @@ const saveToSupabase = useCallback(async (tableName, id, dataObj) => {
                   try {
                       const body = { email };
                       if (subBlocked?.kind === 'lab') body.entity_type = 'lab';
-                      const { data } = await supabase.functions.invoke('saas-subscribe', { body });
+                      const { data, error: invokeError } = await supabase.functions.invoke('saas-subscribe', { body });
+                      // billing_not_enabled = cobro apagado por diseño: mensaje
+                      // específico, no el genérico "intenta más tarde".
+                      const payload = invokeError ? ((await readInvokeErrorPayload(invokeError)) ?? data) : data;
+                      if (isBillingNotEnabled(payload)) {
+                          toast.error(BILLING_DISABLED_MESSAGE);
+                          setRenewingSub(false);
+                          return;
+                      }
                       if (data?.init_point) window.location.href = data.init_point;
                       else throw new Error('sin init_point');
                   } catch {

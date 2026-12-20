@@ -457,3 +457,32 @@ test('subscriptionGuard sigue siendo agnóstico a plan/monto (sólo status/fecha
     assert.equal(isVencida(null), false);
     assert.equal(isVencida({ status: 'active' }), false);
 });
+
+test('billing_not_enabled se diferencia en renovación y suscripción (no error genérico)', async () => {
+    const { BILLING_DISABLED_MESSAGE, isBillingNotEnabled, saasSubscribeUserMessage, readInvokeErrorPayload } =
+        await import('../src/utils/saasSubscribeErrors.js');
+
+    // Lógica pura del helper.
+    assert.equal(isBillingNotEnabled({ error: 'billing_not_enabled' }), true);
+    assert.equal(isBillingNotEnabled({ error: 'plan_type_invalido' }), false);
+    assert.equal(isBillingNotEnabled(null), false);
+    assert.equal(saasSubscribeUserMessage({ error: 'billing_not_enabled' }, 'fallback'), BILLING_DISABLED_MESSAGE);
+    assert.equal(saasSubscribeUserMessage({ error: 'x', message: 'msg' }, 'fallback'), 'msg');
+    assert.equal(saasSubscribeUserMessage(null, 'fallback'), 'fallback');
+    assert.equal(await readInvokeErrorPayload(undefined), null);
+
+    // Los tres puntos de llamada usan el helper: suscripción (modal),
+    // renovación (pantalla de bloqueo) y chip de modo lectura.
+    for (const file of ['src/components/SystemModals.jsx', 'src/components/SubscriptionBlocked.jsx', 'src/App.jsx']) {
+        const src = read(file);
+        assert.match(src, /saasSubscribeErrors/, `${file} debe importar el helper`);
+    }
+    // Suscripción: el mensaje sale del helper.
+    assert.match(read('src/components/SystemModals.jsx'), /saasSubscribeUserMessage/);
+    // Renovación (bloqueo y chip): mensaje específico + detección explícita.
+    for (const file of ['src/components/SubscriptionBlocked.jsx', 'src/App.jsx']) {
+        const src = read(file);
+        assert.match(src, /BILLING_DISABLED_MESSAGE/, `${file} debe mostrar el mensaje específico`);
+        assert.match(src, /isBillingNotEnabled/, `${file} debe detectar billing_not_enabled`);
+    }
+});
