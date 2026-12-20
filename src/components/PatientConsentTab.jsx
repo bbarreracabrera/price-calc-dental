@@ -32,16 +32,11 @@ export default function PatientConsentTab({
             const hashHex = Array.from(new Uint8Array(hashBuffer))
                 .map(b => b.toString(16).padStart(2, '0')).join('');
 
-            let clientIP = 'no_disponible';
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 3000);
-                const res = await fetch('https://api.ipify.org?format=json', { signal: controller.signal });
-                clearTimeout(timeoutId);
-                const ipData = await res.json();
-                clientIP = ipData.ip;
-            } catch { /* falla silenciosa */ }
-
+            // IP server-side SIN terceros: la captura la Edge Function
+            // consent-register desde los encabezados del request (Ley
+            // 19.628). El navegador ya no consulta servicios externos de
+            // IP. Si la función falla, el registro no se guarda (igual que
+            // hoy: fail-closed; nunca un consentimiento sin registro).
             const newConsent = {
                 id: `consent_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
                 type: CONSENT_TEMPLATES[consentTemplate]?.title || consentTemplate,
@@ -51,27 +46,30 @@ export default function PatientConsentTab({
                 signed_at: new Date().toISOString(),
                 signed_by: patient?.personal?.legalName || 'Paciente',
                 patient_rut: patient?.personal?.rut || '',
-                ip_address: clientIP,
+                ip_address: null,
                 user_agent: navigator.userAgent.substring(0, 200),
+                ip_source: 'server_edge',
                 hash: hashHex.substring(0, 32),
                 full_hash: hashHex,
                 clinic_email: session?.user?.email || '',
             };
 
+            // Firma contra la Edge Function: valida tenant/paciente y llama
+            // la RPC server-side con la IP real del request (sin terceros).
             let serverConsentId = null;
             try {
-                const { data: consentId, error: consentError } = await supabase.rpc('record_patient_consent', {
-                    p_patient_id: selectedPatientId,
-                    p_type: newConsent.type,
-                    p_text: consentText,
-                    p_full_hash: hashHex,
-                    p_signature: signatureData,
-                    p_client_signed_at: newConsent.signed_at,
-                    p_ip: clientIP,
-                    p_user_agent: newConsent.user_agent,
+                const { data: reg, error: consentError } = await supabase.functions.invoke('consent-register', {
+                    body: {
+                        patient_id: selectedPatientId,
+                        type: newConsent.type,
+                        text: consentText,
+                        full_hash: hashHex,
+                        signature: signatureData,
+                        client_signed_at: newConsent.signed_at,
+                    },
                 });
-                if (consentError || !consentId) throw consentError || new Error('sin id de registro');
-                serverConsentId = consentId;
+                if (consentError || !reg?.consent_id) throw consentError || new Error('sin id de registro');
+                serverConsentId = reg.consent_id;
             } catch {
                 if (notify) notify('No se pudo registrar el consentimiento en el servidor. No se guardó; reintenta.', 'error');
                 return;
