@@ -15,3 +15,13 @@ test('updatePerio preserva campos desconocidos y agrega note/prognosis', () => {
     assert.match(fn, /prognosis: existing\.prognosis \|\| ''/);
     assert.match(fn, /\[n\]: updated/);
 });
+
+test('PerioTab permite editar nota y pronóstico por pieza y los persiste', () => {
+    const tab = read('src/components/PerioTab.jsx');
+    assert.match(tab, /useState\(TEETH_UPPER\[0\]\)/);
+    assert.match(tab, /\[perioNoteTooth\]: \{ \.\.\.existing, note: perioNote\.trim\(\), prognosis: perioPrognosis \}/);
+    assert.match(tab, /PERIO_NOTE_SAVE/);
+    assert.match(tab, /Nota y pronóstico por pieza/);
+    assert.match(tab, /<option value="favorable">Favorable<\/option>/);
+    assert.match(tab, /no se agrega fila de placa/);
+});

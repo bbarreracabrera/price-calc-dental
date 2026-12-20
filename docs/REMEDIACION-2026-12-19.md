@@ -878,6 +878,20 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 49. Periodontograma: nota y pronóstico individual editable (20-12-2026)
+
+- Nueva tarjeta en `PerioTab`, debajo del Índice de O'Leary y antes del historial: **“Nota y pronóstico por pieza”**.
+  - Selector de pieza según dentición (adulto / pediátrico / mixto), textarea de nota y select de pronóstico: Sin determinar, Favorable, Reservado, Desfavorable.
+  - Al cambiar de pieza o paciente carga `clinical.perio[pieza].note/prognosis`; botón **Guardar nota y pronóstico** persiste el objeto completo (`{ ...existing, note, prognosis }`), registra `PERIO_NOTE_SAVE` en `logAction` y notifica.
+  - No se toca la grilla de PD/MG/BOP/PUS, ni la fila “Nota” del gráfico (sigue como layout sin campo), ni se agrega fila de placa. La evaluación de placa sigue en O'Leary.
+- `tests/perio-future-fields.test.mjs` ampliado (2); `npm test` = **139 pruebas**.
+
+**Pendiente:** la fila “Nota” del gráfico no edita aún; la sección es una tarjeta aparte. Falta el rediseño SEPA completo (arcadas, gráfico por diente, pronóstico en la grilla, furca por sitio, totales), decisiones de BOP/furca/denominador, y probar en navegador que el textarea no se pierda al guardar. Sin prueba visual.
+
+**Verificación:** ESLint 0E/0W (se añadió dependencia del efecto para `p?.clinical?.perio`); `npm test` → **139/139**; `npm run build` → exit 0 (`✓ built in 50.77s`; PWA 117 entries / 7878.78 KiB); logs `analysis/test-perio-note.txt`, `analysis/turn51-build.txt`. Sin prueba en navegador de la nueva tarjeta.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
