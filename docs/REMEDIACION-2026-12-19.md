@@ -892,6 +892,21 @@ Basado en `analysis/research-ai-voice-dictation.md`:
 
 ---
 
+## 50. Registro append-only de consentimientos con sello de servidor (rama `feat/registro-consentimientos`)
+
+- Migración **aplicada** `20261220150000_patient_consents_registry.sql`: tabla `public.patient_consents` (id uuid, admin_email, patient_id, type, text, signature_data, full_hash, client_signed_at, **signed_at default now()**, professional_email, consent_version, ip, user_agent, created_by). RLS activada; `REVOKE ALL` a anon/authenticated; solo `service_role` lee/escribe; **no hay UPDATE/DELETE** para usuarios → append-only.
+- RPC `public.record_patient_consent(...)` (`SECURITY DEFINER`, solo `authenticated`): toma el email del JWT, exige que el paciente pertenezca a su `admin_email`, valida texto/hash y guarda con sello de servidor; devuelve UUID. No acepta `admin_email` del body.
+- `PatientConsentTab.handleSignConsent`: tras calcular hash/firma llama la RPC; guarda `server_record_id` dentro del consentimiento JSON de la ficha. **Falla cerrado**: si la RPC falla, no guarda el consentimiento y avisa “No se pudo registrar… No se guardó”.
+- Texto actualizado: “Registro con hash (no verificado)” sigue; ahora aclara que existe copia append-only con sello de servidor (`signed_at`), pero el hash se calcula en el navegador y no acredita autenticidad ni sustituye firma avanzada.
+- **Integridad RAO en Windows:** se añadió `.gitattributes` con `src/features/odontogram/anatomy/rao/** -text` y se renormalizaron los archivos a LF; el test de hashes fallaba localmente por CRLF (CI Linux pasaba). Ahora coinciden bytes/hashes en checkout Windows.
+- `tests/voice-provider.test.mjs` ampliado (RPC, falla cerrada, migración) y `tests/anatomy-license.test.mjs` pasa en checkout local. `npm test` = **140 pruebas**.
+
+**Pendiente:** esto no convierte el consentimiento en firma electrónica avanzada ni prueba autenticidad; falta validación del abogado, versión del texto, representante de menores, lectura/exportación del registro por la clínica y prueba E2E real de firma contra Supabase. La rama queda en PR aparte (no fusionada) para revisión.
+
+**Verificación:** ESLint 0E/0W; `npm test` → **140/140**; `npm run build` → exit 0 (`✓ built in 42.58s`; PWA 117 entries / 7879.28 KiB); migración aplicada con `supabase db push` (exit 0); logs `analysis/test-consent-registry.txt`, `analysis/turn52-build.txt`. Sin prueba E2E de la RPC con sesión real ni lectura del registro desde la UI.
+
+---
+
 ## 8. Segunda tanda: idempotencia de pagos y lint incremental
 
 ### 8.1 Webhook de pagos: máquina de estados atómica
