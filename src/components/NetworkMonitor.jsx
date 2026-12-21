@@ -83,7 +83,12 @@ export default function NetworkMonitor() {
                     payload = { id: item.id, ...item.data };
                 } else {
                     payload.data = item.data;
-                    if (currentEmail) payload.admin_email = currentEmail;
+                    // P1-7d: usar el email del tenant estampado al ENCOLAR el
+                    // dato (mismo criterio que saveToSupabase), no el email
+                    // global de la sesión actual. Fallback a la sesión sólo
+                    // para colas legacy sin admin_email estampado.
+                    const tenantEmail = item.admin_email || currentEmail;
+                    if (tenantEmail) payload.admin_email = tenantEmail;
                 }
 
                 // settings multi-tenant: PK (id, admin_email). En replay offline

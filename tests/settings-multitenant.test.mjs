@@ -128,18 +128,23 @@ test('saveToSupabase: upsert de settings con onConflict id,admin_email; payload 
 // 3. markLabAsAccepted: scope id='general' + admin_email
 // ---------------------------------------------------------------------------
 
-test('markLabAsAccepted: filtra id=general y limita a 1; update por id=general + admin_email', () => {
+test('markLabAsAccepted: resuelve la fila por el tenant del contexto (no primera fila)', () => {
     const app = read('src/App.jsx');
     const block = sliceBetween(app, 'const markLabAsAccepted = async', 'useEffect(() => {');
-    // Select acotado: ya no usa maybeSingle sin scope.
-    assert.doesNotMatch(block, /\.maybeSingle\(\)/);
-    assert.match(block, /\.from\('settings'\)\s*\n\s*\.select\('admin_email, data'\)\s*\n\s*\.eq\('id', 'general'\)/);
-    assert.match(block, /\.order\('admin_email', \{ ascending: true \}\)/);
-    assert.match(block, /\.limit\(1\)/);
-    assert.match(block, /const settingsRow = settingsRows\?\.\[0\];/);
+    // P1-7c: sin admin_email de contexto NO se escribe a ningún tenant.
+    assert.match(block, /if \(!contextAdminEmail\)/);
+    // Select acotado al contexto: id='general' + admin_email del tenant actual.
+    assert.match(block, /\.eq\('id', 'general'\)\s*\n\s*\.eq\('admin_email', contextAdminEmail\)/);
+    // Ya no se resuelve por "primera fila" (order + limit 1).
+    assert.doesNotMatch(block, /\.order\('admin_email'/);
+    assert.doesNotMatch(block, /\.limit\(1\)/);
     // Update acotado a la MISMA fila: id + admin_email (no un update por admin_email a secas).
     assert.match(block, /\.update\(\{ data: \{ \.\.\.settingsRow\.data, laboratories: labs \} \}\)\s*\n\s*\.eq\('id', 'general'\)\s*\n\s*\.eq\('admin_email', settingsRow\.admin_email\)/);
     assert.match(block, /if \(updateError\) throw updateError;/);
+    // El efecto espera clinicOwner (contexto cargado) y lo pasa al resolver.
+    const effect = sliceBetween(app, 'if (!session || !userRole || !clinicOwner) return;', 'TANDA 1 SHINING CLOUD LABS');
+    assert.match(effect, /markLabAsAccepted\(session\.user\.email, clinicOwner\)/);
+    assert.match(effect, /!clinicOwner/);
 });
 
 // ---------------------------------------------------------------------------
@@ -152,8 +157,12 @@ test('NetworkMonitor: replay offline de settings usa onConflict id,admin_email (
     assert.match(src, /const upsertOptions = item\.table === 'settings'/);
     assert.match(src, /supabase\.from\(item\.table\)\.upsert\(\[payload\], upsertOptions\)/);
     assert.equal((src.match(/onConflict:/g) || []).length, 1);
-    // El replay offline de settings sigue mandando admin_email del usuario actual.
-    assert.match(src, /if \(currentEmail\) payload\.admin_email = currentEmail;/);
+    // P1-7d: el replay usa el email del tenant estampado al encolar (no el
+    // global de la sesión); fallback a la sesión sólo para colas legacy.
+    assert.match(src, /const tenantEmail = item\.admin_email \|\| currentEmail;/);
+    assert.match(src, /if \(tenantEmail\) payload\.admin_email = tenantEmail;/);
+    const app = read('src/App.jsx');
+    assert.match(app, /admin_email: clinicOwner \|\| session\?\.user\?\.email,\s*\n\s*timestamp:/);
 });
 
 test('MasterPanel: lectura de settings de suscriptores filtra id=general', () => {
@@ -247,4 +256,37 @@ test('migración y runner de prueba: rollback-only y evidencia esperada', () => 
             assert.ok(ev.main.result.total >= 15);
         }
     }
+});
+
+// ---------------------------------------------------------------------------
+// P1-7a: slug público único entre clínicas (migración 20261221100000) y
+// create-booking con respuesta clara ante slug duplicado (no PGRST116).
+// ---------------------------------------------------------------------------
+
+test('P1-7a: migración settings_publicslug_unique con pre-check de duplicados', () => {
+    const sql = read('supabase/migrations/20261221100000_settings_publicslug_unique.sql');
+    // Índice único parcial sobre la expresión exacta del slug (la misma que
+    // usa create-booking en su lookup).
+    assert.match(sql, /CREATE UNIQUE INDEX settings_publicslug_unique/);
+    // data es TEXT en producción; el cast a JSONB es necesario antes de
+    // extraer publicSlug y debe coincidir con el lookup de create-booking.
+    assert.match(sql, /ON public\.settings \(\(\(data::jsonb\)->>'publicSlug'\)\)/);
+    assert.match(sql, /WHERE \(data::jsonb\)->>'publicSlug' IS NOT NULL/);
+    // Pre-check de duplicados antes del DDL (aborta listando conflictos).
+    assert.match(sql, /HAVING count\(\*\) > 1/);
+    assert.match(sql, /RAISE EXCEPTION 'settings: publicSlug duplicado/);
+    // Aviso de near-duplicados y rollback documentado.
+    assert.match(sql, /RAISE NOTICE/);
+    assert.match(sql, /Rollback: DROP INDEX IF EXISTS/);
+});
+
+test('P1-7a: create-booking responde slug_conflict si el slug devuelve >1 fila', () => {
+    const src = read('supabase/functions/create-booking/index.ts');
+    // El lookup por slug ya no usa maybeSingle (evita PGRST116 opaco).
+    const lookup = src.slice(src.indexOf("eq('data->>publicSlug'"), src.indexOf('if (!clinicRow?.admin_email)'));
+    assert.ok(lookup.length > 0, 'lookup por slug debe existir');
+    assert.doesNotMatch(lookup, /\.maybeSingle\(\)/);
+    assert.match(lookup, /data\.length > 1/);
+    assert.match(lookup, /slug_conflict/);
+    assert.match(lookup, /409/);
 });

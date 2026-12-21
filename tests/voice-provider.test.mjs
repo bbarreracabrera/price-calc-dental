@@ -89,13 +89,19 @@ test('consentimientos: no se afirma Verificado; se declara registro con hash y s
     assert.doesNotMatch(c, />\s*Verificado\s*</);
 });
 
-test('consentimiento firmado se registra en servidor vía RPC y falla cerrado si no se puede', () => {
+test('consentimiento firmado se registra en servidor vía Edge Function consent-register y falla cerrado si no se puede', () => {
     const c = read('src/components/PatientConsentTab.jsx');
-    assert.match(c, /supabase\.rpc\('record_patient_consent'/);
-    assert.match(c, /p_full_hash: hashHex/);
-    assert.match(c, /p_signature: signatureData/);
+    // C1: la firma ya no llama la RPC directo desde el cliente; va por la
+    // Edge Function consent-register, que captura la IP real del request
+    // (sin api.ipify.org) y llama la RPC con el JWT del usuario.
+    assert.match(c, /functions\.invoke\('consent-register'/, 'la firma va por la Edge Function consent-register (IP en el edge, sin terceros)');
+    assert.match(c, /full_hash: hashHex/);
+    assert.match(c, /signature: signatureData/);
     assert.match(c, /No se pudo registrar el consentimiento en el servidor\. No se guardó/);
     assert.match(c, /newConsent\.server_record_id = serverConsentId/);
+    const edge = read('supabase/functions/consent-register/index.ts');
+    assert.match(edge, /record_patient_consent/, 'la Edge Function llama la RPC server-side con la IP real del request');
+    assert.match(edge, /auth\.getUser/, 'la Edge Function exige JWT');
     const mig = read('supabase/migrations/20261220150000_patient_consents_registry.sql');
     assert.match(mig, /create table if not exists public\.patient_consents/);
     assert.match(mig, /signed_at timestamptz not null default now\(\)/);

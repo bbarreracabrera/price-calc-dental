@@ -10,6 +10,15 @@ import {
     calculateToothBoxes, calculateSmileCurve, generateProportionReport
 } from '../utils/dsdProportions';
 import { getToothShapeType } from '../utils/dsdFdi';
+import {
+    DSD_DEFAULT_INCISOR_HEIGHT_MM,
+    DSD_CALIBRATION_METHODS,
+    computeCalibration,
+    buildFallbackCalibration,
+    normalizeCalibration,
+    describeCalibration,
+    lineLengthPx,
+} from '../utils/dsdCalibration';
 import { getAllSmileStyles, getSmileStyle } from '../utils/smileStyles';
 import { loadDsdImage } from '../utils/dsdImages';
 import { supabase as defaultSupabase } from '../supabase';
@@ -19,10 +28,12 @@ import DSDAssistant from './DSDAssistant';
 const COLORS = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF', '#FFFFFF', '#000000'];
 const BRUSH_SIZES = [1, 2, 4, 6, 8, 12];
 
-// Altura promedio del incisivo central superior, usada para calibrar
-// automáticamente sin bloquear la UI con un prompt(). Ajustable después
-// por el usuario desde el panel del Paso 2.
-const ALTURA_INCISIVO_PROMEDIO_MM = 10.4;
+// Altura promedio del incisivo central superior (fallback de calibración).
+// La escala REAL mm/px viene de una referencia conocida dibujada en la foto
+// (regla, contraster o el incisivo con valor ingresado); ver dsdCalibration.js
+// y docs/RESEARCH-DSD-CALIBRACION.md. Este valor solo alimenta el modo
+// "average" (sin calibración), que muestra aviso visible e incertidumbre ±9%.
+const ALTURA_INCISIVO_PROMEDIO_MM = DSD_DEFAULT_INCISOR_HEIGHT_MM;
 
 const STEPS = [
     { id: 'analysis', label: 'Análisis Facial', icon: Target },
@@ -41,7 +52,10 @@ export default function DSDStudio({
     patientName,
     supabase,
     photoSlotLabel,
-    notify: notifyProp
+    notify: notifyProp,
+    currentImageId = null,
+    initialCalibration = null,
+    onCalibrationChange,
 }) {
     // --- REFERENCIAS ---
     const canvasRef = useRef(null);
@@ -66,6 +80,14 @@ export default function DSDStudio({
     const [pan, setPan] = useState({ x: 0, y: 0 });
 
     // --- CALIBRACIÓN Y REFERENCIAS ---
+    // Calibración real mm/px por foto: escala derivada de una referencia de
+    // longitud conocida dibujada en ESTA foto (regla/contraster/incisivo).
+    // Se guarda por foto en el proyecto vía onCalibrationChange(DSDTab).
+    const [calibration, setCalibration] = useState(() => normalizeCalibration(initialCalibration));
+    const [calibrationDraft, setCalibrationDraft] = useState(null); // {start, end} línea en curso
+    const [calibrationMethod, setCalibrationMethod] = useState('reference_line');
+    const [calibrationMm, setCalibrationMm] = useState('');
+    const calibrationMeta = describeCalibration(calibration);
     const [pixelPerMM, setPixelPerMM] = useState(null);
     const [referencePoints, setReferencePoints] = useState(null);
 
@@ -120,6 +142,20 @@ export default function DSDStudio({
         else if (window.notify) window.notify(msg, type);
         else alert(msg);
     };
+
+    // Sincroniza pixelPerMM con la calibración activa (escala real si existe).
+    useEffect(() => {
+        if (calibration?.pixelsPerMM) setPixelPerMM(calibration.pixelsPerMM);
+    }, [calibration]);
+
+    // Persistencia por foto: notifica al padre (DSDTab guarda en dsdProject
+    // .projectImages[img].calibration) cada vez que la calibración cambia.
+    useEffect(() => {
+        if (typeof onCalibrationChange === 'function' && calibration) {
+            onCalibrationChange(calibration);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al cambiar la calibración
+    }, [calibration]);
 
     // --- CARGA DE IMAGEN ---
     // Cliente de Storage: usa el prop y, si el editor se abrió desde la
@@ -262,6 +298,28 @@ export default function DSDStudio({
         drawings.forEach(drawing => drawShape(ctx, drawing));
         ctx.restore();
 
+        // Línea de calibración: borrador confirmado + línea en curso.
+        ctx.save();
+        ctx.strokeStyle = '#00E5FF';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        const drawCalLine = (line) => {
+            if (!line?.start || !line?.end) return;
+            ctx.beginPath();
+            ctx.moveTo(line.start.x, line.start.y);
+            ctx.lineTo(line.end.x, line.end.y);
+            ctx.stroke();
+        };
+        drawCalLine(calibrationDraft);
+        if (currentDrawing?.type === 'calibrate') drawCalLine(currentDrawing);
+        ctx.setLineDash([]);
+        ctx.fillStyle = '#00E5FF';
+        ctx.font = 'bold 12px Arial';
+        if (calibrationDraft?.lengthPx) {
+            ctx.fillText(`Ref: ${Math.round(calibrationDraft.lengthPx)} px`, calibrationDraft.start.x + 6, calibrationDraft.start.y - 6);
+        }
+        ctx.restore();
+
         if (currentDrawing && isDrawing) {
             ctx.save();
             drawShape(ctx, currentDrawing);
@@ -271,7 +329,8 @@ export default function DSDStudio({
     }, [imageLoaded, brightness, contrast, saturation, rotation, scale, pan,
         overlays, overlayOpacity, overlayPositions,
         proportionTheory, referenceWidth, pixelPerMM,
-        drawings, currentDrawing, isDrawing, selectedStyleId, teethBoxes]);
+        drawings, currentDrawing, isDrawing, selectedStyleId, teethBoxes,
+        calibrationDraft]);
 
     const drawOverlays = (ctx, canvas) => {
         const w = canvas.width;
@@ -472,6 +531,14 @@ export default function DSDStudio({
         const x = (e.clientX - rect.left) * (canvasRef.current.width / rect.width);
         const y = (e.clientY - rect.top) * (canvasRef.current.height / rect.height);
 
+        // Modo calibración: dibuja una línea sobre la referencia conocida
+        // (regla, contraster o el incisivo central). Disponible en pasos 0 y 1.
+        if (drawMode === 'calibrate') {
+            setIsDrawing(true);
+            setCurrentDrawing({ type: 'calibrate', start: { x, y }, end: { x, y } });
+            return;
+        }
+
         if (currentStep === 0) {
             const overlaysToCheck = [
                 { id: 'midline', value: overlayPositions.midline, type: 'vertical' },
@@ -524,11 +591,11 @@ export default function DSDStudio({
             return;
         }
 
-        if (isDrawing && currentDrawing && currentStep === 3) {
+        if (isDrawing && currentDrawing && (currentStep === 3 || drawMode === 'calibrate')) {
             const updated = { ...currentDrawing };
             if (drawMode === 'pen') {
                 updated.points = [...updated.points, { x, y }];
-            } else if (drawMode === 'line' || drawMode === 'rect') {
+            } else if (drawMode === 'line' || drawMode === 'rect' || drawMode === 'calibrate') {
                 updated.end = { x, y };
             }
             setCurrentDrawing(updated);
@@ -538,6 +605,22 @@ export default function DSDStudio({
     const handleCanvasMouseUp = () => {
         if (draggingOverlay) {
             setDraggingOverlay(null);
+            return;
+        }
+
+        // Modo calibración: disponible en los pasos 0 y 1; al soltar la
+        // línea se guarda el borrador para que el panel pida la longitud
+        // conocida de la referencia y el método.
+        if (isDrawing && currentDrawing && drawMode === 'calibrate') {
+            const lengthPx = lineLengthPx(currentDrawing.start, currentDrawing.end);
+            if (lengthPx && lengthPx >= 5) {
+                setCalibrationDraft({ start: currentDrawing.start, end: currentDrawing.end, lengthPx });
+                notify('Línea de referencia dibujada: ingresa su longitud real en mm.', 'info');
+            } else {
+                notify('La línea de referencia es demasiado corta. Dibuja sobre toda la referencia conocida.', 'error');
+            }
+            setCurrentDrawing(null);
+            setIsDrawing(false);
             return;
         }
 
@@ -598,15 +681,20 @@ export default function DSDStudio({
         // Calibración
         // FIX: antes usaba window.prompt() para pedir la altura real en mm,
         // lo cual bloquea la UI y va en contra de que el flujo sea autónomo.
-        // Ahora calibra automáticamente con la altura promedio del incisivo
-        // central (10.4mm) y avisa por notificación, sin interrumpir el flujo.
-        // El usuario puede seguir ajustando "Ancho de referencia" en el
-        // panel del Paso 2 si necesita más precisión.
+        // Ahora: si hay calibración real por referencia (regla/contraster/
+        // incisivo con valor ingresado) se usa esa escala; si no, se usa el
+        // promedio poblacional (10,4 mm) como fallback con aviso visible y
+        // banda de incertidumbre (±9%), sin interrumpir el flujo. El dentista
+        // puede calibrar en el Paso 1 para obtener mm reales.
         let ratio = pixelPerMM;
         if (!ratio) {
-            ratio = toothHeightPx / ALTURA_INCISIVO_PROMEDIO_MM;
-            setPixelPerMM(ratio);
-            notify(`Calibración automática: ${ratio.toFixed(2)} px/mm (basada en 10.4mm promedio, ajustable después)`, 'info');
+            const fallbackCal = buildFallbackCalibration(toothHeightPx, currentImageId);
+            if (fallbackCal) {
+                ratio = fallbackCal.pixelsPerMM;
+                setCalibration(fallbackCal);
+                setPixelPerMM(ratio);
+            }
+            notify(`Calibración automática: ${ratio.toFixed(2)} px/mm (basada en 10.4mm promedio, ajustable después). Calibra con una referencia conocida en el Paso 1 para mm reales.`, 'info');
         }
 
         // Calcular cajas dentales
@@ -716,7 +804,7 @@ export default function DSDStudio({
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.font = `bold ${Math.max(11, Math.round(bandH * 0.42))}px Arial`;
-        ctx.fillText('SIMULACIÓN 2D · Guía editable · No predice el resultado clínico', out.width / 2, out.height - bandH / 2);
+        ctx.fillText('SIMULACIÓN 2D · Guía editable · No predice el resultado clínico · Medidas sujetas a calibración', out.width / 2, out.height - bandH / 2);
         return out.toDataURL('image/png');
     };
 
@@ -784,7 +872,52 @@ export default function DSDStudio({
             referenceWidth,
             pixelPerMM: pixelPerMM || 10
         });
+        // Calibración activa incluida en el reporte: método, escala y
+        // banda de incertidumbre (ver dsdCalibration.js y el research doc).
+        report.calibration = {
+            ...calibrationMeta,
+            pixelsPerMM: calibration?.pixelsPerMM || null,
+            knownLengthMm: calibration?.knownLengthMm || null,
+            note: 'La banda de incertidumbre es una referencia de comunicación basada en la literatura, no un intervalo de confianza estadístico.',
+        };
         alert(JSON.stringify(report, null, 2));
+    };
+
+    // --- CALIBRACIÓN: aplicar/descartar la línea dibujada ---
+    const applyCalibration = () => {
+        if (!calibrationDraft) return;
+        const mm = Number(String(calibrationMm).replace(',', '.'));
+        const cal = computeCalibration({
+            method: calibrationMethod,
+            knownLengthMm: mm,
+            referencePixels: calibrationDraft.lengthPx,
+            imageId: currentImageId ?? null,
+        });
+        if (!cal) {
+            notify('Ingresa una longitud conocida válida en mm (1–120).', 'error');
+            return;
+        }
+        setCalibration(cal);
+        setPixelPerMM(cal.pixelsPerMM);
+        setCalibrationDraft(null);
+        setCalibrationMm('');
+        setDrawMode('pointer');
+        notify(`Calibración aplicada: ${cal.pixelsPerMM.toFixed(2)} px/mm (incertidumbre ±${Math.round(cal.uncertainty * 100)}%). Las medidas pasan a mm reales de esta foto.`, 'success');
+    };
+
+    const clearCalibration = () => {
+        setCalibration(null);
+        setCalibrationDraft(null);
+        setCalibrationMm('');
+        setPixelPerMM(null);
+        setDrawMode('pointer');
+        notify('Calibración eliminada. Se usará el promedio poblacional (10,4 mm) con aviso visible.', 'info');
+    };
+
+    const discardCalibrationDraft = () => {
+        setCalibrationDraft(null);
+        setCalibrationMm('');
+        setDrawMode('pointer');
     };
 
     const handlePresentation = () => {
@@ -842,6 +975,68 @@ export default function DSDStudio({
                             </div>
                         )}
 
+                        {/* --- CALIBRACIÓN mm/px POR FOTO --- */}
+                        <div className="bg-gray-800/60 border border-gray-700 rounded-lg p-3 space-y-2">
+                            <p className="text-gray-200 text-xs font-bold flex items-center gap-2">
+                                <Ruler size={14} className="text-cyan-400" /> Calibración (mm/px)
+                            </p>
+                            <p className="text-gray-400 text-[11px] leading-snug">
+                                Dibuja una línea sobre una referencia de longitud conocida en la foto (regla, contraster o el incisivo central con su medida real) y entra su valor en mm. Sin calibración se usa el promedio poblacional con aviso.
+                            </p>
+                            <button
+                                onClick={() => setDrawMode(drawMode === 'calibrate' ? 'pointer' : 'calibrate')}
+                                className={`w-full py-2 rounded text-xs font-bold transition ${drawMode === 'calibrate' ? 'bg-cyan-600 text-white' : 'bg-gray-700 text-gray-200 hover:bg-gray-600'}`}
+                            >
+                                {drawMode === 'calibrate' ? 'Dibujando línea de referencia… (clic para cancelar)' : 'Calibrar: dibujar línea sobre la referencia'}
+                            </button>
+
+                            {calibrationDraft && (
+                                <div className="space-y-2 border border-cyan-700/50 rounded p-2">
+                                    <p className="text-cyan-300 text-[11px] font-bold">Línea dibujada: {Math.round(calibrationDraft.lengthPx)} px</p>
+                                    <select
+                                        value={calibrationMethod}
+                                        onChange={(e) => setCalibrationMethod(e.target.value)}
+                                        className="w-full bg-gray-700 text-white rounded p-1 text-xs"
+                                    >
+                                        <option value="reference_line">Referencia física (regla / contraster) ±3%</option>
+                                        <option value="incisor">Incisivo central (valor ingresado) ±5%</option>
+                                    </select>
+                                    <p className="text-gray-400 text-[10px]">{DSD_CALIBRATION_METHODS[calibrationMethod].hint}</p>
+                                    <div className="flex gap-1">
+                                        <input
+                                            type="number"
+                                            min="1"
+                                            max="120"
+                                            step="0.1"
+                                            value={calibrationMm}
+                                            onChange={(e) => setCalibrationMm(e.target.value)}
+                                            placeholder="Longitud real (mm)"
+                                            className="flex-1 bg-gray-700 text-white rounded p-1 text-xs"
+                                        />
+                                        <button onClick={applyCalibration} className="px-3 py-1 bg-emerald-600 hover:bg-emerald-700 rounded text-white text-xs font-bold">Aplicar</button>
+                                        <button onClick={discardCalibrationDraft} className="px-2 py-1 bg-gray-600 hover:bg-gray-500 rounded text-white text-xs">✕</button>
+                                    </div>
+                                </div>
+                            )}
+
+                            <div className={`rounded p-2 text-[11px] ${calibrationMeta.fallback ? 'bg-amber-900/30 border border-amber-600/40' : 'bg-emerald-900/20 border border-emerald-600/40'}`}>
+                                {calibrationMeta.active ? (
+                                    <>
+                                        <p className="text-emerald-300 font-bold">Calibración activa ({calibrationMeta.methodLabel})</p>
+                                        <p className="text-gray-300">Escala: {calibrationMeta.scaleText} · Incertidumbre ±{calibrationMeta.uncertaintyPct}%</p>
+                                        {calibration?.knownLengthMm && (
+                                            <p className="text-gray-400">Referencia: {calibration.knownLengthMm.toLocaleString('es-CL')} mm = {Math.round(calibration.referencePixels || 0)} px</p>
+                                        )}
+                                    </>
+                                ) : (
+                                    <p className="text-amber-300">⚠ {calibrationMeta.warning}</p>
+                                )}
+                                {calibrationMeta.active && (
+                                    <button onClick={clearCalibration} className="mt-1 text-[10px] text-gray-400 underline hover:text-gray-200">Eliminar calibración</button>
+                                )}
+                            </div>
+                        </div>
+
                         <button
                             onClick={() => {
                                 if (referencePoints) {
@@ -887,14 +1082,23 @@ export default function DSDStudio({
                             <label className="text-gray-300 text-xs">Ancho del incisivo central (mm): {referenceWidth}</label>
                             <input type="number" min="4" max="12" value={referenceWidth} onChange={(e) => setReferenceWidth(Number(e.target.value))} className="w-full bg-gray-700 text-white rounded p-1" />
                             <p className="text-[10px] leading-snug text-gray-400">
-                                Guías editables: no son universales ni predicen el resultado clínico. Calibración actual estimada (10,4 mm promedio) hasta ingresar una medida conocida del paciente.
+                                Guías editables: no son universales ni predicen el resultado clínico.
+                                {calibrationMeta.active
+                                    ? ` Medidas en mm reales de la foto (${calibrationMeta.methodLabel}, ±${calibrationMeta.uncertaintyPct}%).`
+                                    : ' Medidas estimadas con el promedio poblacional (10,4 mm, ±9%): calibra en el Paso 1 con una referencia conocida para mm reales.'}
                             </p>
                         </div>
 
                         {pixelPerMM && (
-                            <div className="bg-gray-800 rounded-lg p-3">
+                            <div className={`rounded-lg p-3 ${calibrationMeta.fallback ? 'bg-amber-900/30 border border-amber-600/40' : 'bg-gray-800'}`}>
                                 <p className="text-gray-300 text-xs font-bold">Calibración activa</p>
                                 <p className="text-emerald-400 text-sm font-bold">{pixelPerMM.toFixed(2)} px/mm</p>
+                                <p className="text-gray-400 text-[10px] mt-1">
+                                    Método: {calibrationMeta.methodLabel} · Incertidumbre ±{calibrationMeta.uncertaintyPct}%
+                                </p>
+                                {calibrationMeta.fallback && (
+                                    <p className="text-amber-300 text-[10px] mt-1">⚠ {calibrationMeta.warning}</p>
+                                )}
                             </div>
                         )}
 
@@ -968,7 +1172,7 @@ export default function DSDStudio({
                         </div>
 
                         <div className="mt-2 p-2 bg-gray-800 rounded border border-gray-700">
-                            <p className="text-gray-300 text-xs font-bold uppercase">Personalidad: {currentStyle?.personality?.primary || '—'}</p>
+                            <p className="text-gray-300 text-xs font-bold uppercase">Forma de referencia: {currentStyle?.description || '—'}</p>
                             <p className="text-gray-400 text-[11px] mt-1">{currentStyle?.proposal?.description || ''}</p>
                         </div>
 
@@ -1281,9 +1485,14 @@ export default function DSDStudio({
                             if (canvas) {
                                 const toothHeightPx = Math.abs(points.tooth_height[1].y - points.tooth_height[0].y);
                                 if (toothHeightPx > 0) {
-                                    const ratio = toothHeightPx / ALTURA_INCISIVO_PROMEDIO_MM;
-                                    setPixelPerMM(ratio);
-                                    notify(`Calibración automática: ${ratio.toFixed(2)} px/mm (ajustable en el panel)`, 'info');
+                                    if (!calibration) {
+                                        const fallbackCal = buildFallbackCalibration(toothHeightPx, currentImageId);
+                                        if (fallbackCal) {
+                                            setCalibration(fallbackCal);
+                                            setPixelPerMM(fallbackCal.pixelsPerMM);
+                                        }
+                                    }
+                                    notify(`Calibración automática: ${(calibration?.pixelsPerMM || (toothHeightPx / ALTURA_INCISIVO_PROMEDIO_MM)).toFixed(2)} px/mm (ajustable en el panel). Calibra con una referencia conocida para mm reales.`, 'info');
                                 } else {
                                     notify('La altura del diente es 0. Verifica los puntos.', 'error');
                                 }

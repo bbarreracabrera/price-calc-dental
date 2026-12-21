@@ -12,6 +12,7 @@ import {
     getToothPerio,
     updatePatientPerioTooth,
 } from '../utils/perioData';
+import { summarizePerioSnapshotDiff } from '../utils/perioE2';
 
 // ============================================================================
 // ORDEN DE FILAS POR TABLA (tomado directo de las capturas de referencia,
@@ -19,11 +20,12 @@ import {
 // por ahora, layout visual solamente).
 // ============================================================================
 // SUPERIOR: tabla de arriba = Vestibular (completa), tabla de abajo = Palatino (simple)
-const SUPERIOR_TOP = ['implante', 'movilidad', 'furca', 'sangrado', 'supuracion', 'mg', 'pd'];
-const SUPERIOR_BOTTOM = ['pd', 'mg', 'sangrado', 'supuracion', 'furca', 'nota'];
+// E2: se agrega la fila derivada "Recesión" (solo lectura, MG < 0) junto a PD.
+const SUPERIOR_TOP = ['implante', 'movilidad', 'furca', 'sangrado', 'supuracion', 'mg', 'pd', 'recesion'];
+const SUPERIOR_BOTTOM = ['pd', 'recesion', 'mg', 'sangrado', 'supuracion', 'furca', 'nota'];
 // INFERIOR: tabla de arriba = Lingual (simple), tabla de abajo = Vestibular (completa)
-const INFERIOR_TOP = ['nota', 'furca', 'sangrado', 'supuracion', 'mg', 'pd'];
-const INFERIOR_BOTTOM = ['pd', 'mg', 'sangrado', 'supuracion', 'furca', 'movilidad', 'implante'];
+const INFERIOR_TOP = ['nota', 'furca', 'sangrado', 'supuracion', 'mg', 'pd', 'recesion'];
+const INFERIOR_BOTTOM = ['pd', 'recesion', 'mg', 'sangrado', 'supuracion', 'furca', 'movilidad', 'implante'];
 
 export default function PerioTab({
     config, logAction, session, notify,
@@ -44,6 +46,10 @@ export default function PerioTab({
     const [perioNoteTooth, setPerioNoteTooth] = useState(TEETH_UPPER[0]);
     const [perioNote, setPerioNote] = useState('');
     const [perioPrognosis, setPerioPrognosis] = useState('');
+    // E2: nota global del examen (examNote) que viaja al snapshot v2 (historial
+    // y PDF). Se reinicia al cambiar de paciente; se guarda al cerrar ficha.
+    const [examNote, setExamNote] = useState('');
+    useEffect(() => { setExamNote(''); }, [selectedPatientId]);
     // Si la dentición activa ya no incluye la pieza seleccionada (p. ej.
     // adulto → pediátrico), se usa la primera pieza válida sin perder el
     // estado ni escribir en una pieza fuera de la dentición.
@@ -124,6 +130,7 @@ export default function PerioTab({
                 patient: p,
                 stats: getPerioStats(perioDentition),
                 perioDentition,
+                examNote,
                 capturas,
                 config, session, logAction, notify,
                 teethUpper: TEETH_UPPER, teethLower: TEETH_LOWER,
@@ -186,7 +193,7 @@ export default function PerioTab({
                             <button key={type} onClick={() => setOdontogramType?.(type)} className={`flex-1 px-5 py-2.5 rounded-md text-[11px] font-black uppercase tracking-widest transition-all ${perioDentition === type ? 'bg-[#FBFAF8] text-[#241F1B] border border-[#D9D2C7] shadow-sm' : 'text-[#5E554E] hover:text-[#241F1B]'}`}>{type}</button>
                         ))}
                     </div>
-                <button onClick={() => savePerioSnapshot(perioDentition)} className="px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-md  shadow-sm flex items-center gap-2 transition-all">
+                <button onClick={() => savePerioSnapshot(perioDentition, examNote)} className="px-6 py-3.5 bg-[#46523C] text-white font-black text-[11px] uppercase tracking-widest rounded-md  shadow-sm flex items-center gap-2 transition-all">
                         <Save size={16} /> Guardar Ficha
                     </button>
                     <button
@@ -218,7 +225,9 @@ export default function PerioTab({
                         <Card className={`${bopColor.card} text-center py-6 shadow-sm`}>
                             <p className={`${bopColor.title} font-black text-[11px] uppercase tracking-[0.2em] mb-2`}>Sangrado (BOP)</p>
                             <h2 className={`text-5xl font-black ${bopColor.value}`}>{bop}%</h2>
-                            <p className={`text-[11px] ${bopColor.sub} font-bold mt-2 uppercase tracking-widest`}>{bopColor.label}</p>
+                            <p className={`text-[11px] ${bopColor.sub} font-bold mt-2 uppercase tracking-widest`}>
+                                {bopColor.label} · {stats.sitesProbed ?? 0} sitios sondados
+                            </p>
                         </Card>
                         <Card className="bg-[#D9A86C]/10 border-[#D9A86C]/35 text-center py-6 shadow-sm">
                             <p className="text-[#9A6E2C] font-black text-[11px] uppercase tracking-[0.2em] mb-2">Índice de Higiene</p>
@@ -318,6 +327,21 @@ export default function PerioTab({
                 </div>
             </Card>
 
+            {/* --- NOTA DEL EXAMEN (GLOBAL, E2) --- */}
+            <Card className="p-4 md:p-6 bg-white border-[#D9D2C7]/40 shadow-sm">
+                <div className="border-b border-[#D9D2C7]/50 pb-4 mb-4">
+                    <h3 className="font-black text-xl text-[#241F1B] tracking-tight">Nota del examen</h3>
+                    <p className="text-[11px] text-[#5E554E] font-bold uppercase tracking-widest mt-1">Global · se guarda con la próxima ficha (historial y PDF)</p>
+                </div>
+                <textarea
+                    rows={3}
+                    value={examNote}
+                    onChange={(e) => setExamNote(e.target.value)}
+                    placeholder="Conclusión del examen: estabilidad, actividad, conducta acordada…"
+                    className="w-full resize-none rounded-[3px] border border-[#D9D2C7] bg-[#FBFAF8] p-4 text-sm font-medium text-[#241F1B] outline-none focus:border-[#D3A9A0] focus:ring-4 focus:ring-[#D3A9A0]/10"
+                />
+            </Card>
+
             {/* --- NOTA Y PRONÓSTICO POR PIEZA (base SEPA; sin fila de placa) --- */}
             <Card className="p-4 md:p-6 bg-white border-[#D9D2C7]/40 shadow-sm">
                 <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 border-b border-[#D9D2C7]/50 pb-4">
@@ -389,7 +413,13 @@ export default function PerioTab({
                     </div>
                 ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {p.clinical.perioHistory.map((snap, idx) => (
+                        {p.clinical.perioHistory.map((snap, idx) => {
+                            // E2: diff real contra el snapshot anterior (sitios,
+                            // grados y notas que cambiaron). Los snapshots v1
+                            // (sin schemaVersion) también se comparan.
+                            const prev = idx > 0 ? p.clinical.perioHistory[idx - 1] : null;
+                            const delta = summarizePerioSnapshotDiff(prev, snap);
+                            return (
                             <Card key={idx} className="p-5 hover:border-[#46523C] transition-all cursor-pointer group" onClick={async () => {
                                 const restaurado = await restoreSnapshot(snap);
         if (restaurado) setOdontogramType?.(snap.perioDentition || perioDentition);
@@ -400,12 +430,19 @@ export default function PerioTab({
                                             <History size={16} />
                                         </div>
                                         <span className="text-[11px] font-black text-[#241F1B] uppercase tracking-widest">{snap.date}</span>
+                                        {snap.dateISO && (
+                                            <span className="text-[9px] font-bold text-[#8A7F74]">{new Date(snap.dateISO).toLocaleDateString('es-CL')}</span>
+                                        )}
                                     </div>
                                     <span className="text-[11px] font-bold px-2 py-1 bg-[#5F7A61]/10 text-[#5F7A61] rounded-md border border-[#5F7A61]/20">BOP: {snap.stats?.bop}%</span>
                                 </div>
+                                {delta && (
+                                    <p className="text-[10px] font-black uppercase tracking-widest text-[#9A6E2C] mb-1">{delta}</p>
+                                )}
                                 <p className="text-[11px] text-[#5E554E] line-clamp-2 italic">"{getSnapshotNoteSummary(snap) || 'Sin observaciones adicionales'}"</p>
                             </Card>
-                        ))}
+                            );
+                        })}
                     </div>
                 )}
             </div>

@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { PrivateImage } from './SystemModals';
 import DSDStudio from './DSDStudio';
-import { normalizeDsdProject, buildDsdProject } from '../utils/dsdProject';
+import { normalizeDsdProject, buildDsdProject, pushProjectVersion } from '../utils/dsdProject';
 import {
     DSD_SLOTS, DSD_UPLOAD_FOLDER, DSD_DESIGN_FOLDER, DSD_CATEGORY, DSD_ACCEPT_ATTR,
     getDsdSlotOrDefault, resolveImageSlot, suggestSlotFromFile,
@@ -154,10 +154,14 @@ export default function DSDTab({
             return { ok: false, error: 'No hay un paciente activo para guardar el proyecto DSD.' };
         }
         const base = pRef.current || p || {};
+        // El proyecto se reconstruye preservando TODAS las claves existentes
+        // (schemaVersion, versions, landmarks, calibrations, claves legadas);
+        // buildDsdProject propaga extras sin pérdida.
         const project = buildDsdProject({
             projectImages: nextImages,
             currentImageId: nextCurrentId,
             labels: nextLabels,
+            ...(base.dsdProject || {}),
         });
         const nextPatient = { ...base, dsdProject: project };
         try {
@@ -420,7 +424,7 @@ export default function DSDTab({
             const nextCurrentId = currentImageId && nextImages.some((i) => sameId(i.id, currentImageId))
                 ? currentImageId
                 : prepared.id;
-            const project = buildDsdProject({ projectImages: nextImages, currentImageId: nextCurrentId, labels });
+            const project = buildDsdProject({ projectImages: nextImages, currentImageId: nextCurrentId, labels, ...(base.dsdProject || {}) });
             const nextPatient = {
                 ...base,
                 images: updatedImages,
@@ -488,6 +492,17 @@ export default function DSDTab({
                 projectImages,
                 currentImageId,
                 labels,
+                // Versionado E4: cada diseño guardado agrega una instantánea
+                // fechada (landmarks/medidas/escala) al dsdProject.
+                dsdProject: pushProjectVersion(
+                    buildDsdProject({
+                        projectImages,
+                        currentImageId,
+                        labels,
+                        ...((pRef.current || p || {}).dsdProject || {}),
+                    }),
+                    { label: 'Diseño guardado' }
+                ),
                 bucket: STORAGE_BUCKET,
                 folder: DSD_DESIGN_FOLDER,
                 category: DSD_CATEGORY,
@@ -534,6 +549,27 @@ export default function DSDTab({
             return;
         }
         setDsdModalOpen(true);
+    };
+
+    // --- Calibración por foto (mm/px) ---
+    // DSDStudio calcula la escala desde una referencia conocida dibujada en
+    // ESTA foto; aquí se persiste en dsdProject.projectImages[].calibration
+    // para que la escala quede guardada por foto y se recargue con ella.
+    const handleCalibrationChange = async (calibration) => {
+        if (!currentImageId || !calibration) return;
+        const alreadySaved = (() => {
+            const prev = projectImages.find((img) => sameId(img.id, currentImageId));
+            return Boolean(prev?.calibration) && JSON.stringify(prev.calibration) === JSON.stringify(calibration);
+        })();
+        if (alreadySaved) return;
+        const prevImages = projectImages;
+        const nextImages = projectImages.map((img) => (sameId(img.id, currentImageId) ? { ...img, calibration } : img));
+        await applyProjectUpdate({
+            nextImages,
+            nextCurrentId: currentImageId,
+            prevImages,
+            prevCurrentId: currentImageId,
+        });
     };
 
     // --- Render de una tarjeta de slot ---
@@ -1153,6 +1189,8 @@ export default function DSDTab({
                     onDownload={handleDownload}
                     notify={notify}
                     currentImageId={currentImageId}
+                    initialCalibration={currentImage?.calibration || null}
+                    onCalibrationChange={handleCalibrationChange}
                     supabase={supabase}
                 />
             )}

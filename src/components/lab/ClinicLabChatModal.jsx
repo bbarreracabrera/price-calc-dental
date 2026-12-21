@@ -1,9 +1,9 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { X, MessageSquare, User, Calendar, Palette, Building2, ShieldCheck } from 'lucide-react';
 import LabChatThread from './LabChatThread.jsx';
 import LabPresenceBadge from './LabPresenceBadge.jsx';
 import { normalizeMessages } from './labChat.js';
-import { sendChatMessage } from './labChatService.js';
+import { sendChatMessage, fetchThread, markChatRead, subscribeLabMessages } from './labChatService.js';
 import { labStatusLabel } from './labFilters.js';
 
 const fechaCorta = (str) => {
@@ -25,6 +25,31 @@ const fechaCorta = (str) => {
  */
 export default function ClinicLabChatModal({ work, team, supabase, notify, onClose, onMessagesChange }) {
     const messages = normalizeMessages(work?.messages);
+
+    // P2-2 REALTIME: postgres_changes sobre lab_messages del hilo abierto.
+    // Un mensaje nuevo del lab llega solo (sin refrescar), se marca como
+    // leído (el modal abierto = la clínica está leyendo) y el hilo del padre
+    // se actualiza vía onMessagesChange.
+    const onChangeRef = useRef(onMessagesChange);
+    useEffect(() => { onChangeRef.current = onMessagesChange; });
+
+    useEffect(() => {
+        if (!supabase || !work?.id) return undefined;
+        let cancelled = false;
+        const refrescar = async () => {
+            // Nuevo mensaje del lab → marcar leído (UPDATE acotado vía RPC) y
+            // releer el hilo de la tabla.
+            await markChatRead(supabase, work.id, 'clinic').catch(() => {});
+            const res = await fetchThread(supabase, work.id);
+            if (!cancelled && res.ok) onChangeRef.current?.(work.id, res.messages);
+        };
+        const stop = subscribeLabMessages(supabase, {
+            labWorkId: work.id,
+            adminEmail: work.admin_email || null,
+            onChange: () => { refrescar(); },
+        });
+        return () => { cancelled = true; stop?.(); };
+    }, [supabase, work?.id, work?.admin_email]);
 
     useEffect(() => {
         const onKey = (e) => { if (e.key === 'Escape') onClose?.(); };

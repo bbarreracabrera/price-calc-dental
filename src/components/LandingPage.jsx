@@ -346,6 +346,14 @@ export default function LandingPage({ onLoginClick }) {
     () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
 
+  // Preselección de plan: los CTA "Suscribirme" llevan el plan elegido en la
+  // URL (?plan=solo|pro) y el modal de suscripción (AuthScreen/SystemModals)
+  // lo preselecciona al abrir. replaceState evita recargar la landing.
+  const openSignupWithPlan = (planId) => {
+    try { window.history.replaceState({}, '', `/?plan=${planId}`); } catch { /* contexto no seguro: seguir sin param */ }
+    onLoginClick?.();
+  };
+
   const heroRef = useRef(null);
   const tiltRef = useRef(null);
   const magneticRef = useRef(null);
@@ -896,7 +904,7 @@ export default function LandingPage({ onLoginClick }) {
                     </a>
                   ) : (
                     <button
-                      onClick={onLoginClick}
+                      onClick={() => openSignupWithPlan(plan.id)}
                       className={`w-full rounded-2xl py-3.5 text-[14px] font-bold transition-colors ${plan.highlight ? 'bg-ink text-white hover:bg-black' : 'bg-canvas text-ink border border-line-strong hover:bg-white'}`}
                     >
                       {plan.cta}

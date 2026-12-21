@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 import { PRESENCE_HEARTBEAT_MS } from './labPresence.js';
 import { sendPresenceHeartbeat } from './labPresenceService.js';
 
-export function useLabPresence(supabase, email, enabled = true) {
+export function useLabPresence(supabase, email, enabled = true, { tenant = false } = {}) {
     useEffect(() => {
         if (!enabled || !email || !supabase) return undefined;
         let cancelled = false;
@@ -14,7 +14,7 @@ export function useLabPresence(supabase, email, enabled = true) {
         const latir = () => {
             if (cancelled) return;
             if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
-            sendPresenceHeartbeat(supabase, email).catch((e) => {
+            sendPresenceHeartbeat(supabase, email, Date.now(), { includeTenant: tenant }).catch((e) => {
                 console.warn('[labPresence] heartbeat falló:', e?.message || e);
             });
         };
@@ -31,5 +31,5 @@ export function useLabPresence(supabase, email, enabled = true) {
             document.removeEventListener('visibilitychange', onVisible);
             window.removeEventListener('online', latir);
         };
-    }, [supabase, email, enabled]);
+    }, [supabase, email, enabled, tenant]);
 }

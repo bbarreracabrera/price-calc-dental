@@ -46,11 +46,11 @@
 //     originales se conservan como respaldo, pero ya no se leen mientras
 //     existan los arrays actuales (precedencia por campo).
 //
-// Esquema: PERIO_SCHEMA_VERSION = 2 (aditivo sobre el formato histórico de
+// Esquema: PERIO_SCHEMA_VERSION = 3 (aditivo sobre el formato histórico de
 // arrays planos). No hay migración SQL: todo vive en patients.data (JSONB).
 // ============================================================================
 
-export const PERIO_SCHEMA_VERSION = 2;
+export const PERIO_SCHEMA_VERSION = 3;
 export const PERIO_SITE_COUNT = 3;
 export const PERIO_FACES = ['v', 'l'];
 export const PERIO_NUMERIC_FIELDS = ['pd', 'mg'];

@@ -19,7 +19,14 @@ test('normalizeDsdProject recupera proyecto, etiquetas e imagen actual', () => {
 
 test('normalizeDsdProject tolera pacientes sin proyecto o con imagen actual invÃ¡lida', () => {
     const empty = normalizeDsdProject(undefined, ['Default']);
-    assert.deepEqual(empty, { projectImages: [], currentImageId: null, labels: ['Default'] });
+    assert.deepEqual(empty, {
+        projectImages: [],
+        currentImageId: null,
+        labels: ['Default'],
+        schemaVersion: 2,
+        landmarks: [],
+        versions: [],
+    });
 
     const fallback = normalizeDsdProject({
         projectImages: [{ id: 'a', url: 'https://x/a.jpg' }],
@@ -30,7 +37,7 @@ test('normalizeDsdProject tolera pacientes sin proyecto o con imagen actual invÃ
     assert.deepEqual(fallback.labels, ['Default']);
 });
 
-test('buildDsdProject guarda solo el estado del proyecto y una marca de tiempo', () => {
+test('buildDsdProject guarda el estado del proyecto, marca de tiempo y schemaVersion', () => {
     const p = buildDsdProject({
         projectImages: [{ id: 'a', url: 'https://x/a.jpg' }],
         currentImageId: 'a',
@@ -40,5 +47,6 @@ test('buildDsdProject guarda solo el estado del proyecto y una marca de tiempo',
     assert.equal(p.currentImageId, 'a');
     assert.equal(p.updatedAt, '2026-12-19T20:00:00.000Z');
     assert.deepEqual(p.labels, ['Antes']);
+    assert.equal(p.schemaVersion, 2);
     assert.equal(buildDsdProject({}).currentImageId, null);
 });

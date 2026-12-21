@@ -3,7 +3,7 @@ import { X, User, Calendar, FileText, Palette, Mail, ArrowRight, Loader2, Files,
 import { supabase } from '../../supabase';
 import LabFileGallery from './LabFileGallery';
 import LabChatThread from './LabChatThread.jsx';
-import { sendChatMessage, markChatRead } from './labChatService.js';
+import { sendChatMessage, markChatRead, fetchThread, subscribeLabMessages } from './labChatService.js';
 import { getSecureUrl } from '../../utils/securityFixes';
 
 const STATUS_FLOW   = ['recibido', 'cad_cam', 'ceramica', 'listo', 'despachado'];
@@ -29,6 +29,15 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
     const [labFiles, setLabFiles] = useState([]);
     const [loadingFiles, setLoadingFiles] = useState(false);
     const [uploadingLabFile, setUploadingLabFile] = useState(false);
+    // P2-2 REALTIME: hilo del chat desde la tabla lab_messages (fetchThread con
+    // fallback de lectura al JSONB legacy) + suscripción postgres_changes por
+    // lab_work_id: un mensaje nuevo de la clínica llega solo, se marca como
+    // leído (el modal abierto = el lab está leyendo) y el hilo se actualiza.
+    // El estado local sobrevive los refresh del padre (job es un objeto nuevo
+    // en cada refresh; el hilo no vuelve atrás al JSONB legacy).
+    const [threadMessages, setThreadMessages] = useState(
+        () => (Array.isArray(job?.messages) ? job.messages : []),
+    );
     // Cargar archivos de lab_work_files al abrir el modal (y tras subir/eliminar)
     const loadFiles = React.useCallback(async () => {
         if (!job?.id) return;
@@ -46,24 +55,37 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
 
     useEffect(() => { loadFiles(); }, [loadFiles]);
 
-    // C6/G2: al abrir el detalle, el lab marca como leídos los mensajes de la
-    // clínica (por si el modal se abrió sin pasar por el click del kanban).
-    // Idempotente: markChatRead solo escribe si había no leídos.
+    // P2-2: al abrir el detalle (y con cada evento realtime del hilo), el lab
+    // marca como leídos los mensajes de la clínica y relee el hilo de la tabla.
+    // markChatRead es idempotente (RPC devuelve 0 si ya estaban leídos), así
+    // que el UPDATE que dispara la propia suscripción no genera bucle.
     useEffect(() => {
         if (!job?.id) return undefined;
         let cancelled = false;
-        markChatRead(supabase, job.id, 'lab').then((res) => {
-            if (!cancelled && res?.ok && res.changed) onRefresh?.();
-        }).catch((e) => console.error('[JobDetailModal] marcar leído:', e?.message || e));
-        return () => { cancelled = true; };
+        const refrescar = async () => {
+            try {
+                const leido = await markChatRead(supabase, job.id, 'lab');
+                if (!cancelled && leido?.ok && leido.changed) onRefresh?.();
+            } catch (e) {
+                console.error('[JobDetailModal] marcar leído:', e?.message || e);
+            }
+            const res = await fetchThread(supabase, job.id);
+            if (!cancelled && res.ok) setThreadMessages(res.messages);
+        };
+        refrescar();
+        const stop = subscribeLabMessages(supabase, {
+            labWorkId: job.id,
+            onChange: () => { refrescar(); },
+        });
+        return () => { cancelled = true; stop?.(); };
     }, [job?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!job) return null;
 
     // ── C6: THREAD DE CHAT CLÍNICA-LAB ──
-    // job es el objeto vivo derivado de jobs en LabDashboard (fix realtime),
-    // así que el thread se actualiza solo cuando llega un mensaje nuevo.
-    const messages = Array.isArray(job.messages) ? job.messages : [];
+    // P2-2: el hilo vive en el estado local (tabla lab_messages con fallback
+    // JSONB) y se actualiza por realtime; no se re-lee del job del padre.
+    const messages = threadMessages;
 
     // Envío del laboratorio: relee la fila fresca (labChatService), agrega el
     // mensaje con from:'lab' (readClinic:false) y refresca el kanban para que
@@ -75,6 +97,7 @@ export default function JobDetailModal({ job, onClose, onUpdateStatus, notify, s
             notify?.(res.message || 'Error al enviar el mensaje', 'error');
             return false;
         }
+        if (Array.isArray(res.messages) && res.messages.length > 0) setThreadMessages(res.messages);
         onRefresh?.();
         return true;
     };

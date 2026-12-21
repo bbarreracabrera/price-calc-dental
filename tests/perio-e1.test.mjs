@@ -335,14 +335,14 @@ test('escritura preservadora: un sitio editado no convierte los tipos de los sit
     assert.deepEqual(normalizePerioTooth(edited).pd_l, [1, 1, 1]);
     assert.equal(edited.note, 'previa');
     assert.equal(edited.custom, 'x');
-    assert.equal(edited.schemaVersion, 2);
+    assert.equal(edited.schemaVersion, PERIO_SCHEMA_VERSION);
     assert.equal(raw.pd_v[0], '3'); // no muta
     // Un cambio que no modifica nada no reescribe arrays ni agrega defaults.
     const unchanged = updatePerioTooth(raw, (tooth) => tooth);
     assert.deepEqual(unchanged.pd_v, ['3', '2', '1']);
     assert.equal(unchanged.mg_v, undefined);
     assert.equal(unchanged.note, 'previa');
-    assert.equal(unchanged.schemaVersion, 2);
+    assert.equal(unchanged.schemaVersion, PERIO_SCHEMA_VERSION);
 
     // Incluso si una receta mutara la base en sitio y la devolviera, el cambio
     // se detecta contra la referencia y no se pierde.
@@ -359,17 +359,17 @@ test('stampPerioTooth / editablePerioTooth: versión aditiva, sin bajar versione
     const raw = { pd_v: ['3', '2', '1'], note: 'n' };
     const before = JSON.stringify(raw);
     const stamped = stampPerioTooth(raw);
-    assert.equal(stamped.schemaVersion, 2);
+    assert.equal(stamped.schemaVersion, PERIO_SCHEMA_VERSION);
     assert.equal(stamped.note, 'n');
     assert.equal(raw.schemaVersion, undefined);
     assert.equal(JSON.stringify(raw), before);
-    assert.equal(stampPerioTooth({ schemaVersion: 1 }).schemaVersion, 2);
+    assert.equal(stampPerioTooth({ schemaVersion: 1 }).schemaVersion, PERIO_SCHEMA_VERSION);
     assert.equal(stampPerioTooth({ schemaVersion: 9 }).schemaVersion, 9);
-    assert.equal(getPerioSchemaVersion({ schemaVersion: 2 }), 2);
+    assert.equal(getPerioSchemaVersion({ schemaVersion: 2 }), 2); // lectura tolerante intacta
     assert.equal(getPerioSchemaVersion({}), 0);
     assert.equal(getPerioSchemaVersion(null), 0);
     const editable = editablePerioTooth(raw);
-    assert.equal(editable.schemaVersion, 2);
+    assert.equal(editable.schemaVersion, PERIO_SCHEMA_VERSION);
     // La base de edición conserva el crudo (string) de arrays actuales...
     assert.deepEqual(editable.pd_v, ['3', '2', '1']);
     // ...y la vista normaliza para mostrar/calcular.
@@ -505,7 +505,7 @@ test('el sello de versión no contamina PRATab ni los conteos: schemaVersion viv
     assert.equal(teethWithPerio, 2);
     assert.equal(bopPositive, 3); // 16:1 + 26:2; no cambia por el sello
     // El sello existe dentro de la pieza editada, no en el mapa.
-    assert.equal(next.clinical.perio['16'].schemaVersion, 2);
+    assert.equal(next.clinical.perio['16'].schemaVersion, PERIO_SCHEMA_VERSION);
     assert.equal(next.clinical.perio['26'].schemaVersion, undefined);
 });
 

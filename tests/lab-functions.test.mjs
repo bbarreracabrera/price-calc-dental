@@ -51,7 +51,17 @@ import {
     findLabMember,
     getLabPresence,
 } from '../src/components/lab/labPresence.js';
-import { normalizePresenceEmail } from '../src/components/lab/labPresenceService.js';
+import {
+    normalizePresenceEmail,
+    sendPresenceHeartbeat,
+} from '../src/components/lab/labPresenceService.js';
+import {
+    fetchThread,
+    markChatRead,
+    aggregateUnreadByWork,
+    fetchUnreadByWork,
+} from '../src/components/lab/labChatService.js';
+import { createHash } from 'node:crypto';
 import { ordenLaboratorio } from '../src/pdf/documents/labOrder.js';
 import { crearDocumento, fecha } from '../src/pdf/layout.js';
 import { FUENTE } from '../src/pdf/theme.js';
@@ -428,8 +438,12 @@ test('Chat bidireccional: la clínica lee/escribe (LabView + modal) y el lab usa
     assert.doesNotMatch(detalle, /buildChatMessage/, 'ya no hay helper local duplicado');
 
     const servicio = read('src/components/lab/labChatService.js');
-    assert.match(servicio, /\.from\('lab_works'\)[\s\S]{0,160}\.select\('id, data'\)/, 'relee la fila fresca antes de escribir');
+    assert.match(servicio, /\.from\('lab_messages'\)/, 'el hilo vive en la tabla lab_messages (P2-2)');
+    assert.match(servicio, /lab_chat_mark_read/, 'marcar-leído por RPC acotada');
+    assert.match(servicio, /aggregateUnreadByWork/, 'badge agregado de no leídos');
+    assert.match(servicio, /subscribeLabMessages/, 'suscripción realtime postgres_changes');
     assert.match(servicio, /from: 'clinic' \| 'lab'/);
+    assert.match(servicio, /fetchLegacyThread/, 'fallback de lectura al JSONB legacy');
 });
 
 test('Kanban: filtros por fecha/estado/clínica + heartbeat de presencia en LabDashboard', () => {
@@ -491,4 +505,291 @@ test('PDF lab: el resto de los documentos no cambia de fuente y la orden registr
     const data = read('src/pdf/fonts/labFontData.js');
     assert.ok(data.length > 300_000, 'fuente subset embebida como base64');
     assert.match(read('src/pdf/fonts/LICENSE-DejaVu.txt'), /DejaVu/);
+});
+
+// ---------------------------------------------------------------------------
+// 6. P2-2 — chat sobre la tabla lab_messages: backfill, fallback, agregado,
+//    presencia del tenant y contrato de la RPC mark-read
+// ---------------------------------------------------------------------------
+// PostgREST mínimo en memoria: cubre las cadenas exactas que usa
+// labChatService y labPresenceService (select/update + eq/is/in/order/limit,
+// maybeSingle y rpc thenable). Suficiente para probar el COMPORTAMIENTO del
+// servicio sin red ni Supabase real.
+function fakeSupabase({ tables = {}, rpcImpl = null, forceError = {} } = {}) {
+    const log = [];
+
+    const filtra = (rows, filters) => rows.filter((r) => filters.every(({ col, op, val }) => {
+        if (col.includes('->>')) {
+            const key = col.split('->>')[1].trim();
+            return String((r.data || {})[key] ?? '') === String(val);
+        }
+        if (op === 'eq') return r[col] === val;
+        if (op === 'is') return (r[col] ?? null) === val;
+        if (op === 'in') return val.includes(r[col]);
+        return true;
+    }));
+
+    const run = (q) => {
+        log.push(q);
+        if (q.kind === 'rpc') {
+            if (rpcImpl) return rpcImpl(q.rpcArgs);
+            return { data: null, error: { code: '42883', message: 'function lab_chat_mark_read does not exist' } };
+        }
+        if (forceError[q.table]) return { data: null, error: forceError[q.table] };
+        const rows = tables[q.table] || [];
+        if (q.action === 'update') {
+            let n = 0;
+            for (const r of rows) {
+                if (!filtra([r], q.filters).length) continue;
+                if (q.payload && Object.prototype.hasOwnProperty.call(q.payload, 'data')) {
+                    r.data = { ...(r.data || {}), ...q.payload.data };
+                } else {
+                    Object.assign(r, q.payload || {});
+                }
+                n++;
+            }
+            return { data: null, error: null };
+        }
+        const visibles = filtra(rows, q.filters).map(r => ({ ...r, data: { ...(r.data || {}) } }));
+        return { data: q.single ? (visibles[0] || null) : visibles, error: null };
+    };
+
+    const builder = (state) => {
+        const q = { action: 'select', filters: [], ...state };
+        const b = {
+            select: (cols) => { q.cols = cols; return b; },
+            eq: (col, val) => { q.filters.push({ col, op: 'eq', val }); return b; },
+            is: (col, val) => { q.filters.push({ col, op: 'is', val }); return b; },
+            in: (col, vals) => { q.filters.push({ col, op: 'in', val: vals }); return b; },
+            order: () => b,
+            limit: () => b,
+            update: (payload) => { q.action = 'update'; q.payload = payload; return b; },
+            insert: (payload) => { q.action = 'insert'; q.payload = payload; return b; },
+            maybeSingle: () => { q.single = true; return b; },
+            then: (res, rej) => { try { res(run(q)); } catch (e) { rej(e); } },
+        };
+        return b;
+    };
+
+    return {
+        log,
+        tables,
+        from: (table) => builder({ table }),
+        rpc: (name, args) => builder({ table: name, kind: 'rpc', rpcArgs: args }),
+    };
+}
+
+test('chat P2-2: fetchThread lee la tabla y cae al JSONB legacy (sin filas o migración pendiente)', async () => {
+    // (a) Tabla con filas → mapeadas al hilo de la UI, legacy=false.
+    const conTabla = fakeSupabase({
+        tables: {
+            lab_messages: [
+                { id: 'u1', lab_work_id: 'w1', sender_role: 'clinic', sender_email: 'a@x.cl', body: '¿Listo?', read_clinic: true, read_lab: false, created_at: '2026-12-20T10:00:00Z' },
+                { id: 'u2', lab_work_id: 'w1', sender_role: 'lab', sender_email: 'lab@x.cl', body: 'En cerámica', read_clinic: false, read_lab: true, created_at: '2026-12-20T11:00:00Z' },
+                { id: 'u3', lab_work_id: 'w1', sender_role: 'lab', sender_email: 'lab@x.cl', body: '   ', read_clinic: false, read_lab: true, created_at: '2026-12-20T12:00:00Z' },
+            ],
+            lab_works: [{ id: 'w1', data: { messages: [{ id: 'm0', from: 'lab', text: 'VIEJO' }] } }],
+        },
+    });
+    const conFilas = await fetchThread(conTabla, 'w1');
+    assert.equal(conFilas.ok, true);
+    assert.equal(conFilas.legacy, false);
+    assert.equal(conFilas.messages.length, 2, 'los mensajes vacíos se descartan');
+    assert.deepEqual(conFilas.messages[0], { id: 'u1', from: 'clinic', text: '¿Listo?', at: '2026-12-20T10:00:00Z', readLab: false, readClinic: true });
+    assert.equal(conFilas.messages[1].readClinic, false, 'mensaje del lab sin leer por la clínica');
+
+    // (b) Tabla sin filas para el trabajo → respaldo de lectura JSONB.
+    const sinFilas = fakeSupabase({
+        tables: { lab_messages: [], lab_works: [{ id: 'w2', data: { messages: [{ id: 'm1', from: 'lab', text: 'Legacy' }] } }] },
+    });
+    const legacy1 = await fetchThread(sinFilas, 'w2');
+    assert.equal(legacy1.ok, true);
+    assert.equal(legacy1.legacy, true);
+    assert.equal(legacy1.messages[0].text, 'Legacy');
+
+    // (c) Migración pendiente (42P01) → fallback legacy directo.
+    const pendiente = fakeSupabase({
+        forceError: { lab_messages: { code: '42P01', message: 'relation "lab_messages" does not exist' } },
+        tables: { lab_works: [{ id: 'w3', data: { messages: [{ id: 'm2', from: 'clinic', text: 'Hola' }] } }] },
+    });
+    const legacy2 = await fetchThread(pendiente, 'w3');
+    assert.equal(legacy2.legacy, true);
+    assert.equal(legacy2.messages.length, 1);
+
+    assert.equal((await fetchThread(null, 'w1')).ok, false);
+});
+
+test('chat P2-2: backfill idempotente — la clave determinista no duplica en doble corrida y el JSONB queda intacto', () => {
+    const migracion = read('supabase/migrations/20261221110000_lab_messages.sql');
+    // Clave determinista + ON CONFLICT DO NOTHING: re-ejecutar no duplica.
+    assert.match(migracion, /UNIQUE \(lab_work_id, created_at, sender_email, body_digest\)/);
+    assert.match(migracion, /ON CONFLICT \(lab_work_id, created_at, sender_email, body_digest\) DO NOTHING/);
+    // El backfill NO toca lab_works: ni UPDATE ni DELETE (respaldo de lectura).
+    assert.doesNotMatch(migracion, /UPDATE\s+public\.lab_works/);
+    assert.doesNotMatch(migracion, /DELETE\s+FROM\s+public\.lab_works/);
+    assert.match(migracion, /set_config\('app\.lab_messages_backfill', 'on', true\)/, 'los flags legacy pasan por el GUC');
+
+    // Simulación (en JS, mismas reglas del SQL): dos corridas sobre el mismo
+    // JSONB producen EXACTAMENTE el mismo conjunto de claves → sin duplicados.
+    const clave = (row) => `${row.lab_work_id}|${row.created_at}|${row.sender_email}|${createHash('md5').update(row.body).digest('hex')}`;
+    const jsonb = [
+        { from: 'clinic', text: '¿Listo?', at: '2026-12-20T10:00:00Z', readLab: false },
+        { from: 'lab', text: 'En cerámica', at: '2026-12-20T11:00:00Z' },
+        { from: 'clinic', text: 'Gracias', at: '2026-12-20T12:00:00Z', readLab: true },
+    ];
+    const corrida = () => {
+        const filas = new Map();
+        for (const m of jsonb) {
+            const from = m.from === 'clinic' ? 'clinic' : 'lab';
+            filas.set(clave({
+                lab_work_id: 'w1',
+                created_at: (m.at || '2026-12-20T00:00:00Z'),
+                sender_email: from === 'clinic' ? 'admin@x.cl' : 'lab@x.cl',
+                body: String(m.text || ''),
+            }), {
+                sender_role: from,
+                read_clinic: from === 'clinic' ? true : (m.readClinic !== undefined ? m.readClinic === true : true),
+                read_lab: from === 'clinic' ? (m.readLab === true) : true,
+            });
+        }
+        return filas;
+    };
+    const primera = corrida();
+    const segunda = corrida();
+    assert.equal(primera.size, 3);
+    assert.deepEqual([...segunda.keys()], [...primera.keys()], 'doble corrida: mismas claves, sin duplicados');
+    assert.deepEqual([...segunda.values()], [...primera.values()], 'mismos flags de lectura en ambas corridas');
+});
+
+test('chat P2-2: unread agregado — aggregateUnreadByWork y fetchUnreadByWork por viewer', async () => {
+    const filas = [
+        { lab_work_id: 'w1', sender_role: 'clinic', read_lab: false, lab_email: 'lab@x.cl', admin_email: 'admin@x.cl' },
+        { lab_work_id: 'w1', sender_role: 'clinic', read_lab: true, lab_email: 'lab@x.cl', admin_email: 'admin@x.cl' },
+        { lab_work_id: 'w2', sender_role: 'clinic', read_lab: null, lab_email: 'lab@x.cl', admin_email: 'admin@x.cl' },
+        { lab_work_id: 'w2', sender_role: 'lab', read_lab: true, lab_email: 'lab@x.cl', admin_email: 'admin@x.cl' },
+        { lab_work_id: 'w3', sender_role: 'lab', read_clinic: false, lab_email: 'lab@x.cl', admin_email: 'admin@x.cl' },
+        { lab_work_id: 'w3', sender_role: 'lab', read_clinic: true, lab_email: 'lab@x.cl', admin_email: 'admin@x.cl' },
+    ];
+    assert.deepEqual(aggregateUnreadByWork(filas, 'lab'), { w1: 1, w2: 1 }, 'el lab debe leer los de la clínica con read_lab != true');
+    assert.deepEqual(aggregateUnreadByWork(filas, 'clinic'), { w3: 1 }, 'la clínica solo cuenta read_clinic === false EXPLÍCITO');
+    assert.deepEqual(aggregateUnreadByWork([], 'lab'), {});
+    assert.deepEqual(aggregateUnreadByWork(null, 'lab'), {});
+
+    const db = fakeSupabase({ tables: { lab_messages: filas } });
+    const res = await fetchUnreadByWork(db, 'lab', 'lab@x.cl');
+    assert.equal(res.ok, true);
+    // El fetch usa eq(read_lab, false): PostgREST excluye NULL (en la BD la
+    // columna es NOT NULL DEFAULT false, así que NULL solo existe en fixtures).
+    assert.deepEqual(res.counts, { w1: 1 });
+    const consulta = db.log.find(q => q.table === 'lab_messages' && q.action === 'select' && q.cols === 'lab_work_id');
+    assert.ok(consulta, 'un solo fetch acotado');
+    assert.ok(consulta.filters.some(f => f.col === 'sender_role' && f.val === 'clinic'));
+    assert.ok(consulta.filters.some(f => f.col === 'read_lab' && f.val === false));
+    assert.ok(consulta.filters.some(f => f.col === 'lab_email' && f.val === 'lab@x.cl'), 'filtro por el lado propio (además de RLS)');
+
+    const clinica = await fetchUnreadByWork(db, 'clinic', 'admin@x.cl');
+    assert.deepEqual(clinica.counts, { w3: 1 });
+    assert.ok((await fetchUnreadByWork(db, 'otro', null)).ok === false, 'viewer inválido rechazado');
+    assert.ok((await fetchUnreadByWork(null, 'lab', null)).ok === false);
+});
+
+test('presencia tenant: heartbeat sobre labs.data.last_seen (además de team) con la misma ventana', async () => {
+    const now = Date.parse('2026-12-21T12:00:00.000Z');
+    const db = fakeSupabase({
+        tables: {
+            team: [{ id: 't1', data: { email: 'lab@x.cl', name: 'Lab Norte' } }],
+            labs: [{ id: 'lab_1', admin_email: 'lab@x.cl', data: { name: 'Mi Lab', catalog: [] } }],
+        },
+    });
+    const res = await sendPresenceHeartbeat(db, '  Lab@X.CL ', now, { includeTenant: true });
+    assert.equal(res.ok, true);
+    assert.equal(res.updated, 1, 'fila de team actualizada (modelo invitado)');
+    assert.equal(res.tenantUpdated, 1, 'fila de labs actualizada (modelo enlazado)');
+
+    const stamp = new Date(now).toISOString();
+    const team = db.tables.team[0];
+    const lab = db.tables.labs[0];
+    assert.equal(team.data.last_seen, stamp);
+    assert.equal(lab.data.last_seen, stamp);
+    assert.equal(lab.data.name, 'Mi Lab', 'el resto del JSONB de labs se conserva');
+    assert.equal(isOnline(lab.data.last_seen, now), true, 'misma ventana de 2 minutos');
+
+    // Sin includeTenant: labs NO se toca (comportamiento previo del invitado).
+    const soloInvitado = fakeSupabase({
+        tables: {
+            team: [{ id: 't1', data: { email: 'lab@x.cl' } }],
+            labs: [{ id: 'lab_1', admin_email: 'lab@x.cl', data: { name: 'Mi Lab' } }],
+        },
+    });
+    const r2 = await sendPresenceHeartbeat(soloInvitado, 'lab@x.cl', now);
+    assert.equal(r2.tenantUpdated, 0);
+    assert.equal(soloInvitado.tables.labs[0].data.last_seen, undefined);
+
+    assert.deepEqual(await sendPresenceHeartbeat(null, 'lab@x.cl', now), { ok: false, updated: 0, tenantUpdated: 0, error: 'missing' });
+    assert.deepEqual(await sendPresenceHeartbeat(db, '   ', now), { ok: false, updated: 0, tenantUpdated: 0, error: 'missing' });
+});
+
+test('RPC lab_chat_mark_read: contrato acotado y fallback cliente con UPDATE de solo flags', async () => {
+    const migracion = read('supabase/migrations/20261221110000_lab_messages.sql');
+    // Contrato server-side: viewer validado, invoker (sin SECURITY DEFINER),
+    // UPDATE acotado por hilo + rol del emisor, y ejecución revocada a anon.
+    assert.match(migracion, /p_viewer NOT IN \('clinic', 'lab'\)/);
+    const fn = migracion.slice(migracion.indexOf('CREATE OR REPLACE FUNCTION public.lab_chat_mark_read'), migracion.indexOf('REVOKE ALL ON FUNCTION'));
+    assert.doesNotMatch(fn, /SECURITY DEFINER/, 'SECURITY INVOKER: RLS del llamador scopea las filas');
+    assert.match(fn, /sender_role = 'lab'\s+AND read_clinic = false/);
+    assert.match(fn, /sender_role = 'clinic'\s+AND read_lab = false/);
+    assert.match(migracion, /REVOKE ALL ON FUNCTION public\.lab_chat_mark_read\(text, text\) FROM PUBLIC, anon/);
+    assert.match(migracion, /GRANT EXECUTE ON FUNCTION public\.lab_chat_mark_read\(text, text\) TO authenticated/);
+
+    const filas = [
+        { id: 'a', lab_work_id: 'w1', sender_role: 'clinic', read_lab: false, body: '¿Listo?', created_at: '2026-12-21T10:00:00Z' },
+        { id: 'b', lab_work_id: 'w1', sender_role: 'clinic', read_lab: true, body: 'Gracias', created_at: '2026-12-21T10:05:00Z' },
+        { id: 'c', lab_work_id: 'w1', sender_role: 'lab', read_clinic: false, body: '   ', created_at: '2026-12-21T10:10:00Z' },
+    ];
+
+    // (a) RPC disponible: marca SOLO los de la contraparte y devuelve cuántos.
+    const conRpc = fakeSupabase({
+        tables: { lab_messages: JSON.parse(JSON.stringify(filas)) },
+        rpcImpl: ({ p_lab_work_id, p_viewer }) => {
+            if (!['clinic', 'lab'].includes(p_viewer)) {
+                return { data: null, error: { message: 'p_viewer debe ser clinic o lab' } };
+            }
+            const flag = p_viewer === 'lab' ? 'read_lab' : 'read_clinic';
+            const rol = p_viewer === 'lab' ? 'clinic' : 'lab';
+            let n = 0;
+            for (const r of conRpc.tables.lab_messages) {
+                if (r.lab_work_id === p_lab_work_id && r.sender_role === rol && r[flag] === false) { r[flag] = true; n++; }
+            }
+            return { data: n, error: null };
+        },
+    });
+    const viaRpc = await markChatRead(conRpc, 'w1', 'lab');
+    assert.equal(viaRpc.ok, true);
+    assert.equal(viaRpc.changed, true, 'había 1 mensaje de la clínica sin leer');
+    assert.equal(viaRpc.messages.length, 2, 'el hilo se releyó de la tabla (u3 con body vacío se descarta)');
+
+    const yaLeido = fakeSupabase({
+        tables: { lab_messages: [{ id: 'a', lab_work_id: 'w1', sender_role: 'clinic', read_lab: true, body: 'x' }] },
+        rpcImpl: () => ({ data: 0, error: null }),
+    });
+    const sinCambios = await markChatRead(yaLeido, 'w1', 'lab');
+    assert.equal(sinCambios.ok, true);
+    assert.equal(sinCambios.changed, false, 'RPC devuelve 0 → nada cambió (idempotente)');
+
+    // (b) RPC aún no existe (42883) → fallback cliente: UPDATE acotado a
+    // (lab_work_id + sender_role + flag=false), nunca un rewrite de lab_works.
+    const sinRpc = fakeSupabase({ tables: { lab_messages: JSON.parse(JSON.stringify(filas)) } });
+    const fallback = await markChatRead(sinRpc, 'w1', 'lab');
+    assert.equal(fallback.ok, true);
+    assert.equal(fallback.changed, true);
+    assert.equal(sinRpc.tables.lab_messages.find(r => r.id === 'a').read_lab, true);
+    assert.equal(sinRpc.tables.lab_messages.find(r => r.id === 'c').read_clinic, false, 'solo el flag del viewer');
+    const upd = sinRpc.log.find(q => q.table === 'lab_messages' && q.action === 'update');
+    assert.ok(upd, 'hay UPDATE acotado');
+    assert.ok(upd.filters.some(f => f.col === 'lab_work_id' && f.val === 'w1'));
+    assert.ok(upd.filters.some(f => f.col === 'sender_role' && f.val === 'clinic'));
+    assert.ok(upd.filters.some(f => f.col === 'read_lab' && f.val === false));
+    assert.deepEqual(upd.payload, { read_lab: true }, 'el UPDATE solo toca el flag de lectura');
+    assert.equal(sinRpc.log.filter(q => q.table === 'lab_works' && q.action === 'update').length, 0, 'lab_works NO se reescribe');
+    assert.equal((await markChatRead(sinRpc, 'w1', 'otro')).ok, false, 'viewer inválido rechazado en cliente');
 });

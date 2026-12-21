@@ -1087,6 +1087,9 @@ export async function saveDsdDesignToGallery({
     folder = DSD_DESIGN_FOLDER,
     category = DSD_CATEGORY,
     now = Date.now(),
+    // Proyecto DSD completo y versionado (opcional). Si no viene, se usa el
+    // formato legado de 3 claves (compatibilidad con llamadores existentes).
+    dsdProject = null,
 } = {}) {
     if (!supabase) return { ok: false, error: 'Supabase no está disponible', code: 'no_storage' };
     if (!selectedPatientId || typeof savePatientData !== 'function') {
@@ -1128,12 +1131,14 @@ export async function saveDsdDesignToGallery({
             ...base,
             images: [newImage, ...(Array.isArray(base.images) ? base.images : [])],
             files: [newImage, ...(Array.isArray(base.files) ? base.files : [])],
-            dsdProject: {
-                projectImages: Array.isArray(projectImages) ? projectImages : [],
-                currentImageId: currentImageId ?? null,
-                labels: Array.isArray(labels) ? labels : [],
-                updatedAt: new Date(now).toISOString(),
-            },
+            dsdProject: dsdProject && typeof dsdProject === 'object'
+                ? { ...dsdProject, updatedAt: new Date(now).toISOString() }
+                : {
+                    projectImages: Array.isArray(projectImages) ? projectImages : [],
+                    currentImageId: currentImageId ?? null,
+                    labels: Array.isArray(labels) ? labels : [],
+                    updatedAt: new Date(now).toISOString(),
+                },
         };
         await savePatientData(selectedPatientId, nextPatient);
         return { ok: true, entry: newImage, patient: nextPatient };

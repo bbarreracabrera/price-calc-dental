@@ -2,11 +2,12 @@
 
 /**
  * Biblioteca de Estilos de Sonrisa basada en Visagismo
- * Mapeo entre forma dental, psicología y propuesta estética
- * 
- * Basado en la teoría de que la forma de los dientes comunica
- * rasgos de personalidad y permite personalizar la propuesta al paciente
- * 
+ * Formas dentales de referencia para la comunicación visual de la simulación
+ *
+ * Los estilos describen características morfológicas (forma, bordes,
+ * contactos, proporciones) y funcionan como guías editables de comunicación:
+ * no atribuyen rasgos de personalidad ni prometen resultados clínicos.
+ *
  * Incluye siluetas dentales para dibujo en canvas (coordenadas relativas 0-1)
  */
 
@@ -17,7 +18,7 @@ export const SMILE_STYLES = {
         emoji: '◯',
         color: '#8B7355',
         colorHex: '#D4A574',
-        description: 'Armonía y Suavidad',
+        description: 'Arcos redondeados: centrales dominantes y laterales delicados',
 
         visual: {
             dominantCentrals: true,
@@ -27,18 +28,7 @@ export const SMILE_STYLES = {
             archShape: 'round'
         },
 
-        personality: {
-            primary: 'Sensible',
-            secondary: 'Melancholic',
-            traits: [
-                'Organizado',
-                'Perfeccionista',
-                'Artístico',
-                'Abstracto',
-                'Tímido',
-                'Reservado'
-            ]
-        },
+        personality: null,
 
         clinical: {
             centralWidth: 'Ancho',
@@ -49,15 +39,10 @@ export const SMILE_STYLES = {
         },
 
         proposal: {
-            title: 'Sonrisa Armónica y Elegante',
-            description: 'Un diseño que transmite serenidad, equilibrio y sofisticación. Ideal para quienes buscan una sonrisa que refleje calma y elegancia natural.',
-            benefits: [
-                '✓ Aspecto natural y equilibrado',
-                '✓ Transmite confianza y serenidad',
-                '✓ Proporciones clásicas y atemporales',
-                '✓ Versátil para cualquier contexto'
-            ],
-            idealFor: 'Pacientes que valoran la armonía y el equilibrio estético'
+            title: 'Forma oval de referencia',
+            description: 'Guía de forma con centrales anchos, laterales delicados, bordes incisales redondeados y contactos suaves. Sirve para comunicar la simulación visual; no predice el resultado clínico.',
+            benefits: [],
+            idealFor: ''
         },
 
         proportions: {
@@ -167,7 +152,7 @@ export const SMILE_STYLES = {
         emoji: '△',
         color: '#FF6B9D',
         colorHex: '#FF8AB9',
-        description: 'Energía y Dinamismo',
+        description: 'Línea de sonrisa ascendente y ejes convergentes',
 
         visual: {
             ascendantSmileLine: true,
@@ -177,18 +162,7 @@ export const SMILE_STYLES = {
             archShape: 'triangular'
         },
 
-        personality: {
-            primary: 'Dynamic',
-            secondary: 'Sanguine',
-            traits: [
-                'Extrovertido',
-                'Comunicativo',
-                'Entusiasta',
-                'Dinámico',
-                'Impulsivo',
-                'Expresivo'
-            ]
-        },
+        personality: null,
 
         clinical: {
             centralWidth: 'Moderado',
@@ -199,15 +173,10 @@ export const SMILE_STYLES = {
         },
 
         proposal: {
-            title: 'Sonrisa Joven y Expresiva',
-            description: 'Un diseño dinámico que comunica juventud, energía y vitalidad. Perfecto para quienes desean una sonrisa que refleje su personalidad activa y comunicativa.',
-            benefits: [
-                '✓ Aspecto juvenil y fresco',
-                '✓ Transmite energía y dinamismo',
-                '✓ Ideal para sonrisas amplias',
-                '✓ Impacto visual inmediato'
-            ],
-            idealFor: 'Pacientes jóvenes o con personalidad extrovertida'
+            title: 'Forma triangular de referencia',
+            description: 'Guía de forma con bordes incisales angulados, caninos prominentes, línea de sonrisa ascendente y contactos agudos. Sirve para comunicar la simulación visual; no predice el resultado clínico.',
+            benefits: [],
+            idealFor: ''
         },
 
         proportions: {
@@ -312,7 +281,7 @@ export const SMILE_STYLES = {
         emoji: '▭',
         color: '#FFD700',
         colorHex: '#FFA500',
-        description: 'Fuerza y Determinación',
+        description: 'Centrales dominantes con borde incisal recto',
 
         visual: {
             dominantCentrals: true,
@@ -322,18 +291,7 @@ export const SMILE_STYLES = {
             archShape: 'rectangular'
         },
 
-        personality: {
-            primary: 'Strong',
-            secondary: 'Choleric',
-            traits: [
-                'Determinado',
-                'Objetivo',
-                'Explosivo',
-                'Intenso',
-                'Emprendedor',
-                'Apasionado'
-            ]
-        },
+        personality: null,
 
         clinical: {
             centralWidth: 'Muy Ancho',
@@ -344,15 +302,10 @@ export const SMILE_STYLES = {
         },
 
         proposal: {
-            title: 'Sonrisa Fuerte y Segura',
-            description: 'Un diseño que comunica poder, confianza y determinación. Ideal para profesionales que desean proyectar autoridad y seguridad.',
-            benefits: [
-                '✓ Aspecto maduro y profesional',
-                '✓ Transmite confianza y autoridad',
-                '✓ Impacto visual potente',
-                '✓ Ideal para líderes y emprendedores'
-            ],
-            idealFor: 'Pacientes profesionales o con personalidad fuerte'
+            title: 'Forma rectangular de referencia',
+            description: 'Guía de forma con centrales muy anchos, borde incisal recto, líneas de sonrisa verticales y contactos amplios. Sirve para comunicar la simulación visual; no predice el resultado clínico.',
+            benefits: [],
+            idealFor: ''
         },
 
         proportions: {
@@ -460,7 +413,7 @@ export const SMILE_STYLES = {
         emoji: '▢',
         color: '#87CEEB',
         colorHex: '#4A90E2',
-        description: 'Calma y Equilibrio',
+        description: 'Piezas uniformes con disposición horizontal',
 
         visual: {
             lackOfDominance: true,
@@ -470,18 +423,7 @@ export const SMILE_STYLES = {
             archShape: 'square'
         },
 
-        personality: {
-            primary: 'Calm',
-            secondary: 'Phlegmatic',
-            traits: [
-                'Diplomático',
-                'Pacífico',
-                'Místico',
-                'Espiritualizado',
-                'Conformista',
-                'Discreto'
-            ]
-        },
+        personality: null,
 
         clinical: {
             centralWidth: 'Moderado',
@@ -492,15 +434,10 @@ export const SMILE_STYLES = {
         },
 
         proposal: {
-            title: 'Sonrisa Serena y Equilibrada',
-            description: 'Un diseño que transmite paz, estabilidad y equilibrio. Perfecto para quienes buscan una sonrisa que refleje su naturaleza tranquila y reflexiva.',
-            benefits: [
-                '✓ Aspecto tranquilo y accesible',
-                '✓ Transmite paz y estabilidad',
-                '✓ Proporciones simétricas',
-                '✓ Fácil de mantener'
-            ],
-            idealFor: 'Pacientes que valoran la paz y el equilibrio'
+            title: 'Forma cuadrada de referencia',
+            description: 'Guía de forma con anchos similares entre centrales, laterales y caninos, bordes incisales horizontales y contactos uniformes. Sirve para comunicar la simulación visual; no predice el resultado clínico.',
+            benefits: [],
+            idealFor: ''
         },
 
         proportions: {

@@ -804,7 +804,7 @@ test('DSDTab: guardar el diseño final pide confirmación y no usa auto-guardado
     const helperBlock = util.slice(util.indexOf('export async function saveDsdDesignToGallery'));
     assert.match(helperBlock, /path: filePath/);
     assert.match(helperBlock, /is_dsd: true/);
-    assert.match(helperBlock, /dsdProject: \{/);
+    assert.match(helperBlock, /dsdProject: dsdProject && typeof dsdProject === 'object'/);
     assert.match(helperBlock, /images: \[newImage, \.\.\.\(Array\.isArray\(base\.images\)/);
     assert.match(helperBlock, /files: \[newImage, \.\.\.\(Array\.isArray\(base\.files\)/);
     assert.match(tab, /Confirmar y guardar/);

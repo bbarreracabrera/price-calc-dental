@@ -51,7 +51,7 @@ y cómo probarlo de punta a punta.
 | --- | --- |
 | `src/components/PublicBooking.jsx` | Redirección misma pestaña, sin popup ni localStorage, notify solo en flujo gratis, pantallas de vuelta (success/pending/failure/expirada/error) con `payment-status` + CTA de reintento. |
 | `src/App.jsx` | Fallback de enrutamiento: `?pago=...&cancel=...` sin `?reserva=` cae en PublicBooking (no en CancelBooking). |
-| `supabase/functions/create-payment/index.ts` | Back_urls a la reserva con `pago`/`cancel`/`reserva`; FRONTEND_URL = Origin del request con fallback a secret `SaaS_FRONTEND_URL` y default `https://shiningclouddental.vercel.app`; path anónimo resuelve la cita por id o por `cancel_token` y permite reintento tras rechazo (reset a `pending_payment`, merge parcial); path admin también usa back_urls correctas (token + slug leídos server-side). |
+| `supabase/functions/create-payment/index.ts` | Back_urls a la reserva con `pago`/`cancel`/`reserva`; FRONTEND_URL = Origin del request con fallback a secret `SaaS_FRONTEND_URL` y default `https://chronoasolutions.cl`; path anónimo resuelve la cita por id o por `cancel_token` y permite reintento tras rechazo (reset a `pending_payment`, merge parcial); path admin también usa back_urls correctas (token + slug leídos server-side). |
 | `supabase/functions/payment-status/index.ts` | NUEVA función pública: `{ cancel_token }` → `{ status }`; rate limit 20/h por IP; solo UUID v4; 403 genérico ante cualquier fallo; sin PII. |
 | `supabase/functions/mercadopago-webhook/index.ts` | Merge parcial de `data` (conserva cancel_token/consent/teléfono/etc.), idempotencia por `mp_payment_id`, y notificación al admin vía `_shared/notify.ts` cuando el pago es `approved`. |
 | `supabase/functions/_shared/notify.ts` | NUEVO módulo compartido: porción de envío de notify-booking (Resend) reutilizable desde el webhook, con escape HTML y marca de idempotencia (`data.notified`). |
@@ -91,7 +91,7 @@ NO se tocaron: `create-booking`, visores, SystemModals/AuthScreen.
 
 FRONTEND_URL de las back_urls: `req.headers.get('origin')` si existe, con
 fallback a la secret `SaaS_FRONTEND_URL` y luego a
-`https://shiningclouddental.vercel.app`.
+`https://chronoasolutions.cl`.
 
 ## Despliegue
 

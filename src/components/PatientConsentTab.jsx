@@ -16,6 +16,39 @@ export default function PatientConsentTab({
     const [hasSignature, setHasSignature] = useState(false);
     const [isSigning, setIsSigning] = useState(false);
 
+    // C4: representante legal de menores. Mapeo legal corregido contra la
+    // GUIA-REVISION-ABOGADO (§1.3, §2.3): hoy (Ley 20.584 art. 14) el
+    // consentimiento en salud de un menor lo otorgan sus padres o su
+    // representante legal; para el dato personal, el art. 16 quáter NO es
+    // texto vigente de la Ley 19.628: lo introduce la Ley 21.719 y rige
+    // desde el 15-10-2027 (menores de 14: representante; adolescentes de
+    // 14-17 consienten como adultos, salvo datos sensibles de menores de
+    // 16, que requieren autorización del representante). El umbral <18 de
+    // esta UI es más conservador que el de la ley nueva (16): decisión
+    // pendiente del abogado (ver docs/CAMBIOS-CUMPLIMIENTO.md).
+    const [manualMinor, setManualMinor] = useState(false);
+    const [representative, setRepresentative] = useState({ nombre: '', rut: '', relacion: '', verificado: false });
+
+    const calcularEdad = (fecha) => {
+        if (!fecha) return null;
+        const bd = new Date(fecha);
+        if (isNaN(bd.getTime())) return null;
+        const hoy = new Date();
+        let edad = hoy.getFullYear() - bd.getFullYear();
+        const m = hoy.getMonth() - bd.getMonth();
+        if (m < 0 || (m === 0 && hoy.getDate() < bd.getDate())) edad--;
+        return edad;
+    };
+    const edadPaciente = calcularEdad(patient?.personal?.birthDate);
+    const esMenor = edadPaciente !== null && edadPaciente < 18;
+    const requiresRepresentative = esMenor || manualMinor;
+    const repCompleto = !requiresRepresentative || (
+        representative.nombre.trim() !== '' &&
+        representative.rut.trim() !== '' &&
+        representative.relacion.trim() !== '' &&
+        representative.verificado === true
+    );
+
     const handleSignConsent = async () => {
         setIsSigning(true);
         try {
@@ -32,16 +65,11 @@ export default function PatientConsentTab({
             const hashHex = Array.from(new Uint8Array(hashBuffer))
                 .map(b => b.toString(16).padStart(2, '0')).join('');
 
-            let clientIP = 'no_disponible';
-            try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 3000);
-                const res = await fetch('https://api.ipify.org?format=json', { signal: controller.signal });
-                clearTimeout(timeoutId);
-                const ipData = await res.json();
-                clientIP = ipData.ip;
-            } catch { /* falla silenciosa */ }
-
+            // IP server-side SIN terceros: la captura la Edge Function
+            // consent-register desde los encabezados del request (Ley
+            // 19.628). El navegador ya no consulta servicios externos de
+            // IP. Si la función falla, el registro no se guarda (igual que
+            // hoy: fail-closed; nunca un consentimiento sin registro).
             const newConsent = {
                 id: `consent_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
                 type: CONSENT_TEMPLATES[consentTemplate]?.title || consentTemplate,
@@ -51,27 +79,39 @@ export default function PatientConsentTab({
                 signed_at: new Date().toISOString(),
                 signed_by: patient?.personal?.legalName || 'Paciente',
                 patient_rut: patient?.personal?.rut || '',
-                ip_address: clientIP,
+                ip_address: null,
                 user_agent: navigator.userAgent.substring(0, 200),
+                ip_source: 'server_edge',
                 hash: hashHex.substring(0, 32),
                 full_hash: hashHex,
                 clinic_email: session?.user?.email || '',
+                representative: requiresRepresentative ? { ...representative, verificado: true } : null,
             };
 
+            // Firma contra la Edge Function: valida tenant/paciente y llama
+            // la RPC server-side con la IP real del request (sin terceros).
             let serverConsentId = null;
             try {
-                const { data: consentId, error: consentError } = await supabase.rpc('record_patient_consent', {
-                    p_patient_id: selectedPatientId,
-                    p_type: newConsent.type,
-                    p_text: consentText,
-                    p_full_hash: hashHex,
-                    p_signature: signatureData,
-                    p_client_signed_at: newConsent.signed_at,
-                    p_ip: clientIP,
-                    p_user_agent: newConsent.user_agent,
+                const { data: reg, error: consentError } = await supabase.functions.invoke('consent-register', {
+                    body: {
+                        patient_id: selectedPatientId,
+                        type: newConsent.type,
+                        text: consentText,
+                        full_hash: hashHex,
+                        signature: signatureData,
+                        client_signed_at: newConsent.signed_at,
+                        ...(requiresRepresentative ? {
+                            representative: {
+                                nombre: representative.nombre.trim(),
+                                rut: representative.rut.trim(),
+                                relacion: representative.relacion.trim(),
+                                verificado: true,
+                            },
+                        } : {}),
+                    },
                 });
-                if (consentError || !consentId) throw consentError || new Error('sin id de registro');
-                serverConsentId = consentId;
+                if (consentError || !reg?.consent_id) throw consentError || new Error('sin id de registro');
+                serverConsentId = reg.consent_id;
             } catch {
                 if (notify) notify('No se pudo registrar el consentimiento en el servidor. No se guardó; reintenta.', 'error');
                 return;
@@ -166,6 +206,68 @@ export default function PatientConsentTab({
                         />
                     </div>
 
+                    {/* Representante legal de menores (Ley 20.584 art. 14; Ley 21.719 art. 16 quáter, rige 15-10-2027). */}
+                    <div className="bg-[#FBFAF8] border border-[#D9D2C7]/60 rounded-md p-6 shadow-sm">
+                        <div className="flex flex-wrap justify-between items-center gap-3 mb-3">
+                            <h4 className="text-[11px] font-black uppercase tracking-widest text-[#46523C] flex items-center gap-2">
+                                <ShieldCheck size={14}/> Representante legal (menores)
+                            </h4>
+                            {!esMenor && (
+                                <label className="flex items-center gap-2 text-[11px] font-bold text-[#5E554E] cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={manualMinor}
+                                        onChange={(e) => setManualMinor(e.target.checked)}
+                                        className="h-4 w-4 accent-[#46523C]"
+                                    />
+                                    Paciente menor de edad / incapaz (marcar manualmente)
+                                </label>
+                            )}
+                        </div>
+                        {esMenor && (
+                            <p className="text-[11px] font-bold text-[#9A6E2C] mb-2">
+                                Detectado por fecha de nacimiento (edad: {edadPaciente} años). El consentimiento debe firmarlo su representante legal.
+                            </p>
+                        )}
+                        {requiresRepresentative && (
+                            <div className="space-y-3">
+                                <div className="grid gap-3 sm:grid-cols-3">
+                                    <input
+                                        value={representative.nombre}
+                                        onChange={(e) => setRepresentative({ ...representative, nombre: e.target.value })}
+                                        placeholder="Nombre completo del representante"
+                                        className="px-3 py-2 border border-[#D9D2C7] rounded-md text-sm bg-white focus:outline-none focus:border-[#46523C]"
+                                    />
+                                    <input
+                                        value={representative.rut}
+                                        onChange={(e) => setRepresentative({ ...representative, rut: e.target.value })}
+                                        placeholder="RUT del representante"
+                                        className="px-3 py-2 border border-[#D9D2C7] rounded-md text-sm bg-white focus:outline-none focus:border-[#46523C]"
+                                    />
+                                    <select
+                                        value={representative.relacion}
+                                        onChange={(e) => setRepresentative({ ...representative, relacion: e.target.value })}
+                                        className="px-3 py-2 border border-[#D9D2C7] rounded-md text-sm bg-white focus:outline-none focus:border-[#46523C]"
+                                    >
+                                        <option value="">Relación con el paciente…</option>
+                                        {['Madre', 'Padre', 'Tutor legal', 'Cuidador', 'Otro'].map((r) => (
+                                            <option key={r} value={r}>{r}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <label className="flex items-start gap-2 text-[11px] font-bold text-[#5E554E] cursor-pointer">
+                                    <input
+                                        type="checkbox"
+                                        checked={representative.verificado}
+                                        onChange={(e) => setRepresentative({ ...representative, verificado: e.target.checked })}
+                                        className="mt-0.5 h-4 w-4 accent-[#46523C]"
+                                    />
+                                    Verifiqué la identidad y el parentesco del representante (sin esta casilla no se puede firmar).
+                                </label>
+                            </div>
+                        )}
+                    </div>
+
                     {/* Pad de Firma */}
                     <div className="bg-white border border-[#D9D2C7]/60 rounded-md p-6 shadow-sm">
                         <div className="mb-4">
@@ -180,7 +282,7 @@ export default function PatientConsentTab({
                         <div className="flex gap-3 mt-5">
                             <button
                                 onClick={handleSignConsent}
-                                disabled={isSigning || !hasSignature}
+                                disabled={isSigning || !hasSignature || !repCompleto}
                                 className="flex-1 py-3.5 bg-[#46523C] hover:bg-[#36402F] text-white font-black text-sm rounded-md transition-all disabled:opacity-40 disabled:cursor-not-allowed shadow-sm flex items-center justify-center gap-2"
                             >
                                 {isSigning ? (

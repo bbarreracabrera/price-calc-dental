@@ -47,7 +47,8 @@ test('updatePerio delega en el adaptador y preserva note/prognosis y claves desc
     // vista normalizada los interpreta como números sin persistir la conversión.
     assert.deepEqual(next.clinical.perio['16'].pd_v, ['4', '2', '1']);
     assert.deepEqual(normalizePerioTooth(next.clinical.perio['16']).pd_v, [4, 2, 1]);
-    assert.equal(next.clinical.perio['16'].schemaVersion, 2);
+    // E2: el sello sube a 3 (aditivo; las versiones futuras nunca degradan).
+    assert.equal(next.clinical.perio['16'].schemaVersion, 3);
     assert.deepEqual(next.clinical.perioHistory, paciente.clinical.perioHistory);
     assert.equal(paciente.clinical.perio['16'].pd_v[0], '3'); // no muta el original
 });
