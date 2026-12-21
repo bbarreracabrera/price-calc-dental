@@ -268,8 +268,10 @@ test('P1-7a: migración settings_publicslug_unique con pre-check de duplicados',
     // Índice único parcial sobre la expresión exacta del slug (la misma que
     // usa create-booking en su lookup).
     assert.match(sql, /CREATE UNIQUE INDEX settings_publicslug_unique/);
-    assert.match(sql, /ON public\.settings \(\(data->>'publicSlug'\)\)/);
-    assert.match(sql, /WHERE data->>'publicSlug' IS NOT NULL/);
+    // data es TEXT en producción; el cast a JSONB es necesario antes de
+    // extraer publicSlug y debe coincidir con el lookup de create-booking.
+    assert.match(sql, /ON public\.settings \(\(\(data::jsonb\)->>'publicSlug'\)\)/);
+    assert.match(sql, /WHERE \(data::jsonb\)->>'publicSlug' IS NOT NULL/);
     // Pre-check de duplicados antes del DDL (aborta listando conflictos).
     assert.match(sql, /HAVING count\(\*\) > 1/);
     assert.match(sql, /RAISE EXCEPTION 'settings: publicSlug duplicado/);
