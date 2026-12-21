@@ -1,14 +1,14 @@
 -- =====================================================================
 -- Chronoa Solutions — Migración 2026-12-21
--- settings: slug público único entre clínicas (P1-7a)
+-- settings: slug público único entre clínicas (P1-7a) — corregido: data es TEXT en producción, cast (data::jsonb)
 -- =====================================================================
 -- Problema: `create-booking` resuelve la clínica por settings.id='general'
--- + data->>'publicSlug'. Con multi-tenant (PK (id, admin_email)) dos
+-- + (data::jsonb)->>'publicSlug'. Con multi-tenant (PK (id, admin_email)) dos
 -- clínicas pueden guardar el MISMO publicSlug; el lookup con .maybeSingle()
 -- devuelve PGRST116 y la reserva pública muere con un error opaco.
 --
 -- Solución: índice único parcial sobre la expresión del slug en filas con
--- slug definido. La clave es la EXPRESIÓN data->>'publicSlug' (exacta),
+-- slug definido. La clave es la EXPRESIÓN (data::jsonb)->>'publicSlug' (exacta),
 -- igual a la que usa create-booking al buscar, así el índice garantiza
 -- exactamente la invarianta que la búsqueda asume: a lo más una clínica
 -- por slug. Parcial (WHERE ... IS NOT NULL) porque las clínicas sin slug
@@ -52,11 +52,11 @@ BEGIN
     SELECT string_agg(quote_literal(slug) || ' -> ' || admin_emails, '; ')
       INTO v_exact_dupes
       FROM (
-          SELECT data->>'publicSlug' AS slug,
+          SELECT (data::jsonb)->>'publicSlug' AS slug,
                  string_agg(admin_email, ', ') AS admin_emails
             FROM public.settings
-           WHERE data->>'publicSlug' IS NOT NULL
-             AND btrim(data->>'publicSlug') <> ''
+           WHERE (data::jsonb)->>'publicSlug' IS NOT NULL
+             AND btrim((data::jsonb)->>'publicSlug') <> ''
            GROUP BY 1
           HAVING count(*) > 1
       ) d;
@@ -69,11 +69,11 @@ BEGIN
     SELECT string_agg(quote_literal(slug_norm) || ' -> ' || admin_emails, '; ')
       INTO v_near_dupes
       FROM (
-          SELECT lower(btrim(data->>'publicSlug')) AS slug_norm,
-                 string_agg(admin_email || ' (slug: ' || data->>'publicSlug' || ')', ', ') AS admin_emails
+          SELECT lower(btrim((data::jsonb)->>'publicSlug')) AS slug_norm,
+                 string_agg(admin_email || ' (slug: ' || ((data::jsonb)->>'publicSlug') || ')', ', ') AS admin_emails
             FROM public.settings
-           WHERE data->>'publicSlug' IS NOT NULL
-             AND btrim(data->>'publicSlug') <> ''
+           WHERE (data::jsonb)->>'publicSlug' IS NOT NULL
+             AND btrim((data::jsonb)->>'publicSlug') <> ''
            GROUP BY 1
           HAVING count(*) > 1
       ) d;
@@ -84,8 +84,8 @@ BEGIN
 
     -- 3) Índice único parcial sobre la expresión exacta del slug.
     CREATE UNIQUE INDEX settings_publicslug_unique
-        ON public.settings ((data->>'publicSlug'))
-        WHERE data->>'publicSlug' IS NOT NULL;
+        ON public.settings (((data::jsonb)->>'publicSlug'))
+        WHERE (data::jsonb)->>'publicSlug' IS NOT NULL;
 
     RAISE NOTICE 'settings: índice único settings_publicslug_unique creado.';
 END
